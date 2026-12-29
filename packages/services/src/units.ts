@@ -45,6 +45,10 @@ export const UNIT_PORTS: Record<UnitKind, readonly PortSpec[]> = {
   dripLine: [leaf('irrigation')],
   // okruhy podlahového vytápění počítá floorHeating
   manifold: [],
+  // jímač, zemnicí tyč a zkušební svorka se napojí na nejbližší vodič, viz earthingReport
+  airRod: [],
+  earthRod: [],
+  testJoint: [],
 };
 
 export const portSpec = (kind: UnitKind, medium: PipeMedium) =>

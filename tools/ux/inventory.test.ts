@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { scenarios } from '../mcp/scenarios';
 import { render } from '../ux-docs';
-import { actions } from './actions';
+import { actions, removed } from './actions';
 import { controlsIn, docUrl, problems, readControls, readTests } from './inventory';
 
 const controls = readControls();
@@ -20,6 +20,11 @@ describe('inventura ovládání (#131)', () => {
     expect(scenarios.map((s) => s.name).filter((n) => !used.has(n))).toEqual([]);
   });
 
+  it('každou akci prochází test v GUI a každá stará akce má dnešní místo', () => {
+    expect(actions.filter((x) => !x.tests.length).map((x) => x.id)).toEqual([]);
+    expect(removed.filter((x) => actions.some((y) => y.id === x.id) || !x.now)).toEqual([]);
+  });
+
   it('dokument odpovídá datům (pnpm ux:docs)', async () => {
     expect(readFileSync(docUrl, 'utf8').replaceAll('\r\n', '\n')).toBe(await render());
   });
@@ -32,8 +37,12 @@ describe('inventura ovládání (#131)', () => {
     const without = controls.filter((c) => !c.text.includes('auto-route-open'));
     expect(problems(without, tests)).toEqual(['route.auto: v Ribbon.tsx chybí „autoRoute.open“.']);
     const [first] = actions;
-    const broken = [...actions, { ...first!, id: 'x', tests: ['neni'], mcp: 'Není' }];
+    const broken = [
+      ...actions,
+      { ...first!, id: 'x', path: 'Lišta → Nic', tests: ['neni'], mcp: 'Není' },
+    ];
     expect(problems(controls, tests, broken)).toEqual([
+      'x: cesta „Lišta → Nic“ nezačíná oblastí.',
       'x: test neni neexistuje.',
       'x: scénář Není neexistuje.',
     ]);

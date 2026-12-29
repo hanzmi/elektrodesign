@@ -190,13 +190,19 @@ export const baseTools = {
   validate_project: {
     mode: 'read',
     description:
-      'Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. Souhrn byCode a bySeverity před stránkováním. Filtry severity, code a cableId.',
+      'Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. Stejné nálezy jako Kontroly v aplikaci, area je místo nápravy. Souhrn byCode, bySeverity a byArea před stránkováním. Filtry severity, code a cableId.',
     inputSchema: obj({
       offset,
       cableId: str,
       severity: { type: 'string', enum: ['error', 'warning', 'info'] },
       code: str,
     }),
+  },
+  list_history: {
+    mode: 'read',
+    description:
+      'Historie změn otevřeného projektu od nejnovější: název kroku, čas, příkazy a zda je krok vrácený. Jen názvy, bez hodnot. Vrátit jde přes undo_proposal jen poslední schválený návrh, ostatní vrací uživatel.',
+    inputSchema: obj({ offset, limit: { type: 'integer', minimum: 1, maximum: 100 } }),
   },
   proposal_status: {
     mode: 'read',
@@ -229,7 +235,7 @@ export const baseTools = {
   preview_changes: {
     mode: 'proposal',
     description:
-      'ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v ElektroDesignu.',
+      'ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v aplikaci Stavonaut.',
     inputSchema: obj(
       {
         changes: {

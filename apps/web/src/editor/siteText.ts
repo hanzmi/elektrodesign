@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 
 const amount = (qty: number | null, unit: string) =>
   qty === null ? '' : `, ${qty.toLocaleString('cs-CZ')} ${unit}`.trimEnd();
+export const shortDay = (date: string) => new Date(date + 'T12:00').toLocaleDateString('cs-CZ');
 export const longDay = (date: string) =>
   new Date(date + 'T12:00').toLocaleDateString('cs-CZ', { dateStyle: 'full' });
 

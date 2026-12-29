@@ -152,65 +152,67 @@ export function CableSizing() {
       {report.rows.length === 0 ? (
         <p className="hint">{t('cables.none')}</p>
       ) : (
-        <table className="cables-table" data-testid="sizing-table">
-          <thead>
-            <tr>
-              <th>{t('cables.id')}</th>
-              <th>{t('cables.type')}</th>
-              <th className="num">{t('sizing.segment')}</th>
-              <th className="num">{t('sizing.total')}</th>
-              <th>{t('sizing.drop')}</th>
-              <th className="num">{t('sizing.currents')}</th>
-              <th>{t('sizing.load')}</th>
-              <th>{t('sizing.inputs')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.rows.map((r) => (
-              <tr
-                key={r.deviceId}
-                data-testid="sizing-row"
-                data-drop={r.drop.status ?? ''}
-                data-load={r.load.status}
-                className={r.drop.status === 'over' || r.load.status === 'over' ? 'warn' : ''}
-              >
-                <td>
-                  <button
-                    className="linklike"
-                    onClick={() => {
-                      const d = p.devices[r.deviceId];
-                      if (!d) return;
-                      setFloor(d.floorId);
-                      setMainView('plan');
-                      select({ kind: 'device', id: d.id });
-                    }}
-                  >
-                    {r.id}
-                  </button>
-                  <div className="meta">{t(`sizing.kind.${r.kind}`)}</div>
-                </td>
-                <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
-                <td className="num">{num(r.drop.segmentPct, 2)}</td>
-                <td className="num">{num(r.drop.totalPct, 2)}</td>
-                <td>{badge(r.drop.status, r.drop.missing)}</td>
-                <td className="num">
-                  {num(r.ibA)} / {r.kind === 'led' ? '–' : num(r.inA)} / {num(r.load.izA)}
-                </td>
-                <td>{badge(r.load.status, r.load.missing)}</td>
-                <td>
-                  <details>
-                    <summary>{t('sizing.show')}</summary>
-                    <ul className="sizing-inputs">
-                      {inputs(r).map((x) => (
-                        <li key={x}>{x}</li>
-                      ))}
-                    </ul>
-                  </details>
-                </td>
+        <div className="table-scroll">
+          <table className="cables-table" data-testid="sizing-table">
+            <thead>
+              <tr>
+                <th>{t('cables.id')}</th>
+                <th>{t('cables.type')}</th>
+                <th className="num">{t('sizing.segment')}</th>
+                <th className="num">{t('sizing.total')}</th>
+                <th>{t('sizing.drop')}</th>
+                <th className="num">{t('sizing.currents')}</th>
+                <th>{t('sizing.load')}</th>
+                <th>{t('sizing.inputs')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {report.rows.map((r) => (
+                <tr
+                  key={r.deviceId}
+                  data-testid="sizing-row"
+                  data-drop={r.drop.status ?? ''}
+                  data-load={r.load.status}
+                  className={r.drop.status === 'over' || r.load.status === 'over' ? 'warn' : ''}
+                >
+                  <td>
+                    <button
+                      className="linklike"
+                      onClick={() => {
+                        const d = p.devices[r.deviceId];
+                        if (!d) return;
+                        setFloor(d.floorId);
+                        setMainView('plan');
+                        select({ kind: 'device', id: d.id });
+                      }}
+                    >
+                      {r.id}
+                    </button>
+                    <div className="meta">{t(`sizing.kind.${r.kind}`)}</div>
+                  </td>
+                  <td>{r.cableType ?? <em>{t('cables.unknownType')}</em>}</td>
+                  <td className="num">{num(r.drop.segmentPct, 2)}</td>
+                  <td className="num">{num(r.drop.totalPct, 2)}</td>
+                  <td>{badge(r.drop.status, r.drop.missing)}</td>
+                  <td className="num">
+                    {num(r.ibA)} / {r.kind === 'led' ? '–' : num(r.inA)} / {num(r.load.izA)}
+                  </td>
+                  <td>{badge(r.load.status, r.load.missing)}</td>
+                  <td>
+                    <details>
+                      <summary>{t('sizing.show')}</summary>
+                      <ul className="sizing-inputs">
+                        {inputs(r).map((x) => (
+                          <li key={x}>{x}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       <details className="sizing-method">
         <summary>{t('sizing.method')}</summary>

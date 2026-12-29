@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   type DiaryEntry,
+  type Id,
   type Invoice,
   type SitePlace,
   deleteDiaryEntry,
@@ -17,7 +18,7 @@ import { DiaryPhotos } from './DiaryPhotos';
 import { Inspections } from './Inspections';
 import { entryRows, placeText } from './siteText';
 import { SiteCard } from './SiteCard';
-import { SiteCosts } from './SiteCosts';
+import { SiteCostsSummary } from './SiteCosts';
 import { SiteLabels } from './SiteLabels';
 import { SiteOverview } from './SiteOverview';
 import { SiteStages } from './SiteStages';
@@ -25,6 +26,9 @@ import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
 import './diary.css';
 import { Switcher } from '../ui/controls';
 import { Window } from '../ui/window';
+import { FilterBar, matches } from '../ui/filter';
+import { openArea } from '../navigate';
+import { EntryLinks } from './EntryLinks';
 
 const billLabel = (i: Invoice) =>
   i.supplier +
@@ -47,18 +51,6 @@ export function SiteDiary({
   const project = useProjectStore((s) => s.project);
   const found = place && siteRecords(project, place);
   const [open, setOpen] = useState(false);
-  const [editing, edit] = useState<Draft>(null);
-  const [busy, setBusy] = useState(false);
-  const projectId = project.id;
-  function cancel() {
-    if (busy) return;
-    if (editing) {
-      if (window.confirm('Zahodit rozepsaný zápis?')) {
-        if (editing !== 'site') void clearDraft(projectId);
-        edit(null);
-      }
-    } else setOpen(false);
-  }
   return (
     <>
       <button
@@ -72,49 +64,85 @@ export function SiteDiary({
           ? t('site.records', { n: found.photos.length + found.inspections.length })
           : (label ?? t('area.site'))}
       </button>
-      {open && (
-        <Window
-          className="site-diary"
-          data-mcp-private=""
-          label="Stavební deník"
-          heading={
-            <div>
-              <small>{project.name}</small>
-              <h2>
-                {t(
-                  editing === 'site'
-                    ? 'site.title'
-                    : editing && typeof editing === 'object'
-                      ? 'diary.edit'
-                      : editing
-                        ? 'diary.new'
-                        : 'diary.title',
-                )}
-              </h2>
-            </div>
-          }
-          kind={editing ? 'draft' : 'live'}
-          busy={busy}
-          closeLabel={editing ? 'Zrušit' : undefined}
-          onRequest={cancel}
-          onClose={() => setOpen(false)}
-        >
-          <Diary place={place} editing={editing} edit={edit} busy={busy} setBusy={setBusy} />
-        </Window>
-      )}
+      {open && <DiaryWindow place={place} onClose={() => setOpen(false)} />}
     </>
+  );
+}
+
+/** Okno deníku; `entryId` ukáže zápis, ke kterému vedl odkaz z dokladu nebo z výkresu. */
+export function DiaryWindow({
+  place,
+  entryId,
+  onClose,
+}: {
+  place?: SitePlace | undefined;
+  entryId?: Id | undefined;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const [editing, edit] = useState<Draft>(null);
+  const [busy, setBusy] = useState(false);
+  const projectId = project.id;
+  function cancel() {
+    if (busy) return;
+    if (editing) {
+      if (window.confirm(t('diary.leaveForm'))) {
+        if (editing !== 'site') void clearDraft(projectId);
+        edit(null);
+      }
+    } else onClose();
+  }
+  return (
+    <Window
+      className="site-diary"
+      data-mcp-private=""
+      label={t('diary.window')}
+      heading={
+        <div>
+          <small>{project.name}</small>
+          <h2>
+            {t(
+              editing === 'site'
+                ? 'site.title'
+                : editing && typeof editing === 'object'
+                  ? 'diary.edit'
+                  : editing
+                    ? 'diary.new'
+                    : 'diary.title',
+            )}
+          </h2>
+        </div>
+      }
+      kind={editing ? 'draft' : 'live'}
+      busy={busy}
+      closeLabel={editing ? t('invoice.cancel') : undefined}
+      onRequest={cancel}
+      onClose={onClose}
+    >
+      <Diary
+        place={place}
+        entryId={entryId}
+        editing={editing}
+        edit={edit}
+        busy={busy}
+        setBusy={setBusy}
+      />
+    </Window>
   );
 }
 type Draft = DiaryEntry | 'new' | 'photo' | 'site' | 'draft' | null;
 const TABS = ['entries', 'photos', 'inspections', 'stages', 'costs', 'labels'] as const;
 function Diary({
   place: from,
+  entryId,
   editing,
   edit,
   busy,
   setBusy,
 }: {
   place: SitePlace | undefined;
+  entryId: Id | undefined;
   editing: Draft;
   edit: (d: Draft) => void;
   busy: boolean;
@@ -158,10 +186,14 @@ function Diary({
     edit(null);
     search('');
   };
+  useEffect(() => {
+    if (entryId) document.getElementById(`entry-${entryId}`)?.scrollIntoView({ block: 'center' });
+  }, [entryId]);
   const list = entries
     .filter((e) => !here || here.has(e.id))
     .filter((e) =>
-      [
+      matches(
+        query,
         e.date,
         e.date.split('-').reverse().join('.'),
         e.work,
@@ -174,10 +206,7 @@ function Diary({
         ...(e.goods ?? []).map((g) => `${g.name} ${g.note}`),
         ...(e.events ?? []).map((x) => x.text),
         ...bills.filter((i) => e.invoiceIds.includes(i.id)).map(billLabel),
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
+      ),
     )
     .sort((a, b) => b.date.localeCompare(a.date));
   return (
@@ -256,7 +285,7 @@ function Diary({
               onEntry={(id) => start(entries.find((e) => e.id === id) ?? null)}
             />
           )}
-          {tab === 'costs' && <SiteCosts />}
+          {tab === 'costs' && <SiteCostsSummary />}
           {tab === 'labels' && <SiteLabels />}
           {tab === 'stages' && <SiteStages newTask={newTask} />}
           {tab === 'inspections' && <Inspections place={place} />}
@@ -274,12 +303,13 @@ function Diary({
                 />
               )}
               <div className="diary-bar">
-                <input
-                  type="search"
-                  aria-label="Hledat v deníku"
-                  placeholder="Hledat práce, firmu nebo fakturu"
-                  value={query}
-                  onChange={(e) => search(e.target.value)}
+                <FilterBar
+                  label={t('diary.search')}
+                  hint={t('diary.searchHint')}
+                  query={query}
+                  onQuery={search}
+                  shown={list.length}
+                  total={entries.length}
                 />
                 {filtered && (
                   <button className="primary" onClick={() => start('new')}>
@@ -287,15 +317,13 @@ function Diary({
                   </button>
                 )}
               </div>
-              {!list.length && (
-                <p>
-                  {entries.length
-                    ? 'Žádný zápis neodpovídá hledání.'
-                    : 'Zaznamenejte první práce na stavbě. K zápisu můžete připojit fotky i faktury.'}
-                </p>
-              )}
+              {!list.length && <p>{t(entries.length ? 'diary.noMatch' : 'diary.first')}</p>}
               {list.map((e) => (
-                <article key={e.id}>
+                <article
+                  key={e.id}
+                  id={`entry-${e.id}`}
+                  data-shown={e.id === entryId ? '' : undefined}
+                >
                   <div className="diary-bar">
                     <strong>
                       {new Date(e.date + 'T12:00').toLocaleDateString('cs-CZ', {
@@ -303,18 +331,14 @@ function Diary({
                       })}
                     </strong>
                     <div>
-                      <button onClick={() => start(e)}>Upravit</button>{' '}
+                      <button onClick={() => start(e)}>{t('inspection.edit')}</button>{' '}
                       <button
                         onClick={() => {
-                          if (
-                            window.confirm(
-                              'Smazat zápis včetně fotografií? Faktury zůstanou v projektu.',
-                            )
-                          )
+                          if (window.confirm(t('diary.deleteAsk')))
                             setProblem(attempt(deleteDiaryEntry({ id: e.id })) ?? '');
                         }}
                       >
-                        Smazat
+                        {t('action.delete')}
                       </button>
                     </div>
                   </div>
@@ -324,6 +348,7 @@ function Diary({
                   </small>
                   <p style={{ whiteSpace: 'pre-wrap' }}>{e.work}</p>
                   <EntryDetails entry={e} />
+                  <EntryLinks entry={e} />
                   <div className="diary-images">
                     {e.photos.map((key) => (
                       <DiaryPhoto key={key} bytes={assets[key]} />
@@ -333,7 +358,21 @@ function Diary({
                     .filter((i) => e.invoiceIds.includes(i.id))
                     .map((i) => (
                       <div key={i.id}>
-                        Faktura · {billLabel(i)}{' '}
+                        {t('diary.bill')}{' '}
+                        <button
+                          className="linklike"
+                          data-testid="entry-invoice"
+                          onClick={() =>
+                            openArea({
+                              kind: 'budget',
+                              tab: 'invoices',
+                              scope: 'all',
+                              invoiceId: i.id,
+                            })
+                          }
+                        >
+                          {billLabel(i)}
+                        </button>{' '}
                         {i.attachment && assets[i.attachment.assetId] && (
                           <button
                             onClick={() =>
@@ -344,7 +383,7 @@ function Diary({
                               )
                             }
                           >
-                            Stáhnout PDF
+                            {t('invoice.download')}
                           </button>
                         )}
                       </div>

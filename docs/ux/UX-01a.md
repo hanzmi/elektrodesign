@@ -2,7 +2,7 @@
 
 Podklad pro prototyp #132 a porovnání po redesignu #156. Zachycuje master `572fd95` z 28. 12. 2026.
 
-- [inventura.md](inventura.md) – tabulka akcí, duplicity, navržené cesty, odkazy na testy a scénáře MCP
+- [inventura.md](inventura.md) – tabulka akcí, duplicity, dnešní a původní cesty, odkazy na testy a scénáře MCP
 - [vychozi-stav/mereni.json](vychozi-stav/mereni.json) – naměřené hodnoty včetně jednotlivých kroků
 - snímky výchozího stavu níže, všechny nad anonymním `fixtures/m4/reference.edc` nebo prázdným projektem
 
@@ -119,11 +119,6 @@ Testy navigace (`navigation`, `workspace-navigation`, `view-switches`, `view-wor
 
 ## Jak měření zopakovat
 
-```sh
-pnpm --filter @ed/web build
-pnpm perf:ux ../ux-po-zmene
-```
-
-Parametr je složka pro výsledky. Bez něj skript přepíše výchozí stav v `docs/ux/vychozi-stav`, proto při porovnání zadejte jinou. Skript otevře ukázku v samostatných oknech Chromia, úlohy provede a u každé ověří výsledek. Trvá asi 20 s. Když se po redesignu změní cesta k akci, upravte kroky v `apps/web/perf/ux-baseline.mjs`.
+Skript dnes vede úlohy novými cestami a výsledky ukládá do [UX-08c](UX-08c.md). Původní znění odpovídá verzi `572fd95`.
 
 Inventura se udržuje v `tools/ux/actions.ts`. `pnpm ux:docs` z ní vytvoří tabulku. Test `tools/ux/inventory.test.ts` spadne, když ovládací prvek zmizí nebo když nová obrazovka nemá akci. Nové pole v už zařazeném souboru spadne pod jeho hlavní akci a test na něj neupozorní.

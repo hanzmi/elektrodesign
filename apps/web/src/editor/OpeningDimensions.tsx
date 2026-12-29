@@ -67,7 +67,7 @@ export function OpeningDimensions(props: {
               />
             ))}
             <Text
-              name={`opening-dimension-${side}`}
+              name={`handle opening-dimension-${side}`}
               x={mid.x}
               y={mid.y}
               rotation={angle}

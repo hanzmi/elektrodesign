@@ -1,19 +1,6 @@
-import { removeUnit } from '@ed/services';
 import { StartProject } from './StartProject';
 import { EquipmentCatalog } from './editor/EquipmentPanel';
-import { type Id, type Point, renameProject } from '@ed/core';
-import {
-  removeDevice,
-  removeEquipment,
-  removeProtection,
-  removeOpening,
-  removeRoom,
-  removeRouteEdge,
-  removeRouteNode,
-  removeWall,
-  splitAssembly,
-} from '@ed/geometry';
-import { removePanelDevice } from '@ed/electrical';
+import { type Point, renameProject } from '@ed/core';
 import { EdcError, loadEdc, saveEdc, usedAssets } from '@ed/io';
 import { Logo } from './ui/Logo';
 import { theme } from './ui/theme';
@@ -29,7 +16,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { FindingsToggle } from './editor/FindingsPanel';
+import { FindingsBar, FindingsToggle } from './editor/FindingsPanel';
 import { HelpToggle } from './editor/HelpPanel';
 import { LeaveProposal } from './editor/LeaveProposal';
 import { useTranslation } from 'react-i18next';
@@ -57,7 +44,8 @@ import {
 import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
 import { useNavStore } from './navigate';
-import { BackBar, LightingWindow, useTargetRow } from './editor/Related';
+import { AreaWindows } from './editor/AreaWindows';
+import { BackBar, BackToView, LightingWindow, useTargetRow } from './editor/Related';
 import { SimpleMode } from './editor/SelectionCard';
 import { SidePanel } from './SidePanel';
 import { NARROW, showPanel } from './layout';
@@ -68,6 +56,12 @@ import { ProjectGuide, Welcome, RoomList } from './editor/ProjectGuide';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { BugReport } from './BugReport';
+import { appActions } from './functions';
+import { HistoryButton } from './HistoryPanel';
+import { historyName } from './historyText';
+import { ObjectMenu } from './editor/ObjectMenu';
+import { removeObjects, selectedTargets } from './objectActions';
+import { Favorites, QuickSearch } from './QuickSearch';
 import { Ribbon } from './Ribbon';
 import { ToolCatalog, hasRibbonGallery, hasToolCatalog } from './editor/ToolCatalog';
 import { ReviewPanel } from './editor/ReviewPanel';
@@ -76,6 +70,7 @@ import { ProposalPanel } from './editor/ProposalPanel';
 import {
   AlarmView,
   CablesView,
+  CircuitsView,
   KnxView,
   PanelView,
   RackView,
@@ -97,19 +92,7 @@ const ImportDialog = lazy(() =>
 export function App() {
   const { t } = useTranslation();
   const store = useProjectStore();
-  const {
-    project,
-    canUndo,
-    canRedo,
-    dispatch,
-    undo,
-    redo,
-    replace,
-    assets,
-    tool,
-    setTool,
-    selection,
-  } = store;
+  const { project, canUndo, canRedo, dispatch, undo, redo, replace, assets, tool, setTool } = store;
   const [nameDraft, setNameDraft] = useState(project.name);
   const [message, setMessage] = useState<{
     kind: 'error' | 'info';
@@ -166,13 +149,13 @@ export function App() {
     if (mainView !== 'plan') store.setMainView('plan');
     catalogInput.current?.click();
   };
-  const [floorSettings, setFloorSettings] = useState(false);
+  const floorSettings = useNavStore((s) => s.floorSettings);
   const toggleFloorSettings = () => {
     if (floorSettings && (tool === 'align' || tool === 'calibrate')) {
       setPicks([]);
       setTool('select');
     }
-    setFloorSettings(!floorSettings);
+    useNavStore.setState({ floorSettings: !floorSettings });
   };
   const fileInput = useRef<HTMLInputElement>(null);
   const mcpDialog = useRef<HTMLDialogElement>(null);
@@ -183,14 +166,23 @@ export function App() {
         projectFileName(project.name),
       ),
     );
+  useEffect(() => {
+    appActions.save = save;
+    appActions.openFile = () => fileInput.current?.click();
+    appActions.wizard = () => launch();
+  });
+  const lastDone = store.history.past.at(-1);
+  const lastUndone = store.history.future.at(-1);
+  const undoName = lastDone && historyName(lastDone);
+  const redoName = lastUndone && historyName(lastUndone);
   const [toolsHost, setToolsHost] = useState<HTMLDivElement | null>(null);
   const [legendHost, setLegendHost] = useState<HTMLDivElement | null>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
   const size = useSize(canvasBox);
   const { catalog } = useCatalog();
   const setLibrary = useProjectStore((s) => s.setLibrary);
-  const multi = useProjectStore((s) => s.multi);
   const mainView = useProjectStore((s) => s.mainView);
+  const commandError = useProjectStore((s) => s.commandError);
   const proposalOpen = useProjectStore((s) => s.proposalOpen);
   const autoRouteOpen = useProjectStore((s) => s.autoRouteOpen);
   const importOpen = useProjectStore((s) => s.importOpen);
@@ -360,7 +352,7 @@ export function App() {
       lastSaved.current = doc;
       replace(doc.project, doc.assets);
       setSession((n) => n + 1);
-      setFloorSettings(false);
+      useNavStore.setState({ floorSettings: false });
       setPicks([]);
       setSaveState('saved');
       afterSave(doc);
@@ -447,64 +439,18 @@ export function App() {
       }
       // Domů výkres zakrývá, mazat a měnit nástroj pod ním nejde
       if (home) return;
-      // rozvaděč: Delete smaže vybraný přístroj
-      if (
-        mainView === 'panel' &&
-        (k === 'delete' || k === 'backspace') &&
-        !e.ctrlKey &&
-        !e.metaKey
-      ) {
-        const { panelSelection, setPanelSelection } = useProjectStore.getState();
-        if (e.repeat || !panelSelection || !project.panelDevices[panelSelection]) return;
+      const planTarget = isPlanShortcutTarget(e);
+      // mazání výběru i bez fokusu (např. po opuštění pole), písmenné zkratky jen z půdorysu
+      if ((k === 'delete' || k === 'backspace') && !e.ctrlKey && !e.metaKey) {
+        if (e.repeat || (mainView === 'plan' && !(planTarget || e.target === document.body)))
+          return;
+        const targets = selectedTargets();
+        if (!targets.length) return;
         e.preventDefault();
-        run(() => {
-          dispatch(removePanelDevice({ id: panelSelection }));
-          setPanelSelection(null);
-        });
+        run(() => removeObjects(targets));
         return;
       }
       if (e.ctrlKey || e.metaKey || mainView !== 'plan') return;
-      // mazání výběru i bez fokusu (např. po opuštění pole), písmenné zkratky jen z půdorysu
-      const planTarget = isPlanShortcutTarget(e);
-      if (k === 'delete' || k === 'backspace') {
-        if (e.repeat || !(planTarget || e.target === document.body)) return;
-        if (tool === 'equipment') {
-          if (!store.equipmentIds.length) return;
-          e.preventDefault();
-          run(() =>
-            store.batch(
-              store.equipmentIds.map((id) => removeEquipment({ id })),
-              'equipment.remove',
-            ),
-          );
-          return;
-        }
-        if (multi.length === 0 && !selection) return;
-        e.preventDefault();
-        if (multi.length > 0) {
-          run(() =>
-            store.batch(
-              multi.map((id) => removeDevice({ id })),
-              'device.remove',
-            ),
-          );
-          return;
-        }
-        if (!selection) return;
-        const id = selection.id as Id;
-        run(() => {
-          if (selection.kind === 'device') dispatch(removeDevice({ id }));
-          if (selection.kind === 'assembly') dispatch(splitAssembly({ id }));
-          if (selection.kind === 'zone') dispatch(removeProtection({ id }));
-          if (selection.kind === 'wall') dispatch(removeWall({ id }));
-          if (selection.kind === 'opening') dispatch(removeOpening({ id }));
-          if (selection.kind === 'room') dispatch(removeRoom({ id }));
-          if (selection.kind === 'routeNode') dispatch(removeRouteNode({ id }));
-          if (selection.kind === 'routeEdge') dispatch(removeRouteEdge({ id }));
-          if (selection.kind === 'unit') dispatch(removeUnit({ id }));
-        });
-        return;
-      }
       if (!planTarget) return;
       const map: Record<string, typeof tool> = {
         v: 'select',
@@ -574,7 +520,10 @@ export function App() {
           </span>
           <div className="history-tools">
             {' '}
-            <Tooltip content={`${t('action.undo')} (Ctrl+Z)`} relationship="description">
+            <Tooltip
+              content={`${undoName ? t('history.undo', { name: undoName }) : t('action.undo')} (Ctrl+Z)`}
+              relationship="description"
+            >
               <Button
                 appearance="transparent"
                 className="titlebar-btn"
@@ -585,7 +534,10 @@ export function App() {
                 aria-label={t('action.undo')}
               />
             </Tooltip>
-            <Tooltip content={`${t('action.redo')} (Ctrl+Y)`} relationship="description">
+            <Tooltip
+              content={`${redoName ? t('history.redo', { name: redoName }) : t('action.redo')} (Ctrl+Y)`}
+              relationship="description"
+            >
               <Button
                 appearance="transparent"
                 className="titlebar-btn"
@@ -596,8 +548,10 @@ export function App() {
                 aria-label={t('action.redo')}
               />
             </Tooltip>
+            <HistoryButton disabled={!ready || busy} />
           </div>
-          <span className="sep" />
+          <Favorites simple={simple} disabled={!ready || busy} />
+          <QuickSearch key={project.id} simple={simple} disabled={!ready || busy} />
           <FindingsToggle />
           <HelpToggle />
           <BugReport />
@@ -702,16 +656,30 @@ export function App() {
                 }
               />
             )}
-            {!home && mainView !== 'plan' && <BackBar />}
+            {!home && (
+              <div className="nav-bars">
+                {mainView === 'plan' ? <BackToView /> : <BackBar />}
+                <FindingsBar />
+                {/* výkres a rozvaděč ukazují odmítnutou změnu samy */}
+                {mainView === 'rack' && commandError && (
+                  <Notice kind="error">
+                    {t('editor.commandRejected', { message: commandError })}
+                  </Notice>
+                )}
+              </div>
+            )}
             {!home && mainView === 'topology' && <Topology />}
+            {!home && mainView === 'circuits' && <CircuitsView />}
             {!home && mainView === 'knx' && <KnxView />}
             {!home && mainView === 'cables' && <CablesView />}
             {!home && mainView === 'panel' && <PanelView />}
             {!home && mainView === 'rack' && <RackView />}
             {!home && mainView === 'alarm' && <AlarmView />}
             <LightingWindow />
+            <AreaWindows />
             <FindingsPanel />
-            <HelpPanel />
+            <HelpPanel simple={simple} />
+            <ObjectMenu />
 
             <div className="canvas" ref={canvasBox} hidden={!!home || mainView !== 'plan'}>
               {ready && size && (

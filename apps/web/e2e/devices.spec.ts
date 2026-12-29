@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { type Page, expect, test } from '@playwright/test';
 import {
   clickMm,
+  ctrlClickMm,
   drawPolyline,
   newProject,
   pickItem,
@@ -250,8 +251,8 @@ test('nabídka elektroprvku vloží stejný typ jednou a smaže cílový prvek',
   await selectMode(page);
   const at = await screen(page, 1000, 200);
   await page.mouse.click(at.x, at.y, { button: 'right' });
-  const menu = page.getByTestId('device-menu');
-  await menu.getByRole('button', { name: 'Vložit stejný typ' }).click();
+  const menu = page.getByTestId('object-menu');
+  await menu.getByRole('menuitem', { name: 'Vložit stejný typ' }).click();
   await expect(page.getByTestId('device-repeat')).toBeVisible();
   await clickMm(page, 2400, 300);
   await expect(stats(page)).toContainText('Prvky: 2');
@@ -547,7 +548,7 @@ test('hromadné rozložení a společná výška zásuvek zachovají krajní prv
   const panel = page.getByTestId('multi');
   await panel.getByRole('button', { name: 'Rozložit rovnoměrně po stěně' }).click();
   await panel.getByLabel('Společná montážní výška').fill('650');
-  await panel.getByRole('button', { name: 'Nastavit výšku všem' }).click();
+  await panel.getByTestId('bulk-apply').click();
   for (const x of [2000, 600, 3400]) {
     await clickMm(page, x, 200);
     await expect(page.getByTestId('device-height')).toHaveValue('650');
@@ -792,4 +793,15 @@ test('typ zatížení zásuvky, výběru i hnízda jde nastavit najednou a vrát
   await type.blur();
   await page.keyboard.press('Control+z');
   await expect(type).toHaveValue('mixed');
+});
+
+test('Ctrl+klik vloží vybranou zásuvku i tam, kudy u stěny vede kabel', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('open-input').setInputFiles('../../fixtures/m4/reference.edc');
+  await expect(page.getByLabel('Název projektu')).toHaveValue('M4');
+  await pickItem(page, 'GEN-ZAS-1');
+  const stats = page.getByTestId('plan-stats');
+  await expect(stats).toContainText('Prvky: 10');
+  await ctrlClickMm(page, 2200, 110);
+  await expect(stats).toContainText('Prvky: 11');
 });

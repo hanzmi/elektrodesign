@@ -2,6 +2,8 @@ import { RoomBudget } from './RoomBudgetButton';
 import { SiteDiary } from './SiteDiary';
 import { recordPlace } from '../siteLabels';
 import { CableEntry } from './CableEntry';
+import { BulkEdit, SelectionScope } from './BulkEdit';
+import { useBulkStore } from '../bulkEdit';
 import { DeviceGroup } from './DeviceGroup';
 import { SocketLoad } from './SocketLoad';
 import { SocketRow } from './SocketRow';
@@ -10,7 +12,6 @@ import { INSTALL_MODES, type Id, type InstallMode } from '@ed/core';
 import { isContact, isExtraLowVoltage, isPowered, setDeviceInstallMode } from '@ed/electrical';
 import {
   createAssembly,
-  removeDevice,
   resolveDevice,
   setDeviceFlags,
   snapToOpening,
@@ -20,17 +21,18 @@ import {
   moveDevice,
 } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { NumberField, SelectField, TextField } from './fields';
 import { PanelProperties } from './PanelProperties';
 import { CableSection } from './CableSection';
+import { DeviceProduct } from './DeviceProduct';
 import { LedSection } from './LedSection';
 import { useAssemblyBridge } from './bridges';
 import { Section, SelectionCard, useDevicePlace } from './SelectionCard';
 import { LinkStatus } from './ConnectPopover';
 import { useCircuitLabels } from './circuit-labels';
-import { Action } from '../ui/controls';
 
 /** Dosah hledání okna pro navázání prvku (mm). */
 const BIND_REACH_MM = 600;
@@ -42,6 +44,7 @@ export function DeviceProperties(props: { id: Id }) {
   const { byCode } = useCatalog();
   const labels = useCircuitLabels();
   const place = useDevicePlace(props.id);
+  const copied = useBulkStore((s) => s.source === props.id);
   const d = project.devices[props.id];
   if (!d) return null;
   const item = byCode.get(d.catalogCode);
@@ -120,6 +123,9 @@ export function DeviceProperties(props: { id: Id }) {
               {t('link.open')}
             </button>
           )}
+          <button onClick={() => useBulkStore.setState({ source: d.id })}>
+            {t(copied ? 'bulkEdit.copied' : 'bulkEdit.copy')}
+          </button>
           {pl.kind === 'assembly' && (
             <button onClick={() => select({ kind: 'assembly', id: pl.assemblyId })}>
               {t('device.selectAssembly')}
@@ -164,6 +170,7 @@ export function DeviceProperties(props: { id: Id }) {
           value={d.label}
           onCommit={(v) => dispatch(updateDevice({ id: d.id, label: v }))}
         />
+        <DeviceProduct deviceId={d.id} />
         <SocketLoad ids={[d.id]} />
       </Section>
       <Section id="results">
@@ -201,9 +208,7 @@ export function DeviceProperties(props: { id: Id }) {
           {t('entity.locked')}
         </label>
       </Section>
-      <Action kind="danger" onClick={() => dispatch(removeDevice({ id: d.id }))}>
-        {t('action.delete')}
-      </Action>
+      <RemoveButton of={{ kind: 'device', id: d.id }} />
     </SelectionCard>
   );
 }
@@ -326,7 +331,8 @@ export function MultiDeviceProperties() {
         )
       }
     >
-      <SocketLoad ids={multi} />
+      <SelectionScope ids={multi} />
+      <BulkEdit ids={multi} />
       <DeviceGroup key={multi.join(',')} />
       <button
         data-testid="frame-horizontal"

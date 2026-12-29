@@ -275,6 +275,20 @@ it('počítá CCT bez DOM, sdílí jas a respektuje schválení skupiny', () => 
   const calc = (settings: object[]) =>
     runFeature('simulate_lighting', history.state, opts.itemOf, { roomId: ids['$r'], settings });
   expect(calc([])).toMatchObject({ watts: 40, averageLux: expect.any(Number) });
+  // společné světlo zapojené za sebou, přívod ke zdroji zatím chybí
+  expect(calc([])).toMatchObject({
+    stripGroups: [
+      {
+        state: 'none',
+        others: [],
+        overlaps: [],
+        feeds: [
+          { id: a, behind: null, to: null },
+          { id: b, behind: a, to: null },
+        ],
+      },
+    ],
+  });
   expect(calc([{ deviceId: a, levelPct: 50, coolPct: 0 }])).toMatchObject({ watts: 14 });
   expect(() => calc([{ deviceId: a, levelPct: 101 }])).toThrow();
   expect(() =>
@@ -557,6 +571,21 @@ it('MCP přidá model UniFi s porty, vlastní kameru a prvky do výkresu', async
   expect(sw.poeBudgetW).toBe(400);
   expect(sw.portSettings?.[16]).toMatchObject({ speedMbps: 2500, poe: true });
   expect(sw.portSettings?.[24]).toMatchObject({ speedMbps: 10000, poe: false, sfp: true });
+  const over = run(
+    runFeature('preview_switch_port', history.state, opts.itemOf, {
+      switchDeviceId: sw.id,
+      port: 1,
+      speedMbps: 2500,
+    }).operations,
+  ).after;
+  expect(runFeature('list_ports', over, opts.itemOf, { limit: 1 })).toMatchObject({
+    items: [
+      { speedMbps: 2500, capability: { speedMbps: 1000, poe: true }, overCapability: ['speed'] },
+    ],
+  });
+  expect(runFeature('list_racks', over, opts.itemOf, {})).toMatchObject({
+    items: [{ freeU: 11, longestFreeU: 11, free: [{ from: 2, to: 12 }] }],
+  });
   const add = () =>
     runFeature('preview_catalog_items', history.state, opts.itemOf, {
       items: [{ baseCode: 'GEN-KAM', code: 'TEST-CAM', name: 'Kamera', poeW: 7 }],
@@ -725,4 +754,25 @@ it('cenu řádku společného výkazu lze přes MCP navrhnout, schválit a vrát
     proposalId,
   );
   expect(() => run([price('neznámé:1')])).toThrow('Neplatná cena');
+});
+
+it('find_objects najde obvod i místnost bez diakritiky a deník neprozradí', () => {
+  const { history, run } = setup();
+  const { ids } = run([
+    floor,
+    wall,
+    create('device', '$box', { floorId: '$f', placement: at(300), catalogCode: 'GEN-RZV' }),
+    create('panel', '$p', { label: 'RP', deviceId: '$box' }),
+  ]);
+  const p = {
+    ...history.state,
+    diary: [{ work: 'Tajné' }],
+  } as unknown as typeof history.state;
+  const find = (args: object) => runFeature('find_objects', p, opts.itemOf, args);
+  expect(find({ query: 'rp', kinds: ['panel'] })).toMatchObject({
+    total: 1,
+    items: [{ kind: 'panel', id: ids.$p, label: 'RP' }],
+  });
+  expect(find({ query: 'tajne' })).toMatchObject({ total: 0, items: [] });
+  expect(() => find({ query: ' ' })).toThrow();
 });

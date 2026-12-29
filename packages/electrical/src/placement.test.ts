@@ -667,36 +667,18 @@ it('hromadné zarovnání zachová první světlo a odmítne kolizi', () => {
     place(s, 'GEN-SV-STROP', 1300, 900),
     place(s, 'GEN-SV-STROP', 2500, 1700),
   ];
-  const actions = planDeviceGroup(s.p, ids, 'alignY', 0, () => 'luminaire');
+  const actions = planDeviceGroup(s.p, ids, 'alignY', () => 'luminaire');
   if (typeof actions === 'string') throw Error(actions);
   expect(actions).toHaveLength(2);
   actions.forEach((cmd) => s.run(cmd));
   for (const id of ids) expect(s.p.devices[id]?.placement).toMatchObject({ y: 600 });
-  expect(planDeviceGroup(s.p, ids, 'alignX', 0, () => 'luminaire')).toBe('occupied');
+  expect(planDeviceGroup(s.p, ids, 'alignX', () => 'luminaire')).toBe('occupied');
 });
 
-it('hromadné úpravy respektují otvor, výšku i zónu', () => {
+it('rozložení po stěně respektuje otvor', () => {
   const s = setup();
   const ids = [500, 1200, 3500].map((x) => place(s, 'GEN-ZAS-1', x, 200));
-  const plan = (h: number) => planDeviceGroup(s.p, ids, 'height', h, () => 'socket');
-  expect(planDeviceGroup(s.p, ids, 'spreadWall', 0, () => 'socket')).toBe('opening');
-  expect(plan(3000)).toBe('invalidHeight');
-  s.run(
-    saveProtection({
-      floorId: s.floorId,
-      name: 'Z',
-      shape: 'rect',
-      targets: ['socket'],
-      x: 1100,
-      y: 0,
-      widthMm: 300,
-      heightMm: 200,
-      fromMm: 400,
-      toMm: 600,
-    }),
-  );
-  expect(plan(450)).toBe('zone');
-  expect(plan(700)).toHaveLength(3);
+  expect(planDeviceGroup(s.p, ids, 'spreadWall', () => 'socket')).toBe('opening');
 });
 
 it('rozteč na stěně pokračuje na stejné straně a ignoruje přesouvaný prvek', () => {

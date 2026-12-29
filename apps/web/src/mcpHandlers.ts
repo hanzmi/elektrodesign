@@ -5,6 +5,7 @@ import {
   TRIP_SOURCE,
   cableSizing,
   loadReport,
+  findObjects,
   nextPanelDeviceLabel,
   protectionReport,
   costToFinish,
@@ -15,8 +16,10 @@ import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as alarm from './mcpAlarm';
 import { handoverRows } from './knxHandover';
+import { etsFile, participantRows } from './knxParticipants';
 import { simulation } from './mcpKnxSim';
 import * as net from './mcpNetwork';
+import { objectIndex } from './objectSearch';
 import * as auto from './mcpAutomation';
 import { products } from './editor/masonryProducts';
 import { cableOptions } from './networkCables';
@@ -52,15 +55,24 @@ import {
   entityBom,
   filterBom,
   planStripLinks,
+  stripFeeds,
   projectCost,
   statusChanges,
 } from '@ed/electrical';
 import { bomFor, bomRow, roomComparison, statusName } from './bomView';
 import { routedFor, tableFor } from './editor/routing';
 import i18n from './i18n';
-import { circuitTable, panelCheck, panelWiring } from '@ed/electrical';
+import {
+  circuitTable,
+  panelCheck,
+  panelDeviceLinks,
+  panelOverview,
+  panelWiring,
+  railWidth,
+} from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import {
+  earthingQuantities,
   energyReport,
   floorHeating,
   heatLoss,
@@ -80,8 +92,7 @@ import {
   rowBalance,
 } from '@ed/geometry';
 import {
-  groupAddressCsv,
-  groupAddressXml,
+  earthingReport,
   dcBalance,
   ledChannelLoads,
   isCollision,
@@ -128,6 +139,8 @@ type Handlers = {
     | 'preview_phase_balance'
     | 'preview_route_network'
     | 'preview_strip_swap'
+    | 'preview_replace_product'
+    | 'preview_bulk_edit'
     | 'preview_create_backup'
     ? Proposal
     : K extends 'preview_restore_backup'
@@ -351,6 +364,19 @@ const handlers: Handlers = {
     };
   },
   list_rack_models: (p) => rackModels(p),
+  find_objects(p, itemOf, { query, kinds, offset, limit }) {
+    const found = findObjects(objectIndex(p, itemOf, i18n.t), query).filter(
+      (o) => !kinds || kinds.includes(o.kind),
+    );
+    return {
+      total: found.length,
+      offset,
+      items: found.slice(offset, offset + limit).map(({ tail: _, ...o }) => ({
+        ...o,
+        floor: o.floorId && (p.floors[o.floorId]?.name ?? null),
+      })),
+    };
+  },
   list_product_catalogs(p) {
     const extras = extraProducts(p);
     return {
@@ -695,6 +721,39 @@ const handlers: Handlers = {
     const list = patchListOf(p, tableFor(p, options(opts)).rows, byCode, rackId as Id | undefined);
     return { ...page(list.rows, { offset, limit }), links: list.links };
   },
+  panel_overview(p, itemOf, { panelId }, opts) {
+    if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);
+    const routing = options(opts);
+    const cables = tableFor(p, routing).rows;
+    return Object.values(p.panels)
+      .filter((x) => !panelId || x.id === panelId)
+      .map(({ id }) => {
+        const { terminals } = panelWiring(
+          p,
+          id,
+          circuitTable(p, id, { itemOf, voltageV: routing.profile.defaults.voltageV, cables }),
+        );
+        return {
+          ...panelOverview(p, id),
+          devices: Object.values(p.panelDevices)
+            .filter((d) => d.panelId === id)
+            .sort((a, b) => a.label.localeCompare(b.label, 'cs', { numeric: true }))
+            .map((d) => ({
+              id: d.id,
+              label: d.label,
+              kind: d.kind,
+              modelCode: d.modelCode ?? null,
+              locked: d.locked,
+              slot: d.slot,
+              modules: railWidth(d),
+              ...panelDeviceLinks(p, d.id),
+              terminals: terminals
+                .filter((g) => g.panelDeviceId === d.id)
+                .map((g) => ({ label: g.label, conductors: g.conductors, cable: g.cable })),
+            })),
+        };
+      });
+  },
   panel_check(p, itemOf, { panelId }, opts) {
     if (panelId && !Object.hasOwn(p.panels, panelId)) throw Error('Neznámý rozvaděč ' + panelId);
     const routing = options(opts);
@@ -728,6 +787,8 @@ const handlers: Handlers = {
   preview_circuits: (p, _, a, o) => auto.circuits(p, options(o), a),
   preview_route_network: (p, _, _a, o) => auto.routeNetwork(p, options(o)),
   preview_strip_swap: auto.stripSwap,
+  preview_replace_product: auto.replaceProduct,
+  preview_bulk_edit: auto.bulkEdit,
   preview_cabling: net.cabling,
   alarm_system: alarm.system,
   alarm_check: (p, itemOf, _, o) => alarm.check(p, itemOf, options(o)),
@@ -795,10 +856,12 @@ const handlers: Handlers = {
       issues: r.issues,
     })),
   }),
-  export_ets: (p, _item, { format }) => ({
-    format,
-    content: format === 'csv' ? groupAddressCsv(p) : groupAddressXml(p),
-  }),
+  knx_participants: (p, itemOf, args) =>
+    net.page(
+      participantRows(p, itemOf).filter((x) => !args.id || x.id === args.id),
+      args,
+    ),
+  export_ets: (p, itemOf, { format }) => ({ format, content: etsFile(p, format, itemOf) }),
   power_report(p, itemOf, { panelDeviceId, strips }) {
     if (panelDeviceId && !p.panelDevices[panelDeviceId as Id])
       throw Error('Neznámý přístroj ' + panelDeviceId);
@@ -894,6 +957,15 @@ const handlers: Handlers = {
         },
       }),
     };
+  },
+  earthing_check(p, item, { view, offset, limit }) {
+    if (view === 'inputs') return { earthing: p.earthing ?? {} };
+    const report = earthingReport(p, item);
+    const rows: object[] =
+      view === 'quantities'
+        ? earthingQuantities(p).map(({ sources: _sources, ...q }) => q)
+        : report[view];
+    return { ...page(rows, { offset, limit }), gaps: report.gaps, lengthsM: report.lengthsM };
   },
   energy_check(p, _item, { dayId }) {
     const days = energyReport(p);
@@ -1047,6 +1119,14 @@ const handlers: Handlers = {
       minLux: Math.min(...samples),
       maxLux: Math.max(...samples),
       watts,
+      stripGroups: [...new Set(groups.values())].map((group) => ({
+        group,
+        ...stripFeeds(
+          p,
+          itemOf,
+          [...groups.keys()].filter((id) => groups.get(id) === group),
+        ),
+      })),
       lights: lights.map((l) => {
         const id = l.d.id,
           channel = outputs.get(id) ?? id,

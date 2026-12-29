@@ -13,7 +13,8 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { TextField } from './fields';
-import { cableKey, metres, useLiveCables } from './routing';
+import { CableFacts } from './CableFacts';
+import { cableKey, metres, useLiveCableTable, useLiveCables } from './routing';
 import { CableEntrySelect } from './CableEntry';
 import { Section, SelectionCard, useDevicePlace } from './SelectionCard';
 
@@ -221,6 +222,8 @@ export function CableProperties(props: { deviceId: Id; kind: CableKind; title: s
   const place = useDevicePlace(props.deviceId);
   const cables = useLiveCables();
   const c = cables.byKey.get(cableKey(props.deviceId, props.kind));
+  const { rows } = useLiveCableTable();
+  const row = rows.find((r) => r.deviceId === props.deviceId && r.kind === props.kind);
   const entity = cableOf(p, props.deviceId, props.kind);
   const ref = { deviceId: props.deviceId, kind: props.kind };
   return (
@@ -237,6 +240,7 @@ export function CableProperties(props: { deviceId: Id; kind: CableKind; title: s
       }
     >
       <Section id="wiring">
+        {row && <CableFacts row={row} rows={rows} />}
         {c ? <CableBox deviceId={props.deviceId} kind={props.kind} /> : <p className="hint">—</p>}
       </Section>
       <Section id="place">

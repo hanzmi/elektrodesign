@@ -1,0 +1,28 @@
+.model-floor .conduit-layers {
+  flex: 1 1 420px;
+}
+.conduit-layers {
+  background: var(--ui-surface-soft);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.conduit-layers summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ui-accent-strong);
+}
+.conduit-layers form {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.conduit-layers fieldset {
+  flex: 1 1 260px;
+  min-width: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: 7px;
+}
+.conduit-layers legend {
+  font-weight: bold;
+}

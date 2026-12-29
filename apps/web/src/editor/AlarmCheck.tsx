@@ -78,43 +78,45 @@ export function AlarmCheck() {
             {!row ? (
               <p className="hint">{t('alarmCheck.fromPanel')}</p>
             ) : (
-              <table>
-                <tbody>
-                  {(['supply', 'battery'] as const).map((k) => (
-                    <tr key={k} data-testid={`alarm-check-${k}`} data-status={row[k].status}>
-                      <th>{t(`alarmCheck.${k}`)}</th>
-                      <td>
-                        <strong className={`sizing-${row[k].status}`}>
-                          {t(`panelCheck.status.${row[k].status}`)}
-                        </strong>
-                      </td>
-                      <td>
-                        {k === 'supply'
-                          ? t('alarmCheck.supplyValue', {
-                              need: num(row.supply.needMa),
-                              have: num(row.supply.haveMa),
-                            })
-                          : [
-                              t('alarmCheck.batteryValue', {
-                                standby: num(row.battery.standbyMa),
-                                hours: num(row.battery.hours),
-                                need: num(row.battery.needAh),
-                                have: num(row.battery.haveAh),
-                              }),
-                              row.battery.lastsHours === null
-                                ? t('alarmCheck.lastsUnknown')
-                                : t('alarmCheck.lasts', { hours: num(row.battery.lastsHours) }),
-                            ].join(' ')}
-                        {row[k].missing.length > 0 && (
-                          <div className="meta">
-                            {t('panelCheck.missing', { list: row[k].missing.join(', ') })}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="table-scroll">
+                <table>
+                  <tbody>
+                    {(['supply', 'battery'] as const).map((k) => (
+                      <tr key={k} data-testid={`alarm-check-${k}`} data-status={row[k].status}>
+                        <th>{t(`alarmCheck.${k}`)}</th>
+                        <td>
+                          <strong className={`sizing-${row[k].status}`}>
+                            {t(`panelCheck.status.${row[k].status}`)}
+                          </strong>
+                        </td>
+                        <td>
+                          {k === 'supply'
+                            ? t('alarmCheck.supplyValue', {
+                                need: num(row.supply.needMa),
+                                have: num(row.supply.haveMa),
+                              })
+                            : [
+                                t('alarmCheck.batteryValue', {
+                                  standby: num(row.battery.standbyMa),
+                                  hours: num(row.battery.hours),
+                                  need: num(row.battery.needAh),
+                                  have: num(row.battery.haveAh),
+                                }),
+                                row.battery.lastsHours === null
+                                  ? t('alarmCheck.lastsUnknown')
+                                  : t('alarmCheck.lasts', { hours: num(row.battery.lastsHours) }),
+                              ].join(' ')}
+                          {row[k].missing.length > 0 && (
+                            <div className="meta">
+                              {t('panelCheck.missing', { list: row[k].missing.join(', ') })}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         );
@@ -130,28 +132,30 @@ export function AlarmCheck() {
           : t('alarmCheck.noOpenings')}
       </p>
       {bare.length > 0 && (
-        <table className="knx-ga">
-          <tbody>
-            {bare.map((o) => {
-              const room = o.roomId ? p.rooms[o.roomId] : undefined;
-              return (
-                <tr key={o.openingId} data-testid="alarm-opening" data-cover={o.cover}>
-                  <td>{p.floors[o.floorId]?.name}</td>
-                  <td>{[room?.number, room?.name].filter(Boolean).join(' ') || '—'}</td>
-                  <td>{[o.code, t(`alarmCheck.kind.${o.kind}`)].filter(Boolean).join(' ')}</td>
-                  <td className={o.cover === 'room' ? '' : 'warn'}>
-                    {t(`alarmCheck.cover.${o.cover}`)}
-                  </td>
-                  <td>
-                    <button className="linklike" onClick={() => show(o)}>
-                      {t('alarmCheck.show')}
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="knx-ga">
+            <tbody>
+              {bare.map((o) => {
+                const room = o.roomId ? p.rooms[o.roomId] : undefined;
+                return (
+                  <tr key={o.openingId} data-testid="alarm-opening" data-cover={o.cover}>
+                    <td>{p.floors[o.floorId]?.name}</td>
+                    <td>{[room?.number, room?.name].filter(Boolean).join(' ') || '—'}</td>
+                    <td>{[o.code, t(`alarmCheck.kind.${o.kind}`)].filter(Boolean).join(' ')}</td>
+                    <td className={o.cover === 'room' ? '' : 'warn'}>
+                      {t(`alarmCheck.cover.${o.cover}`)}
+                    </td>
+                    <td>
+                      <button className="linklike" onClick={() => show(o)}>
+                        {t('alarmCheck.show')}
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

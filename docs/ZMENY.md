@@ -1,0 +1,49 @@
+# Poznámky k vydání
+
+## Prosinec 2026
+
+**ElektroDesign se mění na Stavonaut.** Aplikace má nový název, logo a barvy.
+
+- Stavby v prohlížeči, zálohy a přílohy zůstávají na svém místě, nic se nepřevádí.
+- Soubory `.edc` se otevírají a ukládají stejně. Název stavby se nemění, ani když obsahuje slovo ElektroDesign.
+- Připojení AI klienta (MCP) funguje bez nového párování. Adresa, názvy nástrojů i příkaz pro lokální server jsou stejné.
+- Nově vytvořené PDF a tisk rozpočtu nesou název Stavonaut. Dříve uložené dokumenty platí dál.
+- Barvy vodičů, sítí a médií ve výkresech se nezměnily.
+
+Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](ux/UX-B4.md).
+
+**Kontroly vedou k nápravě a zpět.** Klik na nález otevře místo, kde se opraví, a lišta nahoře vede na další nález i zpět do seznamu. Horní lišta počítá zvlášť chyby a upozornění.
+
+**Jeden výběr výrobku.** Katalog prvků, rozvaděč i přístroj otevírají stejné okno s hledáním, filtry, údaji a cenou. U přístroje předem ukáže, které hodnoty výrobek změní.
+
+**Výrobek jde změnit na místě.** Zásuvka, spínač, KNX tlačítko, svítidlo i přístroj v racku mají Změnit nebo Nahradit výrobek. Zapojení a vlastní hodnoty zůstanou, nevhodný výrobek řekne proč. Stejné okno slouží i příslušenství, kabelům, LED páskům a zdivu.
+
+**Stěna, zdivo a 3D navazují.** Vybraná stěna ukáže platnou skladbu podlahy a stropu a vede do Nastavení podlaží, k odchylce místnosti i do 3D. Kladečský plán zůstává vidět i při posunu formuláře, vypíše úseky, které uložení změní, a kolize kabelů označí přímo v obrázku. Řez drží stejný směr jako plán.
+
+**Osvětlení odděluje vlastnosti, zapojení a náhled.** Regulace jasu a bílé je pod mapou a projekt nemění. U LED pásku je vidět skutečný napájecí kanál každého úseku a spojení nebo rozdělení předem ukáže, co udělá s kabely.
+
+**Zapojení má Obvody a kabel na jednom místě.** Nový pohled Obvody ukáže obvody všech rozvaděčů. Kabel má konce, obvod, jištění, průřez, délku, úbytek a úseky pohromadě a jde ukázat ve výkresu a vrátit se na stejný filtr. Návrh tras předem řekne, o kolik se změní délky a kterých kabelů se to týká, a u překážky vysvětlí důvod a odkáže na místo.
+
+**KNX má každý přístroj pohromadě.** Účastník linie ukáže fyzickou adresu, pořadí na kabelu, povely a výstupy. U tlačítka je vidět pozice, kanál, ovládaný prvek, zpětná vazba a co stisk udělá podle stavu světla. Chybějící vazbu nebo obsazenou adresu řekne přímo u přístroje i s cestou k opravě. Export pro ETS dá stejný soubor z Domů, z KNX i přes MCP a vypíše, co se přenese a co zadáte v ETS ručně.
+
+**Rozvaděč ukáže, co kam patří.** Nabídka obsahuje i konkrétní výrobky a hledání. Při osazování je vidět, které moduly přístroj zabere, koho posune, nebo proč se na místo nevejde; přesouvat jde i šipkami. Přístroj vypíše, za čím je, co je za ním, svorky, obvody a napájené rozvaděče. Rozvaděč jde přejmenovat a připojit k jinému přímo v pohledu Rozvaděče.
+
+**Síť drží cestu od zásuvky k portu.** Nový seznam Zásuvky a prvky ukáže u každé zásuvky, kamery a přístupového bodu místnost, kabel, patch panel a port switche. Klik označí port v tabulce i v čelním pohledu racku a filtr zůstane i po návratu z výkresu. Tabulka portů odděluje, co port umí podle výrobce, od toho, jak je nastavený, a řekne, když nastavení jeho možnosti překračuje. Obsazená pozice, plný rack nebo nevhodný port mají konkrétní důvod.
+
+**Rozpočet a Realizace drží pohromadě.** V soupisu jde hledat a ukázat jen položky bez ceny nebo s vlastní cenou, součet a Excel přitom zůstanou celé. Položka ukáže své doklady a zápisy v deníku, zápis vede k dokladu, do rozpočtu i na místo ve výkresu a zpět. Skutečné náklady se nově upravují v Rozpočtu, deník je dál ukazuje. Rozepsaný doklad nebo výdaj se bez dotazu neztratí. Excel rozpočtu a PDF deníku jdou stáhnout i z Domů.
+
+**Ctrl+K najde funkci i objekt.** Hledání v horní liště otevře nástroj, pohled nebo okno i podle dřívějšího názvu a najde místnost, obvod, prvek nebo kabel podle názvu, označení, místnosti či ID, i bez diakritiky. Ukáže, na kterém podlaží je, a lišta pak vede zpět na předchozí místo. Časté funkce jde připnout do horní lišty, seřadit a zase odebrat; platí to v daném prohlížeči.
+
+**Pravé tlačítko, dvojklik a klávesy dělají všude totéž.** Místní nabídka funguje ve výkresu, v rozvaděči, racku a tabulkách, i z klávesnice (Shift+F10) a podržením prstu. Dvojklik nebo Enter otevře detail. Delete, tlačítko a nabídka mažou stejně: zamčený objekt nesmažou, dokud zámek nezrušíte, a na rozvaděč nebo rack s přístroji se zeptají. Historie změn v záhlaví ukáže názvy kroků a vrátí projekt k vybranému stavu. Přehled zkratek je v Nápovědě.
+
+**Více prvků upravíte najednou.** Vyberte třeba patnáct zásuvek a nastavte společnou výšku, vedení kabelu, instalační režim nebo typ zatížení. Vlastnosti jde také zkopírovat z jiného prvku. Náhled předem ukáže, co se změní a který prvek to nedovolí a proč. Změna se provede celá, nebo vůbec, a vrátí ji jedno Zpět.
+
+**Práce bez myši a na malé obrazovce.** Hledání najde prvek i podle vlastního označení a Enter otevře jeho detail. Kontroly a Nápověda jdou zavřít klávesou Esc a vrátí vás tam, kde jste byli. Na tabletu je zase vidět čelní pohled rozvaděče a široké tabulky se posouvají samostatně.
+
+**Topologie velkého domu se otevře hned.** U stavby se stovkami prvků trvala přes deset sekund. Posun výkresu pravým tlačítkem už nevybere prvek, na kterém tah skončil.
+
+**Nápověda ukáže, kam se co přesunulo.** Záložka Kde to je teď má dřívější cesty a dnešní místo rovnou otevře. Výkres PDF je znovu na dvě kliknutí přímo z Výkresu. Ctrl + klik vloží zásuvku i tam, kudy u stěny vede kabel.
+
+**Uzemnění, hromosvod a pospojování.** Výkres → Elektro → Uzemnění nakreslí zemnič, jímací vedení, svody a pospojování. Ukáže, co není spojené, porovná svody a odpor se zadanými mezemi a přidá vodiče do výkazu. Podrobnosti jsou v [uzemneni.md](uzemneni.md).
+
+**Návrh zapojení a tras i v jednoduchém režimu.** Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu, úplný režim kvůli nim není potřeba.

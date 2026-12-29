@@ -67,8 +67,8 @@ export async function reportPdf(
   const regular = await doc.embedFont(fonts.regular, { subset: false });
   const bold = await doc.embedFont(fonts.bold, { subset: false });
   doc.setTitle(info.title);
-  doc.setCreator('ElektroDesign');
-  doc.setProducer('ElektroDesign');
+  doc.setCreator('Stavonaut');
+  doc.setProducer('Stavonaut');
   doc.setCreationDate(info.date);
   doc.setModificationDate(info.date);
   let page = doc.addPage([W, H]);

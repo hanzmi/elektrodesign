@@ -28,7 +28,6 @@ import {
   panelTree,
   duplicatePanelDevice,
   parallelSupplies,
-  removePanelDevice,
   circuitAt,
   connectToPanelDeviceRule,
   replacePanelDevice,
@@ -39,6 +38,8 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
+import { ProductPickerButton } from './ProductPickerButton';
 import { ProductField } from './ProductField';
 import { BlindGroups } from './BlindGroups';
 import { DcBars } from './DcBars';
@@ -49,7 +50,6 @@ import { deviceCaption } from '../proposalText';
 import { LedChannels } from './LedChannels';
 import { LedFuse } from './LedFuse';
 import { OptionalNumberField, SelectField, TextField } from './fields';
-import { Action } from '../ui/controls';
 
 export { nextPanelDeviceLabel, nextPanelLabel };
 
@@ -155,39 +155,33 @@ export function PanelProperties(props: { deviceId: Id }) {
       <PhaseBars panelId={panel.id} />
       <DcBars panelId={panel.id} />
       <div className="row">
-        {models.length > 0 && (
-          <select
-            aria-label="Přidat přístroj DIN z katalogu"
-            value=""
-            onChange={(e) => {
-              const m = models.find((v) => v.code === e.target.value);
-              if (m)
-                dispatch(
-                  addPanelDevice({
-                    panelId: panel.id,
-                    kind: m.kind,
-                    modelCode: m.code,
-                    label: nextPanelDeviceLabel(p, panel.id, m.kind),
-                  }),
-                );
-            }}
-          >
-            <option value="" disabled>
-              + Přístroj DIN z katalogu…
-            </option>
-            {PANEL_DEVICE_KINDS.filter((k) => models.some((m) => m.kind === k)).map((k) => (
-              <optgroup key={k} label={t(`panelDevice.kind.${k}`)}>
-                {models
-                  .filter((m) => m.kind === k)
-                  .map((m) => (
-                    <option key={m.code} value={m.code}>
-                      {m.manufacturer} {m.name} · {m.code}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
-        )}
+        <ProductPickerButton
+          place="din"
+          testId="panel-add-product"
+          title={t('picker.titleDin', { panel: panel.label || '?' })}
+          limit={t('picker.limitDin')}
+          accept={(r) => r.catalog === 'din'}
+          action={(r) => {
+            const m = models.find((v) => v.code === r.code);
+            return m
+              ? {
+                  label: t('picker.insertDin', { panel: panel.label || '?' }),
+                  effect: <p className="hint">{t('picker.insertDinEffect')}</p>,
+                  run: () =>
+                    dispatch(
+                      addPanelDevice({
+                        panelId: panel.id,
+                        kind: m.kind,
+                        modelCode: m.code,
+                        label: nextPanelDeviceLabel(p, panel.id, m.kind),
+                      }),
+                    ),
+                }
+              : null;
+          }}
+        >
+          {t('picker.openDin')}
+        </ProductPickerButton>
         {PANEL_DEVICE_KINDS.map((k) => (
           <button key={k} data-testid={`panel-add-${k}`} onClick={() => add(k)}>
             + {t(`panelDevice.kind.${k}`)}
@@ -361,9 +355,7 @@ function PanelDeviceRow(props: {
           >
             {t('panelDevice.duplicate')}
           </button>
-          <Action kind="danger" onClick={() => dispatch(removePanelDevice({ id: pd.id }))}>
-            {t('action.delete')}
-          </Action>
+          <RemoveButton of={{ kind: 'panelDevice', id: pd.id }} />
         </div>
       )}
     </div>

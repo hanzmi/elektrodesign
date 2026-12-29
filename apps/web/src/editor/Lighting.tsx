@@ -1,4 +1,5 @@
 import { roomChoices } from '@ed/geometry';
+import { removeObject } from '../objectActions';
 import { StripForm } from './StripForm';
 import { StripSwap } from './StripSwap';
 import { stripSettings } from '../stripTypes';
@@ -21,6 +22,7 @@ import {
   lightQuality,
 } from '../roomLighting';
 import { LightCurvePanel, RoomLightPanel } from './LightModelPanel';
+import { LightGroup } from './LightGroup';
 import { LightScenes } from './LightScenes';
 import {
   type Vec2,
@@ -33,7 +35,6 @@ import {
   lerp,
   segmentIntersection,
   moveDevice,
-  removeDevice,
   placeDevice,
   updateDevice,
   distance,
@@ -163,9 +164,6 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
   const { g, lights, groups, outputs } = scene;
   const current = lights.find((l) => l.d.id === selected) ?? lights[0];
   const key = (d: Device) => groups.get(d.id) ?? d.id;
-  const outputKey = current && outputs.get(current.d.id);
-  const automatic =
-    outputKey && lights.some((l) => l !== current && outputs.get(l.d.id) === outputKey);
   const level = (d: Device) => levels[key(d)] ?? 100;
   const channels = (d: Device) => mix[key(d)] ?? [100, 100];
   function mixChannel(d: Device, i: number, v: number) {
@@ -181,15 +179,13 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
       key(l.d) !== key(current.d) &&
       !members(l.d).some((m) => m.d.locked),
   );
-  const [wire, setWire] = useState(true);
   const wiringFor = (list: typeof parts) =>
     planStripLinks(
       p,
       (code) => byCode.get(code) ?? null,
       list.map((l) => l.d.id),
     );
-  const wiring = parts.length > 1 ? wiringFor(parts) : null;
-  function join(other: Id | null) {
+  function join(other: Id | null, wire: boolean) {
     if (!current?.strip || parts.some((l) => l.d.locked)) return;
     const target = peers.find((l) => l.d.id === other);
     if (other && !target) return;
@@ -213,7 +209,7 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
   }
   function erase() {
     if (!current || current.d.locked) return;
-    dispatch(removeDevice({ id: current.d.id }));
+    if (!removeObject('device', current.d.id)) return;
     select(null);
     mode(null);
   }
@@ -594,263 +590,265 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
           </p>
           <span>{pointLux === null ? '' : fmt(pointLux) + unit + ' v bodě'}</span>
         </div>
-        <div className="lux-stats">
-          {[
-            ['Průměr', fmt(avg) + unit],
-            ['Minimum', fmt(samples.length ? Math.min(...samples) : 0) + unit],
-            ['Maximum', fmt(samples.length ? Math.max(...samples) : 0) + unit],
-            ['Příkon ≈', fmt(watts) + ' W'],
-          ].map(([label, v]) => (
-            <div key={label}>
-              {label}
-              <b>{v}</b>
-            </div>
-          ))}
-        </div>
-        <div className="lux-stage">
-          <div style={{ aspectRatio: g.w / g.h, width: 'min(100%, ' + (g.w / g.h) * 44 + 'vh)' }}>
-            <canvas ref={canvas} width={g.cols} height={g.rows} />
-            <svg
-              data-testid="lux-map"
-              tabIndex={0}
-              onPointerMove={(e) => {
-                if (!drag.current) return;
-                const pt = xy(e);
-                shift({ x: pt.x - drag.current.x, y: pt.y - drag.current.y });
-              }}
-              onPointerCancel={() => {
-                drag.current = null;
-                shift(null);
-              }}
-              onPointerUp={(e) => {
-                const from = drag.current;
-                drag.current = null;
-                shift(null);
-                if (!from || current?.d.id !== from.id) return;
-                const pt = xy(e);
-                if (distance(pt, from) > 2)
-                  position(
-                    current.a.x + pt.x - from.x,
-                    current.a.y + pt.y - from.y,
-                    current.a.rotationDeg,
-                  );
-              }}
-              style={{ touchAction: 'none', cursor: tool ? 'crosshair' : 'default' }}
-              viewBox={[g.x, g.y, g.w, g.h].join(' ')}
-              preserveAspectRatio="none"
-              onMouseMove={(e) => hover(xy(e))}
-              onMouseLeave={() => hover(null)}
-              onClick={(e) => click(snapped(xy(e)))}
-            >
-              <polygon
-                points={poly.map((v) => v.x + ',' + v.y).join(' ')}
-                fill="none"
-                stroke="#607990"
-                strokeWidth={size * 0.12}
-              />
-              {walls.map((w, i) => (
-                <line
-                  key={i}
-                  data-testid="lux-wall"
-                  x1={w.a.x}
-                  y1={w.a.y}
-                  x2={w.b.x}
-                  y2={w.b.y}
-                  className={'lux-wall' + (side === i ? ' active' : '')}
-                  pointerEvents={tool ? 'none' : 'stroke'}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSide(side === i ? null : i);
-                    warn('');
-                    sidebar.current?.scrollTo(0, 0);
-                  }}
+        <div className="lux-live">
+          <div className="lux-stats">
+            {[
+              [t('lux.avg', { mm: plane }), fmt(avg) + unit],
+              ['Minimum', fmt(samples.length ? Math.min(...samples) : 0) + unit],
+              ['Maximum', fmt(samples.length ? Math.max(...samples) : 0) + unit],
+              ['Příkon ≈', fmt(watts) + ' W'],
+            ].map(([label, v]) => (
+              <div key={label}>
+                {label}
+                <b>{v}</b>
+              </div>
+            ))}
+          </div>
+          <div className="lux-stage">
+            <div style={{ aspectRatio: g.w / g.h, width: 'min(100%, ' + (g.w / g.h) * 44 + 'vh)' }}>
+              <canvas ref={canvas} width={g.cols} height={g.rows} />
+              <svg
+                data-testid="lux-map"
+                tabIndex={0}
+                onPointerMove={(e) => {
+                  if (!drag.current) return;
+                  const pt = xy(e);
+                  shift({ x: pt.x - drag.current.x, y: pt.y - drag.current.y });
+                }}
+                onPointerCancel={() => {
+                  drag.current = null;
+                  shift(null);
+                }}
+                onPointerUp={(e) => {
+                  const from = drag.current;
+                  drag.current = null;
+                  shift(null);
+                  if (!from || current?.d.id !== from.id) return;
+                  const pt = xy(e);
+                  if (distance(pt, from) > 2)
+                    position(
+                      current.a.x + pt.x - from.x,
+                      current.a.y + pt.y - from.y,
+                      current.a.rotationDeg,
+                    );
+                }}
+                style={{ touchAction: 'none', cursor: tool ? 'crosshair' : 'default' }}
+                viewBox={[g.x, g.y, g.w, g.h].join(' ')}
+                preserveAspectRatio="none"
+                onMouseMove={(e) => hover(xy(e))}
+                onMouseLeave={() => hover(null)}
+                onClick={(e) => click(snapped(xy(e)))}
+              >
+                <polygon
+                  points={poly.map((v) => v.x + ',' + v.y).join(' ')}
+                  fill="none"
+                  stroke="#607990"
+                  strokeWidth={size * 0.12}
                 />
-              ))}
-              <g pointerEvents="none">
-                {openings.map((o) => (
-                  <g
-                    key={o.id}
-                    data-testid="lux-opening"
-                    className={'lux-opening' + (o.glazed ? ' glazed' : '')}
-                  >
-                    {o.leaves.map(({ hinge: h, open, closed }, i) => {
-                      const r = distance(h, open);
-                      const turn =
-                        (open.x - h.x) * (closed.y - h.y) - (open.y - h.y) * (closed.x - h.x);
-                      return (
-                        <path
-                          key={i}
-                          d={`M${h.x} ${h.y}L${open.x} ${open.y}A${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${closed.x} ${closed.y}`}
-                        />
-                      );
-                    })}
-                    {['frame', 'gap', 'pane'].map((part) => (
-                      <line
-                        key={part}
-                        className={part}
-                        x1={o.a.x}
-                        y1={o.a.y}
-                        x2={o.b.x}
-                        y2={o.b.y}
-                      />
-                    ))}
-                  </g>
-                ))}
-              </g>
-              {wall && foot && current && !tool && (
-                <g pointerEvents="none">
-                  <polyline
-                    points={[wall.a, foot, current.a].map((v) => v.x + ',' + v.y).join(' ')}
-                    stroke="white"
-                    fill="none"
-                    strokeWidth={size * 0.21}
-                  />
-                  <polyline
-                    points={[wall.a, foot, current.a].map((v) => v.x + ',' + v.y).join(' ')}
-                    stroke="#113358"
-                    fill="none"
-                    strokeWidth={size * 0.12}
-                    strokeDasharray={size * 0.35}
-                  />
-                  <circle cx={wall.a.x} cy={wall.a.y} r={size * 0.65} fill="#fc9025" />
-                  <circle cx={foot.x} cy={foot.y} r={size * 0.36} fill="white" />
-                </g>
-              )}
-              {lights.map((l, i) => (
-                <g
-                  key={l.d.id}
-                  data-testid="lux-source"
-                  transform={
-                    delta && drag.current?.id === l.d.id
-                      ? 'translate(' + delta.x + ' ' + delta.y + ')'
-                      : undefined
-                  }
-                  onPointerDown={(e) => {
-                    if (tool || e.button !== 0) return;
-                    const svg = e.currentTarget.ownerSVGElement!;
-                    sidebar.current?.scrollTo(0, 0);
-                    svg.focus({ preventScroll: true });
-                    select(l.d.id);
-                    warn('');
-                    if (l.d.locked || l.d.placement.kind !== 'free') return;
-                    svg.setPointerCapture(e.pointerId);
-                    const rect = svg.getBoundingClientRect();
-                    drag.current = {
-                      id: l.d.id,
-                      x: Math.round(g.x + ((e.clientX - rect.left) * g.w) / rect.width),
-                      y: Math.round(g.y + ((e.clientY - rect.top) * g.h) / rect.height),
-                    };
-                  }}
-                  style={{ cursor: tool ? 'crosshair' : 'grab' }}
-                  onClick={(e) => {
-                    if (!tool) {
+                {walls.map((w, i) => (
+                  <line
+                    key={i}
+                    data-testid="lux-wall"
+                    x1={w.a.x}
+                    y1={w.a.y}
+                    x2={w.b.x}
+                    y2={w.b.y}
+                    className={'lux-wall' + (side === i ? ' active' : '')}
+                    pointerEvents={tool ? 'none' : 'stroke'}
+                    onClick={(e) => {
                       e.stopPropagation();
+                      setSide(side === i ? null : i);
+                      warn('');
+                      sidebar.current?.scrollTo(0, 0);
+                    }}
+                  />
+                ))}
+                <g pointerEvents="none">
+                  {openings.map((o) => (
+                    <g
+                      key={o.id}
+                      data-testid="lux-opening"
+                      className={'lux-opening' + (o.glazed ? ' glazed' : '')}
+                    >
+                      {o.leaves.map(({ hinge: h, open, closed }, i) => {
+                        const r = distance(h, open);
+                        const turn =
+                          (open.x - h.x) * (closed.y - h.y) - (open.y - h.y) * (closed.x - h.x);
+                        return (
+                          <path
+                            key={i}
+                            d={`M${h.x} ${h.y}L${open.x} ${open.y}A${r} ${r} 0 0 ${turn > 0 ? 1 : 0} ${closed.x} ${closed.y}`}
+                          />
+                        );
+                      })}
+                      {['frame', 'gap', 'pane'].map((part) => (
+                        <line
+                          key={part}
+                          className={part}
+                          x1={o.a.x}
+                          y1={o.a.y}
+                          x2={o.b.x}
+                          y2={o.b.y}
+                        />
+                      ))}
+                    </g>
+                  ))}
+                </g>
+                {wall && foot && current && !tool && (
+                  <g pointerEvents="none">
+                    <polyline
+                      points={[wall.a, foot, current.a].map((v) => v.x + ',' + v.y).join(' ')}
+                      stroke="white"
+                      fill="none"
+                      strokeWidth={size * 0.21}
+                    />
+                    <polyline
+                      points={[wall.a, foot, current.a].map((v) => v.x + ',' + v.y).join(' ')}
+                      stroke="#113358"
+                      fill="none"
+                      strokeWidth={size * 0.12}
+                      strokeDasharray={size * 0.35}
+                    />
+                    <circle cx={wall.a.x} cy={wall.a.y} r={size * 0.65} fill="#fc9025" />
+                    <circle cx={foot.x} cy={foot.y} r={size * 0.36} fill="white" />
+                  </g>
+                )}
+                {lights.map((l, i) => (
+                  <g
+                    key={l.d.id}
+                    data-testid="lux-source"
+                    transform={
+                      delta && drag.current?.id === l.d.id
+                        ? 'translate(' + delta.x + ' ' + delta.y + ')'
+                        : undefined
+                    }
+                    onPointerDown={(e) => {
+                      if (tool || e.button !== 0) return;
+                      const svg = e.currentTarget.ownerSVGElement!;
+                      sidebar.current?.scrollTo(0, 0);
+                      svg.focus({ preventScroll: true });
                       select(l.d.id);
                       warn('');
-                    }
-                  }}
-                >
-                  {l.strip && (
-                    <line
-                      x1={l.a.x}
-                      y1={l.a.y}
-                      x2={l.b.x}
-                      y2={l.b.y}
-                      stroke={
-                        output.get(l.d.id)!.ratio === 0
-                          ? '#8798aa'
-                          : current === l
-                            ? '#abecff'
-                            : '#fff'
+                      if (l.d.locked || l.d.placement.kind !== 'free') return;
+                      svg.setPointerCapture(e.pointerId);
+                      const rect = svg.getBoundingClientRect();
+                      drag.current = {
+                        id: l.d.id,
+                        x: Math.round(g.x + ((e.clientX - rect.left) * g.w) / rect.width),
+                        y: Math.round(g.y + ((e.clientY - rect.top) * g.h) / rect.height),
+                      };
+                    }}
+                    style={{ cursor: tool ? 'crosshair' : 'grab' }}
+                    onClick={(e) => {
+                      if (!tool) {
+                        e.stopPropagation();
+                        select(l.d.id);
+                        warn('');
                       }
-                      strokeWidth={size * 0.58}
-                      strokeLinecap="round"
-                    />
-                  )}
-                  <circle
-                    cx={l.a.x}
-                    cy={l.a.y}
-                    r={size}
-                    fill={current === l ? '#0071ba' : parts.includes(l) ? '#087e7e' : '#153451'}
-                    stroke="white"
-                    strokeWidth={size * 0.19}
-                  />
-                  <text
-                    x={l.a.x}
-                    y={l.a.y}
-                    dominantBaseline="central"
-                    textAnchor="middle"
-                    fill="white"
-                    fontSize={size * 1.1}
+                    }}
                   >
-                    {i + 1}
-                  </text>
-                </g>
-              ))}
-              {start && preview && (
-                <line
-                  x1={start.x}
-                  y1={start.y}
-                  x2={preview.x}
-                  y2={preview.y}
-                  stroke="white"
-                  strokeWidth={size * 0.35}
-                  strokeDasharray={preview === cursor ? size : 0}
-                />
-              )}
-            </svg>
-            {wall &&
-              foot &&
-              current &&
-              dims &&
-              !tool &&
-              [
-                {
-                  id: 'along',
-                  point: lerp(wall.a, foot, 0.5),
-                  value: dims.along,
-                  label: 'Od rohu',
-                },
-                {
-                  id: 'offset',
-                  point: lerp(foot, current.a, 0.5),
-                  value: dims.offset,
-                  label: 'Od stěny',
-                },
-              ].map(({ id, point, value, label }) => (
-                <button
-                  type="button"
-                  className="lux-dim"
-                  key={id}
-                  title={label}
-                  aria-label={'Upravit kótu ' + label}
-                  disabled={current.d.locked || current.d.placement.kind !== 'free'}
-                  style={{
-                    left: 'clamp(39px,' + (100 * (point.x - g.x)) / g.w + '%,100% - 39px)',
-                    top: 'clamp(14px,' + (100 * (point.y - g.y)) / g.h + '%,100% - 14px)',
-                  }}
-                  onClick={() =>
-                    sidebar.current
-                      ?.querySelector<HTMLInputElement>('[data-testid="lux-' + id + '"]')
-                      ?.focus()
-                  }
-                >
-                  {Math.round(value)} mm
-                </button>
-              ))}
+                    {l.strip && (
+                      <line
+                        x1={l.a.x}
+                        y1={l.a.y}
+                        x2={l.b.x}
+                        y2={l.b.y}
+                        stroke={
+                          output.get(l.d.id)!.ratio === 0
+                            ? '#8798aa'
+                            : current === l
+                              ? '#abecff'
+                              : '#fff'
+                        }
+                        strokeWidth={size * 0.58}
+                        strokeLinecap="round"
+                      />
+                    )}
+                    <circle
+                      cx={l.a.x}
+                      cy={l.a.y}
+                      r={size}
+                      fill={current === l ? '#0071ba' : parts.includes(l) ? '#087e7e' : '#153451'}
+                      stroke="white"
+                      strokeWidth={size * 0.19}
+                    />
+                    <text
+                      x={l.a.x}
+                      y={l.a.y}
+                      dominantBaseline="central"
+                      textAnchor="middle"
+                      fill="white"
+                      fontSize={size * 1.1}
+                    >
+                      {i + 1}
+                    </text>
+                  </g>
+                ))}
+                {start && preview && (
+                  <line
+                    x1={start.x}
+                    y1={start.y}
+                    x2={preview.x}
+                    y2={preview.y}
+                    stroke="white"
+                    strokeWidth={size * 0.35}
+                    strokeDasharray={preview === cursor ? size : 0}
+                  />
+                )}
+              </svg>
+              {wall &&
+                foot &&
+                current &&
+                dims &&
+                !tool &&
+                [
+                  {
+                    id: 'along',
+                    point: lerp(wall.a, foot, 0.5),
+                    value: dims.along,
+                    label: 'Od rohu',
+                  },
+                  {
+                    id: 'offset',
+                    point: lerp(foot, current.a, 0.5),
+                    value: dims.offset,
+                    label: 'Od stěny',
+                  },
+                ].map(({ id, point, value, label }) => (
+                  <button
+                    type="button"
+                    className="lux-dim"
+                    key={id}
+                    title={label}
+                    aria-label={'Upravit kótu ' + label}
+                    disabled={current.d.locked || current.d.placement.kind !== 'free'}
+                    style={{
+                      left: 'clamp(39px,' + (100 * (point.x - g.x)) / g.w + '%,100% - 39px)',
+                      top: 'clamp(14px,' + (100 * (point.y - g.y)) / g.h + '%,100% - 14px)',
+                    }}
+                    onClick={() =>
+                      sidebar.current
+                        ?.querySelector<HTMLInputElement>('[data-testid="lux-' + id + '"]')
+                        ?.focus()
+                    }
+                  >
+                    {Math.round(value)} mm
+                  </button>
+                ))}
+            </div>
           </div>
-        </div>
-        <div
-          className="lux-scale"
-          style={{ background: 'linear-gradient(90deg,' + palette.join(',') + ')' }}
-        />
-        <div className="lux-ticks">
-          {scale.map((v) => (
-            <span key={v}>
-              {fmt(day ? v / 100 : v)}
-              {v === 750 ? '+' + unit : ''}
-            </span>
-          ))}
+          <div
+            className="lux-scale"
+            style={{ background: 'linear-gradient(90deg,' + palette.join(',') + ')' }}
+          />
+          <div className="lux-ticks">
+            {scale.map((v) => (
+              <span key={v}>
+                {fmt(day ? v / 100 : v)}
+                {v === 750 ? '+' + unit : ''}
+              </span>
+            ))}
+          </div>
         </div>
         {openings.length > 0 && (
           <div className="lux-legend">
@@ -863,6 +861,110 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
               ))}
           </div>
         )}
+        <section className="lux-preview" data-testid="lux-preview">
+          <h3>{t('lux.preview')}</h3>
+          <p>{t('lux.previewNote')}</p>
+          <div className="lux-tools">
+            <span>{t('lux.allStrips')}</span>
+            {[0, 25, 50, 75, 100].map((n) => (
+              <button
+                key={n}
+                disabled={!lights.some((l) => l.strip)}
+                onClick={() =>
+                  setLevels({
+                    ...levels,
+                    ...Object.fromEntries(lights.filter((l) => l.strip).map((l) => [key(l.d), n])),
+                  })
+                }
+              >
+                {n}%
+              </button>
+            ))}
+          </div>
+          {lights.length === 0 && <p>V místnosti ještě nejsou svítidla.</p>}
+          <div className="lux-rows">
+            {lights.map(
+              (l, i) =>
+                members(l.d)[0] === l && (
+                  <div key={l.d.id} className={'lux-row ' + (parts.includes(l) ? 'chosen' : '')}>
+                    <button
+                      onClick={() => {
+                        select(l.d.id);
+                        mode(null);
+                      }}
+                    >
+                      {members(l.d)
+                        .map((m) => lights.indexOf(m) + 1)
+                        .join(' + ')}
+                      .{' '}
+                      {members(l.d).length > 1
+                        ? 'LED skupina'
+                        : l.d.label || (l.cct ? 'CCT' : l.strip ? 'LED pásek' : 'Svítidlo')}{' '}
+                      · {fmt(members(l.d).reduce((sum, m) => sum + output.get(m.d.id)!.watts, 0))} W
+                      · {fmt(members(l.d).reduce((sum, m) => sum + output.get(m.d.id)!.flux, 0))} lm
+                    </button>
+                    <label>
+                      {members(l.d).some((m) => m.cct) && <span>{t('led.mix.master')}</span>}
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        value={level(l.d)}
+                        aria-label={'Jas ' + (i + 1)}
+                        onChange={(e) => {
+                          select(l.d.id);
+                          mode(null);
+                          setLevels({ ...levels, [key(l.d)]: Number(e.target.value) });
+                        }}
+                      />
+                      {level(l.d)} %
+                    </label>
+                    {members(l.d).some((m) => m.cct) &&
+                      (['warm', 'cool'] as const).map((name, c) => (
+                        <label key={name} className={name}>
+                          <span>{t('led.mix.' + name)}</span>
+                          <input
+                            type="range"
+                            min="0"
+                            max="100"
+                            value={channels(l.d)[c]}
+                            aria-label={t('led.mix.' + name) + ' ' + (i + 1)}
+                            onChange={(e) => {
+                              select(l.d.id);
+                              mode(null);
+                              mixChannel(l.d, c, Number(e.target.value));
+                            }}
+                          />
+                          {channels(l.d)[c]} %
+                        </label>
+                      ))}
+                    {members(l.d).some((m) => m.cct) && members(l.d).some((m) => !m.cct) && (
+                      <small>{t('led.mix.onlyCct')}</small>
+                    )}
+                    {members(l.d).some((m) => !m.valid) && (
+                      <small role="alert">
+                        {members(l.d).some((m) => m.outside)
+                          ? 'Pásek přesahuje místnost.'
+                          : 'Zdroj mimo výšku výpočtu.'}{' '}
+                        Nezahrnuto do luxů.
+                      </small>
+                    )}
+                  </div>
+                ),
+            )}
+          </div>
+          <LightScenes
+            roomId={id}
+            scene={scene}
+            levels={levels}
+            mix={mix}
+            reflected={reflected}
+            onApply={(s) => {
+              setLevels(s.levels);
+              setMix(s.mix);
+            }}
+          />
+        </section>
         <p>{t(daylight ? 'lux.noteDaylight' : reflections ? 'lux.noteFull' : 'lux.noteDirect')}</p>
         {scene.stripCosts.length > 0 && (
           <details className="strip-costs">
@@ -900,16 +1002,9 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
         </aside>
       )}
       <aside hidden={adding} ref={sidebar}>
-        <NumberField
-          label="Výška měření nad podlahou (mm)"
-          value={plane}
-          min={0}
-          below={room.clearHeightMm}
-          onCommit={setPlane}
-        />
         {current && (
           <div key={current.d.id}>
-            <h3>
+            <h3 data-testid="lux-title">
               {lights.indexOf(current) + 1}.{' '}
               {current.strip
                 ? byCode.get(current.d.catalogCode)?.stripProfile
@@ -918,6 +1013,10 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
                 : 'Svítidlo'}{' '}
               {current.d.locked ? '· zamčeno' : ''}
             </h3>
+            <p>
+              <b>{t('lux.product')}:</b> {byCode.get(current.d.catalogCode)?.name} ·{' '}
+              {current.d.catalogCode}
+            </p>
             {current.strip && <StripCost code={current.d.catalogCode} length={current.length} />}
             {current.strip && (
               <StripSwap
@@ -927,57 +1026,23 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
                 onDone={() => setSwapTo('')}
               />
             )}
-            {automatic && (
-              <p>
-                Automaticky spojeno podle kanálu · společné řízení jasu
-                {current.cct ? ' i obou složek CCT' : ''}
-              </p>
-            )}
-            {current.cct && (
-              <div className="lux-cct">
-                <strong>
-                  CCT · {fmt(output.get(current.d.id)!.watts)} W ·{' '}
-                  {fmt(output.get(current.d.id)!.flux)} lm
-                </strong>
-                {['Teplá bílá', 'Studená bílá'].map((name, i) => {
-                  const values = channels(current.d);
-                  return (
-                    <div key={name}>
-                      <label>
-                        {name} · {values[i]} %
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          aria-label={name}
-                          value={values[i]}
-                          onChange={(e) => mixChannel(current.d, i, Number(e.target.value))}
-                        />
-                      </label>
-                      {!current.d.locked && (
-                        <div className="lux-fields">
-                          <NumberField
-                            label={name + ' (W/m)'}
-                            value={Number(current.channelW[i]!.toFixed(3))}
-                            onCommit={(n) => setChannel(i, 'power', n)}
-                          />
-                          <NumberField
-                            label={name + ' (lm/m)'}
-                            value={Number(current.channelLm[i]!.toFixed(3))}
-                            onCommit={(n) => setChannel(i, 'flux', n)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-                <small>
-                  Společný jas {level(current.d)} % násobí oba kanály.{' '}
-                  {current.estimated ? 'Příkon po kanálech není úplný, odhad 50/50. ' : ''}Mapa
-                  zobrazuje luxy, barva značí intenzitu.
-                </small>
-              </div>
-            )}
+            <p data-testid="lux-summary">
+              <b>
+                {current.strip
+                  ? t('lux.sumStrip', {
+                      m: current.length.toLocaleString('cs-CZ', { maximumFractionDigits: 3 }),
+                      wm: fmt(current.light.watts),
+                      w: fmt(current.length * current.light.watts),
+                      lm: fmt(current.length * current.light.lumens),
+                    })
+                  : t('lux.sumLamp', {
+                      w: fmt(current.light.watts),
+                      lm: fmt(current.light.lumens),
+                    })}
+              </b>{' '}
+              · {t('lux.sumPlace', { z: Math.round(current.z), deg: fmt(current.light.beamDeg) })}
+            </p>
+            {!current.d.light && <p>{t('lux.assumed')}</p>}
             {!current.d.locked && (
               <>
                 {wall && dims && current.d.placement.kind === 'free' && (
@@ -1077,6 +1142,22 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
                       onCommit={(n) => update({ lumens: n / current.length })}
                     />
                   )}
+                  {current.cct &&
+                    (['warm', 'cool'] as const).flatMap((name, i) => [
+                      <NumberField
+                        key={name + 'W'}
+                        label={t(`led.mix.${name}`) + ' (W/m)'}
+                        value={Number(current.channelW[i]!.toFixed(3))}
+                        onCommit={(n) => setChannel(i, 'power', n)}
+                      />,
+                      <NumberField
+                        key={name + 'Lm'}
+                        label={t(`led.mix.${name}`) + ' (lm/m)'}
+                        value={Number(current.channelLm[i]!.toFixed(3))}
+                        onCommit={(n) => setChannel(i, 'flux', n)}
+                      />,
+                    ])}
+                  {current.estimated && <p className="lux-hint">{t('lux.cctEstimated')}</p>}
                   <NumberField
                     label="Úhel svícení (°)"
                     value={current.light.beamDeg}
@@ -1108,80 +1189,39 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
                     </>
                   )}
                 </div>
-                {current.strip && (
-                  <>
-                    {parts.length > 1 && (
-                      <p>
-                        Společné světlo · počet úseků {parts.length} ·{' '}
-                        {fmt(parts.reduce((v, l) => v + l.length * l.light.watts, 0))} W při 100 %
-                      </p>
-                    )}
-                    {parts.every((l) => !l.d.locked) && (
-                      <>
-                        {peers.length > 0 && (
-                          <>
-                            <label>
-                              <input
-                                type="checkbox"
-                                checked={wire}
-                                onChange={(e) => setWire(e.target.checked)}
-                              />{' '}
-                              Propojit i kabeláží
-                            </label>
-                            <select
-                              aria-label="Spojit pásky"
-                              value=""
-                              onChange={(e) => join(e.target.value as Id)}
-                            >
-                              <option disabled value="">
-                                Spojit do jednoho světla…
-                              </option>
-                              {peers.map((l) => (
-                                <option key={l.d.id} value={l.d.id}>
-                                  {lights.indexOf(l) + 1}. {l.d.label || 'LED pásek'} ·{' '}
-                                  {fmt(l.length)} m
-                                </option>
-                              ))}
-                            </select>
-                          </>
-                        )}
-                        {wiring && wiring.links.length > 0 && (
-                          <button
-                            onClick={() => {
-                              mode(null);
-                              batch(
-                                wiring.links.map((link) => connectDevice(link)),
-                                'Propojení LED pásků',
-                              );
-                            }}
-                          >
-                            Propojit kabeláží
-                          </button>
-                        )}
-                        {parts.length > 1 && parts.some((l) => l.d.lightGroupId) && (
-                          <button onClick={() => join(null)}>Rozdělit světlo</button>
-                        )}
-                      </>
-                    )}
-                    <p>
-                      {wiring &&
-                        (wiring.error ||
-                          (wiring.links.length
-                            ? 'Chybí propojení pásků. '
-                            : wiring.powered
-                              ? 'Pásky mají společný přívod. '
-                              : 'Pásky jsou propojené. Chybí přívod ke zdroji. '))}
-                      Rozdělení světla ponechá kabeláž. Pásky na stejném výstupu mají společný jas.
-                    </p>
-                  </>
-                )}
                 <LightCurvePanel light={current} members={parts} />
-                <p>Změna příkonu úměrně změní tok. Jas se po zavření náhledu vrátí na 100 %.</p>
+                <p>{t('lux.powerNote')}</p>
               </>
+            )}
+            {current.strip && (
+              <LightGroup
+                key={parts.map((l) => l.d.id).join()}
+                no={(v) => lights.findIndex((l) => l.d.id === v) + 1}
+                parts={parts}
+                peers={peers}
+                members={(l) => members(l.d)}
+                linksFor={wiringFor}
+                onJoin={join}
+                onSplit={() => join(null, false)}
+                onWire={(plan) => {
+                  mode(null);
+                  batch(
+                    plan.links.map((link) => connectDevice(link)),
+                    'Propojení LED pásků',
+                  );
+                }}
+              />
             )}
           </div>
         )}
         {error && (!current || current.d.locked) && <p role="alert">{error}</p>}
+        <NumberField
+          label="Výška měření nad podlahou (mm)"
+          value={plane}
+          min={0}
+          below={room.clearHeightMm}
+          onCommit={setPlane}
+        />
         <RoomLightPanel
           roomId={id}
           model={scene.room3d}
@@ -1219,104 +1259,6 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
               <p>{t('lux.ugrMissing', { count: quality.glare.missing })}</p>
             )}
           </div>
-        )}
-        <LightScenes
-          roomId={id}
-          scene={scene}
-          levels={levels}
-          mix={mix}
-          reflected={reflected}
-          onApply={(s) => {
-            setLevels(s.levels);
-            setMix(s.mix);
-          }}
-        />
-        <h3>Jas v náhledu</h3>
-        <div className="lux-tools">
-          {[0, 25, 50, 75, 100].map((n) => (
-            <button
-              key={n}
-              disabled={!lights.some((l) => l.strip)}
-              onClick={() =>
-                setLevels({
-                  ...levels,
-                  ...Object.fromEntries(lights.filter((l) => l.strip).map((l) => [key(l.d), n])),
-                })
-              }
-            >
-              {n}%
-            </button>
-          ))}
-        </div>
-        <small>Všechny LED pásky · beze změny dimenzování</small>
-        {lights.length === 0 && <p>V místnosti ještě nejsou svítidla.</p>}
-        {lights.map(
-          (l, i) =>
-            members(l.d)[0] === l && (
-              <div key={l.d.id} className={'lux-row ' + (parts.includes(l) ? 'chosen' : '')}>
-                <button
-                  onClick={() => {
-                    select(l.d.id);
-                    mode(null);
-                  }}
-                >
-                  {members(l.d)
-                    .map((m) => lights.indexOf(m) + 1)
-                    .join(' + ')}
-                  .{' '}
-                  {members(l.d).length > 1
-                    ? 'LED skupina'
-                    : l.d.label || (l.cct ? 'CCT' : l.strip ? 'LED pásek' : 'Svítidlo')}{' '}
-                  · {fmt(members(l.d).reduce((sum, m) => sum + output.get(m.d.id)!.watts, 0))} W
-                </button>
-                <label>
-                  {members(l.d).some((m) => m.cct) && <span>{t('led.mix.master')}</span>}
-                  <input
-                    type="range"
-                    min="0"
-                    max="100"
-                    value={level(l.d)}
-                    aria-label={'Jas ' + (i + 1)}
-                    onChange={(e) => {
-                      select(l.d.id);
-                      mode(null);
-                      setLevels({ ...levels, [key(l.d)]: Number(e.target.value) });
-                    }}
-                  />
-                  {level(l.d)} %
-                </label>
-                {members(l.d).some((m) => m.cct) &&
-                  (['warm', 'cool'] as const).map((name, c) => (
-                    <label key={name} className={name}>
-                      <span>{t('led.mix.' + name)}</span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="100"
-                        value={channels(l.d)[c]}
-                        aria-label={t('led.mix.' + name) + ' ' + (i + 1)}
-                        onChange={(e) => {
-                          select(l.d.id);
-                          mode(null);
-                          mixChannel(l.d, c, Number(e.target.value));
-                        }}
-                      />
-                      {channels(l.d)[c]} %
-                    </label>
-                  ))}
-                {members(l.d).some((m) => m.cct) && members(l.d).some((m) => !m.cct) && (
-                  <small>{t('led.mix.onlyCct')}</small>
-                )}
-                {members(l.d).some((m) => !m.valid) && (
-                  <small role="alert">
-                    {members(l.d).some((m) => m.outside)
-                      ? 'Pásek přesahuje místnost.'
-                      : 'Zdroj mimo výšku výpočtu.'}{' '}
-                    Nezahrnuto do luxů.
-                  </small>
-                )}
-              </div>
-            ),
         )}
       </aside>
     </div>

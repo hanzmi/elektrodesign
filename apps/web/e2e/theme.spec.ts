@@ -1,64 +1,6 @@
-import { type Page, expect, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { lowContrast } from './a11y';
 import { ribbonTab } from './helpers';
-
-/**
- * Viditelný text s nižším kontrastem k podkladu než 4,5 : 1 (velký 3 : 1), WCAG 2.2 AA. Kresby,
- * vypnuté prvky a podklady s obrázkem se neměří.
- */
-const lowContrast = (page: Page) =>
-  page.evaluate(() => {
-    type Color = [number, number, number, number];
-    const parse = (css: string): Color => {
-      const [r = 0, g = 0, b = 0, a = 1] = (css.match(/[\d.]+/g) ?? ['0', '0', '0', '0']).map(
-        Number,
-      );
-      return [r, g, b, a];
-    };
-    const over = (a: Color, b: Color): Color => [
-      a[0] * a[3] + b[0] * (1 - a[3]),
-      a[1] * a[3] + b[1] * (1 - a[3]),
-      a[2] * a[3] + b[2] * (1 - a[3]),
-      1,
-    ];
-    const light = (c: Color) => {
-      const f = (v: number) =>
-        v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4;
-      return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
-    };
-    const out = new Set<string>();
-    let measured = 0;
-    const walker = document.createTreeWalker(
-      document.querySelector('dialog[open]') ?? document.body,
-      NodeFilter.SHOW_TEXT,
-    );
-    while (walker.nextNode()) {
-      const text = walker.currentNode.textContent!.trim();
-      const el = walker.currentNode.parentElement;
-      if (!text || !el || el.closest('svg, option, script, style, :disabled, [aria-disabled=true]'))
-        continue;
-      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-      const layers: Color[] = [];
-      let image = false;
-      for (let x: Element | null = el; x; x = x.parentElement) {
-        const s = getComputedStyle(x);
-        image ||= s.backgroundImage !== 'none';
-        const c = parse(s.backgroundColor);
-        if (c[3]) layers.push(c);
-        if (c[3] === 1) break;
-      }
-      if (image) continue;
-      measured++;
-      const s = getComputedStyle(el);
-      const bg = layers.reduceRight((under, c) => over(c, under), [255, 255, 255, 1] as Color);
-      const [a, b] = [light(over(parse(s.color), bg)), light(bg)];
-      const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      const size = parseFloat(s.fontSize);
-      const large = size >= 24 || (size >= 18.66 && Number(s.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5))
-        out.add(`${ratio.toFixed(2)} „${text.slice(0, 30)}“ ${s.color} na ${bg.join(',')}`);
-    }
-    return { measured, low: [...out] };
-  });
 
 test('text ovládání je v pracovních pohledech a oknech čitelný', async ({ page }) => {
   await page.goto('/');
@@ -79,7 +21,7 @@ test('text ovládání je v pracovních pohledech a oknech čitelný', async ({ 
   await press('help-toggle');
   await ribbonTab(page, 'Zobrazení');
   await check('zobrazení');
-  for (const view of ['topology', 'cables', 'knx']) {
+  for (const view of ['topology', 'circuits', 'cables', 'knx']) {
     await press('area-wiring');
     await press(`view-${view}`);
     await check(view);

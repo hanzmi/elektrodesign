@@ -1,14 +1,22 @@
-import { DIN_PRODUCTS, PANEL_ACCESSORIES, extraProducts, type CatalogItem } from '@ed/catalog';
+import {
+  DIN_PRODUCTS,
+  PANEL_ACCESSORIES,
+  extraProducts,
+  textMatcher,
+  type CatalogItem,
+} from '@ed/catalog';
 import type { Project } from '@ed/core';
 import { unifiModels } from '@ed/lowvoltage';
 import { products } from './editor/masonryProducts';
 import { DATA_CABLE_TYPES, COAX_CABLE_TYPES } from './networkCables';
 const slug = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]+/g, '-');
+/** Kód tvárnice: vlastní položka má svůj, vestavěná podle názvu. */
+export const blockCode = (v: { name: string; code?: string }) => v.code ?? 'BLOCK-' + slug(v.name);
 export const builtins = [
   ...products.map((p) => ({
     ...p,
     catalog: 'block',
-    code: 'BLOCK-' + slug(p.name),
+    code: blockCode(p),
     datasheetUrl: p.url,
   })),
   ...[...DATA_CABLE_TYPES, ...COAX_CABLE_TYPES].map((name) => ({
@@ -26,9 +34,8 @@ export const builtins = [
   ...DIN_PRODUCTS,
   ...PANEL_ACCESSORIES,
 ];
-const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 export function productRows(p: Project, items: CatalogItem[], search = '', catalog?: string) {
-  const q = norm(search);
+  const match = textMatcher(search);
   const rows = [
     ...builtins,
     ...items.map((i) => ({ ...i, catalog: i.led ? 'led' : 'electrical' })),
@@ -55,7 +62,6 @@ export function productRows(p: Project, items: CatalogItem[], search = '', catal
     })
     .filter(
       (r) =>
-        (!catalog || r.catalog === catalog) &&
-        norm([r.name, r.code, r.manufacturer, r.orderCode].join(' ')).includes(q),
+        (!catalog || r.catalog === catalog) && match([r.name, r.code, r.manufacturer, r.orderCode]),
     );
 }

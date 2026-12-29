@@ -1,11 +1,11 @@
 import { ZONE_TARGETS } from '@ed/core';
 import { useRoutingOptions } from './routing';
 import { OptionalNumberField } from './fields';
-import { removeProtection, saveProtection, zoneConflicts } from '@ed/geometry';
+import { saveProtection, zoneConflicts } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { useProjectStore } from '../store';
 import { NumberField, TextField } from './fields';
-import { Action } from '../ui/controls';
 
 export function ProtectionPanel() {
   const { t } = useTranslation();
@@ -144,9 +144,7 @@ export function ProtectionPanel() {
             >
               {t('protect.show')}
             </button>
-            <Action kind="danger" onClick={() => dispatch(removeProtection({ id: z.id }))}>
-              {t('action.delete')}
-            </Action>
+            <RemoveButton of={{ kind: 'zone', id: z.id }} />
           </fieldset>
         );
       })}

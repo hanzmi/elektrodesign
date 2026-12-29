@@ -1,6 +1,6 @@
 /**
- * Výchozí stav ovládání (#131): výška lišt, volná plocha a kroky běžných úloh nad referenčním domem.
- * pnpm perf:ux [složka pro výsledky] – vyžaduje sestavenou aplikaci, postup je v docs/ux/UX-01a.md.
+ * Ovládání po redesignu (#156): stejná měření a úlohy jako výchozí stav z #131, vedené dnešními cestami.
+ * pnpm perf:ux [složka pro výsledky] – vyžaduje sestavenou aplikaci, výsledky popisuje docs/ux/UX-08c.md.
  */
 import { chromium } from '@playwright/test';
 import { preview } from 'vite';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const repo = resolve(root, '../..');
-const out = resolve(process.argv[2] ?? join(repo, 'docs/ux/vychozi-stav'));
+const out = resolve(process.argv[2] ?? join(repo, 'docs/ux/UX-08c'));
 const reference = join(repo, 'fixtures/m4/reference.edc');
 const SIZES = [
   [1280, 900],
@@ -45,7 +45,18 @@ async function open([width, height], mode, file = reference) {
   }
   return page;
 }
-const tab = (page, name) => page.locator('.ribbon-tabs').getByRole('tab', { name, exact: true });
+const VIEWS = {
+  plan: ['area-plan'],
+  topology: ['area-wiring', 'view-topology'],
+  cables: ['area-wiring', 'view-cables'],
+  knx: ['area-wiring', 'view-knx'],
+  panel: ['area-panels'],
+  rack: ['area-network'],
+};
+/** Přejde na pohled jako uživatel přes oblast. */
+const go = async (page, view) => {
+  for (const id of VIEWS[view]) await page.getByTestId(id).click();
+};
 
 /** Rozměry v CSS px. Lišty = vše od horního okraje okna po začátek pracovní plochy. */
 const layout = (page) =>
@@ -97,9 +108,14 @@ async function measureLayout(size, mode) {
       full.locator('.basic-tools').getByRole('button', { name: 'Stěna', exact: true }).click(),
     );
   } else {
-    for (const name of ['Půdorys', 'Elektro', 'Zobrazení'])
-      await next(`Výkres, záložka ${name}`, null, () => tab(full, name).click());
-    await tab(full, 'Domů').click();
+    for (const [id, name] of [
+      ['plan-plan', 'Výkres, záložka Půdorys'],
+      ['plan-electro', 'Výkres, záložka Elektro'],
+      ['ribbon-view', 'Výkres, záložka Zobrazení'],
+    ])
+      await next(name, null, () => full.getByTestId(id).click());
+    await full.keyboard.press('Escape');
+    await next('Domů', null, () => full.getByTestId('area-home').click());
     for (const [view, name] of [
       ['topology', 'Topologie'],
       ['knx', 'KNX'],
@@ -107,20 +123,32 @@ async function measureLayout(size, mode) {
       ['panel', 'Rozvaděč'],
       ['rack', 'Rack'],
     ])
-      await next(name, size === SIZES[0] ? view : null, () =>
-        full.getByTestId(`view-${view}`).click(),
-      );
+      await next(name, size === SIZES[0] ? view : null, () => go(full, view));
   }
   await full.context().close();
   return rows;
 }
+
+/** Prvek není ve viditelné části své posuvné oblasti, uživatel by k němu musel rolovat. */
+const hidden = async (target) => {
+  await target.waitFor({ state: 'attached' });
+  return target.evaluate(
+    (el) =>
+      new Promise((done) => {
+        new IntersectionObserver(([entry], watch) => {
+          watch.disconnect();
+          done(entry.intersectionRatio < 0.5);
+        }).observe(el);
+      }),
+  );
+};
 
 /** Záznam kroků jedné úlohy: počítá se jen to, co musí udělat uživatel. */
 function recorder(page) {
   const steps = [];
   const view = () =>
     page.evaluate(
-      () => document.querySelector('.ribbon-views [aria-pressed="true"]')?.textContent ?? 'Výkres',
+      () => document.querySelector('.areas [aria-current="page"]')?.textContent ?? 'Výkres',
     );
   const point = async (x, y) => {
     const editor = page.getByTestId('editor');
@@ -135,9 +163,15 @@ function recorder(page) {
     /** Klik na ovládací prvek. */
     click: async (what, target) => {
       const before = await view();
+      const scroll = await hidden(target);
       await target.click();
       const after = await view();
-      steps.push({ co: what, druh: 'klik', ...(before !== after ? { pohled: after } : {}) });
+      steps.push({
+        co: what,
+        druh: 'klik',
+        ...(before !== after ? { pohled: after } : {}),
+        ...(scroll ? { rolování: true } : {}),
+      });
     },
     /** Klik do výkresu v mm. */
     plan: async (what, x, y) => {
@@ -148,8 +182,9 @@ function recorder(page) {
     },
     /** Volba z nabídky, počítá se jako jedna volba. */
     choose: async (what, target, option) => {
+      const scroll = await hidden(target);
       await target.selectOption(option);
-      steps.push({ co: what, druh: 'volba' });
+      steps.push({ co: what, druh: 'volba', ...(scroll ? { rolování: true } : {}) });
     },
     raw: async (x, y) => page.mouse.click(...(await point(x, y))),
   };
@@ -167,14 +202,16 @@ const stats = (page, pattern) =>
 const exact = (scope, name) => scope.getByRole('button', { name, exact: true });
 /** Úlohy, které jednoduchý režim nenabízí, začínají přepnutím do úplného. */
 const leaveBasic = async (page, r, mode) => {
-  if (mode === 'basic') await r.click('Všechny nástroje', exact(page, 'Všechny nástroje'));
+  if (mode !== 'basic') return;
+  await r.click('Domů', page.getByTestId('area-home'));
+  await r.click('Nastavení', page.getByTestId('home-settings'));
+  await r.click('Všechny nástroje', exact(page, 'Všechny nástroje'));
 };
-const view = (page, id) => page.getByTestId(`view-${id}`);
 const finding = (page, code) => page.locator(`[data-testid="finding"][data-code="${code}"]`);
 
 /**
- * Úlohy ze zadání. `dead` jsou věrohodná místa úplného režimu, kde akce chybí. Skript je otevře a
- * ověří, že tam opravdu není. Nejde o pozorování uživatelů.
+ * Úlohy ze zadání. `dead` jsou místa, kde akce před redesignem chyběla a uživatel ji tam mohl čekat.
+ * Skript zjistí, jestli tam dnes je. Nejde o pozorování uživatelů.
  */
 const TASKS = [
   {
@@ -186,7 +223,7 @@ const TASKS = [
       await r.plan('Místo u stěny', 2200, 350);
       await stats(page, /Prvky: 11/);
     },
-    dead: [['Rozvaděč', (page) => view(page, 'panel').click(), socket]],
+    dead: [['Rozvaděč', (page) => go(page, 'panel'), socket]],
   },
   {
     name: 'Přiřadit obvod zásuvce',
@@ -212,38 +249,25 @@ const TASKS = [
       [
         'Rozvaděč → Obvody',
         async (page) => {
-          await view(page, 'panel').click();
+          await go(page, 'panel');
           await page.getByTestId('panel-sub-circuits').click();
         },
         (page) => page.getByTestId('device-connect'),
       ],
-      [
-        'Topologie',
-        (page) => view(page, 'topology').click(),
-        (page) => page.getByTestId('device-connect'),
-      ],
+      ['Topologie', (page) => go(page, 'topology'), (page) => page.getByTestId('device-connect')],
     ],
   },
   {
     name: 'Navrhnout automatické trasy',
     run: async (page, r, mode) => {
-      await leaveBasic(page, r, mode);
-      await r.click('Záložka Elektro', tab(page, 'Elektro'));
+      if (mode === 'full') await r.click('Zapojení', page.getByTestId('area-wiring'));
       await r.click('Navrhnout trasy', page.getByTestId('auto-route-open'));
       await r.click('Automaticky navrhnout', page.getByTestId('auto-route-propose'));
       await r.click('Použít návrh', page.getByTestId('auto-route-apply'));
     },
     dead: [
-      [
-        'Kabely',
-        (page) => view(page, 'cables').click(),
-        (page) => page.getByTestId('auto-route-open'),
-      ],
-      [
-        'Topologie',
-        (page) => view(page, 'topology').click(),
-        (page) => page.getByTestId('auto-route-open'),
-      ],
+      ['Kabely', (page) => go(page, 'cables'), (page) => page.getByTestId('auto-route-open')],
+      ['Topologie', (page) => go(page, 'topology'), (page) => page.getByTestId('auto-route-open')],
       [
         'Postup projektu → Trasy',
         (page) => page.locator('.steps').getByRole('button', { name: /Trasy/ }).click(),
@@ -267,10 +291,10 @@ const TASKS = [
     dead: [
       [
         'Záložka Elektro',
-        (page) => tab(page, 'Elektro').click(),
+        (page) => page.getByTestId('plan-electro').click(),
         (page) => exact(page.locator('.ribbon'), 'Osvětlení'),
       ],
-      ['Rozvaděč', (page) => view(page, 'panel').click(), (page) => exact(page, 'Osvětlení')],
+      ['Rozvaděč', (page) => go(page, 'panel'), (page) => exact(page, 'Osvětlení')],
     ],
   },
   {
@@ -278,7 +302,7 @@ const TASKS = [
     run: async (page, r) => {
       await r.plan('Stěna ve výkresu', 1000, 0);
       await r.click('Zdivo a elektroinstalace', page.getByTestId('wall-detail-open'));
-      await r.click('Uložit ke stěně', page.locator('.save-block'));
+      await r.click('Uložit ke stěně', exact(page, 'Uložit ke stěně'));
       await page.waitForFunction(
         () => document.querySelector('[data-testid="save-state"]')?.dataset.state === 'saved',
       );
@@ -287,7 +311,7 @@ const TASKS = [
       [
         'Záložka Půdorys → Stěna',
         async (page) => {
-          await tab(page, 'Půdorys').click();
+          await page.getByTestId('plan-plan').click();
           await exact(page.locator('.ribbon'), 'Stěna').click();
         },
         (page) => page.getByTestId('wall-detail-open'),
@@ -298,8 +322,8 @@ const TASKS = [
     name: 'Osadit jistič na DIN lištu',
     run: async (page, r, mode) => {
       await leaveBasic(page, r, mode);
-      await r.click('Rozvaděč', view(page, 'panel'));
-      await r.click('Jistič', page.getByTestId('ribbon-panel-add-breaker'));
+      await r.click('Rozvaděče', page.getByTestId('area-panels'));
+      await r.click('Jistič', page.getByTestId('panel-palette-breaker'));
       await page.locator('[data-testid^="panel-front"]').first().waitFor();
     },
     dead: [
@@ -314,7 +338,7 @@ const TASKS = [
     name: 'Vypnout PoE na portu',
     run: async (page, r, mode) => {
       await leaveBasic(page, r, mode);
-      await r.click('Rack', view(page, 'rack'));
+      await r.click('Síť', page.getByTestId('area-network'));
       await r.click('Switch SW1', page.getByTestId('rack-device'));
       const poe = page.getByLabel('PoE portu 1', { exact: true });
       await r.click('PoE portu 1', poe);
@@ -333,26 +357,18 @@ const TASKS = [
   },
   {
     name: 'Exportovat výkres PDF',
-    run: async (page, r, mode) => {
-      const [name, target] =
-        mode === 'basic'
-          ? ['Výkres PDF', exact(page, 'Výkres PDF')]
-          : ['Výkresy podlaží', page.getByTestId('export-floors')];
-      await r.click(name, target);
+    run: async (page, r) => {
+      await r.click('Výkres PDF', exact(page, 'Výkres PDF'));
       const file = page.waitForEvent('download');
       await r.click('Export PDF', page.getByTestId('floor-export-pdf'));
       await file;
     },
     dead: [
-      [
-        'Rozvaděč',
-        (page) => view(page, 'panel').click(),
-        (page) => page.getByTestId('export-floors'),
-      ],
+      ['Rozvaděč', (page) => go(page, 'panel'), (page) => exact(page, 'Výkres PDF')],
       [
         'Záložka Půdorys',
-        (page) => tab(page, 'Půdorys').click(),
-        (page) => page.getByTestId('export-floors'),
+        (page) => page.getByTestId('plan-plan').click(),
+        (page) => exact(page, 'Výkres PDF'),
       ],
     ],
   },
@@ -367,15 +383,17 @@ const TASKS = [
   {
     name: 'Projít nález a vrátit se',
     prepare: async (page, r, mode) => {
-      if (mode === 'full') await view(page, 'cables').click();
+      if (mode === 'full') await go(page, 'cables');
       await page.getByTestId('findings-toggle').click();
-      await finding(page, 'noRating').first().waitFor();
+      await finding(page, 'noRating').first().waitFor({ state: 'attached' });
     },
-    run: async (page, r, mode) => {
+    run: async (page, r) => {
+      const group = page.getByTestId('finding-group').filter({ has: finding(page, 'noRating') });
+      if (!(await visible(finding(page, 'noRating'))))
+        await r.click('Skupina nálezů', group.locator('summary'));
       await r.click('Nález FA1 bez proudu', finding(page, 'noRating').first());
       await page.locator('.panel-view-main').waitFor();
-      const [name, id] = mode === 'full' ? ['Kabely', 'cables'] : ['Výkres', 'plan'];
-      await r.click(name, view(page, id));
+      await r.click('Zpět na seznam', page.getByTestId('findings-back'));
       await finding(page, 'noRating').first().waitFor();
     },
     dead: [],
@@ -388,7 +406,7 @@ async function missedClick() {
   const r = recorder(page);
   await socket(page).click();
   await r.raw(2200, 110);
-  await page.locator('.sidebar.right').getByText('Typ kabelu').waitFor();
+  await page.waitForTimeout(500);
   const text = await page.getByTestId('plan-stats').textContent();
   await page.context().close();
   return !/Prvky: 11/.test(text);
@@ -409,6 +427,7 @@ async function runTask(task, mode) {
       kliknutí: r.steps.filter((s) => s.druh === 'klik').length,
       volby: r.steps.filter((s) => s.druh === 'volba').length,
       přepnutí: r.steps.filter((s) => s.pohled).length,
+      rolování: r.steps.filter((s) => s.rolování).length,
     };
   } catch (error) {
     throw new Error(`${task.name} (${MODES[mode]}): ${error.message}`, { cause: error });
@@ -416,14 +435,13 @@ async function runTask(task, mode) {
     await page.context().close();
   }
 }
-/** Otevře slepé místo a vrátí jeho název. Když tam akce je, zadání úlohy zastaralo. */
-async function deadEnd(task, [name, go, target]) {
+/** Otevře místo, kde akce před redesignem chyběla, a zjistí, jestli tam teď je. */
+async function firstChoice(task, [name, go, target]) {
   const page = await open(SIZES[0], 'full');
   try {
     await go(page, recorder(page));
     await page.waitForTimeout(400);
-    if (await visible(target(page))) throw new Error(`${task.name}: akce je i v místě ${name}.`);
-    return { úloha: task.name, místo: name };
+    return { úloha: task.name, místo: name, 'akce tam je': await visible(target(page)) };
   } finally {
     await page.context().close();
   }
@@ -446,13 +464,13 @@ async function pool(jobs, limit = 4) {
 const modes = Object.keys(MODES);
 const layouts = SIZES.flatMap((size) => modes.map((mode) => () => measureLayout(size, mode)));
 const tasks = TASKS.flatMap((task) => modes.map((mode) => () => runTask(task, mode)));
-const dead = TASKS.flatMap((task) => task.dead.map((place) => () => deadEnd(task, place)));
+const dead = TASKS.flatMap((task) => task.dead.map((place) => () => firstChoice(task, place)));
 try {
   const all = await pool([...layouts, ...tasks, ...dead, missedClick]);
   const result = {
     rozměry: all.slice(0, layouts.length).flat(),
     úlohy: all.slice(layouts.length, layouts.length + tasks.length),
-    'slepá místa': all.slice(layouts.length + tasks.length, -1),
+    'chybná první volba': all.slice(layouts.length + tasks.length, -1),
     'klik na kabel zásuvku nevloží': all.at(-1),
   };
   writeFileSync(join(out, 'mereni.json'), `${JSON.stringify(result, null, 2)}\n`);
@@ -465,7 +483,7 @@ try {
       cesta: kroky.map((k) => k.co).join(' → '),
     })),
   );
-  console.log(result['slepá místa'], result['klik na kabel zásuvku nevloží']);
+  console.log(result['chybná první volba'], result['klik na kabel zásuvku nevloží']);
 } finally {
   await browser.close();
   await server.close();

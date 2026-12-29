@@ -8,6 +8,7 @@ import {
 } from '@ed/electrical';
 import { roomFinder } from '@ed/geometry';
 import {
+  endpointIssues,
   hasPoe,
   ipPlan,
   isActive,
@@ -16,14 +17,16 @@ import {
   networkDiagram,
   poeReport,
   portConnector,
-  portIssues,
+  portCapability,
+  portDifferences,
   proposeCabling,
   rackCheck,
   rackLinkAt,
+  rackSpace,
   switchPortAt,
 } from '@ed/lowvoltage';
 import type { Proposal } from './mcpData';
-import { cableIssues } from './findingText';
+import { cableIssues } from '@ed/electrical';
 
 type Page = { offset: number; limit: number };
 export function page<T>(rows: T[], { offset, limit }: Page) {
@@ -36,8 +39,8 @@ export function racks(p: Project, args: Page & { rackId?: string | undefined }) 
       const devices = Object.values(p.rackDevices)
         .filter((d) => d.rackId === r.id)
         .sort((a, b) => a.positionU - b.positionU);
-      const used = devices.reduce((sum, d) => sum + d.heightU, 0);
-      return { ...r, freeU: r.heightU - used, devices };
+      const { freeU, longestFreeU, free } = rackSpace(p, r.id);
+      return { ...r, freeU, longestFreeU, free, devices };
     });
   return { ...page(rows, args), settings: p.lowVoltage };
 }
@@ -68,12 +71,20 @@ export function ports(
       if (args.freeOnly && (link || rackLink)) continue;
       const info = isActive(d) ? switchPortAt(d, i) : null;
       if (total++ < args.offset || rows.length >= args.limit) continue;
+      const capability = info && portCapability(p, d, i);
       rows.push({
         rackId: d.rackId,
         rackDeviceId: d.id,
         label: d.label,
         kind: d.kind,
-        ...(info ? { ...info, connector: portConnector(info) } : { port: i + 1 }),
+        ...(info
+          ? {
+              ...info,
+              connector: portConnector(info),
+              capability,
+              overCapability: portDifferences(capability, info),
+            }
+          : { port: i + 1 }),
         free: !link && !rackLink,
         rackLinkId: rackLink?.id ?? null,
         linkId: link?.id ?? null,
@@ -174,18 +185,12 @@ export function network(
           room: roomId ? p.rooms[roomId]?.name : null,
         };
         const warn = (code: string) => issues.push({ ...source, code });
-        if (!panel) warn('missingRackLink');
-        else if (kind === 'data' && !sw) warn('missingSwitchLink');
-        else if (switchSettings?.sfp) warn('sfpCopperConflict');
-        else if (poeRequired && !switchSettings?.poe) warn('missingPoE');
-        if (switchSettings)
-          for (const issue of portIssues(item, switchSettings))
-            issues.push({
-              ...source,
-              ...issue,
-              switchDeviceId: sw!.id,
-              switchPort: switchSettings.port,
-            });
+        for (const issue of endpointIssues(p, item, kind, l))
+          issues.push({
+            ...source,
+            ...issue,
+            ...(switchSettings ? { switchDeviceId: sw!.id, switchPort: switchSettings.port } : {}),
+          });
         if (l && !c) warn('missingCable');
         if (c)
           for (const issue of cableIssues(c))

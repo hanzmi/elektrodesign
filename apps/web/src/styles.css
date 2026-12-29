@@ -571,12 +571,6 @@ footer {
   color: var(--muted);
   font-size: 13px;
 }
-.cable-controls .segmented {
-  background: var(--soft);
-  border-radius: 8px;
-  padding: 3px;
-  display: flex;
-}
 .cable-controls button {
   flex: auto;
   white-space: nowrap;
@@ -602,10 +596,6 @@ footer {
   margin: 0.4rem 0 0;
 }
 
-.segmented button.active {
-  background: var(--ui-accent);
-  color: var(--ui-on-accent);
-}
 .connect-popover {
   position: absolute;
   top: 0.5rem;
@@ -680,13 +670,6 @@ button.linklike {
 }
 button.linklike.ctl {
   color: #0e9384;
-}
-.segmented {
-  display: flex;
-  gap: 2px;
-}
-.segmented button {
-  flex: 1;
 }
 .link-status {
   margin: 0;
@@ -923,6 +906,7 @@ button.linklike.ctl {
 .knx-line-fields,
 .knx-ga-tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   align-items: flex-end;
 }
@@ -1026,6 +1010,11 @@ button.linklike.ctl {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+/* široká tabulka se posouvá sama, okolní formulář zůstane na místě */
+.table-scroll {
+  max-width: 100%;
+  overflow-x: auto;
 }
 .cables-settings {
   display: flex;
@@ -1235,6 +1224,7 @@ button.linklike.ctl {
   top: -12px;
   z-index: 2;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 4px 0 8px;
   background: var(--colorNeutralBackground1);
@@ -1412,31 +1402,10 @@ button.linklike.ctl {
   }
 }
 
-.app .segmented button {
-  min-height: 28px;
-  padding: 2px 10px;
-  border: 0;
-  border-radius: var(--borderRadiusMedium);
-  background: transparent;
-  font-weight: 400;
-}
-
-.app .segmented button:hover:not(:disabled) {
-  background: var(--colorNeutralBackground1Hover);
-}
-
-.app .segmented button.active {
-  background: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground2);
-  font-weight: 600;
-}
 .app .floors button[aria-pressed='true'] {
   background: var(--colorBrandBackground2);
   color: var(--colorBrandForeground2);
   border-color: var(--colorBrandStroke2);
-}
-.app .segmented button {
-  white-space: nowrap;
 }
 
 /* ---- M365 krok 3: dialogy, plovoucí panel návrhu, pohledy, zaškrtávátka, tabulky ---- */
@@ -1593,6 +1562,10 @@ button.linklike.ctl {
 
 /* pohledy Topologie, KNX, Kabely: šedá plocha s bílými kartami */
 .app .topology,
+.app .knx-view > *,
+.app .cables-view > * {
+  min-width: 0;
+}
 .app .knx-view,
 .app .cables-view {
   padding: 16px 20px;
@@ -2065,10 +2038,11 @@ button.linklike.ctl {
   font-weight: 600;
   text-align: center;
 }
-.findings-toggle.has-warnings .findings-count {
+.findings-count.warning {
   background: #fde68a;
+  color: #713f12;
 }
-.findings-toggle.has-errors .findings-count {
+.findings-count.error {
   background: #fecaca;
   color: #991b1b;
 }
@@ -2077,7 +2051,9 @@ button.linklike.ctl {
   right: 12px;
   top: 190px;
   bottom: 40px;
+  box-sizing: border-box;
   width: 380px;
+  max-width: calc(100vw - 24px);
   z-index: 20;
   display: flex;
   flex-direction: column;
@@ -2085,6 +2061,9 @@ button.linklike.ctl {
   border: 1px solid var(--colorNeutralStroke2, #e5e7eb);
   border-radius: 8px;
   box-shadow: var(--shadow16, 0 8px 24px rgba(0, 0, 0, 0.15));
+}
+.findings-panel:focus {
+  outline: none;
 }
 .findings-panel header {
   display: flex;
@@ -2110,6 +2089,8 @@ button.linklike.ctl {
   list-style: none;
   margin: 0;
   padding: 6px;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 .app .findings-panel button.finding {
@@ -2158,10 +2139,45 @@ button.linklike.ctl {
 .finding.info .finding-sev {
   color: #475569;
 }
-.finding-rule {
+.finding-place,
+.finding-rule,
+.finding-go {
   grid-column: 2;
-  font-size: 11px;
-  color: #64748b;
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.finding-place {
+  color: var(--ui-ink);
+}
+.finding-go {
+  color: var(--ui-accent-strong);
+  font-weight: 600;
+}
+.app .findings-panel button.finding[aria-current] {
+  background: var(--ui-accent-soft);
+}
+.findings-panel details > summary {
+  padding: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.findings-how {
+  margin: 0;
+  padding: 8px 12px 0;
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.findings-filters {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+}
+.findings-filters select {
+  flex: 1;
+  min-width: 0;
+}
+.findings-panel .ui-notice {
+  margin: 0 12px 6px;
 }
 
 /* Zapojení v čelním pohledu rozvaděče */
@@ -2580,10 +2596,40 @@ button.linklike.ctl {
 .help-panel {
   width: 560px;
 }
+/* nízké okno nebo velké zvětšení: posouvá se celý panel, ne jen zbytek pod nadpisem */
+@media (max-height: 640px) {
+  .findings-panel {
+    top: 48px;
+    bottom: 12px;
+    overflow: auto;
+  }
+  .findings-panel > * {
+    flex: none;
+    max-height: none;
+  }
+  .findings-panel header {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: white;
+  }
+}
+/* horní lišta má na úzké obrazovce dva řádky, její tlačítka panel zavírají */
+@media (max-height: 640px) and (max-width: 760px) {
+  .findings-panel {
+    top: 76px;
+  }
+}
 .help-body {
   overflow: auto;
   padding: 8px 12px 16px;
   font-size: 13px;
+}
+.help-renamed {
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--ui-muted);
+  font-size: 12px;
 }
 .help-disclaimer {
   margin: 0 0 8px;
@@ -2676,24 +2722,6 @@ button.linklike.ctl {
   border-left: 3px solid #f59e0b;
   background: #fffbeb;
   font-size: 12px;
-}
-.help-tabs {
-  display: flex;
-  gap: 4px;
-  padding: 6px 12px 0;
-  border-bottom: 1px solid #ddd;
-}
-.help-tabs button {
-  border: 1px solid #ccc;
-  border-bottom: none;
-  background: #f4f4f4;
-  padding: 4px 10px;
-  cursor: pointer;
-  border-radius: 4px 4px 0 0;
-}
-.help-tabs button[aria-selected='true'] {
-  background: #fff;
-  font-weight: 600;
 }
 .compliance-summary {
   display: flex;
@@ -3186,10 +3214,6 @@ button.linklike.ctl {
   max-height: calc(100% - 10px);
   overflow: auto;
 }
-.equipment-tools.context {
-  flex-direction: column;
-  width: 215px;
-}
 .app .equipment-tools button {
   border: 0;
   background: white;
@@ -3205,13 +3229,9 @@ button.linklike.ctl {
   font-size: 13px;
 }
 /* Šířku lišty počítá EquipmentTools z tlačítek 34 px. */
-.app .equipment-tools:not(.context) button {
+.app .equipment-tools button {
   width: 34px;
   padding: 0;
-}
-.app .equipment-tools.context button {
-  justify-content: flex-start;
-  padding: 0 9px;
 }
 .app .equipment-tools button:last-child {
   color: var(--ui-danger);
@@ -3451,7 +3471,6 @@ button.linklike.ctl {
 .rack-front .rack-port {
   fill: #fff;
   stroke: #667085;
-  pointer-events: none;
 }
 .rack-front .rack-port.used {
   fill: #12b76a;
@@ -3990,14 +4009,6 @@ dialog.buildings.setup {
 }
 .app .sidebar :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, button) {
   border-radius: 7px;
-}
-.app .cable-controls .segmented button.active {
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent-strong);
-}
-.app .cable-controls .segmented button:disabled {
-  color: #8593a1;
-  cursor: default;
 }
 
 .link-controls li > button {

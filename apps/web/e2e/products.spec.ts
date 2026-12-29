@@ -22,14 +22,16 @@ test('Ceník a přidání katalogového jističe na DIN', async ({ page }) => {
     buffer: Buffer.from(saveEdc({ ...project, catalogItems: [model] })),
   });
   await expect(page.getByLabel('Název projektu')).toHaveValue('M4');
-  const summary = page.getByText('Všechny výrobky a ceny');
-  await summary.click();
-  await page.getByLabel('Hledat výrobek').fill('ORDER-123');
-  await expect(page.getByTestId('catalog-panel')).toContainText('240 Kč/ks');
-  await summary.click();
+  await page.getByTestId('catalog-products').click();
+  await page.getByTestId('picker-search').fill('ORDER-123');
+  await expect(page.getByTestId('picker-item')).toContainText('240 Kč/ks');
+  await page.keyboard.press('Escape');
   await selectMode(page);
   await clickMm(page, 500, 100);
-  await page.getByLabel('Přidat přístroj DIN z katalogu').selectOption('DIN-TEST');
+  await page.getByTestId('panel-add-product').click();
+  await page.getByTestId('picker-search').fill('DIN-TEST');
+  await page.locator('[data-testid="picker-item"][data-code="DIN-TEST"]').click();
+  await page.getByTestId('picker-apply').click();
   await expect(page.getByTestId('panel-device')).toHaveCount(4);
   await page
     .getByTestId('panel-device')
@@ -39,7 +41,10 @@ test('Ceník a přidání katalogového jističe na DIN', async ({ page }) => {
   await expect(page.getByTestId('panel-board')).toContainText('Model · ORDER-123');
 
   // osazený přístroj → konkrétní výrobek s technickým listem, zpět jedním krokem
-  await page.getByTestId('pd-product').selectOption('OEZ-41640');
+  await page.getByTestId('pd-product').click();
+  await page.locator('[data-testid="picker-item"][data-code="OEZ-41640"]').click();
+  await expect(page.getByTestId('picker-effect')).toContainText('zapojení a umístění zůstanou');
+  await page.getByTestId('picker-apply').click();
   await expect(page.getByTestId('pd-product-info')).toContainText('OEZ:41640 · ztráty 1,8 W');
   await expect(page.getByRole('link', { name: 'Technický list' })).toHaveAttribute(
     'href',

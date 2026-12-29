@@ -63,28 +63,30 @@ export function RackCheck({ rackId }: { rackId: Id }) {
           onCommit={(maxHeatW) => dispatch(updateRack({ id: rackId, maxHeatW }))}
         />
       </div>
-      <table>
-        <tbody>
-          {rows.map((x) => (
-            <tr key={x.key} data-testid={`rack-check-${x.key}`} data-status={x.status}>
-              <th>{t(`rackCheck.${x.key}`)}</th>
-              <td>
-                <strong className={`sizing-${x.status}`}>
-                  {t(`panelCheck.status.${x.status}`)}
-                </strong>
-              </td>
-              <td>
-                {x.text}
-                {x.missing.length > 0 && (
-                  <div className="meta">
-                    {t('panelCheck.missing', { list: x.missing.join(', ') })}
-                  </div>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className="table-scroll">
+        <table>
+          <tbody>
+            {rows.map((x) => (
+              <tr key={x.key} data-testid={`rack-check-${x.key}`} data-status={x.status}>
+                <th>{t(`rackCheck.${x.key}`)}</th>
+                <td>
+                  <strong className={`sizing-${x.status}`}>
+                    {t(`panelCheck.status.${x.status}`)}
+                  </strong>
+                </td>
+                <td>
+                  {x.text}
+                  {x.missing.length > 0 && (
+                    <div className="meta">
+                      {t('panelCheck.missing', { list: x.missing.join(', ') })}
+                    </div>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {r.needsShelf.length > 0 && (
         <p className="warn">{t('rackCheck.needsShelf', { list: r.needsShelf.join(', ') })}</p>
       )}

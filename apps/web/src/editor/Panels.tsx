@@ -8,6 +8,9 @@ import {
   type UnitKind,
 } from '@ed/core';
 import { SiteDiary } from './SiteDiary';
+import { openModel3 } from '../navigate';
+import { ConduitLayers } from './ConduitLayers';
+import { Levels, RoomLevels } from './Levels';
 import { WallDialog } from './WallDialog';
 import { panelFeeder } from '@ed/electrical';
 import { PortalHeight } from './PortalHeight';
@@ -35,9 +38,6 @@ import {
   offsetForClearance,
   openingClearance,
   placementFromTwoPairs,
-  removeOpening,
-  removeRoom,
-  removeWall,
   resolveFloorRooms,
   roomFloors,
   setFloorPlacement,
@@ -47,11 +47,13 @@ import {
   updateRoom,
   updateUnderlay,
   updateWall,
+  wallRoomIds,
 } from '@ed/geometry';
 import { Button } from '@fluentui/react-components';
 import { AddRegular, SettingsRegular, DismissRegular } from '@fluentui/react-icons';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { type Tool, autoCtx, useProjectStore } from '../store';
 import { DEFAULT_MM_PER_UNIT } from './Editor';
 
@@ -226,7 +228,16 @@ function PipeOptions() {
         onChange={(v) => {
           const [discipline, medium] = v.split('/') as [RouteDiscipline, PipeMedium?];
           updateSettings({
-            routePipe: v ? { ...pipe, discipline, medium: medium ?? null } : null,
+            routePipe: v
+              ? {
+                  ...pipe,
+                  discipline,
+                  medium: medium ?? null,
+                  // materiál patří k účelu vodiče, na jiný se nepřenáší
+                  material: null,
+                  ...(discipline === 'earthing' && { boreMm: null }),
+                }
+              : null,
           });
         }}
       />
@@ -238,12 +249,23 @@ function PipeOptions() {
             testId="route-tool-diameter"
             onCommit={(diameterMm) => updateSettings({ routePipe: { ...pipe, diameterMm } })}
           />
-          <OptionalNumberField
-            label={t('services.bore')}
-            value={pipe.boreMm ?? null}
-            testId="route-tool-bore"
-            onCommit={(boreMm) => updateSettings({ routePipe: { ...pipe, boreMm } })}
-          />
+          {pipe.discipline === 'earthing' ? (
+            <TextField
+              label={t('earthing.material')}
+              value={pipe.material ?? ''}
+              testId="route-tool-material"
+              onCommit={(v) =>
+                updateSettings({ routePipe: { ...pipe, material: v.trim() || null } })
+              }
+            />
+          ) : (
+            <OptionalNumberField
+              label={t('services.bore')}
+              value={pipe.boreMm ?? null}
+              testId="route-tool-bore"
+              onCommit={(boreMm) => updateSettings({ routePipe: { ...pipe, boreMm } })}
+            />
+          )}
         </>
       )}
     </>
@@ -393,6 +415,7 @@ export function FloorPanel(props: { close: () => void; picks: Point[]; clearPick
               value={floor.clearHeightMm}
               onCommit={(v) => dispatch(updateFloor({ id: floor.id, clearHeightMm: v }))}
             />
+            <ConduitLayers key={floor.id} floor={floor} />
             {project.floorOrder.length > 1 && (
               <button onClick={() => dispatch(removeFloor({ id: floor.id }))}>
                 {t('action.removeFloor')}
@@ -566,11 +589,6 @@ export function PropertiesPanel() {
     return <RouteProperties kind={selection.kind} id={selection.id} />;
   if (!selection) return tool === 'select' ? <EmptySelection /> : null;
   const id = selection.id as Id;
-  const remove = () => {
-    if (selection.kind === 'wall') dispatch(removeWall({ id }));
-    if (selection.kind === 'opening') dispatch(removeOpening({ id }));
-    if (selection.kind === 'room') dispatch(removeRoom({ id }));
-  };
   let body: ReactNode;
   let head: HeadProps = { title: t(`panel.selected.${selection.kind}`) };
   let advanced: ReactNode = null;
@@ -592,7 +610,14 @@ export function PropertiesPanel() {
       ),
       place: project.floors[w.floorId]?.name ?? '',
       pending: w.review === 'pending',
-      actions: <WallDialog key={`blocks-${id}`} wall={w} />,
+      actions: (
+        <>
+          <WallDialog key={`blocks-${id}`} wall={w} />
+          <Action data-testid="wall-model3" onClick={openModel3}>
+            {t('model3.show')}
+          </Action>
+        </>
+      ),
     };
     advanced = (
       <>
@@ -624,6 +649,7 @@ export function PropertiesPanel() {
             onChange={(v) => dispatch(updateWall({ id, type: v as WallType }))}
           />
         </Section>
+        <Levels floorId={w.floorId} roomIds={wallRoomIds(project, id)} />
         <Section id="results">
           <RoomBudget key={'budget' + id} entityId={id} />
           <SiteDiary key={'site' + id} place={{ wallId: id }} />
@@ -863,6 +889,7 @@ export function PropertiesPanel() {
             </>
           )}
         </Section>
+        <Levels floorId={host.floorId} roomIds={adjacent.map((r) => r.id)} />
         <Section id="results">
           <RoomBudget key={'budget' + id} entityId={id} />
         </Section>
@@ -898,34 +925,6 @@ export function PropertiesPanel() {
     };
     advanced = (
       <>
-        {(['floor', 'ceiling'] as const).map((layer) => {
-          const key = layer === 'floor' ? 'floorBuildUpMm' : 'ceilingBuildUpMm';
-          const name = layer === 'floor' ? 'podlahy' : 'stropu';
-          const fallback = project.floors[r.floorId]?.conduitLayers?.[layer].thicknessMm ?? 0;
-          const value = r[key];
-          const commit = (mm: number | null) => dispatch(updateRoom({ id, [key]: mm }));
-          return (
-            <div key={layer}>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={value != null}
-                  onChange={(e) => commit(e.target.checked ? fallback : null)}
-                />{' '}
-                Vlastní skladba {name}
-              </label>
-              {value != null ? (
-                <NumberField
-                  label={'Tloušťka ' + name + ' místnosti (mm)'}
-                  value={value}
-                  onCommit={commit}
-                />
-              ) : (
-                <p className="meta">Podle podlaží · {fallback} mm</p>
-              )}
-            </div>
-          );
-        })}
         <p className="meta">{t(`room.boundary.${r.boundary.kind}`)}</p>
       </>
     );
@@ -954,6 +953,7 @@ export function PropertiesPanel() {
             onCommit={(v) => dispatch(updateRoom({ id, clearHeightMm: v }))}
           />
         </Section>
+        <RoomLevels id={id} />
         <Section id="results">
           <RoomBudget key={'budget' + id} id={id} />
           <SiteDiary key={'site' + id} place={{ roomId: id }} />
@@ -994,11 +994,7 @@ export function PropertiesPanel() {
           {t('entity.locked')}
         </label>
       </Section>
-      {selection.kind !== 'wallNode' && (
-        <Action kind="danger" onClick={remove}>
-          {t('action.delete')}
-        </Action>
-      )}
+      {selection.kind !== 'wallNode' && <RemoveButton of={{ kind: selection.kind, id }} />}
     </SelectionCard>
   );
 }

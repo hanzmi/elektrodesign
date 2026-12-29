@@ -1,0 +1,57 @@
+.net-overview dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+}
+.net-overview dt {
+  color: var(--ui-muted);
+  font-size: 12px;
+}
+.net-overview dd {
+  margin: 0;
+}
+.net-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.net-ends {
+  overflow-x: auto;
+}
+.rack-view tr[data-port-on] {
+  background: var(--ui-accent-soft);
+}
+.rack-view .switch-ports td {
+  vertical-align: top;
+}
+.rack-view .switch-ports td select {
+  max-width: 190px;
+}
+.rack-front .rack-dev:focus-visible {
+  outline: 2px solid var(--ui-accent-strong);
+}
+.rack-front .rack-port {
+  cursor: pointer;
+}
+.rack-front .rack-port.on {
+  stroke: var(--ui-danger);
+  stroke-width: 2.5;
+}
+.rack-view div.rack-findings {
+  color: #93370d;
+}
+/* tabulka má jinak vlastní ořez a hlavička by se nelepila k rámu */
+.rack-view .switch-ports table {
+  overflow: visible;
+}
+.rack-view .switch-ports thead {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--ui-surface-soft);
+}
+.rack-view .port-poe {
+  white-space: nowrap;
+}

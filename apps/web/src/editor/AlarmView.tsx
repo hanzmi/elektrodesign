@@ -105,17 +105,19 @@ export function AlarmView() {
 function Table(props: { columns: string[]; children: ReactNode }) {
   const { t } = useTranslation();
   return (
-    <table className="knx-ga">
-      <thead>
-        <tr>
-          {props.columns.map((k) => (
-            <th key={k}>{t(`alarm.${k}`)}</th>
-          ))}
-          <th />
-        </tr>
-      </thead>
-      <tbody>{props.children}</tbody>
-    </table>
+    <div className="table-scroll">
+      <table className="knx-ga">
+        <thead>
+          <tr>
+            {props.columns.map((k) => (
+              <th key={k}>{t(`alarm.${k}`)}</th>
+            ))}
+            <th />
+          </tr>
+        </thead>
+        <tbody>{props.children}</tbody>
+      </table>
+    </div>
   );
 }
 

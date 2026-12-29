@@ -12,30 +12,48 @@ import { invoiceNet } from '@ed/electrical';
 import { InvoicePicker } from './InvoicePicker';
 import { loadPdfTools } from '../import/pdf-lazy';
 import type { InvoiceHints } from '@ed/import';
-import { isCompany, type Id, type Invoice, saveInvoice, deleteInvoice } from '@ed/core';
+import {
+  isCompany,
+  invoiceEntries,
+  type Id,
+  type Invoice,
+  saveInvoice,
+  deleteInvoice,
+} from '@ed/core';
 import { downloadBytes } from '../file';
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { keyPadInput } from './keyPadInput';
 import './invoices.css';
 import { Action } from '../ui/controls';
+import { FilterBar, matches } from '../ui/filter';
+import { openArea } from '../navigate';
+import { shortDay } from './siteText';
 
 export function Invoices({
   rows,
   rooms,
   plan,
   partial,
+  focus,
+  onDirty,
+  onItem,
 }: {
   rows: BudgetLine[];
   rooms: ReadonlyMap<Id, string>;
   plan: number;
   partial: boolean;
+  /** Doklad, na který se přišlo z položky nebo z deníku. */
+  focus: Id | undefined;
+  onDirty: (dirty: boolean) => void;
+  onItem: (key: string) => void;
 }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
   const project = useProjectStore((s) => s.project);
   const invoices = project.invoices ?? [];
+  const known = new Set(rows.map((r) => r.key));
   const [editing, edit] = useState<Invoice | 'new' | null>(null);
   const [parts, setParts] = useState<Part[]>([]);
   const [textSource, setTextSource] = useState('');
@@ -110,7 +128,25 @@ export function Invoices({
   const company = isCompany(project);
   const net = invoices.reduce((s, v) => s + invoiceNet(project, v).net, 0);
   const balance = plan - net;
+  const [query, search] = useState('');
+  const shown = [...invoices]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .filter((i) =>
+      matches(
+        query,
+        i.supplier,
+        i.number,
+        shortDay(i.date),
+        decimal(i.amount),
+        i.allocations?.map((a) => a.name).join(' '),
+      ),
+    );
+  const body = useRef<HTMLTableSectionElement>(null);
+  useEffect(() => {
+    if (focus) body.current?.querySelector('[data-shown]')?.scrollIntoView({ block: 'center' });
+  }, [focus]);
   function open(item: typeof editing) {
+    onDirty(false);
     pending.current = null;
     setAttachment(item && item !== 'new' ? item.attachment : undefined);
     touched.current.clear();
@@ -154,6 +190,7 @@ export function Invoices({
           ref={form}
           onInput={(e) => {
             if (e.target instanceof HTMLInputElement) touched.current.add(e.target.name);
+            onDirty(true);
             syncFields();
           }}
           key={current?.id ?? 'new'}
@@ -257,6 +294,7 @@ export function Invoices({
                       return;
                     }
                     clearHints();
+                    onDirty(true);
                     pending.current = bytes;
                     setAttachment({
                       name: photo ? file.name.replace(/\.[^.]+$/, '.pdf') : file.name,
@@ -279,6 +317,7 @@ export function Invoices({
                   disabled={reading}
                   onClick={() => {
                     pending.current = null;
+                    onDirty(true);
                     clearHints();
                     setAttachment(undefined);
                     setError('');
@@ -306,7 +345,7 @@ export function Invoices({
                   showPicker(values);
                 }}
               >
-                Vybrat údaje z dokladu
+                {t('invoice.pick')}
               </button>
             )}
             {source && picker && (
@@ -415,6 +454,7 @@ export function Invoices({
             invoices={invoices.filter((i) => i.id !== current?.id)}
             parts={parts}
             setParts={(v) => {
+              onDirty(true);
               setParts(v);
               setError('');
             }}
@@ -438,6 +478,15 @@ export function Invoices({
         <p>{t('invoice.empty')}</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
+          <FilterBar
+            label={t('invoice.search')}
+            hint={t('invoice.searchHint')}
+            testId="invoice-search"
+            query={query}
+            onQuery={search}
+            shown={shown.length}
+            total={invoices.length}
+          />
           <table>
             <thead>
               <tr>
@@ -448,81 +497,98 @@ export function Invoices({
                 )}
               </tr>
             </thead>
-            <tbody>
-              {[...invoices]
-                .sort((a, b) => b.date.localeCompare(a.date))
-                .map((i) => (
-                  <tr key={i.id}>
-                    <td>{i.date.split('-').reverse().join('.')}</td>
-                    <td>
-                      {i.supplier}
-                      {i.allocations?.map((a) => (
-                        <div key={a.key + (a.roomId ?? '')}>
-                          <small>
-                            {a.name} · {money(a.cents)}
-                            {a.roomId &&
-                              ' · ' +
-                                (a.roomId === 'none'
-                                  ? t('budget.none')
-                                  : (rooms.get(a.roomId) ?? t('invoice.removedRoom')))}
-                          </small>
-                        </div>
-                      ))}
-                    </td>
-                    <td>
-                      <span>{i.number}</span>
-                      {i.attachment && (
-                        <div>
-                          {assets[i.attachment.assetId] ? (
-                            <button
-                              type="button"
-                              title={i.attachment.name}
-                              onClick={() => {
-                                const file = i.attachment;
-                                if (file && assets[file.assetId])
-                                  downloadBytes(
-                                    assets[file.assetId]!,
-                                    file.name,
-                                    'application/pdf',
-                                  );
-                              }}
-                            >
-                              {t('invoice.download')}
-                            </button>
-                          ) : (
-                            <small role="alert">{t('invoice.missing')}</small>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td>{money(i.amount)}</td>
-                    <td>{money(i.paid)}</td>
-                    <td>{money(i.amount - i.paid)}</td>
-                    <td>
-                      {i.amount > i.paid && (
+            <tbody ref={body}>
+              {shown.map((i) => (
+                <tr key={i.id} data-shown={i.id === focus ? '' : undefined}>
+                  <td>{i.date.split('-').reverse().join('.')}</td>
+                  <td>
+                    {i.supplier}
+                    {i.allocations?.map((a) => (
+                      <div key={a.key + (a.roomId ?? '')}>
+                        <small>
+                          <button
+                            type="button"
+                            className="linklike"
+                            data-testid="invoice-item"
+                            disabled={!!editing || !known.has(a.key)}
+                            title={known.has(a.key) ? undefined : t('procurement.removed')}
+                            onClick={() => onItem(a.key)}
+                          >
+                            {a.name}
+                          </button>{' '}
+                          · {money(a.cents)}
+                          {a.roomId &&
+                            ' · ' +
+                              (a.roomId === 'none'
+                                ? t('budget.none')
+                                : (rooms.get(a.roomId) ?? t('invoice.removedRoom')))}
+                        </small>
+                      </div>
+                    ))}
+                  </td>
+                  <td>
+                    <span>{i.number}</span>
+                    {invoiceEntries(project, i.id).map((e) => (
+                      <div key={e.id}>
                         <button
+                          type="button"
+                          className="linklike"
+                          data-testid="invoice-entry"
                           disabled={!!editing}
-                          onClick={() => dispatch(saveInvoice({ ...i, paid: i.amount }))}
+                          onClick={() => openArea({ kind: 'site', entryId: e.id })}
                         >
-                          {t('invoice.settle')}
+                          {t('budget.entry', { date: shortDay(e.date) })}
                         </button>
-                      )}
-                      <button disabled={!!editing} onClick={() => open(i)}>
-                        {t('invoice.edit')}
-                      </button>
-                      <Action
-                        kind="danger"
+                      </div>
+                    ))}
+                    {i.attachment && (
+                      <div>
+                        {assets[i.attachment.assetId] ? (
+                          <button
+                            type="button"
+                            title={i.attachment.name}
+                            onClick={() => {
+                              const file = i.attachment;
+                              if (file && assets[file.assetId])
+                                downloadBytes(assets[file.assetId]!, file.name, 'application/pdf');
+                            }}
+                          >
+                            {t('invoice.download')}
+                          </button>
+                        ) : (
+                          <small role="alert">{t('invoice.missing')}</small>
+                        )}
+                      </div>
+                    )}
+                  </td>
+                  <td>{money(i.amount)}</td>
+                  <td>{money(i.paid)}</td>
+                  <td>{money(i.amount - i.paid)}</td>
+                  <td>
+                    {i.amount > i.paid && (
+                      <button
                         disabled={!!editing}
-                        onClick={() => {
-                          if (window.confirm(t('invoice.confirm', { number: i.number })))
-                            dispatch(deleteInvoice({ id: i.id }));
-                        }}
+                        onClick={() => dispatch(saveInvoice({ ...i, paid: i.amount }))}
                       >
-                        {t('invoice.delete')}
-                      </Action>
-                    </td>
-                  </tr>
-                ))}
+                        {t('invoice.settle')}
+                      </button>
+                    )}
+                    <button disabled={!!editing} onClick={() => open(i)}>
+                      {t('invoice.edit')}
+                    </button>
+                    <Action
+                      kind="danger"
+                      disabled={!!editing}
+                      onClick={() => {
+                        if (window.confirm(t('invoice.confirm', { number: i.number })))
+                          dispatch(deleteInvoice({ id: i.id }));
+                      }}
+                    >
+                      {t('invoice.delete')}
+                    </Action>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

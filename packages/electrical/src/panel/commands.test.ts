@@ -27,6 +27,8 @@ import {
   unpinPanelDevice,
   updateEnclosure,
 } from './commands';
+import { panelDeviceLinks } from './links';
+import { checkPlacement, panelOverview, stepPlacement } from './placement';
 
 function setup() {
   const ids = createSeededIdGenerator(55);
@@ -362,5 +364,86 @@ describe('příslušenství rozvaděče', () => {
     expect(() => execute(locked, updateEnclosure({ panelId, maxLossW: 40 }), f.user)).toThrow(
       'zamčený',
     );
+  });
+});
+
+describe('osazení: náhled, důvod odmítnutí a souvislosti (UX-06e)', () => {
+  function board() {
+    const s = setup();
+    const rp = s.panel('RP', 0);
+    s.run(updateEnclosure({ panelId: rp, rows: 2, modulesPerRow: 8 }));
+    const fi = s.device(rp, 'rcd', 'FI01', { slot: { row: 0, index: 0 } });
+    const f1 = s.device(rp, 'breaker', 'FA01', { rcdId: fi, slot: { row: 0, index: 4 } });
+    const f2 = s.device(rp, 'breaker', 'FA02', { rcdId: fi, slot: { row: 0, index: 5 } });
+    const at = (id: Id, row: number, index: number) =>
+      checkPlacement(s.p, s.p.panelDevices[id]!, row, index);
+    return { s, rp, fi, f1, f2, at };
+  }
+
+  it('náhled řekne obsazení a posunuté sousedy a příkaz udělá totéž', () => {
+    const { s, f1, f2, at } = board();
+    const plan = at(f2, 0, 4);
+    expect(plan).toMatchObject({ index: 4, w: 1, refusal: null });
+    expect(plan.moved).toEqual([{ id: f1, label: 'FA01', index: 5 }]);
+    s.run(movePanelDevice({ id: f2, row: 0, index: 4 }));
+    expect(s.p.panelDevices[f2]!.slot).toEqual({ row: 0, index: 4, manual: true });
+    expect(s.p.panelDevices[f1]!.slot!.index).toBe(5);
+  });
+
+  it('nepřípustné místo má důvod, příkaz vrátí stejný a nic nezmění', () => {
+    const { s, rp, fi, f1, at } = board();
+    const act = s.device(rp, 'knxActuator', 'AK1', { modules: 4 });
+    const refused = (id: Id, row: number, index: number, text: string) => {
+      const before = s.p;
+      expect(at(id, row, index).refusal).toBe(text);
+      expect(() => s.run(movePanelDevice({ id, row, index }))).toThrow(text);
+      expect(s.p).toBe(before);
+    };
+    refused(act, 0, 4, 'AK1 se sem nevejde, řada je plná: zabere 4 TE, volno 2 TE.');
+    refused(act, 1, 6, 'AK1 se sem nevejde: zabere 4 TE, od modulu 7 zbývá do konce řady 2 TE.');
+    refused(act, 2, 0, 'AK1 se sem nevejde: řada 3 ve skříni není (počet řad 2).');
+    s.lock(fi);
+    refused(f1, 0, 1, 'Místo zabírá FI01 a nejde posunout.');
+  });
+
+  it('šipka najde nejbližší místo, kde se poloha opravdu změní', () => {
+    const { s, fi, f1, f2 } = board();
+    const size = { rows: 2, perRow: 8 };
+    expect(stepPlacement(s.p, f2, 'left', size)).toMatchObject({ row: 0, index: 4 });
+    // široký chránič se přeskočí, až když může uhnout za přístroj
+    expect(stepPlacement(s.p, f1, 'left', size)).toMatchObject({
+      index: 2,
+      moved: [{ id: fi, index: 3 }, { id: f2 }],
+    });
+    expect(stepPlacement(s.p, f2, 'down', size)).toMatchObject({ row: 1, index: 5 });
+    expect(stepPlacement(s.p, f2, 'up', size)).toBeNull();
+    expect(stepPlacement(s.p, fi, 'left', size)).toBeNull();
+  });
+
+  it('souvislosti přístroje a přehled rozvaděče s přívodem', () => {
+    const { s, rp, fi, f1, f2 } = board();
+    const rg = s.panel('RG', 2000);
+    s.run(setPanelFeed({ panelId: rg, feedDeviceId: f2 }));
+    const act = s.device(rp, 'knxActuator', 'AK1', { supplyId: f1 });
+    expect(panelDeviceLinks(s.p, fi)).toEqual({
+      above: [],
+      below: [act, f1, f2],
+      circuits: [f1, f2],
+      panels: [rg],
+    });
+    expect(panelDeviceLinks(s.p, act)).toMatchObject({ above: [f1, fi], below: [], circuits: [] });
+    expect(panelOverview(s.p, rp)).toMatchObject({
+      feed: null,
+      feeds: [{ panelId: rg, deviceId: f2 }],
+      used: 6,
+      total: 16,
+      largestGap: 8,
+      unplaced: [act],
+    });
+    expect(panelOverview(s.p, rg)).toMatchObject({
+      feed: { panelId: rp, deviceId: f2 },
+      total: null,
+      largestGap: null,
+    });
   });
 });

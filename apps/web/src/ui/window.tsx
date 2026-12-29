@@ -1,6 +1,7 @@
 import { ArrowUndoRegular } from '@fluentui/react-icons';
 import {
   type ComponentProps,
+  type KeyboardEvent,
   createContext,
   type ReactNode,
   type Ref,
@@ -13,6 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { isEditable } from '../shortcuts';
 import { useProjectStore } from '../store';
 import { Action, Notice } from './controls';
 
@@ -112,9 +114,32 @@ export function Window({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const running = useRef(false);
-  const { history, undo } = useProjectStore();
+  const { history, undo, redo } = useProjectStore();
   useProjectStore((s) => s.project);
   const [opened] = useState(() => history.undoDepth);
+  /** Kolik kroků tohoto okna je vrácených; dřív vrácené změny odsud obnovit nejde. */
+  const undone = useRef(0);
+  const undoHere = () => {
+    if (history.undoDepth <= opened) return;
+    undone.current++;
+    undo();
+  };
+  const historyKey = (e: KeyboardEvent<HTMLDialogElement>) => {
+    const el = e.target;
+    if (kind !== 'live' || asking || e.defaultPrevented || e.altKey || !(e.ctrlKey || e.metaKey))
+      return;
+    if (el instanceof HTMLElement && isEditable(el)) return;
+    const k = e.key.toLowerCase();
+    const redoing = k === 'y' || (k === 'z' && e.shiftKey);
+    if (!redoing && k !== 'z') return;
+    e.preventDefault();
+    if (!history.canRedo) undone.current = 0;
+    if (!redoing) undoHere();
+    else if (undone.current > 0) {
+      undone.current--;
+      redo();
+    }
+  };
 
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -186,6 +211,7 @@ export function Window({
       className={`ui-window${className ? ` ${className}` : ''}`}
       onKeyDown={(e) => {
         rest.onKeyDown?.(e);
+        historyKey(e);
         e.stopPropagation();
       }}
       onCancel={(e) => {
@@ -235,7 +261,7 @@ export function Window({
                   icon={<ArrowUndoRegular aria-hidden />}
                   disabled={history.undoDepth <= opened}
                   hint={t('window.undoHint')}
-                  onClick={undo}
+                  onClick={undoHere}
                 >
                   {t('window.undo')}
                 </Action>

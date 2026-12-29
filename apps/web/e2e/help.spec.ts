@@ -65,3 +65,38 @@ test('orientační zóny jsou volitelné a vracejí se jedním krokem', async ({
   await page.keyboard.press('Control+z');
   await expect(preset).toBeVisible();
 });
+
+test('Kde to je teď: každá dřívější cesta otevře dnešní místo, v jednoduchém režimu řekne omezení', async ({
+  page,
+}) => {
+  await newProject(page);
+  const open = async () => {
+    await page.getByTestId('help-toggle').click();
+    await page.getByTestId('help-tab-moved').click();
+    return page.getByTestId('help-moved');
+  };
+  const rows = (await open()).locator('tbody tr');
+  await expect(rows).toHaveCount(20);
+  await expect(rows.getByRole('button')).toHaveCount(20);
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-moved.png` });
+  for (const [before, now] of [
+    ['Domů → Výkresy podlaží', 'Výkres → Výkres PDF'],
+    ['Lišta → Kabely', 'Zapojení → Kabely a trasy'],
+    ['Titulek → Celkový soupis', 'Rozpočet → Materiál a rozpočet'],
+  ] as const) {
+    const row = rows.filter({ hasText: before });
+    await row.getByRole('button', { name: now }).click();
+    if (before !== 'Lišta → Kabely') {
+      await expect(page.locator('dialog[open]')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(page.locator('dialog[open]')).toHaveCount(0);
+    } else await expect(page.getByTestId('cables-view')).toBeVisible();
+  }
+  await page.getByTestId('area-home').click();
+  await page.getByTestId('home-settings').click();
+  await page.getByRole('button', { name: 'Jednoduchý režim' }).click();
+  await expect(rows.filter({ hasText: 'Lišta → Kabely' })).toContainText('Jen v úplném režimu');
+  await expect(
+    rows.filter({ hasText: 'Domů → Výkresy podlaží' }).getByRole('button'),
+  ).toBeVisible();
+});

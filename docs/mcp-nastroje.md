@@ -8,6 +8,8 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Projekt a nastavení                         | `project_summary`, `read_project_section`, `list_editor_commands`                                                                                                                                                   | příkazy (3)                                                                                                                                                            | projekt .edc: výjimka; soupis prvků XLSX: `bill_of_materials`                                                                                                                                                                          |
 | Moje stavby                                 | –                                                                                                                                                                                                                   | –                                                                                                                                                                      | –                                                                                                                                                                                                                                      |
+| Rychlé hledání a oblíbené                   | `find_objects`                                                                                                                                                                                                      | –                                                                                                                                                                      | –                                                                                                                                                                                                                                      |
+| Místní nabídka, mazání a historie           | `list_history`                                                                                                                                                                                                      | `undo_proposal`, `preview_edit`                                                                                                                                        | –                                                                                                                                                                                                                                      |
 | Zálohy a obnova                             | `list_backups`, `compare_backup`                                                                                                                                                                                    | `preview_create_backup`, `preview_restore_backup`                                                                                                                      | záloha .edc: výjimka                                                                                                                                                                                                                   |
 | Import půdorysu a podklad                   | `list_geometry`                                                                                                                                                                                                     | příkazy (5)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Kontrola návrhů z importu                   | `list_geometry`, `read_project_section`                                                                                                                                                                             | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
@@ -18,27 +20,28 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Náhled stavby ve 3D                         | `space_check`, `list_geometry`, `gui_screenshot`                                                                                                                                                                    | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Vybavení a nábytek                          | `read_project_section`                                                                                                                                                                                              | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Hromosvod a ochranná pásma                  | `read_project_section`                                                                                                                                                                                              | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
-| Prvky a rámečky                             | `list_devices`, `list_geometry`                                                                                                                                                                                     | `preview_add_devices`, `preview_changes`, příkazy (13)                                                                                                                 | –                                                                                                                                                                                                                                      |
+| Prvky a rámečky                             | `list_devices`, `list_geometry`                                                                                                                                                                                     | `preview_add_devices`, `preview_bulk_edit`, `preview_changes`, příkazy (13)                                                                                            | –                                                                                                                                                                                                                                      |
 | Katalog výrobků                             | `list_products`, `list_catalog`, `list_product_catalogs`                                                                                                                                                            | `preview_products`, `preview_catalog_items`, příkazy (1)                                                                                                               | –                                                                                                                                                                                                                                      |
 | Připojení, spínače a obvody                 | `list_circuits`                                                                                                                                                                                                     | `preview_wiring`, příkazy (12)                                                                                                                                         | –                                                                                                                                                                                                                                      |
 | Automatický návrh zapojení                  | `list_circuits`                                                                                                                                                                                                     | `preview_circuits`, `preview_wiring`, `preview_room_templates`, příkazy (1)                                                                                            | –                                                                                                                                                                                                                                      |
-| Kabely a kabelová tabulka                   | `list_cables`, `cable_sizing`                                                                                                                                                                                       | `preview_routing`, příkazy (8)                                                                                                                                         | kabelová tabulka XLSX: `list_cables`                                                                                                                                                                                                   |
+| Kabely a kabelová tabulka                   | `list_cables`, `list_circuits`, `cable_sizing`                                                                                                                                                                      | `preview_routing`, příkazy (8)                                                                                                                                         | kabelová tabulka XLSX: `list_cables`                                                                                                                                                                                                   |
 | Kabelové trasy                              | `list_routes`                                                                                                                                                                                                       | `preview_route_network`, `preview_routing`, příkazy (16)                                                                                                               | –                                                                                                                                                                                                                                      |
 | Bilance příkonů a fází                      | `load_balance`                                                                                                                                                                                                      | `preview_phase_balance`, příkazy (2)                                                                                                                                   | –                                                                                                                                                                                                                                      |
 | Ochrany a podmínky odpojení                 | `protection_report`                                                                                                                                                                                                 | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
-| Rozvaděč                                    | `list_circuits`, `export_document`, `panel_check`                                                                                                                                                                   | `preview_add_din`, `preview_wiring`, příkazy (18)                                                                                                                      | tabulka obvodů XLSX: `list_circuits`; dokumentace rozvaděče SVG: `export_document`; dokumentace rozvaděče PDF: `export_document`; schéma SVG: `export_document`; schéma PDF: `export_document`; model rozvaděče GLB: `export_document` |
+| Rozvaděč                                    | `list_circuits`, `export_document`, `panel_overview`, `panel_check`                                                                                                                                                 | `preview_add_din`, `preview_wiring`, příkazy (18)                                                                                                                      | tabulka obvodů XLSX: `list_circuits`; dokumentace rozvaděče SVG: `export_document`; dokumentace rozvaděče PDF: `export_document`; schéma SVG: `export_document`; schéma PDF: `export_document`; model rozvaděče GLB: `export_document` |
 | Import rozvaděče a popisů obvodů            | `list_circuits`, `read_project_section`                                                                                                                                                                             | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
-| KNX, adresy a šablony místností             | `list_knx`, `list_room_templates`, `ets_csv`, `export_ets`                                                                                                                                                          | `preview_room_templates`, příkazy (10)                                                                                                                                 | adresy pro ETS CSV a XML: `ets_csv`                                                                                                                                                                                                    |
+| KNX, adresy a šablony místností             | `list_knx`, `knx_participants`, `list_room_templates`, `ets_csv`, `export_ets`                                                                                                                                      | `preview_room_templates`, příkazy (10)                                                                                                                                 | adresy pro ETS CSV a XML: `ets_csv`                                                                                                                                                                                                    |
 | Centrální funkce, scény a časování KNX      | `knx_functions`                                                                                                                                                                                                     | `preview_edit`, příkazy (2)                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Simulace ovládání KNX                       | `simulate_knx`                                                                                                                                                                                                      | –                                                                                                                                                                      | –                                                                                                                                                                                                                                      |
 | Seznam ručního nastavení v ETS              | `ets_handover`                                                                                                                                                                                                      | –                                                                                                                                                                      | seznam CSV: `ets_handover`                                                                                                                                                                                                             |
 | Porovnání s projektem ETS                   | `list_knx`                                                                                                                                                                                                          | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Ověření výrobku KNX z databáze ETS          | `list_knx`                                                                                                                                                                                                          | –                                                                                                                                                                      | –                                                                                                                                                                                                                                      |
-| Osvětlení a LED pásky                       | `simulate_lighting`, `power_report`, `read_strip_product`                                                                                                                                                           | `preview_light_group`, `preview_strip_type`, `preview_strip_swap`, příkazy (4)                                                                                         | –                                                                                                                                                                                                                                      |
-| Racky a datová síť                          | `list_racks`, `list_rack_models`, `list_ports`, `list_network`, `network_bom`, `poe_report`, `validate_network`, `network_topology`, `network_plan`, `wifi_coverage`, `rack_check`, `patch_list`, `export_document` | `preview_add_rack_device`, `preview_add_switch`, `preview_switch_port`, `preview_rack_size`, `preview_cabling`, `preview_port_link`, `preview_rack_link`, příkazy (15) | patch list XLSX: `patch_list`                                                                                                                                                                                                          |
+| Osvětlení a LED pásky                       | `simulate_lighting`, `power_report`, `read_strip_product`                                                                                                                                                           | `preview_light_group`, `preview_strip_type`, `preview_strip_swap`, `preview_replace_product`, příkazy (4)                                                              | –                                                                                                                                                                                                                                      |
+| Racky a datová síť                          | `list_racks`, `list_rack_models`, `list_ports`, `list_network`, `network_bom`, `poe_report`, `validate_network`, `network_topology`, `network_plan`, `wifi_coverage`, `rack_check`, `patch_list`, `export_document` | `preview_add_rack_device`, `preview_add_switch`, `preview_switch_port`, `preview_rack_size`, `preview_cabling`, `preview_port_link`, `preview_rack_link`, příkazy (16) | patch list XLSX: `patch_list`                                                                                                                                                                                                          |
 | Vzduchotechnika, voda, kanalizace a závlaha | `service_check`, `bill_of_materials`                                                                                                                                                                                | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Tepelné ztráty a podlahové vytápění         | `heat_check`, `bill_of_materials`                                                                                                                                                                                   | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Fotovoltaika, baterie a řízení spotřeby     | `energy_check`                                                                                                                                                                                                      | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
+| Uzemnění, hromosvod a pospojování           | `earthing_check`, `space_check`, `bill_of_materials`                                                                                                                                                                | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Výměna stavby přes IFC                      | `ifc_check`, `export_document`                                                                                                                                                                                      | příkazy (1)                                                                                                                                                            | stavba IFC4: `export_document`                                                                                                                                                                                                         |
 | Zabezpečení (EZS)                           | `alarm_system`, `alarm_check`                                                                                                                                                                                       | `preview_alarm`, příkazy (8)                                                                                                                                           | –                                                                                                                                                                                                                                      |
 | Kontroly a normy                            | `validate_project`, `validate_network`                                                                                                                                                                              | –                                                                                                                                                                      | –                                                                                                                                                                                                                                      |
@@ -229,12 +232,21 @@ Kabely od–do, délky a úseky v mm s místnostmi. Po 10. cableId je označení
 
 Odkaz: čtení.
 
-Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. Souhrn byCode a bySeverity před stránkováním. Filtry severity, code a cableId.
+Kontroly aplikace, chybějící výšky a silové obvody, kabely a přetížení. Po 50. Stejné nálezy jako Kontroly v aplikaci, area je místo nápravy. Souhrn byCode, bySeverity a byArea před stránkováním. Filtry severity, code a cableId.
 
 - `offset`: integer
 - `cableId`: string
 - `severity`: error / warning / info
 - `code`: string
+
+### list_history
+
+Odkaz: čtení.
+
+Historie změn otevřeného projektu od nejnovější: název kroku, čas, příkazy a zda je krok vrácený. Jen názvy, bez hodnot. Vrátit jde přes undo_proposal jen poslední schválený návrh, ostatní vrací uživatel.
+
+- `offset`: integer
+- `limit`: integer
 
 ### proposal_status
 
@@ -274,7 +286,7 @@ Prvky s ID, pozicí a použitou výškou v mm. search hledá i podle ID. Po 50 z
 
 Odkaz: návrhy.
 
-ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v ElektroDesignu.
+ID člena mění výšku středu a přívod celého rámečku, označení pouze člena. Změny musí potvrdit uživatel v aplikaci Stavonaut.
 
 - `changes` (povinné): pole: { id, label, heightMm, cableEntry }
 
@@ -367,6 +379,17 @@ Přidá model DIN z list_products do rozvaděče včetně parametrů.
 - `modelCode` (povinné): string
 - `label`: string
 
+### find_objects
+
+Odkaz: čtení.
+
+Najde místnosti, rozvaděče, jejich přístroje, racky, prvky, kabely, zařízení TZB a skupinové adresy podle názvu, označení, místnosti, podlaží nebo ID. Stejné hledání jako Ctrl+K. U kabelu je id prvek, ke kterému vede.
+
+- `offset`: integer
+- `limit`: integer
+- `query` (povinné): string
+- `kinds`: pole: room / panel / circuit / rack / rackDevice / device / unit / address / cable / wall / opening
+
 ### list_product_catalogs
 
 Odkaz: čtení.
@@ -454,7 +477,7 @@ Rozměry racku v U a mm. Šířku nebo hloubku lze vymazat pomocí null.
 
 Odkaz: čtení.
 
-Racky, obsazení v U, přístroje a nastavení kabeláže.
+Racky, volná místa v U (free od shora, longestFreeU), přístroje a nastavení kabeláže.
 
 - `offset`: integer
 - `limit`: integer
@@ -464,7 +487,7 @@ Racky, obsazení v U, přístroje a nastavení kabeláže.
 
 Odkaz: čtení.
 
-Porty přístrojů racku od 1. Volné znamená bez evidované vazby.
+Porty přístrojů racku od 1. Volné znamená bez evidované vazby. capability je schopnost portu podle modelu (null = model ji neuvádí), overCapability čím ji nastavení překračuje.
 
 - `offset`: integer
 - `limit`: integer
@@ -601,6 +624,14 @@ Patch list: port panelu, prvek, místnost, kabel, délka v mm a port switche. li
 - `limit`: integer
 - `rackId`: string
 
+### panel_overview
+
+Odkaz: čtení.
+
+Rozvaděče a jejich osazení: označení, přívod (feed) a napájené rozvaděče (feeds), počet řad a modulů, obsazení a nejdelší volné místo v TE. U přístroje poloha (row a index od 0), šířka v TE, výrobek, řadové svorky a souvislosti: above = za čím je (chránič, jistič, zdroj), below = co je za ním, circuits = vývody, které jistí nebo chrání, panels = rozvaděče z nich napájené. Mění preview_edit: panel.update (label), panel.feed, panel.enclosure, panelDevice.add (modelCode, slot nebo place) a panelDevice.move. Nepřípustné místo příkaz odmítne s důvodem; sousedé se jinak rozestoupí.
+
+- `panelId`: string
+
 ### panel_check
 
 Odkaz: čtení.
@@ -648,6 +679,25 @@ Vymění LED pásek za jiný typ z list_catalog. Zachová polohu, délku, skupin
 - `deviceId` (povinné): string
 - `catalogCode` (povinné): string
 - `scope`: one / light / type
+
+### preview_replace_product
+
+Odkaz: návrhy.
+
+Vymění výrobek na místě. id je prvek výkresu (code z list_catalog), přístroj rozvaděče nebo racku (code z list_products). Poloha, zapojení a vlastní hodnoty zůstanou, nevhodný výrobek odmítne s důvodem. code null u přístroje zruší výrobek. LED pásek mění preview_strip_swap.
+
+- `id` (povinné): string
+- `code` (povinné): string / null
+
+### preview_bulk_edit
+
+Odkaz: návrhy.
+
+Nastaví společné vlastnosti více prvkům jedním krokem. Zadejte set, nebo copyFrom s výčtem fields z jiného prvku. ID, označení, poloha a vazby se nepřenášejí. Výška a přívod v rámečku platí pro celý rámeček, proto musí být v deviceIds všechny jeho pozice. Zamčený nebo nevhodný prvek celou dávku odmítne s důvodem. Potvrzuje uživatel.
+
+- `deviceIds` (povinné): pole: string
+- `set`: { heightMm, cableEntry, installMode, socketLoad, catalogCode }
+- `copyFrom`: { deviceId, fields }
 
 ### preview_cabling
 
@@ -824,6 +874,16 @@ Fotovoltaika, baterie a řízení spotřeby. Bez dayId vrátí zadání a souhrn
 
 - `dayId`: string
 
+### earthing_check
+
+Odkaz: čtení.
+
+Uzemnění, hromosvod a ochranné pospojování. view: issues = nálezy s místem a gaps = chybějící podklady, downs = svody se spojením, zkušební svorkou a rozestupem po uzavřeném vedení, panels = hlavní rozvaděče a jejich SPD, bonds = vývody pospojování, quantities = vodiče v metrech a kusy, inputs = zadané podklady. Vodiče kreslí route.addPath s pipe {discipline: earthing, medium: electrode | airTermination | downConductor | bonding, material}, jímač, zemnicí tyč a zkušební svorku unit.save (airRod, earthRod, testJoint), hlavní přípojnici a vývody prvky GEN-MET a GEN-POSP. Připojí se k nejbližšímu uzlu vodiče do 300 mm. Podklady zapisuje project.setEarthing a nahradí celé předchozí zadání. Meze, třídu ochrany ani průřezy aplikace nenavrhuje, hodnoty zadejte jen s doloženým zdrojem. Prostupy vodičů vrátí space_check.
+
+- `view`: issues / downs / panels / bonds / quantities / inputs
+- `offset`: integer
+- `limit`: integer
+
 ### heat_check
 
 Odkaz: čtení.
@@ -866,11 +926,21 @@ Odkaz: čtení.
 
 Centrální povely, sady scén, zpožděné vypnutí a časové programy KNX s adresou, ovládanými prvky (members) a nálezy (issues). Zapisuje preview_edit příkazy knxFunction.set {id?, data, locked?} a knxFunction.remove. data podle kind: central {name, scope, role, except}, scenes {name, scope, scenes: [{number 1–64, name, states: [{deviceId, role, value}]}]}, offDelay {deviceId, seconds}, schedule {name, days 1 = pondělí, at, functionId, value; u scén číslo scény}. Hodnoty: spínání a žaluzie nahoru/dolů 0/1, jas, poloha a lamely 0–100 %, teplota bílé v K, barva #rrggbb nebo #rrggbbww. Adresy doplní preview_room_templates. Klávesa volá funkci příkazem controlLink.add s target {kind: function, functionId}.
 
+### knx_participants
+
+Odkaz: čtení.
+
+Účastníci KNX: poloha ve sběrnici (physical, position na kabelu od rozvaděče; null = mimo linii), povely kláves a čidel (key, long, action, output = kanál aktoru, controls = ovládané prvky, address, status = adresa zpětné vazby, reaction = co se stane podle stavu) a obsluhované výstupy. issues: noKey, noTarget (prvek není na výstupu KNX), unsupported (cíl povel neumí), noAddress, noStatus (přepíná bez zpětné vazby). S id jeden přístroj. Fyzickou adresu mění preview_edit příkaz busMember.set {member, lineId, index}, pořadí busLine.setOrder, povel controlLink.key a adresu groupAddress.set.
+
+- `id`: string
+- `offset`: integer
+- `limit`: integer
+
 ### export_ets
 
 Odkaz: čtení.
 
-Skupinové adresy KNX pro ETS jako CSV nebo XML.
+Skupinové adresy KNX pro ETS jako CSV nebo XML, stejný soubor jako v aplikaci. Přenáší adresy, názvy, skupiny, datové typy a popis stisků. Přístroje, fyzické adresy, vazby na objekty a parametry nepřenáší, vypíše je ets_handover.
 
 - `format` (povinné): csv / xml
 
@@ -887,7 +957,7 @@ Bilance LED zdrojů a PoE, volitelně zatížení kanálů aktoru. strips přid�
 
 Odkaz: čtení.
 
-Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá. sceneId použije uloženou scénu místnosti místo settings (zapisuje se jako room lightScenes). uniformity je U₀ bez okrajového pásma borderMm. S reflections vrátí i ugr ve výšce očí eyeMm; bez svítící plochy ze souboru IES nebo LDT je null. yearly je roční spotřeba všech scén místnosti.
+Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá. stripGroups jsou LED pásky, které svítí společně: state shared = jeden kanál, conflict = různé kanály, missing = části chybí přívod, none = bez přívodu; others a overlaps jsou pásky mimo skupinu na stejných kanálech. sceneId použije uloženou scénu místnosti místo settings (zapisuje se jako room lightScenes). uniformity je U₀ bez okrajového pásma borderMm. S reflections vrátí i ugr ve výšce očí eyeMm; bez svítící plochy ze souboru IES nebo LDT je null. yearly je roční spotřeba všech scén místnosti.
 
 - `roomId` (povinné): string
 - `reflections`: boolean
@@ -1008,10 +1078,11 @@ Schémata vrací `list_editor_commands`.
 - Centrální funkce, scény a časování KNX: `knxFunction.remove`, `knxFunction.set`
 - Porovnání s projektem ETS: `knx.sync.apply`
 - Osvětlení a LED pásky: `photometry.remove`, `photometry.save`, `project.setLedMaxDrop`, `project.setStripSpec`
-- Racky a datová síť: `lowVoltage.settings`, `netAddress.remove`, `netAddress.set`, `portLink.remove`, `portLink.set`, `rack.create`, `rack.remove`, `rack.update`, `rackDevice.add`, `rackDevice.remove`, `rackDevice.update`, `rackLink.remove`, `rackLink.set`, `vlan.remove`, `vlan.set`
+- Racky a datová síť: `lowVoltage.settings`, `netAddress.remove`, `netAddress.set`, `portLink.remove`, `portLink.set`, `rack.create`, `rack.remove`, `rack.update`, `rackDevice.add`, `rackDevice.remove`, `rackDevice.setModel`, `rackDevice.update`, `rackLink.remove`, `rackLink.set`, `vlan.remove`, `vlan.set`
 - Vzduchotechnika, voda, kanalizace a závlaha: `project.setServices`, `unit.remove`, `unit.save`
 - Tepelné ztráty a podlahové vytápění: `heat.setRoom`, `project.setHeat`
 - Fotovoltaika, baterie a řízení spotřeby: `project.setEnergy`
+- Uzemnění, hromosvod a pospojování: `project.setEarthing`
 - Výměna stavby přes IFC: `building.merge`
 - Zabezpečení (EZS): `alarmLink.remove`, `alarmLink.set`, `alarmPartition.remove`, `alarmPartition.set`, `alarmUnit.remove`, `alarmUnit.set`, `alarmZone.remove`, `alarmZone.set`
 - Materiál a rozpočet: `cost.removeStatus`, `cost.saveStatus`, `cost.setGroupWaste`, `cost.updateItem`, `cost.updateSettings`, `offer.remove`, `offer.save`, `offer.setLocked`, `offer.use`, `procurement.set`, `project.materialPrice`

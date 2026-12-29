@@ -11,6 +11,8 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
+import { ProductChange } from './ProductChange';
+import { ProductPickerButton } from './ProductPickerButton';
 
 /** Výměna použitého LED pásku za jiný typ; co se odpojí nebo přesune, ukáže předem. */
 export function StripSwap({
@@ -48,36 +50,39 @@ export function StripSwap({
     const x = p.devices[id]!;
     return x.label || itemOf(x.catalogCode)?.name || x.catalogCode;
   };
-  const group = (label: string, items: typeof strips) =>
-    items.length > 0 && (
-      <optgroup label={label}>
-        {items.map((i) => (
-          <option key={i.code} value={i.code}>
-            {t(`led.kind.${ledChannelCount(i)}`)} · {i.name} · {i.led!.voltageV} V
-            {i.priceCzk != null ? ` · ${i.priceCzk.toLocaleString('cs-CZ')} Kč/m` : ''}
-          </option>
-        ))}
-      </optgroup>
-    );
   return (
     <div className="strip-swap" data-testid="strip-swap">
       <p className="hint" data-testid="strip-kind">
         {t('led.swap.now', { kind: t(`led.kind.${ledChannelCount(own)}`) })}
       </p>
-      <label>
-        {t('led.swap.to')}
-        <select data-testid="strip-swap-to" value={code} onChange={(e) => setCode(e.target.value)}>
-          <option value="">{t('led.swap.choose')}</option>
-          {group(
-            t('led.swap.own'),
-            strips.filter((i) => i.stripProfile),
-          )}
-          {group(
-            t('led.swap.generic'),
-            strips.filter((i) => !i.stripProfile),
-          )}
-        </select>
-      </label>
+      <ProductPickerButton
+        place="strip"
+        testId="strip-swap-to"
+        title={t('picker.titleReplace', { label: name(d.id) })}
+        limit={t('picker.limitStrip')}
+        current={next?.code ?? d.catalogCode}
+        accept={(r) => r.code === d.catalogCode || strips.some((i) => i.code === r.code)}
+        action={(r) => ({
+          label: t('picker.pickStrip'),
+          reason: r.code === d.catalogCode ? t('picker.already') : undefined,
+          effect: (
+            <>
+              <ProductChange code={d.catalogCode} next={r} />
+              <p className="hint">{t('picker.pickStripEffect')}</p>
+            </>
+          ),
+          run: () => setCode(r.code),
+        })}
+      >
+        {t('led.swap.choose')}
+      </ProductPickerButton>
+      {next && (
+        <p data-testid="strip-swap-next">
+          <strong>
+            {t(`led.kind.${ledChannelCount(next)}`)} · {next.name} · {next.led!.voltageV} V
+          </strong>
+        </p>
+      )}
       {next && plan && (
         <>
           <label>

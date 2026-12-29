@@ -259,4 +259,14 @@ test('přívod v kladečském plánu obejde překlad i po změně jeho délky', 
   await d.getByLabel('Celková délka (mm)').fill('1800');
   await d.getByText('Hotovo', { exact: true }).click();
   expect(await verticalEnd()).toBeLessThan(before);
+  // překlad, který přívod nemá kudy obejít, označí prvek v plánu i v souhrnu
+  await expect(d.getByTestId('masonry-collisions')).toHaveCount(0);
+  await d.getByRole('button', { name: /^P1 ·/ }).click();
+  await d.getByLabel('Celková délka (mm)').fill('4000');
+  await d.getByText('Hotovo', { exact: true }).click();
+  await expect(d.getByTestId('masonry-collisions')).toHaveText('Kolize kabelů 1');
+  await expect(d.getByTestId('brick-collision')).toHaveCount(1);
+  await expect(d.getByRole('alert').filter({ hasText: 'Kolize s překladem' })).toBeVisible();
+  await d.getByTestId('brick-collision').scrollIntoViewIfNeeded();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/wall-kolize.png` });
 });

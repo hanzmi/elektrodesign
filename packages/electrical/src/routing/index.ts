@@ -7,3 +7,4 @@ export * from './knx-lengths';
 export * from './occupancy';
 export * from './auto-route';
 export * from './circuit-routes';
+export * from './cable-detail';

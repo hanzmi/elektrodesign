@@ -5,6 +5,7 @@ import {
   SOCKET_TOPOLOGIES,
   type SocketTopology,
 } from '@ed/core';
+import { resolveDevice } from '@ed/geometry';
 import {
   isAutoRouted,
   isKnxDevice,
@@ -17,16 +18,26 @@ import {
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { autoCtx, useProjectStore } from '../store';
-import { warningText } from '../proposalText';
+import { deviceCaption, warningText } from '../proposalText';
+import { useCatalog } from '../catalog';
+import { Action } from '../ui/controls';
+import { useCircuitLabels } from './circuit-labels';
+import './cables.css';
 import { NumberField, OptionalNumberField, SelectField } from './fields';
 import { startRoutePlan } from '../compute/routePlan';
 import {
   metres,
   primePreview,
   useAnalysisInput,
+  useRouteChanges,
   useCircuitRoutes,
   useRoutingOptions,
 } from './routing';
+
+/** Kolik míst je u upozornění vidět bez rozbalení. */
+const PLACES = 4;
+/** Nálezy kabelů, které se řeší na konkrétním místě výkresu. */
+const CONFLICTS = ['lintelConflict', 'protectedArea', 'noRoute'] as const;
 
 /**
  * Automatický návrh kabelových tras zásuvek, svítidel a vypínačů: nastavení, návrh s náhledem ve výkresu,
@@ -48,11 +59,15 @@ export function AutoRoutePanel() {
     batch,
     setFloor,
     requestFocus,
+    select,
     floorId,
   } = useProjectStore();
   const opts = useRoutingOptions();
   const set = autoRouteSettings(p);
   const shown = useCircuitRoutes();
+  const changes = useRouteChanges();
+  const { byCode } = useCatalog();
+  const labels = useCircuitLabels();
   /** Návrh je rozpracovaný: po změně nastavení (nebo modelu) se přepočítá. */
   const [wanted, setWanted] = useState(false);
   const input = useAnalysisInput();
@@ -71,12 +86,13 @@ export function AutoRoutePanel() {
   };
   if (!shown) return null;
   const { routes, colors } = shown;
-  const hasOutlets = (Object.keys(p.devices) as Id[]).some(
+  const covered = (Object.keys(p.devices) as Id[]).filter(
     (id) =>
       isKnxDevice(opts.itemOf(p.devices[id]!.catalogCode)) ||
       isAutoRouted(p, opts, id) ||
       panelFeeder(p, id) !== null,
   );
+  const hasOutlets = covered.length > 0;
   const toggle = (key: string) =>
     setHiddenCircuits(
       hiddenCircuits.includes(key)
@@ -88,6 +104,59 @@ export function AutoRoutePanel() {
     requestFocus([{ x: c.x, y: c.y }]);
   };
 
+  const showDevice = (id: Id) => {
+    const d = p.devices[id];
+    const pose = d && resolveDevice(p, d)?.pose;
+    if (!d || !pose) return;
+    show({ floorId: d.floorId, x: pose.x, y: pose.y });
+    select({ kind: 'device', id });
+  };
+  const link = (id: Id) => (
+    <Action
+      key={id}
+      small
+      kind="quiet"
+      hint={deviceCaption(p, id, byCode, labels)}
+      data-testid="auto-route-place"
+      onClick={() => showDevice(id)}
+    >
+      {labels.get(id) ?? deviceCaption(p, id, byCode, labels)}
+    </Action>
+  );
+  /** Odkazy na místa ve výkresu; delší seznam se rozbalí. */
+  const places = (ids: readonly Id[]) => {
+    return (
+      <>
+        <div className="route-places">{ids.slice(0, PLACES).map(link)}</div>
+        {ids.length > PLACES && (
+          <details>
+            <summary>{t('autoRoute.morePlaces', { count: ids.length - PLACES })}</summary>
+            <div className="route-places">{ids.slice(PLACES).map(link)}</div>
+          </details>
+        )}
+      </>
+    );
+  };
+  const signed = (mm: number) => (mm > 0 ? '+' : '') + metres(mm);
+  const length = (mm: number | null) => (mm === null ? '—' : metres(mm));
+  /** Kabely bez trasy, které už vysvětluje upozornění návrhu, se neopakují. */
+  const explained = new Set(plan?.warnings.flatMap((w) => w.deviceIds ?? []));
+  const issues = CONFLICTS.map((code) => ({
+    code,
+    ids: [
+      ...new Set(
+        routes.circuits.flatMap((c) =>
+          c.cables
+            .filter(
+              (k) =>
+                k.findings.includes(code) && (code !== 'noRoute' || !explained.has(k.deviceId)),
+            )
+            .map((k) => k.deviceId),
+        ),
+      ),
+    ],
+  })).filter((x) => x.ids.length);
+
   return (
     <aside className="proposal-panel auto-route-panel" data-testid="auto-route-panel">
       <header>
@@ -98,6 +167,11 @@ export function AutoRoutePanel() {
       </header>
       <p className="hint">{t('autoRoute.intro')}</p>
       <p className="hint">{t('autoRoute.layingHint')}</p>
+      {hasOutlets && (
+        <p className="meta" data-testid="auto-route-scope">
+          {t('autoRoute.scope', { count: covered.length })}
+        </p>
+      )}
       {computing && (
         <p className="hint" role="status" data-testid="auto-route-computing">
           {t('autoRoute.computing')}{' '}
@@ -195,11 +269,36 @@ export function AutoRoutePanel() {
                 ` ${t('autoRoute.addedDevices', { list: plan.addedDevices.join(', ') })}`}
             </p>
           )}
+          {changes && (
+            <>
+              <p data-testid="auto-route-length">
+                {t('autoRoute.lengthChange', {
+                  before: metres(changes.beforeMm),
+                  after: metres(changes.afterMm),
+                  diff: signed(changes.afterMm - changes.beforeMm),
+                })}
+              </p>
+              <details>
+                <summary data-testid="auto-route-affected">
+                  {t('autoRoute.affected', { count: changes.list.length })}
+                </summary>
+                <ul className="proposal-changes">
+                  {changes.list.map((c) => (
+                    <li key={`${c.deviceId}#${c.kind}#${c.port}`}>
+                      {link(c.deviceId)}
+                      {`${length(c.beforeMm)} → ${length(c.afterMm)} m`}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </>
+          )}
           {plan.warnings.length > 0 && (
             <ul className="proposal-warnings" data-testid="auto-route-warnings">
               {plan.warnings.map((w, i) => (
                 <li key={i} data-code={w.code}>
                   {warningText(w, t, 'autoRoute.warning.')}
+                  {w.deviceIds && places(w.deviceIds)}
                 </li>
               ))}
             </ul>
@@ -247,6 +346,19 @@ export function AutoRoutePanel() {
         </>
       )}
 
+      {!computing && issues.length > 0 && (
+        <section data-testid="auto-route-issues">
+          <h4>{t('autoRoute.issues')}</h4>
+          <ul className="proposal-changes">
+            {issues.map((x) => (
+              <li key={x.code} data-code={x.code}>
+                {t(`cable.finding.${x.code}`)}
+                {places(x.ids)}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!computing && routes.circuits.length > 0 && (
         <>
           <h4>{t(plan ? 'autoRoute.materialPlan' : 'autoRoute.material')}</h4>
@@ -273,10 +385,14 @@ export function AutoRoutePanel() {
                       {c.label}
                     </label>
                     {c.cables.some((k) => k.findings.includes('surfaceFeed')) && (
-                      <small title={t('cable.finding.surfaceFeed')}>Ověřit přívod po povrchu</small>
+                      <small title={t('cable.finding.surfaceFeed')}>
+                        {t('autoRoute.surfaceFeed')}
+                      </small>
                     )}
                     {c.cables.some((k) => k.findings.includes('lintelConflict')) ? (
-                      <small title={t('cable.finding.lintelConflict')}>Kolize s překladem</small>
+                      <small title={t('cable.finding.lintelConflict')}>
+                        {t('autoRoute.lintelConflict')}
+                      </small>
                     ) : (
                       c.missing > 0 && <small>{t('cables.missing', { n: c.missing })}</small>
                     )}

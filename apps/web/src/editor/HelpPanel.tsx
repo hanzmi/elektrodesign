@@ -1,10 +1,14 @@
 import { normsOverview, rulesForNorm, searchNorms } from '@ed/rules';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useFindingNav } from '../findingNav';
+import { MOVED, functionById, functionRefusal, runFunction } from '../functions';
+import { SHORTCUTS } from '../shortcuts';
 import { useProjectStore } from '../store';
 import { ComplianceView } from './ComplianceView';
 import { useRoutingOptions } from './routing';
 import { Switcher } from '../ui/controls';
+import { SideSheet } from '../ui/side-sheet';
 
 /** Tlačítko „Nápověda“ v hlavičce ribbonu. */
 export function HelpToggle() {
@@ -24,32 +28,66 @@ export function HelpToggle() {
 }
 
 /** Nápověda: přehled norem pro elektro rozvody s hledáním a vazbou na pravidla kontrol. */
-export function HelpPanel() {
+export function HelpPanel({ simple }: { simple: boolean }) {
   const { t } = useTranslation();
   const open = useProjectStore((s) => s.helpOpen);
   const setOpen = useProjectStore((s) => s.setHelpOpen);
   const { profile } = useRoutingOptions();
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'norms' | 'compliance'>('norms');
+  const [tab, setTab] = useState<'keys' | 'norms' | 'compliance' | 'moved'>('norms');
+  // nález bez objektu vede na své pravidlo
+  const rule = useFindingNav((s) => s.rule);
+  useEffect(() => {
+    if (rule) setTab('compliance');
+  }, [rule]);
   const groups = useMemo(() => searchNorms(normsOverview, q), [q]);
   if (!open) return null;
   const o = normsOverview;
   return (
-    <aside className="findings-panel help-panel" data-testid="help-panel">
-      <header>
-        <h3>{t('help.normsTitle')}</h3>
-        <button aria-label={t('help.close')} onClick={() => setOpen(false)}>
-          ×
-        </button>
-      </header>
+    <SideSheet
+      title={t(tab === 'keys' || tab === 'moved' ? `help.tab.${tab}` : 'help.normsTitle')}
+      label={t('help.title')}
+      closeLabel={t('help.close')}
+      className="help-panel"
+      testId="help-panel"
+      onClose={() => setOpen(false)}
+    >
+      <p className="help-renamed" data-testid="help-renamed">
+        {t('help.renamed')}
+      </p>
       <Switcher
         kind="tabs"
-        label={t('help.normsTitle')}
+        label={t('help.title')}
         testId="help-tab-"
         value={tab}
-        options={(['norms', 'compliance'] as const).map((k) => [k, t(`help.tab.${k}`)] as const)}
+        options={(['norms', 'compliance', 'keys', 'moved'] as const).map(
+          (k) => [k, t(`help.tab.${k}`)] as const,
+        )}
         onChange={setTab}
       />
+      {tab === 'moved' && <Moved simple={simple} />}
+      {tab === 'keys' && (
+        <div className="help-body" data-testid="help-keys">
+          <p className="hint">{t('shortcut.intro')}</p>
+          {SHORTCUTS.map((g) => (
+            <section key={g.group}>
+              <h4>{t(`shortcut.group.${g.group}`)}</h4>
+              <table className="help-table shortcut-table">
+                <tbody>
+                  {g.rows.map(([keys, action]) => (
+                    <tr key={action}>
+                      <td>
+                        <kbd>{keys}</kbd>
+                      </td>
+                      <td>{t(`shortcut.${action}`)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ))}
+        </div>
+      )}
       {tab === 'compliance' && (
         <div className="help-body">
           <ComplianceView />
@@ -62,6 +100,7 @@ export function HelpPanel() {
             type="search"
             className="help-search"
             data-testid="help-search"
+            aria-label={t('help.search')}
             placeholder={t('help.search')}
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -151,6 +190,49 @@ export function HelpPanel() {
           </section>
         </div>
       )}
-    </aside>
+    </SideSheet>
+  );
+}
+
+/** Kde najdu původní funkci: dřívější cesta, dnešní oblast a tlačítko, které ji otevře. */
+function Moved({ simple }: { simple: boolean }) {
+  const { t } = useTranslation();
+  const floorId = useProjectStore((s) => s.floorId);
+  return (
+    <div className="help-body" data-testid="help-moved">
+      <p className="hint">{t('help.moved.intro')}</p>
+      <table className="help-table">
+        <thead>
+          <tr>
+            <th>{t('help.moved.before')}</th>
+            <th>{t('help.moved.now')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {MOVED.map(([key, id]) => {
+            const x = functionById.get(id)!;
+            const refusal = functionRefusal(x, { simple, floorId });
+            const now = `${t(`search.area.${x.area}`)} → ${t(x.name)}`;
+            return (
+              <tr key={key}>
+                <td>{t(`help.moved.${key}`)}</td>
+                <td>
+                  {refusal ? (
+                    <>
+                      {now}
+                      <div className="help-scope">{t(refusal)}</div>
+                    </>
+                  ) : (
+                    <button className="linklike" onClick={() => runFunction(id)}>
+                      {now}
+                    </button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

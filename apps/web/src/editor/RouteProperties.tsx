@@ -14,16 +14,15 @@ import {
 import {
   moveRouteNode,
   removeRoute,
-  removeRouteEdge,
   renameRoute,
   setEdgeRoute,
   setRouteDiscipline,
   setRouteEdgeLocked,
-  removeRouteNode,
   setRouteEdgeHeight,
   updateRouteEdge,
 } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { edgeOccupancy, metres, useLiveCables } from './routing';
@@ -74,9 +73,7 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
               </button>
             );
           })}
-        <Action kind="danger" onClick={() => dispatch(removeRouteNode({ id: n.id }))}>
-          {t('route.delete')}
-        </Action>
+        <RemoveButton of={{ kind: 'routeNode', id: n.id }} label={t('route.delete')} />
       </SelectionCard>
     );
   }
@@ -167,7 +164,17 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
                 onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, diameterMm: v }))}
               />
             )}
-            {pipe && (
+            {route.discipline === 'earthing' && (
+              <TextField
+                label={t('earthing.material')}
+                value={route.material ?? ''}
+                testId="route-material"
+                onCommit={(v) =>
+                  dispatch(setRouteDiscipline({ id: route.id, material: v.trim() || null }))
+                }
+              />
+            )}
+            {pipe && route.discipline !== 'earthing' && (
               <OptionalNumberField
                 label={t('services.bore')}
                 value={route.boreMm ?? null}
@@ -175,9 +182,13 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
                 onCommit={(v) => dispatch(setRouteDiscipline({ id: route.id, boreMm: v }))}
               />
             )}
-            {(route.discipline === 'water' || route.discipline === 'ventilation') && (
+            {(route.discipline === 'water' ||
+              route.discipline === 'ventilation' ||
+              route.discipline === 'earthing') && (
               <SelectField
-                label={t('services.mediumTitle')}
+                label={t(
+                  route.discipline === 'earthing' ? 'earthing.purpose' : 'services.mediumTitle',
+                )}
                 value={route.medium ?? ''}
                 testId="route-medium"
                 options={[
@@ -296,13 +307,14 @@ export function RouteProperties(props: { kind: 'routeNode' | 'routeEdge'; id: Id
         </label>
       </Section>
       <div className="row">
-        <Action kind="danger" onClick={() => dispatch(removeRouteEdge({ id: e.id }))}>
-          {t('route.delete')}
-        </Action>
+        <RemoveButton of={{ kind: 'routeEdge', id: e.id }} label={t('route.delete')} />
         {route && routeEdges.length > 1 && (
-          <button onClick={() => dispatch(removeRoute({ id: route.id }))}>
+          <Action
+            reason={routeEdges.some((x) => x.locked) ? t('menu.locked') : undefined}
+            onClick={() => dispatch(removeRoute({ id: route.id }))}
+          >
             {t('route.deleteRoute')}
-          </button>
+          </Action>
         )}
       </div>
     </SelectionCard>

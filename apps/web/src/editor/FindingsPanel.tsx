@@ -1,208 +1,351 @@
-import { remedy } from '../findingText';
-import { resolveDevice } from '@ed/geometry';
-import type { Id } from '@ed/core';
+import {
+  ArrowLeftRegular,
+  CheckmarkCircleRegular,
+  DismissRegular,
+  ErrorCircleRegular,
+  WarningRegular,
+} from '@fluentui/react-icons';
+import { FINDING_AREAS, findingPlace } from '@ed/electrical';
+import { roomChoices, roomFinder } from '@ed/geometry';
 import type { Finding } from '@ed/rules';
-import { useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCatalog } from '../catalog';
+import { SideSheet } from '../ui/side-sheet';
+import {
+  type AreaFilter,
+  type FindingNav,
+  type FindingRow,
+  type SeverityFilter,
+  findingRows,
+  groupFindings,
+  openFinding,
+  useFindingNav,
+} from '../findingNav';
+import { remedy } from '../findingText';
+import { lastResult } from '../lastResult';
 import { useProjectStore } from '../store';
+import { Action, IconAction, Notice } from '../ui/controls';
+import { NumberInput } from '../ui/number-field';
 import { findingMessage } from './findingMessage';
 import { QuickChecks } from './QuickChecks';
 import { useFindingsState, useRoutingOptions } from './routing';
-import { NumberInput } from '../ui/number-field';
 
-/** Tlačítko „Kontroly (n)“ v hlavičce ribbonu. */
+/** Tlačítko Kontroly v titulku: chyby a upozornění zvlášť, rady se nepočítají. */
 export function FindingsToggle() {
   const { t } = useTranslation();
   const { findings, pending, ready } = useFindingsState();
   const open = useProjectStore((s) => s.findingsOpen);
   const setOpen = useProjectStore((s) => s.setFindingsOpen);
-  const errors = findings.filter((f) => f.severity === 'error').length;
-  const problems = findings.filter((f) => f.severity !== 'info').length;
+  const of = (severity: string) => findings.filter((f) => f.severity === severity).length;
+  const [errors, warnings] = [of('error'), of('warning')];
+  const text = ready ? t('findings.summary', { errors, warnings }) : t('findings.pending');
   return (
     <button
-      className={`findings-toggle ${errors ? 'has-errors' : problems ? 'has-warnings' : ''}`}
+      className="findings-toggle"
       aria-pressed={open}
       aria-busy={pending}
+      aria-label={`${t('findings.title')}: ${text}`}
+      title={text}
       data-testid="findings-toggle"
       onClick={() => setOpen(!open)}
     >
-      {t('findings.title')} <span className="findings-count">{ready ? problems : '…'}</span>
+      {t('findings.title')}
+      {ready ? (
+        <>
+          {errors > 0 && (
+            <span className="findings-count error">
+              <ErrorCircleRegular aria-hidden />
+              {errors}
+            </span>
+          )}
+          {(warnings > 0 || !errors) && (
+            <span className={`findings-count ${warnings ? 'warning' : ''}`}>
+              {warnings > 0 && <WarningRegular aria-hidden />}
+              {warnings}
+            </span>
+          )}
+        </>
+      ) : (
+        <span className="findings-count">…</span>
+      )}
     </button>
   );
 }
 
-/** Panel Kontroly: seznam nálezů, klik přepne pohled a vybere entitu. */
-export function FindingsPanel() {
-  const { t } = useTranslation();
-  const { findings, pending } = useFindingsState();
-  const store = useProjectStore();
+/** Seznam i lišta počítají místa nápravy jen jednou. */
+const rowsOf = lastResult(findingRows);
+
+/** Nálezy v pořadí, ve kterém je ukazuje seznam. */
+function useFindingList() {
+  const p = useProjectStore((s) => s.project);
+  const state = useFindingsState();
+  const severity = useFindingNav((s) => s.severity);
+  const area = useFindingNav((s) => s.area);
+  const rows = rowsOf(p, state.findings);
+  const groups = useMemo(() => groupFindings(rows, severity, area), [rows, severity, area]);
+  return { ...state, rows, groups, flat: useMemo(() => groups.flatMap((g) => g.rows), [groups]) };
+}
+
+const useRuleTitle = () => {
   const { profile } = useRoutingOptions();
+  return (id: string) => profile.rules.find((r) => r.id === id)?.title.cs ?? id;
+};
 
-  const [filter, setFilter] = useState('all');
-  if (!store.findingsOpen) return null;
+export function FindingsPanel() {
+  const open = useProjectStore((s) => s.findingsOpen);
+  return open ? <FindingsList /> : null;
+}
 
-  const all = [...findings];
-  const groups = new Map<string, Finding[]>();
-  for (const f of all.sort(
-    (a, b) => Number(b.severity === 'error') - Number(a.severity === 'error'),
-  )) {
-    if (filter !== 'all' && filter !== f.severity) continue;
-    const k = f.entity.kind === 'panelDevice' ? 'pd/' + f.entity.id : f.severity + '/' + f.code;
-    const group = groups.get(k) ?? [];
-    group.push(f);
-    groups.set(k, group);
-  }
-  const go = (f: Finding) => {
-    const e = f.entity;
-    const p = store.project;
-    const openPanel = (panelId: Id, selection: Id | null, sub: 'front' | 'circuits') => {
-      store.setPanelViewId(panelId);
-      store.setPanelSelection(selection);
-      store.setPanelSub(sub);
-      store.setMainView('panel');
-    };
-    if (e.kind === 'room') {
-      const room = p.rooms[e.id as Id];
-      if (room) {
-        store.setMainView('plan');
-        store.setFloor(room.floorId);
-        store.setTool('select');
-        store.select({ kind: 'room', id: room.id });
-        store.setFindingsOpen(false);
-      }
-    } else if (e.kind === 'panel') openPanel(e.id as Id, null, 'front');
-    else if (e.kind === 'panelDevice') {
-      const pd = p.panelDevices[e.id as Id];
-      if (pd) openPanel(pd.panelId, pd.id, 'front');
-    } else if (e.kind === 'circuit') {
-      const pd = p.panelDevices[e.panelDeviceId as Id];
-      if (pd) openPanel(pd.panelId, pd.id, 'circuits');
-    } else if (e.kind === 'circuitLabel') {
-      const l = p.circuitLabels[e.id as Id];
-      if (l) {
-        store.setMainView('plan');
-        store.setFloor(l.floorId);
-        if (l.x !== null && l.y !== null) store.requestFocus([{ x: l.x, y: l.y }]);
-      }
-    } else if (e.kind === 'routeEdge') {
-      const edge = p.routeEdges[e.id as Id];
-      if (!edge) return;
-      const a = p.routeNodes[edge.a]!,
-        b = p.routeNodes[edge.b]!;
-      store.setMainView('plan');
-      store.setFloor(e.floorId as Id);
-      store.setTool('select');
-      store.setProposalOpen(false);
-      store.updateSettings({ showRoutes: true });
-      store.select({ kind: 'routeEdge', id: edge.id });
-      store.requestFocus([
-        { x: a.x, y: a.y },
-        { x: b.x, y: b.y },
-      ]);
-      store.setFindingsOpen(false);
-    } else if (e.kind === 'device') {
-      if (f.code === 'zoneDevice') store.setFindingsOpen(false);
-      const d = p.devices[e.id as Id];
-      if (d) {
-        store.setMainView('plan');
-        store.setFloor(d.floorId);
-        store.setTool('select');
-        store.setProposalOpen(false);
-        store.select({ kind: 'device', id: d.id });
-        const pos = resolveDevice(p, d)?.pose;
-        if (pos) store.requestFocus([{ x: pos.x, y: pos.y }]);
-      }
-    }
+/** Seznam nálezů s místem, vysvětlením a přechodem k nápravě. */
+function FindingsList() {
+  const { t } = useTranslation();
+  const { rows, groups, flat, pending } = useFindingList();
+  const p = useProjectStore((s) => s.project);
+  const settings = useProjectStore((s) => s.settings);
+  const updateSettings = useProjectStore((s) => s.updateSettings);
+  const setOpen = useProjectStore((s) => s.setFindingsOpen);
+  const { severity, area, open, current } = useFindingNav();
+  const { byCode } = useCatalog();
+  const ruleTitle = useRuleTitle();
+  const [gone, setGone] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  const roomLabels = useMemo(
+    () => new Map(roomChoices(p, t('room.unnamed')).map((r) => [r.id, r.label])),
+    [p, t],
+  );
+  const find = useMemo(() => roomFinder(p), [p]);
+  // návrat na stejné místo seznamu
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = useFindingNav.getState().scroll;
+  }, []);
+
+  const where = (f: Finding) => {
+    const at = findingPlace(p, f, (code) => byCode.get(code) ?? null, find);
+    return [
+      at.object,
+      at.roomId && roomLabels.get(at.roomId),
+      at.floorId && p.floors[at.floorId]?.name,
+      at.circuit && at.circuit !== at.object && t('findings.circuit', { label: at.circuit }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
   };
-  const ruleTitle = (id: string) => profile.rules.find((r) => r.id === id)?.title.cs ?? id;
+  const toggle = (key: string, on: boolean) =>
+    useFindingNav.setState((s) => ({
+      open: on ? [...s.open.filter((k) => k !== key), key] : s.open.filter((k) => k !== key),
+    }));
+  const count = (part: (r: FindingRow) => boolean) => rows.filter(part).length;
+  const inArea = (r: FindingRow) => area === 'all' || r.target?.area === area;
+  const inSeverity = (r: FindingRow) => severity === 'all' || r.f.severity === severity;
+  const filtered = severity !== 'all' || area !== 'all';
+  let index = -1;
+
+  const item = (row: FindingRow) => {
+    const { f, target } = row;
+    const at = ++index;
+    const place = where(f);
+    return (
+      <button
+        key={row.key}
+        className={`finding ${f.severity}`}
+        data-testid="finding"
+        data-code={f.code}
+        data-rule={f.ruleId}
+        aria-current={current?.key === row.key || undefined}
+        onClick={() => {
+          setGone(false);
+          useFindingNav.setState({ scroll: list.current?.scrollTop ?? 0 });
+          if (!openFinding(row, at)) setGone(true);
+        }}
+      >
+        <span className="finding-sev">{t(`findings.severity_${f.severity}`)}</span>
+        <span className="finding-text">{findingMessage(t, f, ruleTitle)}</span>
+        {place && <span className="finding-place">{place}</span>}
+        {remedy(f.code) && <span className="finding-rule">{remedy(f.code)}</span>}
+        <span className="finding-go">
+          {target ? t(`findings.go.${target.area}`) : t('findings.goneShort')}
+        </span>
+      </button>
+    );
+  };
+  const groupTitle = ({ f }: FindingRow) =>
+    t([`findings.group.${f.code}`, `cable.finding.${f.code}`]);
 
   return (
-    <aside className="findings-panel" data-testid="findings-panel">
-      <header>
-        <h3>{t('findings.title')}</h3>
-        <button aria-label={t('findings.close')} onClick={() => store.setFindingsOpen(false)}>
-          ×
-        </button>
-      </header>
-      <details style={{ padding: 8 }}>
-        <summary>Meze kontrol pro tuto relaci</summary>
+    <SideSheet
+      title={t('findings.title')}
+      closeLabel={t('findings.close')}
+      testId="findings-panel"
+      closeTestId="findings-close"
+      onClose={() => setOpen(false)}
+    >
+      <p className="findings-how" data-testid="findings-how">
+        {t('findings.how', {
+          errors: count((r) => r.f.severity === 'error'),
+          warnings: count((r) => r.f.severity === 'warning'),
+          infos: count((r) => r.f.severity === 'info'),
+        })}
+      </p>
+      <div className="findings-filters">
+        <select
+          aria-label={t('findings.severityFilter')}
+          data-testid="findings-severity"
+          value={severity}
+          onChange={(e) =>
+            useFindingNav.setState({ severity: e.target.value as SeverityFilter, scroll: 0 })
+          }
+        >
+          <option value="all">{t('findings.all', { count: count(inArea) })}</option>
+          {(['error', 'warning', 'info'] as const).map((k) => (
+            <option key={k} value={k}>
+              {t(`findings.severity_${k}`)} ({count((r) => inArea(r) && r.f.severity === k)})
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label={t('findings.areaFilter')}
+          data-testid="findings-area"
+          value={area}
+          onChange={(e) =>
+            useFindingNav.setState({ area: e.target.value as AreaFilter, scroll: 0 })
+          }
+        >
+          <option value="all">{t('findings.area.all')}</option>
+          {FINDING_AREAS.map((k) => (
+            <option key={k} value={k}>
+              {t(`findings.area.${k}`)} ({count((r) => inSeverity(r) && r.target?.area === k)})
+            </option>
+          ))}
+        </select>
+      </div>
+      <details className="findings-more">
+        <summary>{t('findings.limits')}</summary>
         <NumberInput
-          label="Rezerva LED (%)"
+          label={t('findings.ledReserve')}
           required
           min={0}
           max={99}
-          value={store.settings.ledReservePct ?? 10}
-          onCommit={(v) => v !== null && store.updateSettings({ ledReservePct: v })}
+          value={settings.ledReservePct ?? 10}
+          onCommit={(v) => v !== null && updateSettings({ ledReservePct: v })}
         />
         <NumberInput
-          label="Obvodů na chránič"
+          label={t('findings.maxRcd')}
           required
           integer
           min={1}
           max={100}
-          value={store.settings.maxRcdCircuits ?? 6}
-          onCommit={(v) => v !== null && store.updateSettings({ maxRcdCircuits: v })}
+          value={settings.maxRcdCircuits ?? 6}
+          onCommit={(v) => v !== null && updateSettings({ maxRcdCircuits: v })}
         />
-        <small>Orientační upozornění. Nejde o normové limity.</small>
+        <small>{t('findings.limitsHint')}</small>
       </details>
       <QuickChecks />
-      <select aria-label="Závažnost" value={filter} onChange={(e) => setFilter(e.target.value)}>
-        <option value="all">Všechny nálezy ({all.length})</option>
-        {['error', 'warning', 'info'].map((k) => (
-          <option key={k} value={k}>
-            {t('findings.severity_' + k)} ({all.filter((f) => f.severity === k).length})
-          </option>
-        ))}
-      </select>
       {pending && (
         <p className="hint" role="status">
           {t('findings.pending')}
         </p>
       )}
-      {groups.size === 0 && !pending && <p className="hint">{t('findings.none')}</p>}
-      <ul>
-        {[...groups].map(([key, list]) => {
-          const first = list[0]!;
-          const entries = list.map((f, i) => (
-            <div key={i}>
-              <button
-                className={`finding ${f.severity}`}
-                data-testid="finding"
-                data-code={f.code}
-                data-rule={f.ruleId}
-                disabled={f.entity.kind === 'rule'}
-                onClick={() => go(f)}
+      {gone && <Notice kind="info">{t('findings.gone')}</Notice>}
+      {flat.length === 0 && !pending && (
+        <p className="hint" data-testid="findings-empty">
+          {t(filtered && rows.length ? 'findings.noneFiltered' : 'findings.none')}
+        </p>
+      )}
+      <ul ref={list}>
+        {groups.map(({ key, rows: same }) => (
+          <li key={key}>
+            {same.length === 1 ? (
+              item(same[0]!)
+            ) : (
+              <details
+                open={open.includes(key)}
+                onToggle={(e) => toggle(key, e.currentTarget.open)}
+                data-testid="finding-group"
               >
-                <span className="finding-sev">{t(`findings.severity_${f.severity}`)}</span>
-                <span className="finding-text">{findingMessage(t, f, ruleTitle)}</span>
-                <span className="finding-rule">{remedy(f.code) || f.ruleId}</span>
-              </button>
-            </div>
-          ));
-          const title =
-            first.entity.kind === 'panelDevice'
-              ? store.project.panelDevices[first.entity.id as Id]?.label
-              : first.code === 'reservesMissing'
-                ? 'Kabely bez zadaných rezerv'
-                : first.ruleId === 'CABLE'
-                  ? t('cable.finding.' + first.code)
-                  : t('findings.' + first.code, first.params);
-          return (
-            <li key={key}>
-              {list.length === 1 ? (
-                entries
-              ) : (
-                <details style={{ padding: 8 }}>
-                  <summary style={{ cursor: 'pointer' }}>
-                    {t('findings.severity_' + first.severity)} · {title} ({list.length})
-                  </summary>
-                  {entries}
-                </details>
-              )}
-            </li>
-          );
-        })}
+                <summary className={same[0]!.f.severity}>
+                  {t(`findings.severity_${same[0]!.f.severity}`)} · {groupTitle(same[0]!)} (
+                  {same.length})
+                </summary>
+                {same.map(item)}
+              </details>
+            )}
+          </li>
+        ))}
       </ul>
-    </aside>
+    </SideSheet>
+  );
+}
+
+/** Kde uživatel v seznamu je, další nález a cesta zpět; po opravě to řekne. */
+export function FindingsBar() {
+  const current = useFindingNav((s) => s.current);
+  const listed = useProjectStore((s) => s.findingsOpen);
+  return current && !listed ? <CurrentFinding current={current} /> : null;
+}
+
+function CurrentFinding({ current }: { current: NonNullable<FindingNav['current']> }) {
+  const { t } = useTranslation();
+  const { rows, flat, pending } = useFindingList();
+  const setOpen = useProjectStore((s) => s.setFindingsOpen);
+  const ruleTitle = useRuleTitle();
+  const at = flat.findIndex((r) => r.key === current.key);
+  const solved = !pending && !rows.some((r) => r.key === current.key);
+  const text = findingMessage(t, flat[at]?.f ?? current.f, ruleTitle);
+  // po opravě je další nález na místě toho vyřešeného
+  const here = at < 0 ? current.index : at;
+  const next = at < 0 ? here : here + 1;
+  /** Objekt mezitím smazaný přeskočí. */
+  const go = (from: number, dir: 1 | -1) => {
+    for (let i = from; flat[i]; i += dir) if (openFinding(flat[i]!, i)) return;
+  };
+  return (
+    <div className="back-bar findings-bar" data-testid="findings-bar">
+      <Action
+        small
+        kind="quiet"
+        icon={<ArrowLeftRegular aria-hidden />}
+        data-testid="findings-back"
+        onClick={() => setOpen(true)}
+      >
+        {t('findings.back')}
+      </Action>
+      <span className="findings-bar-text" role="status" title={text}>
+        <strong>
+          {solved ? (
+            <>
+              <CheckmarkCircleRegular aria-hidden /> {t('findings.solved')}
+            </>
+          ) : (
+            t('findings.position', { n: here + 1, of: flat.length })
+          )}
+        </strong>{' '}
+        {text}
+      </span>
+      <Action
+        small
+        reason={flat[here - 1] ? undefined : t('findings.first')}
+        data-testid="findings-prev"
+        onClick={() => go(here - 1, -1)}
+      >
+        {t('findings.prev')}
+      </Action>
+      <Action
+        small
+        reason={flat[next] ? undefined : t('findings.last')}
+        data-testid="findings-next"
+        onClick={() => go(next, 1)}
+      >
+        {t('findings.next')}
+      </Action>
+      <IconAction
+        small
+        kind="quiet"
+        label={t('findings.leave')}
+        icon={<DismissRegular aria-hidden />}
+        data-testid="findings-leave"
+        onClick={() => useFindingNav.setState({ current: null })}
+      />
+    </div>
   );
 }

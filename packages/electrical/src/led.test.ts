@@ -42,7 +42,7 @@ import {
   setLedMaxDrop,
 } from './led';
 import { collectFindings } from './findings';
-import { planConnectBehind, planStripLinks } from './switch-wiring';
+import { planConnectBehind, planStripLinks, stripFeeds } from './switch-wiring';
 
 const item = (code: string): CatalogItem | null =>
   DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null;
@@ -532,4 +532,47 @@ it('připojí volný pásek ke stávajícímu přívodu a započítá oba úseky
   expect(planStripLinks(s.p, item, [a, c]).error).toBeTruthy();
   s.run(connectDevice({ deviceId: c, to: { kind: 'panelDevice', panelDeviceId: ak, channel: 2 } }));
   expect(planStripLinks(s.p, item, [a, c]).error).toContain('různé přívody');
+});
+
+it('skupina pásků: společný kanál, chybějící přívod, různé kanály a překryv', () => {
+  const s = setup();
+  const ak = s.pd('knxActuator', 'ledCv', 8);
+  const strip = (code: string, channel?: number) => {
+    const deviceId = s.place(code);
+    if (channel)
+      s.run(connectDevice({ deviceId, to: { kind: 'panelDevice', panelDeviceId: ak, channel } }));
+    return deviceId;
+  };
+  const a = strip('GEN-LED24-CCT', 1),
+    b = strip('GEN-LED24-CCT'),
+    c = strip('GEN-LED24-CCT', 3);
+  expect(stripFeeds(s.p, item, [a, b])).toMatchObject({ state: 'missing', others: [] });
+  expect(stripFeeds(s.p, item, [b])).toMatchObject({ state: 'none', feeds: [{ id: b, to: null }] });
+  s.run(connectDevice({ deviceId: b, to: { kind: 'device', deviceId: a } }));
+  const joined = stripFeeds(s.p, item, [a, b]);
+  expect(joined.state).toBe('shared');
+  expect(joined.feeds[1]).toEqual({
+    id: b,
+    behind: a,
+    to: { kind: 'panel', panelDeviceId: ak, channels: [1, 2] },
+  });
+  expect(stripFeeds(s.p, item, [a, c]).state).toBe('conflict');
+  // pásek mimo výběr na stejném kanálu svítí s ním
+  expect(stripFeeds(s.p, item, [a]).others).toEqual([b]);
+  // jednobarevný pásek jen na jednom z obou kanálů CCT
+  const d = s.place('GEN-LED24-1');
+  const row = Object.values(s.p.connections).find((x) => x.deviceId === a)!;
+  const p: Project = {
+    ...s.p,
+    connections: {
+      ...s.p.connections,
+      ['zz' as Id]: {
+        ...row,
+        id: 'zz' as Id,
+        deviceId: d,
+        to: { kind: 'panelDevice', panelDeviceId: ak, channel: 2 },
+      },
+    },
+  };
+  expect(stripFeeds(p, item, [a, b]).overlaps).toEqual([d]);
 });

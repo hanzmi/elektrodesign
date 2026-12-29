@@ -1,6 +1,10 @@
+import { readFile } from 'node:fs/promises';
+import { loadEdc } from '@ed/io';
 import { test, expect, type Page } from '@playwright/test';
 import {
   newProject,
+  ribbonTab,
+  leaveHome,
   drawPolyline,
   drawTwoRooms,
   pickItem,
@@ -78,8 +82,9 @@ test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete
   await expect(page.getByLabel('Směr (°)')).toHaveValue('30');
   await change('Celkem (W)', '18');
   await expect(page.getByLabel('Příkon (W/m)')).toHaveValue('18');
-  await page.getByLabel('Propojit i kabeláží').uncheck();
   await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await page.getByLabel('Propojit i kabeláží').uncheck();
+  await page.getByRole('button', { name: 'Spojit světlo' }).click();
   await page.getByRole('button', { name: 'Propojit kabeláží' }).click();
   await expect(page.getByText(/Pásky jsou propojené/)).toBeVisible();
   await expect(page.locator('.lux-row')).toHaveCount(1);
@@ -107,7 +112,8 @@ test('dva oddělené pásky – společný jas, délka, směr, tažení a Delete
   await expect(sources).toHaveCount(1);
   await page.locator('.lux').getByRole('button', { name: 'Zpět', exact: true }).click();
   await expect(sources).toHaveCount(2);
-  await page.getByText('Rozdělit světlo').click();
+  await page.getByRole('button', { name: 'Rozdělit světlo' }).click();
+  await page.getByRole('button', { name: 'Rozdělit', exact: true }).click();
   await expect(page.locator('.lux-row')).toHaveCount(2);
 });
 test('editace parametrů kliknutím, numerickou klávesnicí a čárkou', async ({ page }) => {
@@ -186,17 +192,17 @@ test('CCT – samostatný tok, příkon a jas obou bílých kanálů', async ({ 
   await change('Studená bílá (W/m)', '8');
   await change('Teplá bílá (lm/m)', '400');
   await change('Studená bílá (lm/m)', '1200');
-  const output = page.locator('.lux-cct strong');
+  const output = page.locator('.lux-row');
   const avg = async () =>
     parseFloat((await page.locator('.lux-stats b').first().innerText()).replace(',', '.'));
   await expect(output).toContainText('14 W');
   const full = await avg();
-  await field('Studená bílá').press('Home');
+  await field('Studená bílá 1').press('Home');
   await expect(output).toContainText('6 W · 400 lm');
   expect(Math.abs((await avg()) - full / 4)).toBeLessThan(0.11);
-  await field('Teplá bílá').press('Home');
+  await field('Teplá bílá 1').press('Home');
   expect(await avg()).toBe(0);
-  await field('Studená bílá').press('End');
+  await field('Studená bílá 1').press('End');
   await expect(output).toContainText('8 W');
   await page.getByText('50%', { exact: true }).click();
   await expect(output).toContainText('4 W · 600 lm');
@@ -226,8 +232,9 @@ test('spojené CCT pásky – teplá a studená bílá se regulují odděleně p
   await page.getByLabel('Teplá bílá 2', { exact: true }).press('Home');
   await expect(rows.nth(0)).toContainText('10 W');
   await expect(rows.nth(1)).toContainText('5 W');
-  await page.getByLabel('Propojit i kabeláží').uncheck();
   await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await page.getByLabel('Propojit i kabeláží').uncheck();
+  await page.getByRole('button', { name: 'Spojit světlo' }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('10 W');
   const warm = page.getByLabel('Teplá bílá 1', { exact: true });
@@ -237,12 +244,12 @@ test('spojené CCT pásky – teplá a studená bílá se regulují odděleně p
   await expect(rows).toContainText('20 W');
   await cool.press('Home');
   await expect(rows).toContainText('10 W');
-  await expect(page.getByLabel('Studená bílá', { exact: true })).toHaveValue('0');
   await page.getByText('50%', { exact: true }).click();
   await expect(rows).toContainText('5 W');
   await expect(warm).toHaveValue('100');
   if (process.env['ZZ_MIX']) await rows.screenshot({ path: process.env['ZZ_MIX'] });
-  await page.getByText('Rozdělit světlo').click();
+  await page.getByRole('button', { name: 'Rozdělit světlo' }).click();
+  await page.getByRole('button', { name: 'Rozdělit', exact: true }).click();
   await expect(rows).toHaveCount(2);
   await expect(page.getByLabel('Studená bílá 2', { exact: true })).toHaveValue('0');
 });
@@ -380,9 +387,7 @@ test('použitý pásek jde vyměnit za typ z e-shopu, délka zůstane a zpět vr
   await page.getByText('Načíst z e-shopu').click();
   await expect(page.getByLabel('Název pásku')).toHaveValue('COB Dual');
   await page.getByText('Uložit pro výměnu vybraného').click();
-  await expect(page.getByTestId('strip-swap-to').locator('option:checked')).toContainText(
-    'COB Dual',
-  );
+  await expect(page.getByTestId('strip-swap-next')).toContainText('COB Dual');
   if (process.env['ZZ_SWAP']) await page.screenshot({ path: process.env['ZZ_SWAP'] });
   await page.getByTestId('strip-swap-apply').click();
   const title = page.locator('.lux aside h3').first();
@@ -529,4 +534,88 @@ test('světelná scéna: uložení jasu, doba svícení a použití po otevřen�
   await expect(level).toHaveValue('100');
   await page.getByTestId('lux-scene-apply').click();
   await expect(level).toHaveValue('40');
+});
+
+test('zádveří: dva pásky 2,5 m po 8 W/m, dopad spojení, náhled nemění projekt, smazání a Zpět', async ({
+  page,
+}) => {
+  const { open, map } = await setup(page);
+  const lux = page.locator('dialog.lux');
+  const change = async (name: string, v: string) => {
+    const field = page.getByLabel(name, { exact: true });
+    await field.fill(v);
+    await field.press('Enter');
+  };
+  for (const y of [70, 200]) {
+    await page.getByText('+ LED pásek', { exact: true }).click();
+    await map.click({ position: { x: 60, y } });
+    await map.click({ position: { x: 240, y } });
+    await change('Délka (m)', '2,5');
+    await change('Příkon (W/m)', '8');
+  }
+  await expect(lux.getByTestId('lux-summary')).toContainText('2,5 m × 8 W/m = 20 W · 2 000 lm');
+  const rows = page.locator('.lux-row');
+  const group = lux.getByTestId('lux-group');
+  await expect(group.getByTestId('lux-segment')).toContainText('Napájecí kanál: chybí');
+
+  // dopad je vidět předem, Zrušit nic nezmění
+  await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  const impact = lux.getByTestId('lux-impact');
+  await expect(impact).toContainText('počet úseků 2 · 40 W');
+  await expect(impact).toContainText(/Úsek \d se zapojí za úsek \d/);
+  if (process.env['SHOT']) {
+    await impact.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env['SHOT']}/lux-spojeni.png` });
+  }
+  await impact.getByRole('button', { name: 'Zrušit' }).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByLabel('Spojit pásky').selectOption({ index: 1 });
+  await impact.getByRole('button', { name: 'Spojit světlo' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('40 W');
+  await expect(lux.locator('.lux-stats')).toContainText('40 W');
+  await expect(group).toContainText('zapojeno za úsek');
+
+  const save = async () => {
+    await lux.getByRole('button', { name: 'Zavřít', exact: true }).click();
+    const saved = page.waitForEvent('download');
+    await ribbonTab(page, 'Domů');
+    await page.getByRole('button', { name: 'Uložit .edc' }).click();
+    const { project } = loadEdc(await readFile((await (await saved).path())!));
+    await leaveHome(page);
+    return project;
+  };
+  const before = await save();
+  expect(Object.values(before.connections)).toHaveLength(1);
+  await open();
+  await page.getByText('50%', { exact: true }).click();
+  await expect(rows).toContainText('20 W');
+  await expect(lux.locator('.lux-stats')).toContainText('20 W');
+  // mapa, výsledky, regulace i vlastnosti jsou vidět najednou
+  await expect(map).toBeInViewport();
+  await expect(lux.locator('.lux-stats')).toBeInViewport();
+  await expect(lux.getByTestId('lux-title')).toBeInViewport();
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}/lux-nahled.png` });
+  // regulace je jen náhled: uložená stavba zůstane stejná
+  const after = await save();
+  expect(after.devices).toEqual(before.devices);
+  expect(after.connections).toEqual(before.connections);
+  expect(after.cables).toEqual(before.cables);
+  await open();
+  await expect(rows).toContainText('40 W');
+
+  const sources = page.getByTestId('lux-source');
+  await sources.last().locator('text').click();
+  await page.keyboard.press('Delete');
+  await expect(sources).toHaveCount(1);
+  await lux.getByRole('button', { name: 'Zpět', exact: true }).click();
+  await expect(sources).toHaveCount(2);
+  await expect(group).toContainText('zapojeno za úsek');
+  await expect(rows).toContainText('40 W');
+
+  // rozdělení řekne, že kabeláž zůstane
+  await page.getByRole('button', { name: 'Rozdělit světlo' }).click();
+  await expect(impact).toContainText('Kabeláž se nezmění');
+  await page.getByRole('button', { name: 'Rozdělit', exact: true }).click();
+  await expect(rows).toHaveCount(2);
 });

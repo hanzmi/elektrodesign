@@ -1,13 +1,22 @@
 import type { Id, Project, Room } from '@ed/core';
 import { roomChoices, roomFinder } from '@ed/geometry';
 import { ChevronDownRegular, ChevronRightRegular, LockClosedRegular } from '@fluentui/react-icons';
-import { type ReactNode, createContext, useContext, useId, useState } from 'react';
+import {
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { remedy } from '../findingText';
 import { type Subject, customOf, findingsOf } from '../selectionInfo';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
+import { useFindingNav } from '../findingNav';
 import { RelatedLinks } from './Related';
 import { findingMessage } from './findingMessage';
 import { useFindings, useRoutingOptions } from './routing';
@@ -15,7 +24,7 @@ import { useFindings, useRoutingOptions } from './routing';
 /** Jednoduchý režim jen sbalí podrobnosti, pole i hodnoty jsou stejné. */
 export const SimpleMode = createContext(false);
 
-export type SectionId = 'place' | 'wiring' | 'params' | 'results' | 'advanced';
+export type SectionId = 'place' | 'levels' | 'wiring' | 'params' | 'results' | 'advanced';
 /** Ruční sbalení oddílu platí pro všechny objekty, zvlášť pro každý režim. */
 const chosen = new Map<string, boolean>();
 
@@ -27,8 +36,27 @@ export function Section({ id, children }: { id: SectionId; children: ReactNode }
   const bodyId = useId();
   const key = `${id}/${simple}`;
   const open = chosen.get(key) ?? !(simple && id === 'advanced');
+  const root = useRef<HTMLElement>(null);
+  // nález z Kontrol ukáže oddíl, ve kterém se opraví, a připraví první pole
+  const asked = useFindingNav((s) => s.section === id);
+  useEffect(() => {
+    if (!asked) return;
+    chosen.set(key, true);
+    redraw((n) => n + 1);
+    const frame = requestAnimationFrame(() => {
+      useFindingNav.setState({ section: null });
+      const el = root.current;
+      if (!el) return;
+      el.dataset.shown = '';
+      el.scrollIntoView({ block: 'nearest' });
+      const field = el.querySelector<HTMLElement>('.panel-body :is(input, select, button)');
+      (field ?? el).focus({ preventScroll: true });
+      el.addEventListener('focusout', () => delete el.dataset.shown, { once: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [asked, key]);
   return (
-    <section className="selection-section" data-testid={`section-${id}`}>
+    <section ref={root} className="selection-section" data-testid={`section-${id}`}>
       <h4>
         <button
           type="button"
@@ -94,7 +122,7 @@ export function SelectionHead(props: HeadProps & { of: Subject }) {
   const custom = customOf(p, props.of);
   const ruleTitle = (id: string) => profile.rules.find((r) => r.id === id)?.title.cs ?? id;
   return (
-    <header className="selection-head" data-testid="selection-head">
+    <header className="selection-head" data-testid="selection-head" data-detail tabIndex={-1}>
       {props.kind && <p className="selection-kind">{props.kind}</p>}
       <h3>{props.title}</h3>
       {props.detail}

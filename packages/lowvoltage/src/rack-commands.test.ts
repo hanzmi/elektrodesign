@@ -1,4 +1,5 @@
 import {
+  type Command,
   type CommandContext,
   type Id,
   type Project,
@@ -10,6 +11,7 @@ import {
 } from '@ed/core';
 import { placeDevice, removeDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
+import { rackModels } from './unifi';
 import {
   addRackDevice,
   createRack,
@@ -17,6 +19,7 @@ import {
   linkPort,
   removeRackDevice,
   setLowVoltageSettings,
+  setRackDeviceModel,
   unlinkPort,
   updateRack,
   updateRackDevice,
@@ -59,6 +62,9 @@ function setup() {
     },
     set p(v: Project) {
       p = v;
+    },
+    run: (c: Command) => {
+      p = execute(p, c, user).state;
     },
     ids,
     user,
@@ -182,5 +188,58 @@ describe('datový rozvaděč – příkazy (v2 S2)', () => {
       dataCableType: 'U/UTP Cat6',
       coaxCableType: null,
     });
+  });
+});
+
+describe('výměna modelu přístroje v racku', () => {
+  const models = (p: Project) => rackModels(p).filter((m) => m.kind === 'switch' && !m.desktop);
+  const switchIn = (s: ReturnType<typeof setup>, ports: number) => {
+    const id = s.ids.next();
+    s.run(addRackDevice({ id, rackId: s.rackId, kind: 'switch', ports, label: 'SW1' }));
+    return id;
+  };
+  it('převezme porty, výšku a PoE, označení a pozice zůstanou', () => {
+    const s = setup();
+    const id = switchIn(s, 8);
+    const before = s.p.rackDevices[id]!;
+    const model = models(s.p).find((m) => m.ports >= 24 && m.poeBudgetW)!;
+    s.run(setRackDeviceModel({ id, modelCode: model.code }));
+    expect(s.p.rackDevices[id]).toMatchObject({
+      label: 'SW1',
+      positionU: before.positionU,
+      modelCode: model.code,
+      ports: model.ports,
+      heightU: model.heightU,
+      poeBudgetW: model.poeBudgetW,
+    });
+    s.run(setRackDeviceModel({ id, modelCode: null }));
+    expect(s.p.rackDevices[id]).not.toHaveProperty('modelCode');
+    expect(s.p.rackDevices[id]!.ports).toBe(model.ports);
+  });
+  it('nepustí model bez zapojeného portu, jiný druh a zamčený přístroj', () => {
+    const s = setup();
+    const id = switchIn(s, 48);
+    const panel = s.ids.next();
+    s.run(addRackDevice({ id: panel, rackId: s.rackId, kind: 'patchPanel', ports: 24 }));
+    s.run(
+      linkPort({
+        deviceId: s.outlet,
+        kind: 'data',
+        port: 0,
+        rackDeviceId: panel,
+        rackPort: 0,
+        switchDeviceId: id,
+        switchPort: 40,
+      }),
+    );
+    const small = models(s.p).find((m) => m.ports <= 26)!;
+    const before = s.p;
+    expect(() => s.run(setRackDeviceModel({ id, modelCode: small.code }))).toThrow('porty 41');
+    expect(() => s.run(setRackDeviceModel({ id: panel, modelCode: small.code }))).toThrow(
+      'neodpovídající',
+    );
+    s.run(updateRackDevice({ id, locked: true }));
+    expect(() => s.run(setRackDeviceModel({ id, modelCode: null }))).toThrow('zamčený');
+    expect(s.p.rackDevices[id]).toEqual({ ...before.rackDevices[id], locked: true });
   });
 });

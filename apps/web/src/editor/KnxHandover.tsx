@@ -43,28 +43,30 @@ function Body(props: { close: () => void }) {
       <DialogTitle>{t('knxHandover.title')}</DialogTitle>
       <DialogContent>
         <p className="hint">{t('knxHandover.hint')}</p>
-        <table className="knx-ga" data-testid="knx-handover">
-          <thead>
-            <tr>
-              {columns.map((c) => (
-                <th key={c}>{t(`knxHandover.${c}`)}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => {
-              const same =
-                i > 0 && rows[i - 1]!.physical === r.physical && rows[i - 1]!.device === r.device;
-              return (
-                <tr key={i}>
-                  {columns.map((c) => (
-                    <td key={c}>{same && (c === 'physical' || c === 'device') ? '' : r[c]}</td>
-                  ))}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="table-scroll">
+          <table className="knx-ga" data-testid="knx-handover">
+            <thead>
+              <tr>
+                {columns.map((c) => (
+                  <th key={c}>{t(`knxHandover.${c}`)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const same =
+                  i > 0 && rows[i - 1]!.physical === r.physical && rows[i - 1]!.device === r.device;
+                return (
+                  <tr key={i}>
+                    {columns.map((c) => (
+                      <td key={c}>{same && (c === 'physical' || c === 'device') ? '' : r[c]}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </DialogContent>
       <DialogActions>
         <button

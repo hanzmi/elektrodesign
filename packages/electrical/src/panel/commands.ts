@@ -17,13 +17,11 @@ import { dcFuse, fuseDevice, railDevices } from '../dc-fuse';
 import {
   type LayoutDevice,
   type LayoutResult,
-  FUSE_MODULES,
   MODULE_WIDTH_MM,
   fuseOwner,
-  railWidth,
-  insertInRow,
   planPanelLayout,
 } from './layout';
+import { checkPlacement } from './placement';
 
 /**
  * Příkazy rozvaděče z M5a: skříň, automatické rozložení, ruční přesun přístroje a přívod
@@ -192,44 +190,18 @@ export const layoutPanel = defineCommand<{ panelId: Id; resetManual?: boolean }>
 export function placeAtSlot(d: D, id: Id, row: number, index: number, ctx: CommandContext): void {
   const owner = fuseOwner(id);
   const pd = owner ? fuseDevice(d.panelDevices[owner] as PanelDevice) : d.panelDevices[id]!;
-  const e = panelOf(d, pd.panelId).enclosure;
-  const w = railWidth(pd);
-  if (
-    !Number.isInteger(row) ||
-    !Number.isInteger(owner ? index / FUSE_MODULES : index) ||
-    row < 0 ||
-    index < 0
-  )
-    throw new CommandError('Neplatná poloha.');
-  if (
-    (e.rows !== null && row >= e.rows) ||
-    (e.modulesPerRow !== null && index + w > e.modulesPerRow)
-  )
-    throw new CommandError(`${pd.label} se sem nevejde.`);
-  const items = railDevices(d as Project, pd.panelId)
-    .filter((o) => o.id !== id && o.slot?.row === row)
-    .map((o) => ({
-      id: o.id,
-      index: o.slot!.index,
-      w: railWidth(o),
-      fixed: o.locked || (ctx.actor === 'automation' && (o.origin === 'manual' || o.slot!.manual)),
-    }));
-  const from = pd.slot?.row === row ? pd.slot.index : null;
-  const r = insertInRow(items, { w, from }, index, e.modulesPerRow ?? Infinity);
-  if (!r) {
-    const wall = items.find((o) => o.fixed && index < o.index + o.w && o.index < index + w);
-    throw new CommandError(
-      wall
-        ? `Místo zabírá ${d.panelDevices[fuseOwner(wall.id) ?? wall.id]!.label} a nejde posunout.`
-        : `${pd.label} se sem nevejde, řada je plná.`,
-    );
-  }
-  for (const o of items) {
+  panelOf(d, pd.panelId);
+  const at = checkPlacement(d as Project, pd as PanelDevice, row, index, {
+    keep: (o) =>
+      o.locked || (ctx.actor === 'automation' && (o.origin === 'manual' || o.slot!.manual)),
+  });
+  if (at.refusal) throw new CommandError(at.refusal);
+  for (const o of at.moved) {
     const of = fuseOwner(o.id);
     const slot = of ? d.panelDevices[of]!.fuseSlot! : d.panelDevices[o.id]!.slot!;
-    if (slot.index !== r.others[o.id]) slot.index = r.others[o.id]!;
+    slot.index = o.index;
   }
-  const slot = { row, index: r.self, manual: true };
+  const slot = { row, index: at.index, manual: true };
   if (owner) d.panelDevices[owner]!.fuseSlot = slot;
   else d.panelDevices[id]!.slot = slot;
 }

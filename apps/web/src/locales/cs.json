@@ -22,7 +22,33 @@
       "groove": "Vysekejte vodorovnou drážku {{mm}} mm k nejbližšímu průběžnému kanálu.",
       "move": "Posunout krabici",
       "locked": "Prvek je zamčený."
-    }
+    },
+    "group": {
+      "ends": "Napojení konců",
+      "block": "Tvárnice",
+      "bond": "Spáry, převazba a dořezy",
+      "lintels": "Překlady a věnec",
+      "extent": "Rozsah zdiva"
+    },
+    "join": {
+      "auto": "Automaticky",
+      "butt": "Na tupo",
+      "bond": "Převazba"
+    },
+    "info": {
+      "bond": "ložná {{bed}} mm, svislá {{joint}} mm",
+      "lintels": "otvorů {{n}}, věnec v řadě: {{ring}}",
+      "noRing": "bez věnce",
+      "extent": "vynechat dole {{base}} mm, nahoře {{top}} mm"
+    },
+    "run": {
+      "title": "Průběžná stěna · úseků {{count}}",
+      "hint": "Uložení změní zdivo všech úseků:",
+      "part": "{{n}}. {{from}}–{{to}} mm",
+      "current": "{{n}}. {{from}}–{{to}} mm (vybraný)"
+    },
+    "collisions": "Kolize kabelů {{count}}",
+    "floorNote": "Výchozí podlaha je {{mm}} mm nad deskou. Tloušťku nastavíte v Nastavení podlaží, odchylku ve vlastnostech místnosti."
   },
   "model3": {
     "full": "Celá obrazovka",
@@ -52,7 +78,10 @@
     "help": "Tažením otáčíte, kolečkem přibližujete. Kliknutím skryjete stěnu nebo zobrazíte detail prvku.",
     "plan": "Fialově jsou navržené chráničky mimo instalační zóny. Způsob ochrany a krytí ověřte. Čárkovaně jsou plánované přívody. Značky prvků jsou zvětšené. Bez zadané výšky se stropní a podlahové prvky zobrazí na stropě a podlaze. Zobrazeny jsou úseky uvnitř podlaží.",
     "missing": "Prvky bez polohy nebo výšky se nezobrazují ({{n}}).",
-    "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci."
+    "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci.",
+    "show": "Ukázat ve 3D",
+    "toPlan": "Ukázat ve výkresu",
+    "wall": "Oranžově je vybraná stěna: {{type}}, {{mm}} mm."
   },
   "space": {
     "view": {
@@ -164,7 +193,10 @@
     "confirm": "Smazat fakturu {{number}}?",
     "edit": "Upravit",
     "invalid": "Zkontrolujte údaje. Částka musí být kladná a zaplaceno nesmí být více, než je fakturováno.",
-    "duplicate": "Fakturu s tímto číslem už u dodavatele evidujete."
+    "duplicate": "Fakturu s tímto číslem už u dodavatele evidujete.",
+    "search": "Hledat doklad",
+    "searchHint": "Dodavatel, číslo nebo položka",
+    "pick": "Vybrat údaje z dokladu"
   },
   "cost": {
     "note": "Ceny a náklady jsou bez DPH. Sazby přirážky, DPH, rezervy a prořezu zadejte sami, prázdné pole znamená nezadáno. Nákupní cenu měníte v Souhrnu nebo výběrem nabídky. Ceny pásků načtené z e-shopu bývají s DPH, pro firmu je přepište.",
@@ -393,7 +425,21 @@
     "empty": "V tomto výběru zatím nejsou žádné prvky.",
     "bad": "Zadejte nezápornou cenu s nejvýše dvěma desetinnými místy.",
     "catalog": "Katalog",
-    "own": "Vlastní cena"
+    "own": "Vlastní cena",
+    "actual": "Skutečné náklady",
+    "unsaved": "Rozepsaný formulář není uložený.",
+    "leaveForm": "Rozepsaný formulář není uložený. Zahodit ho?",
+    "search": "Hledat položku",
+    "searchHint": "Název, kód nebo výrobce",
+    "priceFilter": "Ceny",
+    "prices": {
+      "all": "Všechny",
+      "missing": "Bez ceny",
+      "own": "Ručně zadané"
+    },
+    "filtered": "Zobrazené položky {{amount}}. Součet nahoře, tisk a Excel obsahují vždy celý rozsah.",
+    "bill": "Doklad {{number}}",
+    "entry": "Zápis {{date}}"
   },
   "wallPdf": {
     "room": "Stáhnout stěny místnosti v PDF",
@@ -498,7 +544,8 @@
     "empty": "Na této straně nejsou žádné elektroprvky.",
     "axis": "Délka v ose",
     "size": "Šířka × výška",
-    "item": "Otvor nebo prvek"
+    "item": "Otvor nebo prvek",
+    "part": "úsek {{n}} z {{of}}, v kladečském plánu {{from}}–{{to}} mm od začátku"
   },
   "setup": {
     "title": "Nová stavba",
@@ -580,9 +627,8 @@
     "move": "Přesunout výběr",
     "transferError": "Výběr nelze umístit. Zkontrolujte překážky a směr stěn.",
     "shortcuts": "Přetažením přesunete výběr. Ctrl+C a Ctrl+V nebo Ctrl+D vytvoří kopii bez zapojení. Delete smaže výběr.",
-    "title": "Hromadné úpravy",
+    "title": "Zarovnat a rozložit",
     "heightLabel": "Společná montážní výška (mm)",
-    "height": "Nastavit výšku všem",
     "hint": "Ostatní prvky se zarovnají podle prvního vybraného prvku v půdorysu.",
     "alignX": "Zarovnat svisle",
     "alignY": "Zarovnat vodorovně",
@@ -591,7 +637,6 @@
     "spreadWall": "Rozložit rovnoměrně po stěně",
     "fixed": "Krajní prvky zůstanou na místě.",
     "selection": "Vyberte samostatné odemčené prvky na jednom podlaží bez vazby na otvor.",
-    "invalidHeight": "Výška musí být kladná a vejít se pod strop i na každou stěnu.",
     "axis": "Polohu nelze nastavit bez opuštění stěny.",
     "count": "Vyberte alespoň tři prvky.",
     "wall": "Vyberte prvky na stejném líci stěny.",
@@ -717,6 +762,7 @@
     "panel": "Rozvaděče",
     "check": "Zkontrolovat projekt",
     "route": "Nakreslit trasu",
+    "routeHint": "Nakreslíte vlastní trasu. Automatický návrh ji nikdy nezmění.",
     "star": "Oblíbené",
     "recent": "Naposledy vybrané",
     "favorite": "Oblíbená položka – {{name}}",
@@ -896,7 +942,6 @@
     "output": "Export"
   },
   "panel": {
-    "tools": "Nástroje",
     "toolOptions": "Nástroj: {{tool}}",
     "properties": "Vlastnosti",
     "selected": {
@@ -926,7 +971,6 @@
     "wall": "Klikáním zadávejte body. Stěna se přitahuje na pravý úhel, se Shiftem ho drží vždy. Klik na první bod uzavře obrys, pravé tlačítko, Enter nebo dvojklik ukončí, Esc zruší. Pravé tlačítko bez rozkreslené stěny, Esc nebo „Zpět na výběr“ kreslení vypne.",
     "wallEdit": "Úpravy stěn: stěny a jejich rohy přetáhnete myší, klik stěnu vybere; u vybrané stěny jsou kóty vnitřní (modře) a venkovní (šedě), klikem na hodnotu ji přepíšete (posune se stěna na konci kóty). Novou stěnu nakreslíte po volbě typu stěny v horní liště (Obvodová, Nosná, Příčka, SDK).",
     "room": "Klik do uzavřené oblasti založí místnost. Jinde klikáním nakreslíte polygon; Enter nebo klik na první bod dokončí.",
-    "select": "Není zapnutý žádný nástroj – klikem vyberete cokoli: stěnu, otvor, místnost, uzel, prvek, trasu nebo vodič. Po výběru stěny ji můžete posunout, upravit rohy a přepsat kóty. Otvory lze přetahovat a jejich šířku změníte tažením oranžových úchytů. Klikem na červenou kótu zadáte odstup od stěny.",
     "device": "Vyberte položku v katalogu a klikněte do půdorysu, nebo ji přetáhněte. Nástěnný prvek se přichytí k nejbližšímu líci stěny, okenní kontakt a žaluzie k oknu. Položíte-li zásuvku či vypínač těsně vedle jiného (nebo na něj Ctrl+klikem), přidá se do jeho rámečku (Alt = bez slučování); obyčejný klik na existující prvek ho vybere; tažením ven z rámečku vypadne, celý rámeček posunete za obrys.",
     "route": "Klikáním zadávejte body trasy (přichytí se k uzlům tras, stěnám a mřížce). Úsek podél stěny se pozná sám. Enter nebo dvojklik ukončí, Esc zruší.",
     "riser": "Klikněte na uzel trasy – vznikne stoupačka do zvoleného podlaží (nový uzel ve stejném místě).",
@@ -940,13 +984,14 @@
     "toolPick": "Klik na existující věc tohoto typu ji vybere, klik jinam kreslí novou (Ctrl+klik kreslí vždy). Nástroj vypnete opětovným klikem na něj nebo Esc – pak jde vybrat cokoli."
   },
   "wall": {
-    "moveLabel": "posun {{offset}} mm",
     "moveBlocked": "posun {{offset}} mm nelze (otvor by se nevešel)",
     "thickness": "Tloušťka (mm)",
     "defaultThickness": "Výchozí tloušťka (mm)",
     "backToEdit": "↖ Zpět na výběr",
     "height": "Výška (mm)",
-    "type": "Typ stěny"
+    "type": "Typ stěny",
+    "front": "Přední strana",
+    "back": "Druhá strana"
   },
   "wallType": {
     "exterior": "Obvodová",
@@ -1113,9 +1158,7 @@
     "flipSide": "Posuvné dílce na druhou stranu stěny"
   },
   "import": {
-    "section": "Import výkresu",
     "title": "Import půdorysu (PDF nebo obrázek)",
-    "close": "Zavřít",
     "chooseFile": "Vybrat výkres (PDF nebo obrázek)",
     "noFile": "Žádný soubor nevybrán",
     "page": "Stránka",
@@ -1191,7 +1234,6 @@
     "newFloorNote": "Aktuální podlaží není prázdné – import založí nové podlaží.",
     "floorName": "{{n}}. podlaží (import)",
     "apply": "Importovat",
-    "cancel": "Zrušit",
     "undoLabel": "Import půdorysu z PDF",
     "noCode": "bez kódu",
     "reason": {
@@ -1396,10 +1438,7 @@
     "swap": {
       "now": "Teď použitý: {{kind}}",
       "pending": "Zatím nevyměněno. Potvrď tlačítkem níže.",
-      "to": "Vyměnit pásek za",
-      "choose": "Vyber jiný pásek…",
-      "own": "Vlastní pásky",
-      "generic": "Obecné pásky",
+      "choose": "Vybrat jiný pásek…",
       "scope": "Co vyměnit",
       "scopes": {
         "one": "Jen tento úsek",
@@ -1466,7 +1505,6 @@
     "roomTotal": "{{count}} místností · celkem {{area}} m²",
     "title": "Katalog",
     "search": "Hledat",
-    "allCategories": "Všechny kategorie",
     "category": {
       "socket": "Zásuvka 230 V",
       "socket400": "Zásuvka 400 V",
@@ -1530,7 +1568,8 @@
     "proposeBlinds": "Navrhnout žaluzie z oken",
     "blindReason": "Kód žaluzie {{code}} u okna – motor nad oknem",
     "noBlinds": "Žádné okno s kódem žaluzie bez motoru.",
-    "empty": "Nic nenalezeno."
+    "empty": "Nic nenalezeno.",
+    "allProducts": "Všechny výrobky a ceny…"
   },
   "device": {
     "hidden_one": "{{count}} prvek skrytý",
@@ -1856,7 +1895,38 @@
     "feederCable": "Kabel vývodu (podle výkresu)",
     "note": "Poznámka",
     "views": "Pohledy na rozvaděč",
-    "palette": "Přidat přístroj"
+    "palette": "Přidat přístroj",
+    "search": "Najít přístroj nebo výrobek",
+    "searchNone": "Nic takového v nabídce není. Zkuste jiný název, výrobce nebo objednací číslo.",
+    "products": "{{kind}}: konkrétní výrobky ({{n}})",
+    "width": "{{n}} TE",
+    "name": "Označení rozvaděče",
+    "nameTwin": "Stejné označení má i jiný rozvaděč. V dokumentaci je nepůjde rozlišit.",
+    "fedVia": "Přívod z",
+    "feedsTo": "Napájí",
+    "feedFrom": "{{label}} · {{at}}",
+    "feedTo": "{{label}} (z {{at}})",
+    "capacity": "Obsazeno {{used}} z {{total}} TE. Nejdelší volné místo {{gap}} TE.",
+    "place": "Umístění",
+    "row": "Řada",
+    "fromModule": "Od modulu",
+    "move": "Přesunout",
+    "span": "Řada {{row}}, moduly {{from}}–{{to}}",
+    "pushes": "posune {{list}}",
+    "samePlace": "Přístroj už na tomto místě je.",
+    "lockedPlace": "Přístroj je zamčený, přesunout nejde.",
+    "noPlace": "Zatím není na liště.",
+    "noStep": "{{label}} tímto směrem dál posunout nejde.",
+    "noRoom": "{{label}} se do skříně nevejde: zabere {{n}} TE vcelku. Je mezi nerozmístěnými přístroji.",
+    "placeHint": "Přístroj přetáhněte na lištu. Osazený posunete myší nebo šipkami.",
+    "links": "Souvislosti",
+    "above": "Je za",
+    "below": "Za ním",
+    "inPlan": "Ve výkresu",
+    "toSchema": "Ve schématu",
+    "toCircuits": "V obvodech",
+    "toProtection": "Ochrany",
+    "feederOf": "přívod {{label}}"
   },
   "labelsImport": {
     "title": "Popisky obvodů z výkresu",
@@ -1872,13 +1942,11 @@
     "unmatched": "Bez přístroje v rozvaděči: {{labels}}",
     "connect": "Připojit prvky u popisků (nejbližší do 1 m, jen dosud nepřipojené): {{count}} připojení",
     "noPosition": "Výkres není zkalibrovaným podkladem tohoto podlaží – popisky se uloží bez polohy a prvky se nepřipojí. Pro připojení naimportujte výkres jako podklad podlaží.",
-    "confirm": "Importovat {{count}} popisků",
-    "cancel": "Zrušit"
+    "confirm": "Importovat {{count}} popisků"
   },
   "panelImport": {
     "open": "Importovat z výkresu (PDF)…",
     "title": "Import rozvaděče z výkresu",
-    "close": "Zavřít",
     "intro": "Vyberte PDF se schématem rozvaděče. Přístroje se rozpoznají z textů výkresu a vloží se jako návrh ke kontrole; ručně upravené a zamčené přístroje se nezmění. Import jde vrátit jedním krokem zpět.",
     "chooseFile": "Vybrat PDF…",
     "noFile": "Soubor nevybrán",
@@ -1912,7 +1980,6 @@
     },
     "differs": "liší se: {{fields}}",
     "confirm": "Importovat ({{create}} nových, {{update}} aktualizovaných)",
-    "cancel": "Zrušit",
     "pending": "Ke kontrole z importu: {{count}}",
     "acceptAll": "Přijmout vše",
     "accept": "Přijmout",
@@ -1931,7 +1998,9 @@
     "checklist": "Při ověřování sledujte:",
     "tab": {
       "norms": "Přehled norem",
-      "compliance": "Soulad s normami"
+      "compliance": "Soulad s normami",
+      "keys": "Klávesové zkratky",
+      "moved": "Kde to je teď"
     },
     "compliance": {
       "intro": "Matice ukazuje jen rozsah kontrol aplikace. Ani nepřítomnost nálezu nepotvrzuje shodu s ČSN. Veřejné údaje katalogu nejsou zněním normy; návrh musí ověřit projektant. Aplikace nenahrazuje revizi.",
@@ -1968,6 +2037,32 @@
       },
       "checkedAt": "dohledáno {{date}}",
       "noPublic": "Veřejné údaje zatím nedohledány."
+    },
+    "renamed": "ElektroDesign se mění na Stavonaut. Vaše stavby, soubory .edc, zálohy i připojení AI fungují dál beze změny.",
+    "moved": {
+      "intro": "Ovládání se přeskupilo do oblastí v horní liště. Klik na dnešní místo ho rovnou otevře. Cokoli dalšího najde Hledat (Ctrl+K), i podle původního názvu.",
+      "before": "Dříve",
+      "now": "Teď",
+      "library": "Titulek → Moje stavby, Zálohy",
+      "edc": "Domů → Uložit .edc, Otevřít .edc, Nový projekt",
+      "imports": "Domů → Importovat půdorys, Popisky obvodů, Katalog CSV",
+      "exports": "Domů → Soupis prvků (XLSX)",
+      "mode": "Titulek → Jednoduchý režim, Všechny nástroje",
+      "mcp": "Domů → MCP",
+      "floors": "Domů → Výkresy podlaží",
+      "lighting": "Titulek → Osvětlení",
+      "model3": "Titulek → 3D",
+      "topology": "Lišta → Topologie",
+      "panelCircuits": "Rozvaděč → Obvody, seznam obvodů všech rozvaděčů",
+      "cables": "Lišta → Kabely",
+      "knx": "Lišta → KNX",
+      "propose": "Elektro → Navrhnout zapojení",
+      "routes": "Elektro → Navrhnout trasy",
+      "panel": "Lišta → Rozvaděč",
+      "schemas": "Domů → Schémata rozvaděčů, Dokumentace rozvaděčů",
+      "rack": "Lišta → Rack",
+      "bom": "Titulek → Celkový soupis",
+      "diary": "Titulek → Stavební deník"
     }
   },
   "findings": {
@@ -1979,7 +2074,7 @@
     "none": "Bez nálezů.",
     "severity_error": "Chyba",
     "severity_warning": "Upozornění",
-    "severity_info": "Info",
+    "severity_info": "Rada",
     "missingValue": "{{rule}}: chybí hodnota z normy ({{param}}) – kontrola se přeskočila. Doplňte ji v parametrech pravidel.",
     "socketNoRcd": "Zásuvkový obvod {{circuit}} není pod proudovým chráničem.",
     "socketRcdResidual": "Zásuvkový obvod {{circuit}}: chránič {{rcd}} má {{residualMa}} mA, nejvýš {{maxMa}} mA.",
@@ -2055,7 +2150,124 @@
     "paInvalid": "{{label}}: fyzická adresa {{address}} je mimo rozsah 0–15.0–15.0–255.",
     "paDuplicate": "{{label}}: fyzickou adresu {{address}} už má jiný přístroj.",
     "busSegmentFull": "Linie {{label}}: {{count}} zařízení zabírá {{units}} z {{max}} jednotek segmentu. TP1-64 se počítá za 4, stejně jako zařízení s neuvedeným typem.",
-    "busLineFull": "Linie {{label}} má {{count}} zařízení, nejvýš jich může být {{max}}."
+    "busLineFull": "Linie {{label}} má {{count}} zařízení, nejvýš jich může být {{max}}.",
+    "summary": "chyby {{errors}}, upozornění {{warnings}}",
+    "how": "Chyby {{errors}} · Upozornění {{warnings}} · Rady {{infos}}. Číslo v horní liště počítá chyby a upozornění, rady ne. Každý objekt s nálezem se počítá zvlášť.",
+    "severityFilter": "Závažnost",
+    "areaFilter": "Kde se opraví",
+    "all": "Všechny nálezy ({{count}})",
+    "noneFiltered": "Tomuto filtru nic neodpovídá.",
+    "limits": "Meze kontrol pro tuto relaci",
+    "ledReserve": "Rezerva LED (%)",
+    "maxRcd": "Obvodů na chránič",
+    "limitsHint": "Orientační upozornění. Nejde o normové limity.",
+    "circuit": "obvod {{label}}",
+    "gone": "Objekt tohoto nálezu už v projektu není. Kontroly se přepočítají.",
+    "goneShort": "Objekt už v projektu není",
+    "back": "Zpět ke kontrolám",
+    "position": "Nález {{n}} z {{of}}",
+    "solved": "Vyřešeno",
+    "prev": "Předchozí",
+    "next": "Další nález",
+    "first": "Toto je první nález.",
+    "last": "Další nález v seznamu není.",
+    "leave": "Ukončit procházení kontrol",
+    "area": {
+      "all": "Všechna místa",
+      "plan": "Výkres",
+      "cables": "Kabely",
+      "panel": "Rozvaděče",
+      "knx": "KNX",
+      "project": "Pravidla projektu"
+    },
+    "go": {
+      "plan": "Ukázat ve výkresu",
+      "cables": "Otevřít v kabelech",
+      "panel": "Otevřít v rozvaděči",
+      "knx": "Otevřít v KNX",
+      "project": "Ukázat pravidlo"
+    },
+    "group": {
+      "reservesMissing": "Kabely bez zadaných rezerv",
+      "zoneDevice": "Prvky v ochranné zóně",
+      "zoneEdge": "Trasy v ochranné zóně",
+      "missingValue": "Chybí hodnota z normy",
+      "socketNoRcd": "Zásuvkové obvody bez proudového chrániče",
+      "socketRcdResidual": "Chránič zásuvek má vyšší reziduální proud",
+      "rcdResidualUnknown": "Chrániče bez reziduálního proudu",
+      "tooManyOutlets": "Obvody s mnoha vývody",
+      "mainBreakerOver": "Hlavní jistič nestačí",
+      "noSpd": "Rozvaděče bez přepěťové ochrany",
+      "phaseImbalance": "Nerovnoměrné zatížení fází",
+      "noSpace": "Přístroje se do skříně nevejdou",
+      "reserveShort": "Malá rezerva místa v rozvaděči",
+      "enclosure_width": "Skříň je úzká",
+      "enclosure_height": "Skříň je nízká",
+      "enclosure_depth": "Skříň je mělká",
+      "enclosureLoss": "Skříň neodvede ztráty",
+      "groupSplit": "Rozdělené skupiny přístrojů",
+      "pinnedOutside": "Ručně umístěné přístroje mimo skříň",
+      "duplicateLabel": "Opakovaná označení",
+      "noPhase": "Obvody bez fáze",
+      "phaseMismatch": "Fáze nesouhlasí s chráničem",
+      "knxMissingAddress": "Přístroje bez adresy KNX",
+      "buttonUnlinked": "Tlačítka bez vazby",
+      "oddSwitchHeight": "Neobvyklá výška ovladače",
+      "noSocket": "Místnosti bez zásuvky",
+      "noLight": "Místnosti bez světla",
+      "noLineSource": "Linie KNX bez zdroje",
+      "lowReserve": "Malá rezerva zdrojů LED",
+      "emptyPanel": "Prázdné rozvaděče",
+      "verifyFeed": "Rozvaděče bez vývodu přívodu",
+      "ownCircuit": "Spotřebiče, které potřebují vlastní obvod",
+      "blindUnlinked": "Žaluzie bez ovládání",
+      "actorRcd": "Aktor a jeho kanály mají různé chrániče",
+      "manyCircuits": "Chrániče s mnoha obvody",
+      "missingHeight": "Prvky bez výšky",
+      "missingCircuit": "Prvky bez obvodu",
+      "voltageDropOver": "Úbytek napětí nad mezí",
+      "voltageDropOverPartial": "Úbytek napětí nad mezí, část údajů chybí",
+      "cableOverIz": "Přetížené kabely",
+      "loopOver": "Impedance smyčky nad mezí",
+      "measuredLoopOver": "Naměřená impedance smyčky nad mezí",
+      "breakingOver": "Malá vypínací schopnost jističe",
+      "selectivityRating": "Jištění není selektivní",
+      "selectivityPartial": "Jištění je selektivní jen částečně",
+      "spdFuse": "Velké předjištění SPD",
+      "spdIsccr": "Malá zkratová odolnost SPD",
+      "spdUncoordinated": "Nekoordinované SPD",
+      "protectionUnknown": "Ochrany bez podkladů",
+      "sizingUnknown": "Kabely bez údajů pro dimenzování",
+      "overloaded": "Přetížené obvody",
+      "noRating": "Jističe bez jmenovitého proudu",
+      "noSupply": "Aktory bez napájecího jističe",
+      "noPsuBreaker": "Zdroje bez napájecího jističe",
+      "noDcSupply": "LED aktory bez zdroje",
+      "blindChannelOver": "Žaluziové kanály s velkým jističem",
+      "ledChannelOver": "Přetížené kanály LED",
+      "dcFuseOver": "Pojistka nechrání LED aktor",
+      "dcFuseTerminal": "Pojistka nad proud svorky",
+      "dcFuseUnder": "Pojistka menší než odběr",
+      "labelWithoutDevice": "Popisky bez přístroje v rozvaděči",
+      "gaMissingStatus": "Skupinové adresy bez stavu",
+      "gaMissingDpt": "Skupinové adresy bez datového typu",
+      "gaDptMismatch": "Skupinové adresy s jiným datovým typem",
+      "gaInvalid": "Neplatné skupinové adresy",
+      "gaDuplicate": "Opakované skupinové adresy",
+      "gaUnlinked": "Funkce bez ovládání",
+      "linkNoTarget": "Vazby bez cíle",
+      "cctSplitKeys": "Teplá a studená bílá na různých klávesách",
+      "fnScopeMissing": "Funkce pro zaniklou místnost",
+      "fnNoMembers": "Povely bez cíle",
+      "fnNoAddress": "Funkce bez skupinové adresy",
+      "fnStateUnsupported": "Scény s nepodporovanou hodnotou",
+      "fnSceneUnknown": "Volání neznámé scény",
+      "fnDelayTarget": "Zpožděné vypnutí na nevhodném prvku",
+      "paInvalid": "Neplatné fyzické adresy",
+      "paDuplicate": "Opakované fyzické adresy",
+      "busSegmentFull": "Plné segmenty KNX",
+      "busLineFull": "Plné linie KNX"
+    }
   },
   "sld": {
     "supply": "Přívod"
@@ -2107,13 +2319,14 @@
   },
   "dinProduct": {
     "label": "Výrobek",
-    "none": "— bez konkrétního výrobku —",
-    "match": "Odpovídá nastavení",
-    "other": "Změní nastavení přístroje",
+    "none": "bez konkrétního výrobku",
     "model": "Model · {{code}}",
     "loss": "ztráty {{w}} W",
     "lossUnknown": "ztráty list neuvádí",
-    "datasheet": "Technický list"
+    "datasheet": "Technický list",
+    "choose": "Vybrat výrobek…",
+    "replace": "Nahradit výrobek…",
+    "clear": "Bez výrobku"
   },
   "panelCheck": {
     "note": "Rozměry a ztráty přístrojů jsou z technických listů. Údaje skříně opište z listu jejího výrobce. Chybějící údaj se nedopočítává.",
@@ -2148,7 +2361,6 @@
   "accessory": {
     "title": "Příslušenství",
     "add": "Přidat příslušenství",
-    "choose": "— vyberte výrobek —",
     "info": "Obj. č. {{code}}",
     "pack": "balení {{n}} ks",
     "remove": "Odebrat {{name}}",
@@ -2162,7 +2374,8 @@
       "cover": "Kryt hřebene",
       "duct": "Propojovací kanál",
       "ferrule": "Dutinka"
-    }
+    },
+    "open": "Přidat příslušenství…"
   },
   "panelDevice": {
     "kind": {
@@ -2257,6 +2470,7 @@
   "view": {
     "plan": "Výkres",
     "topology": "Topologie",
+    "circuits": "Obvody",
     "knx": "KNX",
     "cables": "Kabely a trasy",
     "panel": "Rozvaděč",
@@ -2352,8 +2566,8 @@
     "u0": "Rovnoměrnost U₀",
     "ugr": "Nejvyšší UGR",
     "ugrMissing": "UGR potřebuje svítící plochu ze souboru IES nebo LDT. Chybí u {{count}} světel.",
-    "noteDirect": "Orientační výpočet přímého světla bez odrazů. Výchozí odhad 100 lm/W a 120° uprav podle výrobce.",
-    "noteFull": "Orientační výpočet s rozptylnými odrazy od ploch. Výchozí odhad 100 lm/W a 120° uprav podle výrobce.",
+    "noteDirect": "Orientační výpočet přímého světla bez odrazů. Výchozí odhad 100 lm/W a 120° uprav podle výrobce. Nenahrazuje doklad o splnění normy.",
+    "noteFull": "Orientační výpočet s rozptylnými odrazy od ploch. Výchozí odhad 100 lm/W a 120° uprav podle výrobce. Nenahrazuje doklad o splnění normy.",
     "noteDaylight": "Činitel denní osvětlenosti, umělé světlo se do mapy nepočítá.",
     "reflections": "Počítat odrazy",
     "daylight": "Denní světlo",
@@ -2379,7 +2593,53 @@
     "import": "Načíst IES nebo LDT",
     "removeCurve": "Smazat křivku {{name}}",
     "diffuserWins": "S rozptylným krytem se křivka nepoužije.",
-    "change": "Změnit směr a kryt světla"
+    "change": "Změnit směr a kryt světla",
+    "avg": "Průměr ve výšce {{mm}} mm",
+    "product": "Výrobek",
+    "sumStrip": "{{m}} m × {{wm}} W/m = {{w}} W · {{lm}} lm",
+    "sumLamp": "{{w}} W · {{lm}} lm",
+    "sumPlace": "výška {{z}} mm, úhel {{deg}}°",
+    "assumed": "Tok a úhel jsou odhad, výrobek je neuvádí.",
+    "cctEstimated": "Příkon po kanálech není úplný, odhad 50/50.",
+    "powerNote": "Údaje světla se ukládají do projektu, používá je dimenzování i výkaz. Změna příkonu úměrně změní tok.",
+    "preview": "Regulace pro náhled",
+    "previewNote": "Mění jen mapu a výsledky nad ní, dimenzování ne. Po zavření se jas i poměr bílé vrátí na 100 %. Natrvalo je uloží světelná scéna.",
+    "allStrips": "Všechny LED pásky",
+    "group": {
+      "title": "Společné světlo a zapojení",
+      "common": "Společné světlo · počet úseků {{count}} · {{w}} W při 100 %",
+      "segment": "Úsek {{n}}",
+      "feed": "Napájecí kanál",
+      "noFeed": "chybí",
+      "panel": "{{name}}, kanál {{channels}}",
+      "controller": "ovladač {{name}}",
+      "supply": "zdroj {{name}}, bez regulace",
+      "behind": "zapojeno za úsek {{n}}",
+      "state": {
+        "conflict": "Úseky jsou na různých kanálech. V náhledu svítí společně, ve skutečnosti se ovládají zvlášť. Upravte zapojení, nebo světlo rozdělte.",
+        "missing": "Některému úseku chybí přívod."
+      },
+      "others": "Na stejném kanálu je i {{names}}. Svítí a stmívá se společně.",
+      "overlaps": "Část kanálů zabírá i {{names}}. Zkontrolujte zapojení.",
+      "unlinked": "Chybí propojení pásků.",
+      "powered": "Pásky mají společný přívod.",
+      "unpowered": "Pásky jsou propojené. Chybí přívod ke zdroji.",
+      "wire": "Propojit kabeláží",
+      "join": "Spojit pásky",
+      "joinPick": "Spojit do jednoho světla…",
+      "joinTitle": "Spojit úseky {{list}}",
+      "joinApply": "Spojit světlo",
+      "withWire": "Propojit i kabeláží",
+      "link": "Úsek {{a}} se zapojí za úsek {{b}}.",
+      "sameWire": "Kabeláž se nezmění, úseky už společný přívod mají.",
+      "previewOnly": "Kabeláž se nezmění. Bez společného kanálu budou úseky svítit společně jen v náhledu.",
+      "errorHint": "Bez propojení kabeláží jde spojit jen náhled.",
+      "split": "Rozdělit světlo",
+      "splitTitle": "Samostatná světla: {{list}}",
+      "splitWire": "Kabeláž se nezmění.",
+      "splitShared": "Úseky zůstanou na stejném kanálu, proto budou dál svítit společně. Oddělí je až jiné zapojení.",
+      "splitApply": "Rozdělit"
+    }
   },
   "knxSim": {
     "title": "Simulace ovládání",
@@ -2569,6 +2829,7 @@
   },
   "proposal": {
     "open": "Navrhnout zapojení",
+    "hint": "Určí, který prvek patří na který obvod, jistič a linii KNX. Kudy kabely povedou, neřeší.",
     "title": "Návrh zapojení",
     "intro": "Nepřipojené prvky a dřívější návrh se přepočítají. Ruční a zamčené připojení, fáze a adresy zůstanou.",
     "settings": "Nastavení návrhu",
@@ -2585,7 +2846,6 @@
     "phaseLoad": "Obvody na fázích L1 / L2 / L3: {{l1}} / {{l2}} / {{l3}}",
     "changes": "Změny ({{count}})",
     "preview": "Navržené čáry jsou v půdorysu fialově.",
-    "other": "Rozvaděč a sběrnice",
     "change": {
       "connect": "{{device}} → {{to}}",
       "reconnect": "{{device}}: {{from}} → {{to}}",
@@ -2627,15 +2887,10 @@
   },
   "phase": {
     "label": "Fáze",
-    "none": "–",
-    "L1": "L1",
-    "L2": "L2",
-    "L3": "L3",
-    "3f": "3f"
+    "none": "–"
   },
   "knx": {
-    "exportHint": "Export pro ETS obsahuje skupinové adresy a popis stisků. Co zbývá ručně, ukáže Co nastavit v ETS.",
-    "title": "KNX linie",
+    "title": "Linie a účastníci",
     "empty": "Zatím žádná KNX linie – založí ji návrh zapojení.",
     "line": "Linie {{address}}",
     "area": "Oblast",
@@ -2746,6 +3001,16 @@
         "missing-program": "Aplikační program v souboru chybí.",
         "unknown": "Výrobek se nepodařilo načíst."
       }
+    },
+    "missing": "Povely bez adresy: {{count}}. Nikam nedojdou a do ETS se neexportují. Použijte Navrhnout adresy a vazby.",
+    "transfer": {
+      "title": "Co se do ETS přenese",
+      "yes": "Přenese se: skupinové adresy {{count}}, jejich názvy, skupiny a datové typy. V popisu adresy je, která klávesa ji posílá.",
+      "no": "Nepřenese se: přístroje, linie a fyzické adresy, vazby na komunikační objekty, funkce tlačítek, parametry, hodnoty scén ani časové programy. Ručně je zadáte podle seznamu Co nastavit v ETS.",
+      "formats": "CSV i XML mají stejné adresy. Soubor je stejný z Domů i z KNX.",
+      "invalid": "Adres v neplatném tvaru: {{count}}. Soubor je vynechá.",
+      "withoutDpt": "Adres bez datového typu: {{count}}. Typ doplňte v ETS.",
+      "commands": "Povelů bez adresy: {{count}}. V souboru nebudou."
     }
   },
   "route": {
@@ -2797,7 +3062,8 @@
       "waste": "kanalizace",
       "heating": "vytápění",
       "ventilation": "větrání",
-      "gas": "plyn"
+      "gas": "plyn",
+      "earthing": "uzemnění a hromosvod"
     },
     "diameter": "Vnější průměr s izolací (mm)",
     "separation": {
@@ -2881,6 +3147,11 @@
   },
   "cables": {
     "title": "Kabelová tabulka",
+    "all": "Všechny",
+    "path": "Vedení",
+    "shown": "Kabelů {{n}} z {{of}}",
+    "detail": "Podrobnosti",
+    "showPlan": "Ukázat ve výkresu",
     "reserves": "Rezervy (parametry projektu)",
     "reserveBox": "V krabici u prvku (mm)",
     "reservePanel": "V rozvaděči (mm)",
@@ -3267,9 +3538,7 @@
     "hint": "Vyberte typ v katalogu a kliknutím vložte jeden kus. Další kus stejného typu vložíte jen přes Ctrl + klik na volné místo."
   },
   "floorDrawing": {
-    "open": "Výkres podlaží",
     "dialogTitle": "Výkres podlaží",
-    "close": "Zavřít",
     "scaleLabel": "Měřítko",
     "formatLabel": "Formát (na šířku)",
     "overflow": "Podlaží se na list nevejde ani v jiném měřítku či formátu – část výkresu přesahuje okraj.",
@@ -3445,7 +3714,6 @@
     "floorsAll": "všechna podlaží",
     "front": "Čelní pohled racku",
     "addKind": "Přístroj",
-    "add": "Přidat do racku",
     "kind": {
       "patchPanel": "patch panel",
       "switch": "switch",
@@ -3457,7 +3725,6 @@
       "ups": "záložní zdroj (UPS)",
       "rps": "záložní napájení (RPS)"
     },
-    "auto": "navrženo",
     "position": "Pozice (U shora)",
     "deviceHeight": "Výška (U)",
     "ports": "Počet portů",
@@ -3465,7 +3732,6 @@
     "devicePower": "Vlastní příkon (W)",
     "drives": "Počet disků",
     "driveSize": "Kapacita disku (TB)",
-    "desktop": "stolní, potřebuje polici",
     "locked": "Zamknout (návrh nemění)",
     "remove": "Odebrat z racku",
     "port": "Port",
@@ -3484,8 +3750,58 @@
       "unknown": "nelze ověřit – doplňte příkon prvků a rozpočet switche",
       "over": "rozpočet překročen",
       "ok": "v rozpočtu",
-      "has": "PoE",
-      "budgetW": "PoE rozpočet (W)"
+      "budgetW": "PoE rozpočet (W)",
+      "missingPorts": "Chybí PoE na portech {{list}}"
+    },
+    "addPlain": "Přidat bez modelu",
+    "width": "Šířka (mm)",
+    "example": "např. {{n}}",
+    "freeU": "volno {{u}} U",
+    "freeAt": "Volné pozice shora: {{list}}",
+    "full": "Rack je plný. Uvolněte pozici nebo zvětšete výšku racku.",
+    "occupiedBy": "obsazeno: {{label}}",
+    "outside": "nevejde se na výšku",
+    "poeAll": "PoE na všech RJ45",
+    "portUsed": "zapojený",
+    "portFree": "volný",
+    "freePorts": "volných {{free}} z {{total}} portů",
+    "selectPort": "Vybrat port {{n}}",
+    "set": "Nastaveno",
+    "connector": "Konektor",
+    "speed": "Rychlost",
+    "target": "Kam vede",
+    "via": "Přes patch panel",
+    "moveTo": "Přepojit na port",
+    "connectorOf": "Konektor portu {{n}}",
+    "poeOf": "PoE portu {{n}}",
+    "poeWOf": "Výkon PoE portu {{n}}",
+    "speedOf": "Rychlost portu {{n}}",
+    "moveFrom": "Přepojit z portu {{n}}",
+    "unplugFirst": "Nejdřív přepojte kabel.",
+    "sfpNoPoe": "Port SFP nenapájí přes PoE.",
+    "can": {
+      "title": "Umí podle výrobce",
+      "unknown": "neuvedeno",
+      "noPoe": "bez PoE",
+      "poeSomewhere": "PoE má jen některý port",
+      "pickModel": "Bez vybraného modelu není známé, co porty umí."
+    },
+    "free": {
+      "sfp": "Volný. Pro optiku nebo DAC, na patch panel nejde.",
+      "noPoe": "Volný, bez napájení. Kameru ani přístupový bod nenapájí.",
+      "poe": "Volný, s PoE.",
+      "poeW": "Volný, s PoE do {{w}}."
+    },
+    "block": {
+      "sfp": "SFP, na patch panel nejde",
+      "noPoe": "bez PoE, prvek ho potřebuje",
+      "device": "obsazeno: {{label}}"
+    },
+    "over": {
+      "connector": "Port má podle výrobce jiný konektor: {{can}}.",
+      "speed": "Nastavená rychlost je vyšší, než port umí: {{can}}.",
+      "poe": "Port podle výrobce nemá PoE: {{can}}.",
+      "poeW": "Nastavený výkon PoE je vyšší, než port umí: {{can}}."
     }
   },
   "alarm": {
@@ -3738,7 +4054,44 @@
       "mediumConnectorConflict": "Kabel neodpovídá konektoru portu.",
       "networkLoop": "Spoj uzavírá smyčku. Ověř nastavení STP nebo agregace linek.",
       "slowSwitchPort": "Prvek umí {{device}}, port jen {{port}}.",
-      "portPoeTooLow": "Prvek potřebuje {{need}} W, port zaručí {{available}} W."
+      "portPoeTooLow": "Prvek potřebuje {{need}} W, port zaručí {{available}} W.",
+      "missingRackLink": "Není zapojený do racku. Zapojí ho Navrhnout kabeláž.",
+      "missingSwitchLink": "Končí na patch panelu, do switche nevede.",
+      "sfpCopperConflict": "Port switche je SFP, kabel má RJ45.",
+      "missingPoE": "Prvek potřebuje PoE a port ho nemá zapnuté."
+    },
+    "showInPlan": "Ukázat ve výkresu",
+    "overview": {
+      "devices": "Slaboproudé prvky",
+      "racks": "Racky",
+      "rack": "{{label}} {{used}} z {{total}} U",
+      "ends": "Zapojení",
+      "linked": "{{n}} z {{total}} portů prvků",
+      "ports": "Porty přístrojů",
+      "jump": "Části pohledu Síť"
+    },
+    "jump": {
+      "net-racks": "Racky",
+      "net-endpoints": "Zásuvky a prvky",
+      "net-links": "Propojení",
+      "net-vlan": "VLAN a adresy",
+      "net-wifi": "Pokrytí Wi-Fi"
+    },
+    "ends": {
+      "title": "Zásuvky a prvky",
+      "search": "Hledat",
+      "searchHint": "Prvek, místnost nebo port",
+      "state": "Stav zapojení",
+      "states": {
+        "all": "Všechny",
+        "unlinked": "Nezapojené",
+        "issue": "S nálezem"
+      },
+      "none": "Filtru nic neodpovídá.",
+      "room": "Místnost",
+      "panel": "Patch panel",
+      "link": "Zapojení",
+      "linked": "zapojeno"
     }
   },
   "cabling": {
@@ -3766,6 +4119,7 @@
     "computing": "Počítám návrh tras. U velké stavby to může trvat i několik minut, mezitím jde výkres prohlížet.",
     "cancel": "Zrušit",
     "open": "Navrhnout trasy",
+    "hint": "Program sám najde, kudy kabely povedou. Nejdřív ukáže náhled a změnu délek.",
     "title": "Kabelové trasy",
     "intro": "Návrh připojí nezapojené prvky (zásuvky, svítidla, vypínače, žaluzie, pevné vývody), doplní chybějící přístroje do rozvaděče a povede kabely, i od zapojených okenních kontaktů, co nejméně společnými koridory.",
     "settings": "Nastavení",
@@ -3788,6 +4142,19 @@
     "walls": "Povolit prostup stěnou, když je kratší",
     "reserve": "Rezerva délky kabelu (%)",
     "lockedHint": "Ruční a zamčené úseky, posunuté uzly a ruční připojení návrh nikdy nemění. Rezerva v % platí pro všechny kabely projektu.",
+    "scope": "Rozsah: celá stavba, prvků {{count}}. Datové kabely, koaxiální kabely a EZS návrh nevede.",
+    "lengthChange": "Kabely celkem: {{before}} → {{after}} m ({{diff}} m)",
+    "affected": "Dotčené kabely: {{count}}",
+    "morePlaces": "Další místa ({{count}})",
+    "issues": "Místa ke kontrole",
+    "surfaceFeed": "Ověřit přívod po povrchu",
+    "lintelConflict": "Kolize s překladem",
+    "reason": {
+      "zone": "Cestu uzavírá zakázaná oblast. Zmenšete ji, nebo kabel veďte ručně.",
+      "wall": "Prostup stěnou je v nastavení zakázaný a z místnosti nevedou nakreslené dveře. Povolte prostup, doplňte dveře, nebo prostup nakreslete jako trasu ve stejné rovině (podlaha, strop).",
+      "zoneOrWall": "Cestu uzavírá zakázaná oblast nebo zakázaný prostup stěnou. Zmenšete oblast, povolte prostup, nebo doplňte dveře.",
+      "other": "Zkontrolujte polohu prvku a překlady kolem něj, nebo kabel veďte ručně."
+    },
     "propose": "Automaticky navrhnout kabelové trasy",
     "nothing": "Návrh tras nic nemění.",
     "summary": "nové rovné úseky {{added}} · nahrazené {{removed}} · ponechané {{kept}}",
@@ -3814,7 +4181,7 @@
     "disclaimer": "Automatický návrh nenahrazuje odborný elektrotechnický projekt. Soulad s ČSN 33 2130 ed. 4 a ČSN 33 2000-5-52 ed. 2 musí ověřit projektant.",
     "warning": {
       "unconnected": "Prvky, které se nepodařilo připojit (vynechané): {{count}}.",
-      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). Cestu uzavírá zakázaná oblast, nebo je v nastavení zakázaný prostup stěnou a z místnosti nevedou nakreslené dveře. Povol prostup, doplň dveře, nebo prostup nakresli jako trasu ve stejné rovině (podlaha, strop).",
+      "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). {{reason}}",
       "feederNoBreaker": "Přívod rozvaděče {{panels}} nemá zadaný jistič, návrh ho nevede. Vyber ho v pohledu Rozvaděč v poli Napájen z.",
       "wallPenetrations": "Prostupy stěnou mimo dveře: {{count}}. Ověř, zda se v těch místech smí vrtat (nosné stěny, jiné rozvody).",
       "noRiser": "Jiné podlaží bez stoupačky: {{count}} ({{circuits}}). Nakresli stoupačku.",
@@ -3946,7 +4313,11 @@
       "hot": "Teplá voda",
       "circulation": "Cirkulace",
       "irrigation": "Závlaha",
-      "sewage": "Kanalizace"
+      "sewage": "Kanalizace",
+      "electrode": "Zemnič",
+      "airTermination": "Jímací vedení",
+      "downConductor": "Svod",
+      "bonding": "Ochranné pospojování"
     },
     "kind": {
       "ahu": "Větrací jednotka",
@@ -3969,7 +4340,10 @@
       "irrigationValve": "Závlahový ventil",
       "sprinkler": "Postřikovač",
       "dripLine": "Kapková závlaha",
-      "manifold": "Rozdělovač podlahového vytápění"
+      "manifold": "Rozdělovač podlahového vytápění",
+      "airRod": "Jímač",
+      "earthRod": "Zemnicí tyč",
+      "testJoint": "Zkušební svorka svodu"
     },
     "short": {
       "ahu": "VZT",
@@ -3992,7 +4366,10 @@
       "irrigationValve": "ZV",
       "sprinkler": "PS",
       "dripLine": "KZ",
-      "manifold": "R"
+      "manifold": "R",
+      "airRod": "J",
+      "earthRod": "ZT",
+      "testJoint": "ZS"
     },
     "issue": {
       "noMedium": "Potrubí bez média",
@@ -4159,6 +4536,86 @@
       "backupShort": "Záloha nestačí po celý výpadek"
     },
     "fromSite": "Převzít z místa stavby: {{lat}}°"
+  },
+  "earthing": {
+    "open": "Uzemnění",
+    "title": "Uzemnění, hromosvod a pospojování",
+    "scope": "Kontroluje, co je ve výkresu spojené, a porovnává to s mezemi, které zadáte. Potřebu hromosvodu, třídu ochrany, průřezy ani dostatečnou vzdálenost nepočítá, určí je projektant. Hotový návrh ověřuje projektant a revizní technik.",
+    "draw": "Zakreslit",
+    "device": {
+      "GEN-MET": "Hlavní přípojnice MET",
+      "GEN-POSP": "Vývod pospojování"
+    },
+    "inputs": "Podklady projektanta",
+    "undecided": "Nerozhodnuto",
+    "yes": "ano",
+    "no": "ne",
+    "limit": "mez",
+    "material": "Materiál a rozměr vodiče",
+    "noMaterial": "materiál nezadaný",
+    "purpose": "Účel vodiče",
+    "field": {
+      "lps": "Hromosvod na stavbě",
+      "lpsSource": "Podklad rozhodnutí",
+      "minDowns": "Nejméně svodů",
+      "maxSpacingM": "Největší rozestup svodů (m)",
+      "maxOhm": "Největší odpor uzemnění (Ω)",
+      "limitsSource": "Zdroj mezí",
+      "measuredOhm": "Naměřený odpor (Ω)",
+      "measuredBy": "Kdo a kdy měřil"
+    },
+    "gaps": "Chybějící údaje",
+    "gap": {
+      "lps": "Není rozhodnuto, zda má stavba mít hromosvod.",
+      "lpsSource": "Rozhodnutí o hromosvodu nemá podklad, například analýzu rizika.",
+      "minDowns": "Nejmenší počet svodů od projektanta.",
+      "maxSpacingM": "Největší rozestup svodů od projektanta.",
+      "maxOhm": "Největší dovolený odpor uzemnění od projektanta.",
+      "limitsSource": "Zadané meze nemají zdroj.",
+      "measuredOhm": "Naměřený odpor uzemnění.",
+      "measuredBy": "Kdo a kdy odpor měřil."
+    },
+    "noIssues": "Bez nálezů ve výkresu.",
+    "issue": {
+      "noMedium": "Vedení nemá účel",
+      "noMaterial": "Vedení nemá materiál",
+      "airMissing": "Hromosvod je požadovaný, jímací vedení ani jímač nejsou zakreslené",
+      "airUnwanted": "Podle podkladů hromosvod nemá být, ve výkresu ale je",
+      "electrodeMissing": "Není zakreslený zemnič",
+      "metMissing": "Není zakreslená hlavní přípojnice MET",
+      "metOpen": "Hlavní přípojnice není spojená se zemničem",
+      "bondOpen": "Vývod pospojování není spojený s hlavní přípojnicí",
+      "panelOpen": "Hlavní rozvaděč není spojený s hlavní přípojnicí",
+      "rodOpen": "Tyč není připojená k vodiči",
+      "airNoDown": "Jímací vedení nemá svod",
+      "downNoAir": "Svod není spojený s jímací soustavou",
+      "downNoEarth": "Svod není spojený se zemničem",
+      "downNoJoint": "Svod nemá zakreslenou zkušební svorku",
+      "jointOpen": "Zkušební svorka neleží na svodu",
+      "downsFew": "Svodů je méně, než požaduje projektant",
+      "spacingOver": "Rozestup svodů je větší než zadaná mez",
+      "spacingUnknown": "Rozestup nejde určit, svody nespojuje uzavřené vedení",
+      "ohmOver": "Naměřený odpor je větší než zadaná mez",
+      "spdMissing": "Stavba má hromosvod, hlavní rozvaděč je bez přepěťové ochrany",
+      "spdNoType": "Přepěťová ochrana hlavního rozvaděče nemá zadaný typ",
+      "spdNotT1": "Stavba má hromosvod, v hlavním rozvaděči není přepěťová ochrana T1. Posoudí projektant"
+    },
+    "downs": "Svody",
+    "column": {
+      "down": "Svod",
+      "length": "Délka (m)",
+      "air": "Jímač",
+      "earth": "Zemnič",
+      "joint": "Svorka",
+      "next": "K dalšímu (m)"
+    },
+    "panels": "Hlavní rozvaděče a přepěťové ochrany",
+    "panel": "{{name}}: k přípojnici MET {{state}}, přepěťová ochrana {{spd}}",
+    "connected": "připojený",
+    "notConnected": "nepřipojený",
+    "spdUnknown": "bez typu",
+    "spdNone": "žádná",
+    "passages": "Prostupy vodičů stavbou"
   },
   "ifc": {
     "title": "Výměna stavby přes IFC",
@@ -4347,7 +4804,16 @@
     "resume": "Pokračovat v zápisu",
     "drop": "Zahodit",
     "dropAsk": "Zahodit rozepsaný zápis i jeho neuložené fotky?",
-    "draftReplace": "Máte rozepsaný zápis, který ještě není uložený. Zahodit ho a začít jiný?"
+    "draftReplace": "Máte rozepsaný zápis, který ještě není uložený. Zahodit ho a začít jiný?",
+    "window": "Stavební deník",
+    "leaveForm": "Zahodit rozepsaný zápis?",
+    "search": "Hledat v deníku",
+    "searchHint": "Práce, firma nebo faktura",
+    "noMatch": "Žádný zápis neodpovídá hledání.",
+    "first": "Zaznamenejte první práce na stavbě. K zápisu můžete připojit fotky i faktury.",
+    "deleteAsk": "Smazat zápis včetně fotografií? Faktury zůstanou v projektu.",
+    "inBudget": "V rozpočtu: {{name}}",
+    "inPlan": "Ve výkresu: {{place}}"
   },
   "site": {
     "title": "Karta stavby",
@@ -4446,7 +4912,6 @@
       "defects": "S vadami"
     },
     "openN": "neodstraněné vady: {{n}}",
-    "allFixed": "všechny odstraněné",
     "defects": "Vady",
     "addDefect": "+ Vada",
     "defect": "Vada",
@@ -4507,7 +4972,8 @@
     "stock": "Zůstatek",
     "incomplete": "část řádků nemá množství",
     "repeated": "stejná dodávka z téže faktury je ve více zápisech, zkontrolujte ji",
-    "negative": "spotřeba převyšuje dodávky"
+    "negative": "spotřeba převyšuje dodávky",
+    "edit": "Upravit v Rozpočtu"
   },
   "overview": {
     "addEntry": "+ Přidat zápis",
@@ -4765,7 +5231,7 @@
       },
       "budget": {
         "title": "Rozpočet",
-        "text": "Excel a tisk s cenami a prací."
+        "text": "Excel a tisk s cenami a prací za celou stavbu nebo místnost. Rozsah je stejný jako v Rozpočtu."
       },
       "site": {
         "title": "Realizace",
@@ -4792,7 +5258,8 @@
       "schema": "Schéma",
       "circuits": "Obvody",
       "front": "Čelo a štítky"
-    }
+    },
+    "budgetOpen": "Otevřít a tisknout"
   },
   "leave": {
     "title": "Návrh není použitý",
@@ -4811,6 +5278,7 @@
   "selection": {
     "section": {
       "place": "Umístění",
+      "levels": "Výšky a skladby",
       "wiring": "Zapojení",
       "params": "Parametry",
       "results": "Výsledky",
@@ -4840,9 +5308,9 @@
     "position": "Pozice {{n}} z {{count}} v rámečku. Výška a posun platí pro celý rámeček.",
     "frame": "Úpravy tady platí pro celý rámeček. Jednu pozici vyberte v Parametrech.",
     "positions": "Pozice v rámečku",
-    "multiLocked_one": "{{count}} prvek je zamčený. Hromadné úpravy proto nejdou.",
-    "multiLocked_few": "{{count}} prvky jsou zamčené. Hromadné úpravy proto nejdou.",
-    "multiLocked_other": "{{count}} prvků je zamčených. Hromadné úpravy proto nejdou.",
+    "multiLocked_one": "{{count}} prvek je zamčený. Hromadná úprava zamčené prvky nemění.",
+    "multiLocked_few": "{{count}} prvky jsou zamčené. Hromadná úprava zamčené prvky nemění.",
+    "multiLocked_other": "{{count}} prvků je zamčených. Hromadná úprava zamčené prvky nemění.",
     "selectDevice": "Vybrat prvek",
     "exitTool": "Ukončit nástroj",
     "empty": "Nic není vybráno. Klepněte ve výkresu na stěnu, otvor, místnost, prvek nebo vedení a tady uvidíte jeho vlastnosti."
@@ -4857,12 +5325,844 @@
     "knx": "KNX adresy a linie",
     "port": "Port v racku {{label}}",
     "back": "Zpět do výkresu",
+    "backTo": "Zpět na {{view}}",
     "gone": "Objekt, ze kterého jste přešli, mezitím v projektu není.",
     "lightingButton": "Osvětlení",
     "lightingWindow": "Model osvětlení",
     "room": "Místnost",
     "pickRoom": "Vyberte místnost",
     "outside": "Vybrané světlo je mimo místnosti. Vyberte místnost, kterou má osvětlovat.",
-    "noRooms": "Na tomto podlaží nejdřív vytvořte místnost v půdorysu."
+    "noRooms": "Na tomto podlaží nejdřív vytvořte místnost v půdorysu.",
+    "backArea": {
+      "budget": "Zpět do Rozpočtu",
+      "site": "Zpět do Realizace",
+      "search": "Zpět na předchozí místo"
+    }
+  },
+  "picker": {
+    "titlePlan": "Výrobky a ceny",
+    "titleDin": "Přístroj do rozvaděče {{panel}}",
+    "titleReplace": "Výrobek pro {{label}}",
+    "openDin": "Přístroj DIN z katalogu…",
+    "search": "Hledat výrobek",
+    "searchHint": "Název, kód nebo výrobce",
+    "group": "Kategorie",
+    "allGroups": "Všechny kategorie",
+    "manufacturer": "Výrobce",
+    "allManufacturers": "Všichni výrobci",
+    "natureLabel": "Druh položky",
+    "allNatures": "Všechny druhy",
+    "nature": {
+      "generic": "Obecný typ",
+      "product": "Výrobek",
+      "own": "Vlastní položka"
+    },
+    "natureHint": {
+      "generic": "Obecný typ bez výrobce. Konkrétní výrobek jde doplnit později.",
+      "product": "Konkrétní výrobek s údaji výrobce.",
+      "own": "Položka, kterou jste přidali do projektu nebo knihovny."
+    },
+    "onlyLabel": "Výběr",
+    "only": {
+      "all": "Vše",
+      "star": "Oblíbené",
+      "recent": "Poslední"
+    },
+    "count_one": "{{count}} položka",
+    "count_few": "{{count}} položky",
+    "count_many": "{{count}} položky",
+    "count_other": "{{count}} položek",
+    "reset": "Zrušit filtry",
+    "chip": {
+      "search": "„{{text}}“",
+      "remove": "Zrušit filtr {{label}}"
+    },
+    "limitDin": "Jen přístroje na DIN lištu",
+    "limitKind": "Jen druh: {{kind}}",
+    "results": "Nalezené položky",
+    "used": "použito",
+    "detail": "Údaje výrobku",
+    "back": "Zpět na seznam",
+    "choose": "Vyberte položku ze seznamu.",
+    "empty": "Tomuto hledání nic neodpovídá.",
+    "emptyScope": "V katalogu pro toto místo nic není.",
+    "noPrice": "Cena neznámá",
+    "price": "{{price}} Kč/{{unit}}",
+    "sourceUrl": "Zdroj ceny ↗",
+    "datasheetUrl": "Dokumentace ↗",
+    "field": {
+      "group": "Kategorie",
+      "manufacturer": "Výrobce",
+      "orderCode": "Objednací číslo",
+      "code": "Kód",
+      "price": "Cena"
+    },
+    "yes": "ano",
+    "no": "ne",
+    "cable": {
+      "data": "Datové kabely",
+      "coax": "Koaxiální kabely"
+    },
+    "block": "Zdivo",
+    "insertPlan": "Vložit do výkresu",
+    "insertPlanEffect": "Okno se zavře a klepnutím do výkresu prvek vložíte. Dřív vložené prvky se nezmění.",
+    "noFloor": "Nejdřív přidejte podlaží.",
+    "insertDin": "Vložit do rozvaděče {{panel}}",
+    "insertDinEffect": "Přidá nový přístroj s údaji výrobce na první volné místo. Ostatní přístroje se nezmění.",
+    "assign": "Vybrat pro {{label}}",
+    "replace": "Nahradit u {{label}}",
+    "already": "Tento výrobek už je použitý.",
+    "fill": "{{name}}: doplní {{to}}",
+    "change": "{{name}}: {{from}} → {{to}}",
+    "keep": "{{name}}: zůstane {{value}}",
+    "linksKept": "Označení, zapojení a umístění zůstanou.",
+    "elsewhere": "Tato položka se nevkládá odsud. Najdete ji tam, kde se používá: v rozvaděči, racku, u kabelu nebo ve zdivu.",
+    "loading": "Načítám katalog…",
+    "loadFailed": "Katalog se nepodařilo načíst. Zkontrolujte připojení.",
+    "retry": "Zkusit znovu",
+    "fact": {
+      "series": "Řada",
+      "defaultHeightMm": "Výchozí výška (mm)",
+      "frameSlots": "Míst v rámečku",
+      "defaultCable": "Výchozí kabel",
+      "powerW": "Příkon (W)",
+      "phases": "Fáze",
+      "ownCircuit": "Vlastní obvod",
+      "rcdRequired": "Vyžaduje chránič",
+      "watts": "Příkon (W/m)",
+      "lumens": "Světelný tok (lm/m)",
+      "voltageV": "Napětí (V)",
+      "channels": "Kanály",
+      "channelType": "Druh kanálů",
+      "digital": "Digitální",
+      "busCurrentMa": "Odběr ze sběrnice (mA)",
+      "dataPorts": "Datové porty",
+      "coaxPorts": "Koaxiální porty",
+      "poeW": "Odběr PoE (W)",
+      "speedMbps": "Rychlost (Mb/s)",
+      "modules": "Šířka (TE)",
+      "poles": "Póly",
+      "ratedCurrentA": "Jmenovitý proud (A)",
+      "characteristic": "Charakteristika",
+      "breakingKa": "Vypínací schopnost (kA)",
+      "residualMa": "Reziduální proud (mA)",
+      "rcdType": "Typ chrániče",
+      "dcVoltageV": "Výstupní napětí (V)",
+      "dcPowerW": "Výkon (W)",
+      "channelMaxA": "Nejvyšší proud kanálu (A)",
+      "inputMaxA": "Nejvyšší celkový proud (A)",
+      "lengthMm": "Délka (mm)",
+      "widthMm": "Šířka (mm)",
+      "heightMm": "Výška (mm)",
+      "depthMm": "Hloubka (mm)",
+      "powerLossW": "Ztrátový výkon (W)",
+      "efficiencyPct": "Účinnost (%)",
+      "crossSectionMm2": "Průřez (mm²)",
+      "levels": "Patra",
+      "heightU": "Výška (U)",
+      "ports": "Porty",
+      "poeBudgetW": "Rozpočet PoE (W)",
+      "driveBays": "Pozice disků",
+      "length": "Délka (mm)",
+      "height": "Výška (mm)",
+      "depth": "Tloušťka (mm)",
+      "packQty": "Balení (ks)",
+      "manufacturer": "Výrobce",
+      "price": "Cena (Kč)"
+    },
+    "titleRack": "Přístroj do racku {{rack}}",
+    "titleBlock": "Tvárnice",
+    "openRack": "Model z katalogu…",
+    "openCable": "Z katalogu…",
+    "openDevice": "Změnit výrobek…",
+    "openBlock": "Tvárnice z katalogu…",
+    "limitStrip": "Jen LED pásky na malé napětí",
+    "limitAccessory": "Jen příslušenství rozvaděče",
+    "limitBlock": "Jen zdivo",
+    "pickStrip": "Vybrat pásek",
+    "pickStripEffect": "Rozsah výměny a dopad na zapojení ukáže další krok. Projekt se zatím nezmění.",
+    "insertRack": "Vložit do racku {{rack}}",
+    "insertRackEffect": "Přidá přístroj na první volnou pozici s porty a PoE podle výrobce.",
+    "pickCable": "Použít tento kabel",
+    "pickCableEffect": "Platí pro všechny kabely tohoto druhu, které nemají vlastní typ.",
+    "pickBlock": "Použít tvárnici",
+    "blockKept": "Řady se posunou o půl tvárnice. Napojení, výšky a založení zůstanou.",
+    "blockAku": "Svislá spára se nastaví na 2 mm a řady se posunou o 125 mm. Napojení a výšky zůstanou.",
+    "accessoryUsed": "Tohle příslušenství už v rozvaděči je. Počet změníte v seznamu.",
+    "accessoryEffect": "Přidá 1 kus. Počet upravíte v seznamu.",
+    "replaceDevice": "Nahradit výrobek",
+    "deviceKept": "Poloha, zapojení a kabely zůstanou.",
+    "ownKept": "Vlastní hodnoty zůstanou: {{list}}.",
+    "rackKept": "Výšku, porty a PoE převezme od výrobce. Označení, pozice a zapojení zůstanou.",
+    "own": {
+      "label": "označení",
+      "heightMm": "výška",
+      "light": "příkon a tok světla",
+      "socketLoad": "zatížení zásuvky",
+      "supplyW": "výkon zdroje"
+    },
+    "refusal": {
+      "locked": "Prvek je zamčený.",
+      "same": "Tento výrobek už je použitý.",
+      "category": "Výrobek má jiné použití než tento prvek.",
+      "mounting": "Výrobek se montuje jinam než tento prvek (na stěnu, na strop, do podlahy).",
+      "frame": "Výrobek zabere v rámečku jiný počet míst. Nejdřív prvek z rámečku vyjměte.",
+      "keys": "Výrobek má méně kláves, než kolik jich ovládání používá.",
+      "links": "Výrobek nevyhoví dosavadnímu zapojení. Nejdřív prvek odpojte."
+    },
+    "unknown": "neuvedeno"
+  },
+  "levels": {
+    "floor": "{{floor}}: světlá výška {{height}} mm, skladba podlahy {{a}} mm, stropu {{b}} mm",
+    "openFloor": "Nastavení podlaží",
+    "roomSame": "{{room}}: skladby podle podlaží",
+    "roomOwn": "{{room}}: vlastní skladba, podlaha {{a}} mm, strop {{b}} mm",
+    "openRoom": "Upravit skladbu: {{room}}",
+    "byFloor": "Podle podlaží · {{mm}} mm",
+    "own": {
+      "floor": "Vlastní skladba podlahy",
+      "ceiling": "Vlastní skladba stropu"
+    },
+    "thickness": {
+      "floor": "Tloušťka podlahy místnosti (mm)",
+      "ceiling": "Tloušťka stropu místnosti (mm)"
+    }
+  },
+  "cablePath": {
+    "named": "po trase",
+    "direct": "přímo",
+    "manual": "ručně",
+    "locked": "zamčený",
+    "missing": "chybí trasa",
+    "about": {
+      "named": "Vede po nakreslených nebo navržených trasách.",
+      "direct": "Vede přímo mezi konci, bez pojmenované trasy. Přesnou cestu určíte zalomením nebo trasou.",
+      "manual": "Průběh jste určili ručně, trasy ani návrh ho nemění.",
+      "locked": "Uložená cesta zůstává, i když se trasy změní.",
+      "missing": "Kabel nemá kudy vést, délka není známá. Nakreslete trasu nebo stoupačku."
+    }
+  },
+  "cableFacts": {
+    "ends": "Konce",
+    "circuit": "Obvod / linie",
+    "protection": "Jištění",
+    "type": "Typ",
+    "section": "Průřez",
+    "length": "Délka",
+    "drop": "Úbytek napětí",
+    "unknown": "nezadané",
+    "rcd": "chránič {{rcd}}",
+    "lengthOf": "{{m}} m, z toho rezervy {{reserve}} m",
+    "dropOf": "{{own}} %, celkem {{total}} %"
+  },
+  "circuitsView": {
+    "intro": "Obvody všech rozvaděčů. Jištění a fáze upravíte v rozvaděči, průběh kabelů ve výkresu.",
+    "open": "Otevřít",
+    "cables": "Kabely",
+    "plan": "Ukázat ve výkresu",
+    "panel": "V rozvaděči",
+    "noCables": "Obvod zatím nemá kabel.",
+    "noDevices": "Obvod zatím nemá prvek."
+  },
+  "knxMember": {
+    "rejected": "Změna se neuložila: {{message}}",
+    "inPanel": "Přístroje v rozvaděči",
+    "offLine": "Mimo linii",
+    "offLineHint": "Tyto přístroje nemají fyzickou adresu. Vyberte jim linii, zapojte je ve výkresu, nebo použijte Navrhnout adresy a vazby.",
+    "line": "Linie",
+    "noLine": "– bez linie –",
+    "index": "Číslo účastníka",
+    "lineFull": "Na linii není volná adresa.",
+    "position": "{{n}}. na kabelu",
+    "commands": "povelů {{count}}",
+    "outputs": "výstupů {{count}}",
+    "issues": "k nápravě: {{count}}",
+    "ok": "bez závad",
+    "showPlan": "Ukázat ve výkresu",
+    "connect": "Zapojit ve výkresu",
+    "showPanel": "Ukázat v rozvaděči",
+    "keysTitle": "Povely tlačítka",
+    "sensorTitle": "Co čidlo ovládá",
+    "outputsTitle": "Výstupy a vstupy",
+    "place": "Pozice a stisk",
+    "press": "Klávesa a stisk",
+    "assign": "Přiřadit klávesu…",
+    "short": "krátký",
+    "long": "dlouhý",
+    "shortPress": "Krátký stisk",
+    "longPress": "Dlouhý stisk",
+    "command": "Povel",
+    "sceneNo": "Číslo scény",
+    "target": "Ovládá",
+    "address": "Adresa povelu",
+    "addressOf": "Skupinová adresa · {{dpt}}",
+    "addressHint": "Zadejte např. 1/0/1 nebo použijte Navrhnout zapojení.",
+    "status": "Zpětná vazba",
+    "noStatus": "není",
+    "what": "Co se stane",
+    "remove": "Smazat povel",
+    "free": "Volné pozice: {{list}}",
+    "noCommands": "Zatím nic neovládá. Přidejte povel níže, nebo použijte Navrhnout adresy a vazby.",
+    "newCommand": "Klávesa pro nový povel",
+    "taken": "Stisk je obsazený. Povel upravte níže nebo vyberte jiný stisk.",
+    "add": "Přidat povel",
+    "addPress": "Volný stisk",
+    "addTarget": "Co má ovládat",
+    "choose": "– vyberte –",
+    "chooseFirst": "Nejdřív vyberte, co má ovládat.",
+    "output": "Kanál",
+    "device": "Prvek",
+    "controls": "Ovládá ho",
+    "noControls": "nic, chybí vazba",
+    "selfSends": "vysílá sám",
+    "addresses": "Skupinové adresy",
+    "noAddresses": "žádné",
+    "reaction": {
+      "toggleStatus": "Nesvítí: zapne (pošle 1). Svítí: vypne (pošle 0). Skutečný stav čte z {{address}}.",
+      "toggleBlind": "Střídá zapnout a vypnout podle posledního stisku. Když světlo změní něco jiného, první stisk nemusí nic udělat.",
+      "on": "Zapne. Když už svítí, nic se nezmění.",
+      "off": "Vypne. Když už nesvítí, nic se nezmění.",
+      "brighter": "Zesílí jas.",
+      "darker": "Ztlumí jas.",
+      "up": "Rozjede žaluzii nahoru až na doraz.",
+      "down": "Rozjede žaluzii dolů až na doraz.",
+      "stepUp": "Jedoucí žaluzii zastaví, stojící pootočí o krok nahoru.",
+      "stepDown": "Jedoucí žaluzii zastaví, stojící pootočí o krok dolů.",
+      "scene": "Vyvolá scénu {{n}} s hodnotami uloženými v aktorech.",
+      "motion": "Při pohybu pošle zapnout, v klidu vypnout. Dobu doběhu určí parametr v ETS.",
+      "sensor": "Co a kdy pošle, určí parametr přístroje v ETS."
+    },
+    "commandIssue": {
+      "noKey": "Povel nemá klávesu. Vyberte pozici a stisk.",
+      "noTarget": "Ovládaný prvek nevede na výstup KNX. Připojte ho ke kanálu aktoru, nebo povel smažte.",
+      "unsupported": "Ovládaný prvek tento povel neumí. Vyberte jiný povel.",
+      "noAddress": "Chybí skupinová adresa, povel nikam nedojde a neexportuje se. Zadejte ji, nebo použijte Navrhnout adresy a vazby.",
+      "noStatus": "Chybí adresa stavu. Doplní ji Navrhnout adresy a vazby, pokud aktor stav posílá."
+    }
+  },
+  "filter": {
+    "shown": "{{n}} z {{total}}"
+  },
+  "search": {
+    "open": "Hledat",
+    "hint": "Hledat funkci nebo objekt ({{key}})",
+    "title": "Hledat funkci nebo objekt",
+    "placeholder": "Funkce, místnost, obvod, prvek nebo ID",
+    "results": "Výsledky",
+    "functions": "Funkce",
+    "objects": "Objekty v projektu",
+    "none": "Nic neodpovídá. Zkuste jiné slovo nebo kratší označení.",
+    "count": "Funkcí {{f}}, objektů {{o}}",
+    "more": "Zobrazeno prvních {{n}} z {{total}}. Upřesněte hledání.",
+    "keys": "Šipky vybírají, Enter otevře, Escape zavře.",
+    "fullOnly": "Jen v úplném režimu",
+    "noFloor": "Nejdřív přidejte podlaží",
+    "gone": "Objekt už v projektu není.",
+    "pin": "Připnout {{name}}",
+    "unpin": "Odepnout {{name}}",
+    "pinned": "Oblíbené",
+    "pinnedNone": "Zatím nic připnutého.",
+    "edit": "Upravit oblíbené",
+    "back": "Zpět na hledání",
+    "others": "Ostatní funkce",
+    "up": "{{name}} dopředu",
+    "down": "{{name}} dozadu",
+    "local": "Oblíbené platí jen v tomto prohlížeči.",
+    "moreFavorites": "Další oblíbené ({{n}})",
+    "id": "ID …{{tail}}",
+    "area": {
+      "home": "Domů",
+      "plan": "Výkres",
+      "wiring": "Zapojení",
+      "panels": "Rozvaděče",
+      "network": "Síť",
+      "budget": "Rozpočet",
+      "site": "Realizace",
+      "help": "Kontroly a nápověda"
+    },
+    "kind": {
+      "room": "Místnost",
+      "panel": "Rozvaděč",
+      "circuit": "Přístroj rozvaděče",
+      "rack": "Rack",
+      "rackDevice": "Přístroj racku",
+      "device": "Prvek",
+      "unit": "Zařízení TZB",
+      "address": "Skupinová adresa",
+      "cable": "Kabel",
+      "wall": "Stěna",
+      "opening": "Otvor"
+    },
+    "words": {
+      "home": {
+        "files": "soubor projekt stavby zálohy obnovit",
+        "new": "průvodce nový projekt založit",
+        "open": "načíst soubor projekt",
+        "save": "uložit projekt soubor záloha",
+        "import": "nahrát podklad PDF DXF IFC katalog štítky",
+        "export": "soupis prvků Excel XLSX výkres PDF DXF IFC dokumentace tisk stáhnout",
+        "settings": "režim jednoduchý úplný MCP AI klient rozložení"
+      },
+      "plan": {
+        "select": "kurzor vybrat",
+        "wall": "zeď příčka zdivo",
+        "opening": "dveře okno průchod",
+        "room": "pokoj plocha",
+        "equipment": "nábytek kuchyň sanita",
+        "device": "zásuvka vypínač svítidlo katalog prvků čidlo",
+        "route": "kabelová trasa nakreslit trasu drážka žlab",
+        "riser": "stoupací vedení svislá trasa",
+        "protect": "koupelna zóna zakázaná oblast",
+        "service": "voda odpad vzduchotechnika topení",
+        "lighting": "světla lux model místnosti LED pásek scéna",
+        "model3": "náhled domu model vizualizace",
+        "floor": "podlaží výška strop podklad měřítko skladba",
+        "fit": "přiblížit celý půdorys",
+        "services": "TZB potrubí voda kanalizace vzduch",
+        "heat": "podlahové topení teplo výkon",
+        "energy": "fotovoltaika baterie spotřeba",
+        "drawing": "výkresy podlaží export půdorys tisk",
+        "earthing": "hromosvod LPS zemnič svod jímač pospojování MET zemnění"
+      },
+      "wiring": {
+        "topology": "schéma strom napájení",
+        "circuits": "okruhy jističe seznam obvodů",
+        "cables": "kabelová tabulka průřez úbytek dimenzování délky",
+        "knx": "sběrnice skupinové adresy ETS",
+        "propose": "automaticky obvody zapojit návrh",
+        "routes": "automaticky kabelové trasy návrh tras"
+      },
+      "panels": {
+        "panel": "jistič chránič svorky osazení DIN",
+        "export": "schéma dokumentace rozvaděče štítky"
+      },
+      "network": {
+        "rack": "slaboproud datový rozvaděč switch patch panel PoE VLAN Wi-Fi zásuvky",
+        "alarm": "zabezpečení alarm zóny čidla"
+      },
+      "budget": {
+        "summary": "celkový soupis výkaz ceny položky práce nabídky",
+        "procurement": "objednáno dodáno stav nákup",
+        "invoices": "doklady účtenka platba",
+        "actual": "výdaje vlastní práce zůstatek materiálu"
+      },
+      "site": {
+        "diary": "realizace zápis fotografie kontroly etapy úkoly štítky"
+      },
+      "help": {
+        "findings": "nálezy chyby upozornění",
+        "help": "normy pravidla klávesové zkratky"
+      }
+    }
+  },
+  "history": {
+    "title": "Historie změn",
+    "open": "Historie změn",
+    "undo": "Vrátit: {{name}}",
+    "redo": "Znovu: {{name}}",
+    "none": "V tomto otevření projektu ještě není žádná změna.",
+    "hint": "Historie platí, dokud projekt nezavřete nebo nepřepnete. Posun, přiblížení, vrstvy a výběr do ní nepatří.",
+    "current": "Současný stav",
+    "start": "Stav při otevření",
+    "backTo": "Vrátit k tomuto stavu",
+    "forwardTo": "Obnovit až sem",
+    "undone": "vráceno",
+    "times": "{{count}}×",
+    "more": "a další {{count}}",
+    "mcp": "Schválený návrh MCP",
+    "command": {
+      "alarmLink": {
+        "remove": "Smazat připojení zabezpečovačky",
+        "set": "Upravit připojení zabezpečovačky"
+      },
+      "alarmPartition": {
+        "remove": "Smazat oblast zabezpečení",
+        "set": "Upravit oblast zabezpečení"
+      },
+      "alarmUnit": {
+        "remove": "Smazat jednotku zabezpečovačky",
+        "set": "Upravit jednotku zabezpečovačky"
+      },
+      "alarmZone": {
+        "remove": "Smazat zónu zabezpečení",
+        "set": "Upravit zónu zabezpečení"
+      },
+      "assembly": {
+        "create": "Spojit přístroje do rámečku",
+        "join": "Přidat přístroj do rámečku",
+        "move": "Přesunout rámeček",
+        "split": "Rozpojit rámeček",
+        "update": "Upravit rámeček"
+      },
+      "building": {
+        "merge": "Sloučit stavbu"
+      },
+      "busLine": {
+        "add": "Přidat linii KNX",
+        "remove": "Smazat linii KNX",
+        "setOrder": "Změnit pořadí na linii KNX",
+        "update": "Upravit linii KNX"
+      },
+      "busMember": {
+        "remove": "Odebrat účastníka KNX",
+        "set": "Upravit účastníka KNX"
+      },
+      "cable": {
+        "setBends": "Upravit lomy kabelu",
+        "setEntry": "Změnit místo vstupu kabelu",
+        "setFree": "Změnit vedení kabelu mimo trasu",
+        "setLocked": "Zamknout nebo odemknout kabel",
+        "setRoutes": "Změnit trasu kabelu",
+        "setType": "Změnit typ kabelu"
+      },
+      "catalog": {
+        "saveItems": "Uložit položky katalogu"
+      },
+      "circuit": {
+        "remove": "Smazat obvod",
+        "setLoad": "Upravit zatížení obvodu",
+        "setPhase": "Změnit fázi obvodu"
+      },
+      "circuitLabels": {
+        "accept": "Přijmout štítky obvodů",
+        "import": "Načíst štítky obvodů"
+      },
+      "connection": {
+        "bridgeAssembly": "Propojit přístroje v rámečku",
+        "remove": "Odpojit prvek",
+        "set": "Připojit prvek",
+        "setLocked": "Zamknout nebo odemknout připojení",
+        "syncAssemblyBridges": "Srovnat propojení v rámečcích"
+      },
+      "controlLink": {
+        "add": "Přidat ovládání",
+        "key": "Upravit tlačítko ovládání",
+        "remove": "Smazat ovládání",
+        "setOutput": "Změnit výstup ovládání"
+      },
+      "cost": {
+        "removeStatus": "Smazat stav položek",
+        "saveStatus": "Uložit stav položek",
+        "setGroupWaste": "Změnit prořez skupiny",
+        "updateItem": "Upravit položku rozpočtu",
+        "updateSettings": "Upravit nastavení rozpočtu"
+      },
+      "device": {
+        "move": "Přesunout prvek",
+        "place": "Vložit prvek",
+        "proposeBlinds": "Navrhnout pohony žaluzií",
+        "remove": "Smazat prvek",
+        "setFlags": "Zamknout nebo potvrdit prvek",
+        "setInstallMode": "Změnit způsob instalace prvku",
+        "update": "Upravit prvek"
+      },
+      "equipment": {
+        "paste": "Vložit kopii vybavení",
+        "remove": "Smazat vybavení",
+        "save": "Uložit vybavení"
+      },
+      "floor": {
+        "add": "Přidat podlaží",
+        "conduitLayers": "Upravit vrstvy pro vedení",
+        "remove": "Smazat podlaží",
+        "setFlags": "Změnit příznaky podlaží",
+        "setPlacement": "Umístit podlaží",
+        "setUnderlay": "Vložit nebo odebrat podklad",
+        "update": "Upravit podlaží",
+        "updateUnderlay": "Upravit podklad"
+      },
+      "groupAddress": {
+        "remove": "Smazat skupinovou adresu",
+        "set": "Upravit skupinovou adresu"
+      },
+      "heat": {
+        "setRoom": "Upravit vytápění místnosti"
+      },
+      "importProfile": {
+        "save": "Uložit nastavení importu"
+      },
+      "knx": {
+        "sync": {
+          "apply": "Převzít změny z ETS"
+        }
+      },
+      "knxFunction": {
+        "remove": "Smazat funkci KNX",
+        "set": "Upravit funkci KNX"
+      },
+      "lowVoltage": {
+        "settings": "Upravit nastavení slaboproudu"
+      },
+      "netAddress": {
+        "remove": "Smazat síťovou adresu",
+        "set": "Upravit síťovou adresu"
+      },
+      "offer": {
+        "remove": "Smazat nabídku",
+        "save": "Uložit nabídku",
+        "setLocked": "Zamknout nebo odemknout nabídku",
+        "use": "Použít cenu z nabídky"
+      },
+      "opening": {
+        "add": "Přidat otvor",
+        "remove": "Smazat otvor",
+        "update": "Upravit otvor"
+      },
+      "panel": {
+        "acceptReview": "Přijmout návrh rozvaděče",
+        "create": "Vytvořit rozvaděč",
+        "enclosure": "Změnit skříň rozvaděče",
+        "feed": "Změnit přívod rozvaděče",
+        "import": "Načíst přístroje rozvaděče",
+        "layout": "Rozmístit přístroje v rozvaděči",
+        "remove": "Smazat rozvaděč",
+        "setAccessory": "Upravit příslušenství rozvaděče",
+        "setDemandFactor": "Změnit soudobost rozvaděče",
+        "update": "Upravit rozvaděč"
+      },
+      "panelDevice": {
+        "add": "Přidat přístroj do rozvaděče",
+        "duplicate": "Zkopírovat přístroj rozvaděče",
+        "move": "Přesunout přístroj v rozvaděči",
+        "parkFuse": "Změnit umístění pojistky",
+        "remove": "Smazat přístroj rozvaděče",
+        "replace": "Vyměnit přístroj rozvaděče",
+        "setModel": "Změnit výrobek přístroje rozvaděče",
+        "setProtection": "Upravit parametry jištění",
+        "unpin": "Uvolnit polohu přístroje v rozvaděči",
+        "update": "Upravit přístroj rozvaděče"
+      },
+      "passage": {
+        "approve": "Schválit prostup",
+        "remove": "Smazat prostup",
+        "save": "Uložit prostup"
+      },
+      "photometry": {
+        "remove": "Smazat křivku svítivosti",
+        "save": "Uložit křivku svítivosti"
+      },
+      "plan": {
+        "import": "Načíst půdorys",
+        "setFlags": "Zamknout nebo potvrdit část půdorysu"
+      },
+      "portLink": {
+        "remove": "Odpojit port",
+        "set": "Připojit port"
+      },
+      "procurement": {
+        "set": "Upravit nákup"
+      },
+      "project": {
+        "deleteDiaryEntry": "Smazat zápis v deníku",
+        "deleteInvoice": "Smazat doklad",
+        "materialPrice": "Změnit cenu materiálu",
+        "rename": "Přejmenovat projekt",
+        "saveDiaryEntry": "Uložit zápis v deníku",
+        "saveInvoice": "Uložit doklad",
+        "setAutoRoute": "Změnit nastavení návrhu tras",
+        "setCableReserves": "Změnit rezervy kabelů",
+        "setCableSizing": "Změnit nastavení dimenzování kabelů",
+        "setEnergy": "Upravit energie a FVE",
+        "setGroupAddressScheme": "Změnit schéma skupinových adres",
+        "setHeat": "Změnit nastavení tepelných ztrát",
+        "setInstallMode": "Změnit výchozí způsob instalace",
+        "setKnxScheme": "Změnit schéma KNX",
+        "setLedMaxDrop": "Změnit povolený úbytek LED pásků",
+        "setLoads": "Změnit nastavení zatížení",
+        "setMasonrySpec": "Změnit nastavení zdiva",
+        "setProtection": "Změnit nastavení ochran",
+        "setRoutingWeight": "Změnit váhy tras",
+        "setRuleOverride": "Změnit hodnotu pravidla",
+        "setServices": "Změnit nastavení rozvodů TZB",
+        "setStripSpec": "Změnit údaje LED pásku",
+        "updatePlacementDefaults": "Změnit výchozí výšky prvků",
+        "updateSettings": "Změnit nastavení projektu",
+        "setEarthing": "Upravit podklady uzemnění"
+      },
+      "protection": {
+        "remove": "Smazat ochrannou zónu",
+        "save": "Uložit ochrannou zónu"
+      },
+      "rack": {
+        "create": "Vytvořit rack",
+        "remove": "Smazat rack",
+        "update": "Upravit rack"
+      },
+      "rackDevice": {
+        "add": "Přidat zařízení do racku",
+        "remove": "Smazat zařízení racku",
+        "setModel": "Změnit výrobek zařízení racku",
+        "update": "Upravit zařízení racku"
+      },
+      "rackLink": {
+        "remove": "Smazat propojení v racku",
+        "set": "Upravit propojení v racku"
+      },
+      "review": {
+        "accept": "Potvrdit rozpoznané objekty"
+      },
+      "room": {
+        "add": "Přidat místnost",
+        "detectAll": "Rozpoznat místnosti",
+        "remove": "Smazat místnost",
+        "update": "Upravit místnost"
+      },
+      "route": {
+        "addPath": "Přidat trasu",
+        "addRiser": "Přidat stoupačku",
+        "applyNet": "Použít navrženou síť tras",
+        "moveNode": "Posunout bod trasy",
+        "remove": "Smazat trasu",
+        "removeEdge": "Smazat úsek trasy",
+        "removeNode": "Smazat bod trasy",
+        "rename": "Přejmenovat trasu",
+        "setDiscipline": "Změnit určení trasy",
+        "setEdgeHeight": "Změnit výšku úseku trasy",
+        "setEdgeLocked": "Zamknout nebo odemknout úsek trasy",
+        "setEdgeRoute": "Zařadit úsek k trase",
+        "splitEdge": "Rozdělit úsek trasy",
+        "updateEdge": "Upravit úsek trasy"
+      },
+      "site": {
+        "removeCost": "Smazat výdaj",
+        "removeInspection": "Smazat kontrolu",
+        "save": "Uložit údaje o stavbě",
+        "saveCost": "Uložit výdaj",
+        "saveInspection": "Uložit kontrolu",
+        "saveStages": "Upravit etapy",
+        "setCoverConsent": "Změnit souhlas se zakrytím",
+        "setOwnRate": "Změnit sazbu vlastní práce",
+        "setWeatherStation": "Změnit zdroj počasí"
+      },
+      "unit": {
+        "remove": "Smazat zařízení TZB",
+        "save": "Uložit zařízení TZB"
+      },
+      "vlan": {
+        "remove": "Smazat VLAN",
+        "set": "Upravit VLAN"
+      },
+      "wall": {
+        "addPolyline": "Nakreslit stěny",
+        "horizontalDepth": "Změnit hloubku vodorovné drážky",
+        "join": "Spojit stěny",
+        "move": "Posunout stěnu",
+        "remove": "Smazat stěnu",
+        "split": "Rozdělit stěnu",
+        "update": "Upravit stěnu"
+      },
+      "wallNode": {
+        "move": "Posunout roh stěny"
+      }
+    }
+  },
+  "menu": {
+    "title": "Nabídka: {{name}}",
+    "many": "Vybráno {{count}}",
+    "detail": "Vlastnosti",
+    "show": "Ukázat ve výkresu",
+    "openPanel": "Otevřít rozvaděč",
+    "openRack": "Otevřít rack",
+    "duplicate": "Duplikovat",
+    "repeat": "Vložit stejný typ",
+    "disconnect": "Skrýt připojení",
+    "remove": "Smazat",
+    "split": "Rozpojit rámeček",
+    "locked": "Objekt nebo jeho obsah je zamčený. Nejdřív zrušte zámek.",
+    "contents": "Smaže se i vybavení skříně, přístrojů: {{count}}. Pokračovat? Krok jde vzít zpět.",
+    "nothingCopied": "Nejdřív něco zkopírujte.",
+    "kind": {
+      "wall": "Stěna",
+      "opening": "Otvor",
+      "room": "Místnost",
+      "zone": "Ochranná zóna",
+      "wallNode": "Roh stěny",
+      "assembly": "Rámeček",
+      "routeNode": "Bod trasy",
+      "routeEdge": "Úsek trasy",
+      "unit": "Zařízení TZB"
+    }
+  },
+  "shortcut": {
+    "intro": "Zkratky neplatí, když píšete do pole. Tam Delete, Enter i Ctrl+Z upravují jen text.",
+    "group": {
+      "everywhere": "Kdekoli",
+      "plan": "Výkres",
+      "draw": "Kreslení",
+      "list": "Rozvaděč, rack a tabulky",
+      "field": "Pole a okna"
+    },
+    "search": "Najít funkci nebo objekt",
+    "undo": "Vrátit poslední změnu projektu",
+    "redo": "Znovu provést vrácenou změnu",
+    "menu": "Místní nabídka vybraného objektu. Stejně funguje pravé tlačítko a na dotykové obrazovce podržení prstu.",
+    "detail": "Otevřít detail vybraného objektu. Stejně funguje dvojklik.",
+    "delete": "Smazat výběr. Zamčené objekty nesmaže, rozvaděč nebo rack s přístroji se zeptá.",
+    "select": "Výběr",
+    "wall": "Stěna",
+    "opening": "Otvor",
+    "room": "Místnost",
+    "device": "Prvek",
+    "route": "Trasa",
+    "riser": "Stoupačka",
+    "arrows": "Posunout výběr o krok mřížky. Shift posouvá po 100 mm, Alt po 1 mm.",
+    "exact": "Zadat přesný posun, potvrdí ho šipka",
+    "copy": "Kopírovat, vložit a duplikovat výběr",
+    "fit": "Zobrazit celé podlaží",
+    "zoom": "Přiblížit a oddálit",
+    "finish": "Dokončit stěny, místnost nebo trasu",
+    "cancel": "Zrušit rozkreslené. Další stisk vypne nástroj.",
+    "right": "Dokončit stěny nebo trasu",
+    "listDetail": "Vybrat přístroj, u vybraného přejít na detail",
+    "listMove": "Přesunout přístroj v rozvaděči",
+    "fieldEnter": "Potvrdit hodnotu",
+    "fieldEscape": "Vrátit původní hodnotu",
+    "fieldUndo": "Vrátit psaní v poli, projekt se nezmění",
+    "windowEscape": "Zavřít nejvyšší okno. Rozepsané změny se nejdřív zeptají.",
+    "windowUndo": "V okně s průběžným ukládáním vrátit změny provedené v tomto okně"
+  },
+  "bulkEdit": {
+    "title": "Společné vlastnosti",
+    "undo": "Hromadná úprava vlastností",
+    "mixed": "Různé hodnoty",
+    "part": "Týká se {{count}} z {{total}} prvků.",
+    "floors": "Výběr je na {{count}} podlažích.",
+    "frames": "Rámečky: {{count}}, vybrané pozice: {{positions}}.",
+    "partial": "Z některých rámečků ({{count}}) není vybraná celá sestava.",
+    "copy": "Kopírovat vlastnosti",
+    "copied": "Vlastnosti zkopírovány",
+    "paste": "Vložit vlastnosti…",
+    "nothingCopied": "Nejdřív zkopírujte vlastnosti jiného prvku.",
+    "from": "Zkopírováno z: {{name}}",
+    "pasteAll": "Vybrat vhodné vlastnosti",
+    "never": "Označení, poloha, zapojení a zámek se nepřenášejí.",
+    "changes": "Změní se prvků: {{count}}.",
+    "rest": "Beze změny: {{same}}. Nejde použít: {{refused}}.",
+    "more": "Zobrazit dalších {{count}}",
+    "less": "Zobrazit méně",
+    "blocked": "Dávku zatím nejde použít. Upravte výběr nebo hodnoty.",
+    "complete": "Vybrat celé rámečky",
+    "omit": "Vynechat z výběru ({{count}})",
+    "apply": "Použít na {{count}} prvků",
+    "cancel": "Zahodit úpravu",
+    "byProject": "podle projektu",
+    "byProduct": "podle výrobku",
+    "none": "nezadáno",
+    "field": {
+      "heightMm": "Montážní výška",
+      "cableEntry": "Vedení kabelu",
+      "installMode": "Instalační režim",
+      "socketLoad": "Typ zatížení",
+      "light": "Vlastní svícení",
+      "catalogCode": "Výrobek"
+    },
+    "refusal": {
+      "field": "Vlastnost {{field}} tento prvek nemá.",
+      "framePart": "{{field}} platí pro celý rámeček. Vyberte všechny jeho pozice.",
+      "frameLocked": "V rámečku je zamčená jiná pozice.",
+      "height": "Výška musí být kladná a vejít se pod strop i na stěnu.",
+      "zone": "Prvek by zasáhl do ochranné zóny."
+    },
+    "addSkipped": "Přidat zamčené a vázané prvky z obdélníku ({{count}})"
   }
 }

@@ -1,6 +1,10 @@
 import { WIFI_BAND_NAMES, newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
 import { BOM_GROUPS } from '../../../packages/electrical/src/bom-groups';
+import { INSTALL_MODES } from '../../../packages/core/src/model';
+import { SOCKET_LOAD_TYPES } from '../../../packages/core/src/socket-load';
+import { BULK_FIELDS } from '../../../packages/electrical/src/bulk-fields';
+import { SEARCH_KINDS } from '../../../packages/electrical/src/search-kinds';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
   name: z.string().trim().min(1).max(180),
@@ -52,6 +56,8 @@ export const COMPARABLE = [
   'preview_phase_balance',
   'preview_route_network',
   'preview_strip_swap',
+  'preview_replace_product',
+  'preview_bulk_edit',
   'preview_cabling',
   'preview_alarm',
   'preview_port_link',
@@ -155,6 +161,16 @@ export const features = {
     mode: 'proposal',
     description: 'Přidá model DIN z list_products do rozvaděče včetně parametrů.',
     schema: z.strictObject({ panelId: id, modelCode: id, label: id.optional() }),
+  },
+  find_objects: {
+    mode: 'read',
+    description:
+      'Najde místnosti, rozvaděče, jejich přístroje, racky, prvky, kabely, zařízení TZB a skupinové adresy podle názvu, označení, místnosti, podlaží nebo ID. Stejné hledání jako Ctrl+K. U kabelu je id prvek, ke kterému vede.',
+    schema: z.strictObject({
+      ...paging,
+      query: z.string().trim().min(1).max(200),
+      kinds: z.array(z.enum(SEARCH_KINDS)).min(1).optional(),
+    }),
   },
   list_product_catalogs: {
     mode: 'read',
@@ -267,12 +283,14 @@ export const features = {
   },
   list_racks: {
     mode: 'read',
-    description: 'Racky, obsazení v U, přístroje a nastavení kabeláže.',
+    description:
+      'Racky, volná místa v U (free od shora, longestFreeU), přístroje a nastavení kabeláže.',
     schema: z.strictObject({ ...paging, rackId: id.optional() }),
   },
   list_ports: {
     mode: 'read',
-    description: 'Porty přístrojů racku od 1. Volné znamená bez evidované vazby.',
+    description:
+      'Porty přístrojů racku od 1. Volné znamená bez evidované vazby. capability je schopnost portu podle modelu (null = model ji neuvádí), overCapability čím ji nastavení překračuje.',
     schema: z.strictObject({
       ...paging,
       rackId: id.optional(),
@@ -397,6 +415,12 @@ export const features = {
       'Patch list: port panelu, prvek, místnost, kabel, délka v mm a port switche. links jsou propojení přístrojů.',
     schema: z.strictObject({ ...paging, rackId: id.optional() }),
   },
+  panel_overview: {
+    mode: 'read',
+    description:
+      'Rozvaděče a jejich osazení: označení, přívod (feed) a napájené rozvaděče (feeds), počet řad a modulů, obsazení a nejdelší volné místo v TE. U přístroje poloha (row a index od 0), šířka v TE, výrobek, řadové svorky a souvislosti: above = za čím je (chránič, jistič, zdroj), below = co je za ním, circuits = vývody, které jistí nebo chrání, panels = rozvaděče z nich napájené. Mění preview_edit: panel.update (label), panel.feed, panel.enclosure, panelDevice.add (modelCode, slot nebo place) a panelDevice.move. Nepřípustné místo příkaz odmítne s důvodem; sousedé se jinak rozestoupí.',
+    schema: z.strictObject({ panelId: id.optional() }),
+  },
   panel_check: {
     mode: 'read',
     description:
@@ -435,6 +459,33 @@ export const features = {
       deviceId: id,
       catalogCode: id,
       scope: z.enum(['one', 'light', 'type']).default('light'),
+    }),
+  },
+  preview_replace_product: {
+    mode: 'proposal',
+    description:
+      'Vymění výrobek na místě. id je prvek výkresu (code z list_catalog), přístroj rozvaděče nebo racku (code z list_products). Poloha, zapojení a vlastní hodnoty zůstanou, nevhodný výrobek odmítne s důvodem. code null u přístroje zruší výrobek. LED pásek mění preview_strip_swap.',
+    schema: z.strictObject({ id, code: id.nullable() }),
+  },
+  preview_bulk_edit: {
+    mode: 'proposal',
+    description:
+      'Nastaví společné vlastnosti více prvkům jedním krokem. Zadejte set, nebo copyFrom s výčtem fields z jiného prvku. ID, označení, poloha a vazby se nepřenášejí. Výška a přívod v rámečku platí pro celý rámeček, proto musí být v deviceIds všechny jeho pozice. Zamčený nebo nevhodný prvek celou dávku odmítne s důvodem. Potvrzuje uživatel.',
+    schema: z.strictObject({
+      deviceIds: z.array(id).min(1).max(500),
+      set: z
+        .strictObject({
+          heightMm: z.number().positive(),
+          cableEntry: z.enum(['floorConduit', 'ceilingConduit']).nullable(),
+          installMode: z.enum(INSTALL_MODES).nullable(),
+          socketLoad: z.enum(SOCKET_LOAD_TYPES).nullable(),
+          catalogCode: id,
+        })
+        .partial()
+        .optional(),
+      copyFrom: z
+        .strictObject({ deviceId: id, fields: z.array(z.enum(BULK_FIELDS)).min(1) })
+        .optional(),
     }),
   },
   preview_cabling: {
@@ -595,6 +646,18 @@ export const features = {
       'Fotovoltaika, baterie a řízení spotřeby. Bez dayId vrátí zadání a souhrn každého dne: výroba, spotřeba, odběr, přetok, nevyužitá výroba, ztráty baterie, nejvyšší odběr, podíl vlastní spotřeby, energie wallboxu a neobsloužená záloha při výpadku. S dayId přidá průběh po 15 minutách. Zadání zapisuje příkaz project.setEnergy přes edit_project; nahradí celé předchozí zadání, proto vyjděte z pole energy. Čas je sluneční, výroba z polohy Slunce a jasné oblohy, nebo 24 vlastních hodnot pvKw u dne.',
     schema: z.strictObject({ dayId: z.string().optional() }),
   },
+  earthing_check: {
+    mode: 'read',
+    description:
+      'Uzemnění, hromosvod a ochranné pospojování. view: issues = nálezy s místem a gaps = chybějící podklady, downs = svody se spojením, zkušební svorkou a rozestupem po uzavřeném vedení, panels = hlavní rozvaděče a jejich SPD, bonds = vývody pospojování, quantities = vodiče v metrech a kusy, inputs = zadané podklady. Vodiče kreslí route.addPath s pipe {discipline: earthing, medium: electrode | airTermination | downConductor | bonding, material}, jímač, zemnicí tyč a zkušební svorku unit.save (airRod, earthRod, testJoint), hlavní přípojnici a vývody prvky GEN-MET a GEN-POSP. Připojí se k nejbližšímu uzlu vodiče do 300 mm. Podklady zapisuje project.setEarthing a nahradí celé předchozí zadání. Meze, třídu ochrany ani průřezy aplikace nenavrhuje, hodnoty zadejte jen s doloženým zdrojem. Prostupy vodičů vrátí space_check.',
+    schema: z.strictObject({
+      view: z
+        .enum(['issues', 'downs', 'panels', 'bonds', 'quantities', 'inputs'])
+        .default('issues'),
+      offset: z.int().nonnegative().default(0),
+      limit: z.int().min(1).max(200).default(50),
+    }),
+  },
   heat_check: {
     mode: 'read',
     description:
@@ -642,9 +705,16 @@ export const features = {
       'Centrální povely, sady scén, zpožděné vypnutí a časové programy KNX s adresou, ovládanými prvky (members) a nálezy (issues). Zapisuje preview_edit příkazy knxFunction.set {id?, data, locked?} a knxFunction.remove. data podle kind: central {name, scope, role, except}, scenes {name, scope, scenes: [{number 1–64, name, states: [{deviceId, role, value}]}]}, offDelay {deviceId, seconds}, schedule {name, days 1 = pondělí, at, functionId, value; u scén číslo scény}. Hodnoty: spínání a žaluzie nahoru/dolů 0/1, jas, poloha a lamely 0–100 %, teplota bílé v K, barva #rrggbb nebo #rrggbbww. Adresy doplní preview_room_templates. Klávesa volá funkci příkazem controlLink.add s target {kind: function, functionId}.',
     schema: z.strictObject({}),
   },
+  knx_participants: {
+    mode: 'read',
+    description:
+      'Účastníci KNX: poloha ve sběrnici (physical, position na kabelu od rozvaděče; null = mimo linii), povely kláves a čidel (key, long, action, output = kanál aktoru, controls = ovládané prvky, address, status = adresa zpětné vazby, reaction = co se stane podle stavu) a obsluhované výstupy. issues: noKey, noTarget (prvek není na výstupu KNX), unsupported (cíl povel neumí), noAddress, noStatus (přepíná bez zpětné vazby). S id jeden přístroj. Fyzickou adresu mění preview_edit příkaz busMember.set {member, lineId, index}, pořadí busLine.setOrder, povel controlLink.key a adresu groupAddress.set.',
+    schema: z.strictObject({ id: id.optional(), ...paging }),
+  },
   export_ets: {
     mode: 'read',
-    description: 'Skupinové adresy KNX pro ETS jako CSV nebo XML.',
+    description:
+      'Skupinové adresy KNX pro ETS jako CSV nebo XML, stejný soubor jako v aplikaci. Přenáší adresy, názvy, skupiny, datové typy a popis stisků. Přístroje, fyzické adresy, vazby na objekty a parametry nepřenáší, vypíše je ets_handover.',
     schema: z.strictObject({ format: z.enum(['csv', 'xml']) }),
   },
   power_report: {
@@ -656,7 +726,7 @@ export const features = {
   simulate_lighting: {
     mode: 'read',
     description:
-      'Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá. sceneId použije uloženou scénu místnosti místo settings (zapisuje se jako room lightScenes). uniformity je U₀ bez okrajového pásma borderMm. S reflections vrátí i ugr ve výšce očí eyeMm; bez svítící plochy ze souboru IES nebo LDT je null. yearly je roční spotřeba všech scén místnosti.',
+      'Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá. stripGroups jsou LED pásky, které svítí společně: state shared = jeden kanál, conflict = různé kanály, missing = části chybí přívod, none = bez přívodu; others a overlaps jsou pásky mimo skupinu na stejných kanálech. sceneId použije uloženou scénu místnosti místo settings (zapisuje se jako room lightScenes). uniformity je U₀ bez okrajového pásma borderMm. S reflections vrátí i ugr ve výšce očí eyeMm; bez svítící plochy ze souboru IES nebo LDT je null. yearly je roční spotřeba všech scén místnosti.',
     schema: z.strictObject({
       roomId: id,
       reflections: z.boolean().optional(),

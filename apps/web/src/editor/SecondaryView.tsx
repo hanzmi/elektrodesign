@@ -6,6 +6,7 @@ import { ViewBoundary } from './LazyPart';
 
 const views = {
   topology: lazy(() => import('./Topology').then((m) => ({ default: m.Topology }))),
+  circuits: lazy(() => import('./CircuitsView').then((m) => ({ default: m.CircuitsView }))),
   knx: lazy(() => import('./KnxView').then((m) => ({ default: m.KnxView }))),
   cables: lazy(() => import('./CablesView').then((m) => ({ default: m.CablesView }))),
   panel: lazy(() => import('./PanelView').then((m) => ({ default: m.PanelView }))),
@@ -41,6 +42,7 @@ function SecondaryView({ view }: { view: Exclude<MainView, 'plan'> }) {
 }
 
 export const Topology = () => <SecondaryView view="topology" />;
+export const CircuitsView = () => <SecondaryView view="circuits" />;
 export const KnxView = () => <SecondaryView view="knx" />;
 export const CablesView = () => <SecondaryView view="cables" />;
 export const PanelView = () => <SecondaryView view="panel" />;

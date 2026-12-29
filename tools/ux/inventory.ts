@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import ts from 'typescript';
 import { scenarios } from '../mcp/scenarios';
-import { type Action, type Duplicate, VERSION, actions, duplicates } from './actions';
+import { type Action, type Duplicate, VERSION, actions, duplicates, removed } from './actions';
 
 const root = new URL('../../', import.meta.url);
 export const docUrl = new URL('docs/ux/inventura.md', root);
@@ -9,6 +9,9 @@ export const docUrl = new URL('docs/ux/inventura.md', root);
 /** Obslužné vlastnosti, podle kterých se pozná ovládací prvek. */
 const HANDLER =
   /^on(Click|Change|Commit|DoubleClick|ContextMenu|CheckedValueChange|TabSelect|Submit|Toggle|Input|Blur|Select)$/;
+/** Kde smí dnešní cesta začínat: oblast hlavní navigace, horní lišta, nebo místo mimo navigaci. */
+const START =
+  /^(Domů|Výkres|Zapojení|Rozvaděče|Síť|Rozpočet|Realizace|Horní lišta|První Tab|Hlášení po startu|Pravé tlačítko|Upozornění vpravo dole|Každé pole)( |$)/;
 const NATIVE = new Set(['button', 'a', 'summary', 'select']);
 
 export interface Control {
@@ -67,6 +70,7 @@ export function problems(
   for (const x of map) {
     if (ids.has(x.id)) out.push(`${x.id}: identifikátor se opakuje.`);
     ids.add(x.id);
+    if (!START.test(x.path)) out.push(`${x.id}: cesta „${x.path}“ nezačíná oblastí.`);
     for (const t of x.tests) if (!tests.includes(t)) out.push(`${x.id}: test ${t} neexistuje.`);
     if (!scenarios.some((s) => s.name === x.mcp)) out.push(`${x.id}: scénář ${x.mcp} neexistuje.`);
     for (const [file, marks] of Object.entries(x.controls)) {
@@ -95,7 +99,7 @@ export function documentation(map = actions, twins = duplicates): string {
   const untested = map.filter((x) => !x.tests.length);
   const twinRows = (kind: Duplicate['kind']) =>
     table(
-      ['Co', 'Dnešní vstupy', 'Hlavní místo', 'Zachovat jako zkratku', 'Akce'],
+      ['Co', 'Dnešní vstupy', 'Hlavní místo', 'Zkratka', 'Akce'],
       twins
         .filter((d) => d.kind === kind)
         .map((d) => [
@@ -108,9 +112,9 @@ export function documentation(map = actions, twins = duplicates): string {
     );
   return `# Inventura ovládání, verze ${VERSION}
 
-Soubor generuje \`pnpm ux:docs\` z \`tools/ux/actions.ts\`. Neupravujte ho ručně. Měření, úlohy a nálezy popisuje [UX-01a.md](UX-01a.md).
+Soubor generuje \`pnpm ux:docs\` z \`tools/ux/actions.ts\`. Neupravujte ho ručně. Výchozí stav před redesignem popisuje [UX-01a.md](UX-01a.md), srovnání po něm [UX-08b.md](UX-08b.md).
 
-Režim „oba“ znamená, že akce jde spustit v úplném i jednoduchém režimu. Cílová cesta vychází z oblastí v #130 a potvrdí ji prototyp #132. Odkaz na test vede na soubor, který obrazovku akce prochází. Neznamená, že ověřuje každé její pole.
+Režim „oba“ znamená, že akce jde spustit v úplném i jednoduchém režimu. Původní cesta platila před redesignem #130, pomlčka patří funkci, která tehdy ještě nebyla. Odkaz na test vede na soubor, který obrazovku akce prochází. Neznamená, že ověřuje každé její pole.
 
 ## Akce
 
@@ -119,10 +123,10 @@ ${table(
     'Identifikátor',
     'Akce',
     'Dnešní cesta',
+    'Původní cesta',
     'Režim',
     'Dostupnost',
     'Zkratka',
-    'Navržená cesta',
     'Test',
     'Scénář MCP',
   ],
@@ -130,10 +134,10 @@ ${table(
     `\`${x.id}\``,
     x.name,
     x.path,
+    x.before || '–',
     x.mode,
     x.when ?? 'vždy',
     x.key ?? '–',
-    x.target,
     x.tests.map(test).join(', ') || 'chybí',
     x.mcp,
   ]),
@@ -146,6 +150,13 @@ ${twinRows('akce')}
 ## Podobné názvy, různé operace
 
 ${twinRows('operace')}
+
+## Zrušená tlačítka
+
+${table(
+  ['Identifikátor', 'Akce', 'Původní cesta', 'Kde je to teď'],
+  removed.map((x) => [`\`${x.id}\``, x.name, x.before, x.now]),
+)}
 
 ## Akce bez testu v GUI
 

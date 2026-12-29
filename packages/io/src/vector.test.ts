@@ -72,6 +72,7 @@ describe('vektorové listy → SVG a PDF (M8a)', () => {
     expect(width).toBeCloseTo((420 * 72) / 25.4, 1);
     expect(height).toBeCloseTo((297 * 72) / 25.4, 1);
     expect(doc.getTitle()).toBe('Schéma');
+    expect(doc.getCreator()).toBe('Stavonaut');
   });
 
   it('M8b: vyplněný mnohoúhelník a obdélník v SVG i PDF', async () => {

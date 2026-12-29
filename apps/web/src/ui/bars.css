@@ -113,9 +113,12 @@
   color: var(--ink);
   border-color: var(--ui-accent-strong);
 }
-/* od jednoho do čtyř znaků stejně široké */
 .app .titlebar .findings-count {
-  min-width: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 34px;
   box-sizing: border-box;
 }
 
@@ -338,7 +341,9 @@
     flex-wrap: wrap;
     overflow: auto;
   }
+  /* šířka i s okrajem, jinak se čelní pohled zalomí až pod paletu */
   .panel-view-side {
+    box-sizing: border-box;
     width: 230px;
   }
   .panel-view-main {
@@ -347,6 +352,7 @@
     flex: 1;
   }
   .panel-view-side.right {
+    box-sizing: border-box;
     width: 100%;
     border: 0;
     border-top: 1px solid var(--colorNeutralStroke2);

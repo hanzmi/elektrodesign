@@ -17,6 +17,7 @@ const PIPE_COLOR: Partial<Record<RouteDiscipline, string>> = {
   heating: '#c4320a',
   ventilation: '#4a6b7c',
   gas: '#a88400',
+  earthing: '#4d7c0f',
 };
 /** Barvy uložení tras (M4): drážka, trubky, lišta, žlab, SDK, stoupačka. */
 export const LAYING_COLOR: Record<RouteLaying, string> = {

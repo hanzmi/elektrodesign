@@ -888,6 +888,46 @@ describe('příslušenství rozvaděče', () => {
   });
 });
 
+describe('přehled a osazení rozvaděče', () => {
+  const panel = Object.values(reference.panels)[0]!;
+  type Row = {
+    id: string;
+    label: string;
+    slot: { row: number; index: number } | null;
+    modules: number;
+    above: string[];
+    circuits: string[];
+  };
+  type View = { panelId: string; total: number | null; used: number; devices: Row[] };
+  const view = async () => ((await call('panel_overview', { panelId: panel.id })) as View[])[0]!;
+
+  it('řekne obsazení a souvislosti, odmítnutý přesun má stejný důvod jako v aplikaci', async () => {
+    const fi = ids.next();
+    const breaker = Object.values(reference.panelDevices).find(
+      (d) => d.panelId === panel.id && d.kind === 'breaker',
+    )!;
+    await edit([
+      command('panel.enclosure', { panelId: panel.id, rows: 1, modulesPerRow: 60 }),
+      command('panelDevice.add', { id: fi, panelId: panel.id, kind: 'rcd', label: 'FI9' }),
+      command('panelDevice.update', { id: breaker.id, rcdId: fi }),
+      command('panel.layout', { panelId: panel.id, resetManual: true }),
+    ]);
+    session.approve(pending!);
+    const before = await view();
+    expect(before.total).toBe(60);
+    expect(before.used).toBe(
+      before.devices.filter((d) => d.slot).reduce((n, d) => n + d.modules, 0),
+    );
+    expect(before.devices.find((d) => d.id === breaker.id)!.above).toEqual([fi]);
+    expect(before.devices.find((d) => d.id === fi)!.circuits).toEqual([breaker.id]);
+    const wide = before.devices.find((d) => d.modules > 1)!;
+    await expect(
+      edit([command('panelDevice.move', { id: wide.id, row: 0, index: 59 })]),
+    ).rejects.toThrow(/od modulu 60 zbývá do konce řady 1 TE/);
+    await expect(call('panel_overview', { panelId: 'NENI' })).rejects.toThrow('Neznámý rozvaděč');
+  });
+});
+
 describe('kontrola skříně', () => {
   const panel = Object.values(reference.panels)[0]!;
   type Check = {
@@ -1715,6 +1755,79 @@ describe('propojení přístrojů ve dvou racích', () => {
     store().dispatch(renameProject({ name: 'Ručně' }));
     session.approve(old);
     expect(project().energy).toBeUndefined();
+  });
+
+  it('uzemnění: vodiče, tyč, přípojnice a podklady, schválení, výkaz, .edc, vrácení, zastarání a zámek', async () => {
+    const floorId = project().floorOrder[0]!;
+    const wire = (medium: string, zMm: number, points: object[]) =>
+      command('route.addPath', {
+        floorId,
+        points,
+        laying: 'floorConduit',
+        zMm,
+        pipe: { discipline: 'earthing', medium, material: 'FeZn 30 × 4' },
+      });
+    // ve volném prostoru vedle domu, ať vodiče nejdou stěnami
+    const at = (dx: number) => ({ x: -20000 + dx, y: -20000 });
+    const inputs = { lps: true, minDowns: 2, maxOhm: 10, limitsSource: 'projektant' };
+    const before = project();
+    await edit([
+      wire('electrode', -800, [at(0), at(5000)]),
+      wire('airTermination', 3000, [at(0), at(5000)]),
+      command('unit.save', { floorId, ...at(5000), kind: 'earthRod', name: '' }),
+      command('project.setEarthing', { earthing: inputs }),
+    ]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    const node = (zMm: number) => ({
+      nodeId: Object.values(project().routeNodes).find((n) => n.x === -20000 && n.zMm === zMm)!.id,
+    });
+    await edit([
+      wire('downConductor', 0, [node(-800), node(3000)]),
+      command('unit.save', { floorId, ...at(0), kind: 'testJoint', name: '' }),
+    ]);
+    session.approve(pending!);
+
+    type Answer = { items: Record<string, unknown>[]; gaps: string[] };
+    const check = async (view?: string) =>
+      (await call('earthing_check', { ...(view && { view }), limit: 200 })) as Answer;
+    expect((await check('downs')).items).toEqual([
+      expect.objectContaining({ lengthM: 3.8, air: true, earth: true, joint: true, nextM: null }),
+    ]);
+    const { items, gaps } = await check();
+    const codes = items.map((x) => x['code']);
+    expect(codes).toContain('downsFew');
+    expect(codes).not.toContain('rodOpen');
+    expect(gaps).toEqual(['lpsSource', 'maxSpacingM', 'measuredOhm']);
+    expect(await check('inputs')).toEqual({ earthing: inputs });
+    const metres = (await check('quantities')).items.filter((x) => x['item'] === 'pipe');
+    expect(metres.map((x) => [x['medium'], x['qty']])).toEqual(
+      expect.arrayContaining([
+        ['electrode', 5],
+        ['airTermination', 5],
+        ['downConductor', 3.8],
+      ]),
+    );
+    const bom = projectBom(project(), DEFAULT_CATALOG_CZ, cableTable(project(), routing()));
+    expect(bom.lines.filter((l) => !isBomKey(l.key))).toEqual([]);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+
+    store().undo();
+    expect((await check('downs')).items).toEqual([]);
+    store().redo();
+    const change = command('project.setEarthing', { earthing: { lps: false } });
+    await edit([change]);
+    const old = pending!;
+    store().dispatch(renameProject({ name: 'Ručně' }));
+    session.approve(old);
+    expect(project().earthing).toEqual(inputs);
+    const joint = Object.values(project().units).find((u) => u.kind === 'testJoint')!;
+    const state = project();
+    store().replace({
+      ...state,
+      units: { ...state.units, [joint.id]: { ...joint, locked: true } },
+    });
+    await expect(edit([command('unit.remove', { id: joint.id })])).rejects.toThrow(/[Zz]amčen/);
   });
 
   it('IFC: export, změna z jiného programu, převzetí, .edc, vrácení, zastarání a zámek', async () => {

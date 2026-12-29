@@ -5,15 +5,14 @@ import {
   arrangeEquipment,
   type EquipmentLayout,
   equipmentZone,
-  removeEquipment,
   saveEquipment,
   equipmentSizes,
 } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
+import { RemoveButton } from './RemoveButton';
 import { useState, useEffect } from 'react';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField } from './fields';
-import { Action } from '../ui/controls';
 
 function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
   const { t } = useTranslation();
@@ -23,7 +22,7 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
   const name = t('equipment.' + e.kind);
   return (
     <details open={active} data-testid="equipment-item">
-      <summary>
+      <summary {...(active && { 'data-detail': true })}>
         {name} · {e.widthMm} × {e.heightMm} mm
       </summary>
       {(['x', 'y', 'widthMm', 'heightMm'] as const).map((k) => (
@@ -44,9 +43,7 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
         {t('protect.show')}
       </button>
       <button onClick={() => rotateItem(e)}>{t('equipment.rotate')}</button>
-      <Action kind="danger" onClick={() => dispatch(removeEquipment({ id: e.id }))}>
-        {t('action.delete')}
-      </Action>
+      <RemoveButton of={{ kind: 'equipment', id: e.id }} />
       <NumberField label={t('equipment.gap')} value={gap} min={0} onCommit={setGap} />
       <label>
         <input type="checkbox" checked={linked} onChange={(ev) => setLinked(ev.target.checked)} />

@@ -10,6 +10,10 @@ import type { Project } from './model';
 
 export interface HistoryEntry {
   readonly label: string;
+  /** Čas poslední změny v kroku (ms). */
+  readonly at: number;
+  /** Příkazy kroku podle druhu, v pořadí prvního použití. */
+  readonly commands: readonly { readonly type: string; readonly count: number }[];
   readonly patches: readonly Patch[];
   readonly inversePatches: readonly Patch[];
 }
@@ -56,6 +60,16 @@ export class History {
     return this.#future.at(-1)?.label ?? null;
   }
 
+  /** Provedené kroky od nejstaršího. */
+  get past(): readonly HistoryEntry[] {
+    return this.#past;
+  }
+
+  /** Vrácené kroky; poslední z nich provede Znovu jako první. */
+  get future(): readonly HistoryEntry[] {
+    return this.#future;
+  }
+
   subscribe(listener: Listener): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
@@ -88,8 +102,13 @@ export class History {
     if (patches.length === 0) return this.#state;
     // Pokračování stejného gesta. Zpět musí přehrát nejnovější změny první.
     const previous = group && group === this.#group ? this.#past.pop() : undefined;
+    const counts = new Map<string, number>();
+    for (const c of commands) counts.set(c.type, (counts.get(c.type) ?? 0) + 1);
     this.#past.push({
       label,
+      at: Date.now(),
+      // tažení a držená šipka jsou pořád jedna změna stejných objektů
+      commands: previous?.commands ?? [...counts].map(([type, count]) => ({ type, count })),
       patches: previous ? previous.patches.concat(patches) : patches,
       inversePatches: inverse
         .reverse()

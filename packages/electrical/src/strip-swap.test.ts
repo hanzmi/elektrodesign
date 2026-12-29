@@ -10,8 +10,11 @@ import {
   execute,
 } from '@ed/core';
 import { placeDevice, setDeviceFlags, updateDevice } from '@ed/geometry';
+import { loadBuiltinProfile } from '@ed/rules';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { addPanelDevice, connectDevice, createPanel } from './connection-commands';
+import { projectBom } from './project-bom';
+import { cableTable } from './routing/table';
 import { planStripSwap, stripLightMembers } from './strip-swap';
 
 const base = (code: string) => DEFAULT_CATALOG_CZ.items.find((i) => i.code === code) ?? null;
@@ -207,5 +210,30 @@ describe('výměna LED pásku', () => {
     expect(planStripSwap(p, itemOf, [cct], 'GEN-LED12-CCT').dropped).toEqual([
       { deviceId: cct, reason: 'ledVoltage' },
     ]);
+  });
+
+  it('ve výkazu jsou dva typy samostatně, cena se přepočítá a Zpět vrátí původní', () => {
+    const [a, b] = [place('GEN-LED24-CCT'), place('GEN-LED24-CCT')];
+    for (const id of [a, b]) run(updateDevice({ id, led: { lengthM: 3, wattsPerM: null } }));
+    const items = [
+      ...DEFAULT_CATALOG_CZ.items.filter((i) => i.code !== 'GEN-LED24-CCT'),
+      { ...base('GEN-LED24-CCT')!, priceCzk: 100 },
+      { ...shopCct, priceCzk: 250 },
+    ];
+    const rows = () => {
+      const cables = cableTable(p, { itemOf, profile: loadBuiltinProfile('CZ-2026-12') });
+      return projectBom(p, { ...DEFAULT_CATALOG_CZ, items }, cables)
+        .lines.filter((l) => l.key.includes('LED'))
+        .map((l) => [l.key, l.qty, l.priceCzk]);
+    };
+    expect(rows()).toEqual([['device:GEN-LED24-CCT', 6, 100]]);
+    const before = p;
+    swap([b], shopCct.code);
+    expect(rows()).toEqual([
+      ['device:GEN-LED24-CCT', 3, 100],
+      ['device:LED-SHOP', 3, 250],
+    ]);
+    p = before;
+    expect(rows()).toEqual([['device:GEN-LED24-CCT', 6, 100]]);
   });
 });

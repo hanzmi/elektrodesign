@@ -1,5 +1,6 @@
 import type { Equipment } from '@ed/core';
-import { copyEquipment, pasteEquipment, removeEquipment, saveEquipment } from '@ed/geometry';
+import { copyEquipment, pasteEquipment, saveEquipment } from '@ed/geometry';
+import { removeObjects } from '../objectActions';
 import { useProjectStore } from '../store';
 export function rotateItem(e: Equipment) {
   useProjectStore.getState().dispatch(
@@ -14,13 +15,10 @@ export function rotateItem(e: Equipment) {
   );
 }
 export function equipmentAction(key: string) {
-  const { floorId, equipmentClipboard, project, equipmentIds, dispatch, requestFocus, batch } =
+  const { floorId, equipmentClipboard, project, equipmentIds, dispatch, requestFocus } =
     useProjectStore.getState();
   if (key === 'delete') {
-    batch(
-      equipmentIds.map((id) => removeEquipment({ id })),
-      'equipment.remove',
-    );
+    removeObjects(equipmentIds.map((id) => ({ kind: 'equipment', id })));
     return;
   }
   if (key === 'rotate') {

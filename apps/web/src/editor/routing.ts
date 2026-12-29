@@ -1,7 +1,11 @@
 import type { Project } from '@ed/core';
 import {
   type CableTable,
+  type CableRow,
   type RoutingOptions,
+  cableChanges,
+  cableDetail,
+  cableSizing,
   cableTable,
   circuitRoutes,
   routeAll,
@@ -160,6 +164,31 @@ const previewCables = lastResult(computeRoutes);
 /** Kabely náhledu spočítal worker spolu s návrhem. */
 export const primePreview = ({ plan, cables }: RoutePlanResult, opts: RoutingOptions) =>
   previewCables.prime(indexCables(cables), plan.preview, opts);
+
+const sizingFor = lastResult((p: Project, opts: RoutingOptions, cables: CableRow[]) =>
+  cableSizing(p, { itemOf: opts.itemOf, profile: opts.profile, cables }),
+);
+/** Podrobnosti kabelu; `rows` je tabulka, ze které řádek pochází. */
+export function useCableDetail(row: CableRow, rows: CableRow[]) {
+  const p = useProjectStore((s) => s.project);
+  const opts = useRoutingOptions();
+  const { itemOf, profile } = opts;
+  return cableDetail(
+    p,
+    row,
+    { itemOf, voltageV: profile.defaults.voltageV, cables: rows },
+    sizingFor(p, opts, rows),
+  );
+}
+
+const changesOf = lastResult(cableChanges);
+/** Co rozpracovaný návrh tras udělá s délkami; null = návrh není. */
+export function useRouteChanges() {
+  const now = useLiveCables();
+  const preview = useProjectStore((s) => s.routePlan?.preview);
+  const opts = useRoutingOptions();
+  return preview ? changesOf(now.list, previewCables(preview, opts).list) : null;
+}
 
 const routesOf = lastResult((project: Project, opts: RoutingOptions, cables: Cables) => ({
   project,

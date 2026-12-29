@@ -19,7 +19,7 @@ Cílem je webová aplikace (pracovní název **ElektroDesign**) pro návrh domov
 
 **Co přidáváme** (UniFi nic z toho neumí): logiku silnoproudých obvodů, KNX sběrnici a ovládací vazby, kabelové trasy s instalačními zónami, více rozvaděčů a jejich editor (schéma i 3D) a kontroly podle českých norem.
 
-**Mimo rozsah v1:** výpočet zkratových poměrů a selektivity v plném rozsahu (dílčí kontrola je v části Ochrany a podmínky odpojení), hromosvod, detailní návrh FVE, konfigurace KNX zařízení (jen export skupinových adres pro ETS), účty a souběžná práce více uživatelů.
+**Mimo rozsah v1:** výpočet zkratových poměrů a selektivity v plném rozsahu (dílčí kontrola je v části Ochrany a podmínky odpojení), výpočet hromosvodu (kreslení a kontrola spojitosti viz docs/uzemneni.md), detailní návrh FVE, konfigurace KNX zařízení (jen export skupinových adres pro ETS), účty a souběžná práce více uživatelů.
 
 **Další verze:** v2 slaboproud (data, TV, EZS, kamery), v3 rozvody rekuperace, v4 rozvody pitné a dešťové vody a TUV; Loxone jako druhý automatizační systém vedle KNX. Jádro proto od začátku modeluje obecné sítě (prvky, přípojná místa, vedení, trasy, rozdělovače) a elektro je jejich první profese.
 

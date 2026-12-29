@@ -1,5 +1,5 @@
 import type { Id, PipeMedium, Point, Project, UnitKind } from '@ed/core';
-import { UNIT_PORTS } from '@ed/services';
+import { UNIT_PORTS, isEarthingUnit } from '@ed/services';
 import type Konva from 'konva';
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,6 +16,10 @@ export const MEDIUM_COLOR: Record<PipeMedium, string> = {
   circulation: '#c2255c',
   irrigation: '#0c8599',
   sewage: '#6b4a2b',
+  electrode: '#4d7c0f',
+  airTermination: '#7a5af8',
+  downConductor: '#155eef',
+  bonding: '#5f6c00',
 };
 const SOURCES: readonly UnitKind[] = [
   'ahu',
@@ -46,7 +50,9 @@ export const UnitLayer = memo(function UnitLayer(props: {
         .map((u) => {
           const color = UNIT_PORTS[u.kind][0]
             ? MEDIUM_COLOR[UNIT_PORTS[u.kind][0]!.medium]
-            : '#c4320a';
+            : isEarthingUnit(u.kind)
+              ? MEDIUM_COLOR.electrode
+              : '#c4320a';
           const selected = props.selection?.kind === 'unit' && props.selection.id === u.id;
           const shape = {
             fill: '#fff',

@@ -7,6 +7,7 @@ import {
   selectMode,
   openConnect,
   openView,
+  pickProduct,
 } from './helpers';
 
 test.describe('pohled Rozvaděč (M5a)', () => {
@@ -45,7 +46,7 @@ test.describe('pohled Rozvaděč (M5a)', () => {
     await expect(fa02).toHaveAttribute('data-index', '5');
 
     // příslušenství: přidat, změnit počet, vrátit
-    await page.getByTestId('accessory-add').selectOption('OEZ-37379');
+    await pickProduct(page.getByTestId('accessory-add'), 'OEZ-37379');
     const qty = page.getByTestId('accessory-qty-OEZ-37379');
     await qty.fill('4');
     await qty.press('Enter');
@@ -184,7 +185,6 @@ test.describe('kontroly a nálezy (M5c)', () => {
     const noRcd = panel.locator('[data-code="socketNoRcd"]');
     await expect(noRcd).toContainText('Zásuvkový obvod RP/FA01 není pod proudovým chráničem.');
     await expect(panel.locator('[data-code="noSpd"]')).toBeVisible();
-    await expect(panel.locator('[data-code="missingValue"]').first()).toBeDisabled();
 
     await noRcd.click();
     await expect(page.getByTestId('panel-view')).toBeVisible();
@@ -193,7 +193,17 @@ test.describe('kontroly a nálezy (M5c)', () => {
     // náprava: přepěťová ochrana do rozvaděče → nález zmizí
     await expect(page.getByTestId('area-panels')).toHaveAttribute('aria-current', 'page');
     await page.getByTestId('panel-palette-spd').click();
+    await page.getByTestId('findings-back').click();
+    await expect(panel).toBeVisible();
     await expect(panel.locator('[data-code="noSpd"]')).toHaveCount(0);
+
+    // hodnota z normy, která chybí, vede na své pravidlo v přehledu norem
+    const missing = panel.locator('[data-code="missingValue"]').first();
+    const values = missing.locator('xpath=ancestor::details[1]/summary');
+    if (await values.count()) await values.click();
+    await missing.click();
+    await expect(page.locator('[data-testid="compliance-rule"][data-shown]')).toBeVisible();
+    await page.getByTestId('help-toggle').click();
 
     // přidaný přístroj se umístí rovnou na první volné místo lišty
     await page.getByTestId('panel-palette-breaker').click();

@@ -38,77 +38,85 @@ export function KnxSchemeEditor() {
     <details className="knx-scheme" data-testid="knx-scheme">
       <summary>{t('knxScheme.title')}</summary>
       <p className="hint">{t('knxScheme.hint')}</p>
-      <table className="knx-ga">
-        <thead>
-          <tr>
-            <th>{t('knxScheme.main')}</th>
-            <th>{t('knxScheme.middle')}</th>
-            <th>{t('knxScheme.dpt')}</th>
-            <th>{t('knxScheme.name')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>
-              {number(`${t('knxScheme.main')} ${saved.central.name}`, draft.central.main, 31, (n) =>
-                edit((s) => (s.central.main = n)),
-              )}
-            </td>
-            <td />
-            <td />
-            <td>
-              {text(`${t('knxScheme.name')} ${saved.central.name}`, draft.central.name, (v) =>
-                edit((s) => (s.central.name = v)),
-              )}{' '}
-              <span className="meta">{t('knxScheme.central')}</span>
-            </td>
-          </tr>
-          {GA_AREAS.flatMap((area) => [
-            <tr key={area}>
+      <div className="table-scroll">
+        <table className="knx-ga">
+          <thead>
+            <tr>
+              <th>{t('knxScheme.main')}</th>
+              <th>{t('knxScheme.middle')}</th>
+              <th>{t('knxScheme.dpt')}</th>
+              <th>{t('knxScheme.name')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
               <td>
                 {number(
-                  `${t('knxScheme.main')} ${saved.areas[area].name}`,
-                  draft.areas[area].main,
+                  `${t('knxScheme.main')} ${saved.central.name}`,
+                  draft.central.main,
                   31,
-                  (n) => edit((s) => (s.areas[area].main = n)),
+                  (n) => edit((s) => (s.central.main = n)),
                 )}
               </td>
               <td />
               <td />
               <td>
-                {text(
-                  `${t('knxScheme.name')} ${saved.areas[area].name}`,
-                  draft.areas[area].name,
-                  (v) => edit((s) => (s.areas[area].name = v)),
-                )}
+                {text(`${t('knxScheme.name')} ${saved.central.name}`, draft.central.name, (v) =>
+                  edit((s) => (s.central.name = v)),
+                )}{' '}
+                <span className="meta">{t('knxScheme.central')}</span>
               </td>
-            </tr>,
-            ...GA_ROLES.filter((r) => gaAreaOf(r) === area).map((role) => {
-              const name = `${saved.areas[area].name} ${saved.roles[role].name}`;
-              return (
-                <tr key={role}>
-                  <td />
-                  <td>
-                    {number(`${t('knxScheme.middle')} ${name}`, draft.roles[role].middle, 7, (n) =>
-                      edit((s) => (s.roles[role].middle = n)),
-                    )}
-                  </td>
-                  <td>
-                    {text(`${t('knxScheme.dpt')} ${name}`, draft.roles[role].dpt, (v) =>
-                      edit((s) => (s.roles[role].dpt = v)),
-                    )}
-                  </td>
-                  <td>
-                    {text(`${t('knxScheme.name')} ${name}`, draft.roles[role].name, (v) =>
-                      edit((s) => (s.roles[role].name = v)),
-                    )}
-                  </td>
-                </tr>
-              );
-            }),
-          ])}
-        </tbody>
-      </table>
+            </tr>
+            {GA_AREAS.flatMap((area) => [
+              <tr key={area}>
+                <td>
+                  {number(
+                    `${t('knxScheme.main')} ${saved.areas[area].name}`,
+                    draft.areas[area].main,
+                    31,
+                    (n) => edit((s) => (s.areas[area].main = n)),
+                  )}
+                </td>
+                <td />
+                <td />
+                <td>
+                  {text(
+                    `${t('knxScheme.name')} ${saved.areas[area].name}`,
+                    draft.areas[area].name,
+                    (v) => edit((s) => (s.areas[area].name = v)),
+                  )}
+                </td>
+              </tr>,
+              ...GA_ROLES.filter((r) => gaAreaOf(r) === area).map((role) => {
+                const name = `${saved.areas[area].name} ${saved.roles[role].name}`;
+                return (
+                  <tr key={role}>
+                    <td />
+                    <td>
+                      {number(
+                        `${t('knxScheme.middle')} ${name}`,
+                        draft.roles[role].middle,
+                        7,
+                        (n) => edit((s) => (s.roles[role].middle = n)),
+                      )}
+                    </td>
+                    <td>
+                      {text(`${t('knxScheme.dpt')} ${name}`, draft.roles[role].dpt, (v) =>
+                        edit((s) => (s.roles[role].dpt = v)),
+                      )}
+                    </td>
+                    <td>
+                      {text(`${t('knxScheme.name')} ${name}`, draft.roles[role].name, (v) =>
+                        edit((s) => (s.roles[role].name = v)),
+                      )}
+                    </td>
+                  </tr>
+                );
+              }),
+            ])}
+          </tbody>
+        </table>
+      </div>
       {issue && (
         <p className="error" role="alert">
           {issue}

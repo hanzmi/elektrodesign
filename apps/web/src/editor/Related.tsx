@@ -1,10 +1,17 @@
-import { roomChoices } from '@ed/geometry';
 import { ArrowLeftRegular } from '@fluentui/react-icons';
 import { lazy, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
-import { type Related, openRelated, relatedOf, returnToPlan, useNavStore } from '../navigate';
+import {
+  openRelated,
+  relatedLabel,
+  relatedOf,
+  returnToArea,
+  returnToPlan,
+  returnToView,
+  useNavStore,
+} from '../navigate';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { Window } from '../ui/window';
@@ -24,19 +31,6 @@ export function RelatedLinks() {
     [p, selection, byCode],
   );
   if (!links.length) return null;
-  const several = links.filter((l) => l.kind === 'lighting').length > 1;
-  const label = (r: Related) => {
-    if (r.kind === 'lighting' && several)
-      return t('related.lightingOf', {
-        room: roomChoices(p, t('room.unnamed'), r.floorId).find((x) => x.id === r.roomId)?.label,
-      });
-    if (r.kind === 'circuit')
-      return t('related.circuit', { label: p.panelDevices[r.panelDeviceId]?.label ?? '' });
-    if (r.kind === 'panel') return t('related.panel', { label: p.panels[r.panelId]?.label ?? '' });
-    if (r.kind === 'port')
-      return t('related.port', { label: p.rackDevices[r.rackDeviceId]?.label ?? '' });
-    return t(`related.${r.kind}`);
-  };
   return (
     <nav className="related" aria-label={t('related.title')} data-testid="related">
       {links.map((r, i) => (
@@ -47,10 +41,27 @@ export function RelatedLinks() {
           data-testid={`related-${r.kind}`}
           onClick={() => openRelated(r)}
         >
-          {label(r)}
+          {relatedLabel(t, p, r, links)}
         </Action>
       ))}
     </nav>
+  );
+}
+
+function BackToArea({ kind }: { kind: 'budget' | 'site' | 'search' }) {
+  const { t } = useTranslation();
+  return (
+    <div className="back-bar">
+      <Action
+        small
+        kind="quiet"
+        icon={<ArrowLeftRegular aria-hidden />}
+        data-testid="back-to-area"
+        onClick={returnToArea}
+      >
+        {t(`related.backArea.${kind}`)}
+      </Action>
+    </div>
   );
 }
 
@@ -58,6 +69,8 @@ export function RelatedLinks() {
 export function BackBar() {
   const { t } = useTranslation();
   const origin = useNavStore((s) => s.origin);
+  const area = useNavStore((s) => s.backTo);
+  if (area) return <BackToArea kind={area.kind} />;
   if (!origin) return null;
   return (
     <div className="back-bar">
@@ -69,6 +82,28 @@ export function BackBar() {
         onClick={returnToPlan}
       >
         {t('related.back')}
+      </Action>
+    </div>
+  );
+}
+
+/** Z výkresu zpět do pohledu, který na vybraný objekt ukázal. */
+export function BackToView() {
+  const { t } = useTranslation();
+  const from = useNavStore((s) => s.fromView);
+  const area = useNavStore((s) => s.backTo);
+  if (area) return <BackToArea kind={area.kind} />;
+  if (!from) return null;
+  return (
+    <div className="back-bar">
+      <Action
+        small
+        kind="quiet"
+        icon={<ArrowLeftRegular aria-hidden />}
+        data-testid="back-to-view"
+        onClick={returnToView}
+      >
+        {t('related.backTo', { view: t(`view.${from.view}`) })}
       </Action>
     </div>
   );

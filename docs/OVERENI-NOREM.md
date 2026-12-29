@@ -1,4 +1,4 @@
-# Rozsah kontrol norem v ElektroDesignu
+# Rozsah kontrol norem v aplikaci Stavonaut
 
 Ověřeno v katalogu ČAS 12. 12. 2026. Katalog dokládá označení, edici a existenci změn a oprav, nikoli výklad jejich požadavků. Žádné nové limity ani znění článků nebyly z katalogových údajů odvozeny.
 

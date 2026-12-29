@@ -63,6 +63,22 @@ export const scenarios: Scenario[] = [
       'Odkaz platí jen pro otevřený projekt. Ostatní stavby, jejich přepínání a mazání zůstávají uživateli.',
   },
   {
+    name: 'Rychlé hledání a oblíbené',
+    files: ['QuickSearch.tsx', 'objectSearch.ts', 'functions.ts'],
+    tools: ['find_objects'],
+  },
+  {
+    name: 'Místní nabídka, mazání a historie',
+    files: [
+      'HistoryPanel.tsx',
+      'historyText.ts',
+      'objectActions.ts',
+      'editor/ObjectMenu.tsx',
+      'editor/RemoveButton.tsx',
+    ],
+    tools: ['list_history', 'undo_proposal', 'preview_edit'],
+  },
+  {
     name: 'Zálohy a obnova',
     files: ['BackupList.tsx'],
     tools: ['list_backups', 'compare_backup', 'preview_create_backup', 'preview_restore_backup'],
@@ -132,7 +148,7 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Místnosti',
-    files: ['editor/ToolCatalog.tsx'],
+    files: ['editor/ToolCatalog.tsx', 'editor/Levels.tsx'],
     tools: ['list_geometry', 'render_plan'],
     commands: ['room.'],
   },
@@ -183,17 +199,26 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/DeviceProperties.tsx',
       'editor/DeviceGroup.tsx',
+      'editor/BulkEdit.tsx',
+      'bulkEdit.ts',
       'editor/DeviceLayer.tsx',
       'editor/SocketDimensions.tsx',
       'editor/SocketRow.tsx',
       'editor/SocketLoad.tsx',
       'editor/RoomAssistant.tsx',
     ],
-    tools: ['list_devices', 'preview_add_devices', 'preview_changes', 'list_geometry'],
+    tools: [
+      'list_devices',
+      'preview_add_devices',
+      'preview_bulk_edit',
+      'preview_changes',
+      'list_geometry',
+    ],
     commands: ['device.', 'assembly.', 'project.updatePlacementDefaults'],
     automation: {
       proposeDevicePlacement: { except: POINTER },
       planDeviceGroup: { mcp: ['preview_edit', 'preview_changes'] },
+      planBulk: { mcp: ['preview_bulk_edit'] },
       proposeBlinds: { mcp: ['preview_edit'], note: 'Příkaz device.proposeBlinds.' },
     },
   },
@@ -247,13 +272,15 @@ export const scenarios: Scenario[] = [
     name: 'Kabely a kabelová tabulka',
     files: [
       'editor/CablesView.tsx',
+      'editor/CircuitsView.tsx',
+      'editor/CableFacts.tsx',
       'editor/CableExport.tsx',
       'editor/CableSizing.tsx',
       'editor/CableSection.tsx',
       'editor/CableEntry.tsx',
       'editor/BendHandles.tsx',
     ],
-    tools: ['list_cables', 'cable_sizing', 'preview_routing'],
+    tools: ['list_cables', 'list_circuits', 'cable_sizing', 'preview_routing'],
     commands: ['cable.', 'project.setCableReserves', 'project.setCableSizing'],
     outputs: {
       'editor/CableExport.tsx': [{ what: 'kabelová tabulka XLSX', way: { mcp: ['list_cables'] } }],
@@ -296,9 +323,15 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/PanelView.tsx',
       'editor/PanelPalette.tsx',
+      'editor/PanelCard.tsx',
+      'editor/PanelPlace.tsx',
       'editor/PanelDiagram.tsx',
       'editor/PanelProperties.tsx',
       'editor/ProductField.tsx',
+      'editor/ProductPicker.tsx',
+      'editor/ProductPickerButton.tsx',
+      'editor/ProductChange.tsx',
+      'editor/DeviceProduct.tsx',
       'editor/PanelAccessories.tsx',
       'editor/PanelCheck.tsx',
       'editor/Panel3D.tsx',
@@ -307,7 +340,14 @@ export const scenarios: Scenario[] = [
       'export/panel-drawing.ts',
       'export/panel-glb.ts',
     ],
-    tools: ['list_circuits', 'export_document', 'preview_add_din', 'preview_wiring', 'panel_check'],
+    tools: [
+      'list_circuits',
+      'export_document',
+      'preview_add_din',
+      'preview_wiring',
+      'panel_overview',
+      'panel_check',
+    ],
     commands: [
       'panel.acceptReview',
       'panel.create',
@@ -356,11 +396,20 @@ export const scenarios: Scenario[] = [
     name: 'KNX, adresy a šablony místností',
     files: [
       'editor/KnxView.tsx',
+      'editor/KnxMembers.tsx',
+      'editor/KnxKeys.tsx',
       'editor/KnxExports.tsx',
       'editor/KnxPlanDialog.tsx',
       'editor/KnxSchemeEditor.tsx',
     ],
-    tools: ['list_knx', 'list_room_templates', 'preview_room_templates', 'ets_csv', 'export_ets'],
+    tools: [
+      'list_knx',
+      'knx_participants',
+      'list_room_templates',
+      'preview_room_templates',
+      'ets_csv',
+      'export_ets',
+    ],
     commands: [
       'busLine.',
       'busMember.',
@@ -413,6 +462,7 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/Lighting.tsx',
       'editor/LightingButton.tsx',
+      'editor/LightGroup.tsx',
       'editor/LightModelPanel.tsx',
       'editor/LightScenes.tsx',
       'editor/StripForm.tsx',
@@ -430,6 +480,7 @@ export const scenarios: Scenario[] = [
       'read_strip_product',
       'preview_strip_type',
       'preview_strip_swap',
+      'preview_replace_product',
     ],
     commands: [
       'project.setLedMaxDrop',
@@ -441,12 +492,16 @@ export const scenarios: Scenario[] = [
     automation: {
       planStripLinks: { mcp: ['preview_light_group'] },
       planStripSwap: { mcp: ['preview_strip_swap'] },
+      planDeviceSwap: { mcp: ['preview_replace_product'] },
     },
   },
   {
     name: 'Racky a datová síť',
     files: [
       'editor/RackView.tsx',
+      'editor/RackFront.tsx',
+      'editor/RackPorts.tsx',
+      'editor/NetworkEndpoints.tsx',
       'editor/NetworkLinks.tsx',
       'editor/RackCheck.tsx',
       'editor/VlanPlan.tsx',
@@ -517,6 +572,13 @@ export const scenarios: Scenario[] = [
     ribbon: ['energy.open'],
   },
   {
+    name: 'Uzemnění, hromosvod a pospojování',
+    files: ['editor/EarthingDialog.tsx'],
+    tools: ['earthing_check', 'space_check', 'bill_of_materials'],
+    commands: ['project.setEarthing'],
+    ribbon: ['earthing.open'],
+  },
+  {
     name: 'Výměna stavby přes IFC',
     files: ['editor/IfcDialog.tsx', 'editor/IfcExport.tsx'],
     tools: ['ifc_check', 'export_document'],
@@ -555,6 +617,8 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/RoomBudget.tsx',
       'editor/RoomBudgetButton.tsx',
+      'editor/AreaWindows.tsx',
+      'budgetView.ts',
       'editor/CostViews.tsx',
       'editor/OfferViews.tsx',
       'editor/StatusViews.tsx',
@@ -569,10 +633,10 @@ export const scenarios: Scenario[] = [
     commands: ['project.materialPrice', 'cost.', 'offer.', 'procurement.set'],
     ribbon: ['setup.backup'],
     outputs: {
-      'editor/RoomBudget.tsx': [
+      'budgetView.ts': [
         { what: 'rozpočet XLSX', way: { mcp: ['bill_of_materials', 'cost_report'] } },
-        { what: 'tisk rozpočtu', way: { mcp: ['bill_of_materials'] } },
       ],
+      'editor/RoomBudget.tsx': [{ what: 'tisk rozpočtu', way: { mcp: ['bill_of_materials'] } }],
     },
   },
   {
@@ -616,6 +680,7 @@ export const scenarios: Scenario[] = [
       'editor/Invoices.tsx',
       'editor/InvoicePicker.tsx',
       'editor/InvoiceBudget.tsx',
+      'editor/EntryLinks.tsx',
     ],
     tools: ['read_private_section'],
     commands: [
@@ -724,6 +789,8 @@ export const support: Record<string, string> = {
   'editor/fields.tsx': 'vstupní pole',
   'ui/number-field.tsx': 'číselná pole',
   'ui/window.tsx': 'společné okno',
+  'ui/side-sheet.tsx': 'společný rám Kontrol a Nápovědy',
+  'ui/filter.tsx': 'hledání a filtr seznamů, projekt nemění',
   'ui/controls.tsx': 'společná tlačítka, záložky a zprávy',
   'ui/Logo.tsx': 'značka aplikace',
   'editor/symbols.tsx': 'značky prvků',

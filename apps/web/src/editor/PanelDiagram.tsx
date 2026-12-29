@@ -3,7 +3,7 @@ import { Button } from '@fluentui/react-components';
 import { ArrowDownloadRegular } from '@fluentui/react-icons';
 import { type CircuitRow, type PanelDrawing, circuitTable } from '@ed/electrical';
 import { VECTOR_FONT } from '@ed/io';
-import { useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { drawingOf, exportSchemaPdf, exportSchemaSvg } from '../export/panel-drawing';
 import {
@@ -81,6 +81,8 @@ export function PanelSchemaExports(props: { panelId: Id }) {
 export function PanelSchema(props: {
   panelId: Id;
   selected: Id | null;
+  /** Přístroje před vybraným a za ním. */
+  related: ReadonlySet<Id>;
   onSelect: (id: Id | null) => void;
 }) {
   const p = useProjectStore((s) => s.project);
@@ -130,7 +132,7 @@ export function PanelSchema(props: {
                 width={h.w}
                 height={h.h}
                 rx={1}
-                className={`sld-hit ${h.panelDeviceId === props.selected ? 'selected' : ''}`}
+                className={`sld-hit ${h.panelDeviceId === props.selected ? 'selected' : props.related.has(h.panelDeviceId) ? 'related' : ''}`}
                 onClick={() => props.onSelect(h.panelDeviceId)}
               />
             ))}
@@ -180,17 +182,43 @@ export function PanelCircuitExports(props: { panelId: Id }) {
 export function CircuitTableView(props: {
   panelId: Id;
   selected: Id | null;
+  related: ReadonlySet<Id>;
   onSelect: (id: Id) => void;
 }) {
   const { t } = useTranslation();
   const rows = useCircuitRows(props.panelId);
   if (!rows.length) return <p className="hint">{t('circuits.none')}</p>;
-  const num = (v: number | null, digits = 0) =>
-    v === null ? '—' : v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
   return (
     <>
       <PanelCircuitExports panelId={props.panelId} />
-      <table className="circuit-table" data-testid="circuit-table">
+      <CircuitTable
+        rows={rows}
+        selected={props.selected}
+        related={props.related}
+        onSelect={props.onSelect}
+      />
+    </>
+  );
+}
+
+/** Řádky obvodů; bez `onSelect` jen ke čtení, `actions` přidá sloupec odkazů. */
+export function CircuitTable(props: {
+  rows: readonly CircuitRow[];
+  selected: Id | null;
+  related?: ReadonlySet<Id>;
+  onSelect?: (id: Id) => void;
+  actions?: (row: CircuitRow) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const { rows, onSelect, actions } = props;
+  const num = (v: number | null, digits = 0) =>
+    v === null ? '—' : v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
+  return (
+    <div className="table-scroll">
+      <table
+        className={onSelect ? 'circuit-table' : 'circuit-table plain'}
+        data-testid="circuit-table"
+      >
         <thead>
           <tr>
             <th>{t('circuits.circuit')}</th>
@@ -203,6 +231,7 @@ export function CircuitTableView(props: {
             <th>{t('circuits.devices')}</th>
             <th>{t('circuits.power')}</th>
             <th>{t('circuits.ib')}</th>
+            {actions && <th>{t('circuitsView.open')}</th>}
           </tr>
         </thead>
         <tbody>
@@ -211,8 +240,14 @@ export function CircuitTableView(props: {
               key={r.circuit}
               data-testid="circuit-row"
               data-entity={r.panelDeviceId}
-              className={props.selected === r.panelDeviceId ? 'selected' : ''}
-              onClick={() => props.onSelect(r.panelDeviceId)}
+              className={
+                props.selected === r.panelDeviceId
+                  ? 'selected'
+                  : props.related?.has(r.panelDeviceId)
+                    ? 'related'
+                    : ''
+              }
+              onClick={onSelect && (() => onSelect(r.panelDeviceId))}
             >
               <td>{r.circuit}</td>
               <td>
@@ -234,11 +269,12 @@ export function CircuitTableView(props: {
                 {r.powerMissing > 0 && r.powerW !== null ? ' +?' : ''}
               </td>
               <td>{num(r.ibA, 1)}</td>
+              {actions && <td>{actions(r)}</td>}
             </tr>
           ))}
         </tbody>
       </table>
-    </>
+    </div>
   );
 }
 

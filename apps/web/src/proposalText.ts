@@ -1,6 +1,13 @@
 import type { CatalogItem } from '@ed/catalog';
-import type { ConnectionTarget, ControlTarget, Id, Project } from '@ed/core';
-import { type ProposalChange, channelName, panelByDevice, terminalLabel } from '@ed/electrical';
+import type { ConnectionTarget, ControlTarget, Device, Id, Project } from '@ed/core';
+import {
+  type BulkField,
+  type BulkRow,
+  type ProposalChange,
+  channelName,
+  panelByDevice,
+  terminalLabel,
+} from '@ed/electrical';
 import type { TFunction } from 'i18next';
 
 /** Texty automatických návrhů, stejné pro panely v aplikaci i pro odpovědi MCP. */
@@ -36,6 +43,7 @@ export const warningText = (
   t([own + w.code, 'proposal.warning.' + w.code], {
     ...w.params,
     kind: w.params['kind'] ? t(`proposal.kind.${w.params['kind']}`) : undefined,
+    reason: w.params['reason'] ? t(`autoRoute.reason.${w.params['reason']}`) : undefined,
   });
 
 /** Popis změn návrhu zapojení. `preview` je stav po přijetí návrhu. */
@@ -115,3 +123,40 @@ export function wiringChangeText(
     }
   };
 }
+
+/** Hodnota společné vlastnosti čitelně, stejně v editoru i v návrhu MCP. */
+export function bulkValueText(
+  t: TFunction,
+  itemOf: (code: string) => CatalogItem | null,
+  field: BulkField,
+  v: unknown,
+): string {
+  if (field === 'cableEntry') return t(`entry.${(v as string | null) ?? 'auto'}`);
+  if (v === null || v === undefined)
+    return t(
+      field === 'installMode'
+        ? 'bulkEdit.byProject'
+        : field === 'light'
+          ? 'bulkEdit.byProduct'
+          : 'bulkEdit.none',
+    );
+  const n = (x: number) => x.toLocaleString('cs-CZ');
+  switch (field) {
+    case 'heightMm':
+      return `${n(v as number)} mm`;
+    case 'installMode':
+      return t(`installMode.${v as string}`);
+    case 'socketLoad':
+      return t(`socketLoad.type.${v as string}`);
+    case 'light': {
+      const l = v as NonNullable<Device['light']>;
+      return `${n(l.watts)} W, ${n(l.lumens)} lm, ${n(l.beamDeg)}°`;
+    }
+    case 'catalogCode':
+      return itemOf(v as string)?.name ?? (v as string);
+  }
+}
+export const bulkReason = (t: TFunction, r: NonNullable<BulkRow['refusal']>): string =>
+  t([`bulkEdit.refusal.${r.reason}`, `picker.refusal.${r.reason}`], {
+    field: r.field ? t(`bulkEdit.field.${r.field}`) : '',
+  });

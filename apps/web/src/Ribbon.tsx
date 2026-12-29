@@ -28,6 +28,7 @@ import {
   DoorRegular,
   DrawShapeRegular,
   DropRegular,
+  FlashRegular,
   EyeRegular,
   GridRegular,
   PlugConnectedRegular,
@@ -53,6 +54,8 @@ import {
   openingThumb,
   wallThumb,
 } from './editor/ToolCatalog';
+import { runFunction } from './functions';
+import { drawRoute, useNavStore } from './navigate';
 import { useCatalog } from './catalog';
 import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
 import { HOME_VIEWS, type MainView, type Tool, useProjectStore } from './store';
@@ -72,6 +75,9 @@ const FloorDrawingDialog = lazy(() =>
 );
 const EnergyDialog = lazy(() =>
   import('./editor/EnergyDialog').then((m) => ({ default: m.EnergyDialog })),
+);
+const EarthingDialog = lazy(() =>
+  import('./editor/EarthingDialog').then((m) => ({ default: m.EarthingDialog })),
 );
 const HeatDialog = lazy(() =>
   import('./editor/HeatDialog').then((m) => ({ default: m.HeatDialog })),
@@ -348,6 +354,7 @@ function ProposalButton() {
       icon={<SparkleRegular />}
       checked={open}
       data-testid="proposal-open"
+      title={t('proposal.hint')}
       onClick={() => setOpen(!open)}
     >
       {t('proposal.open')}
@@ -367,6 +374,7 @@ function AutoRouteButton() {
       icon={<BranchForkRegular />}
       checked={open}
       data-testid="auto-route-open"
+      title={t('autoRoute.hint')}
       onClick={() => setOpen(!open)}
     >
       {t('autoRoute.open')}
@@ -374,27 +382,22 @@ function AutoRouteButton() {
   );
 }
 
-/** Kroky, které navazují na Topologii, KNX a Kabely: obojí pokračuje na výkresu. */
+/** Tři kroky zapojení, stejné ve všech pohledech oblasti: pokračují na výkresu. */
 function ViewActions(props: { view: MainView }) {
   const { t } = useTranslation();
-  const setMainView = useProjectStore((s) => s.setMainView);
-  const setTool = useProjectStore((s) => s.setTool);
-  if (!['topology', 'knx', 'cables'].includes(props.view)) return null;
+  if (!AREA_VIEWS.wiring.includes(props.view)) return null;
   return (
     <>
       <Group label={t(`view.${props.view}`)}>
         <ProposalButton />
-        {props.view !== 'topology' && (
-          <Big
-            icon={<ArrowRoutingRegular />}
-            label={t('guide.route')}
-            testId="view-draw-route"
-            onClick={() => {
-              setMainView('plan');
-              setTool('route');
-            }}
-          />
-        )}
+        <AutoRouteButton />
+        <Big
+          icon={<ArrowRoutingRegular />}
+          label={t('guide.route')}
+          hint={t('guide.routeHint')}
+          testId="view-draw-route"
+          onClick={() => drawRoute()}
+        />
       </Group>
     </>
   );
@@ -404,7 +407,7 @@ type Area = 'plan' | 'wiring' | 'panels' | 'network';
 /** Pohledy oblastí podle schválené mapy (docs/ux/UX-01b.md). */
 const AREA_VIEWS: Record<Area, MainView[]> = {
   plan: ['plan'],
-  wiring: ['topology', 'cables', 'knx'],
+  wiring: ['topology', 'circuits', 'cables', 'knx'],
   panels: ['panel'],
   network: ['rack', 'alarm'],
 };
@@ -517,10 +520,8 @@ export function Ribbon(props: {
       )[0]?.id ?? null,
   );
   const [planView, setPlanView] = useState<PlanView>('plan');
-  const [floorDrawingOpen, setFloorDrawingOpen] = useState(false);
-  const [servicesOpen, setServicesOpen] = useState(false);
-  const [heatOpen, setHeatOpen] = useState(false);
-  const [energyOpen, setEnergyOpen] = useState(false);
+  const dialog = useNavStore((s) => s.dialog);
+  const closeDialog = () => useNavStore.setState({ dialog: null });
   const tool = useProjectStore((s) => s.tool);
   // nástroj zapnutý jinde (katalog, klávesa) ukáže svou záložku
   useEffect(() => {
@@ -529,6 +530,10 @@ export function Ribbon(props: {
     setHome(null);
     setPlanView(target);
   }, [tool, setHome]);
+  const proposing = useProjectStore((s) => s.proposalOpen || s.autoRouteOpen);
+  useEffect(() => {
+    if (proposing) setPlanView('electro');
+  }, [proposing]);
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
   const area = areaOf(mainView);
@@ -578,6 +583,20 @@ export function Ribbon(props: {
       }}
       testId="panel-export-open"
     />
+  );
+  const drawing = (
+    <>
+      <Divider vertical className="ribbon-sep" />
+      <Group label={t('ribbon.output')}>
+        <Big
+          icon={<DocumentPdfRegular />}
+          label={t('setup.drawing')}
+          onClick={() => runFunction('plan.drawing')}
+          disabled={!floorId}
+          testId="open-floor-pdf"
+        />
+      </Group>
+    </>
   );
   const homeArea = (
     <button
@@ -710,10 +729,12 @@ export function Ribbon(props: {
               <PlanGallery />
             ) : (
               <>
+                <ProposalButton />
+                <AutoRouteButton />
                 <Big
                   icon={<DocumentPdfRegular />}
                   label={t('setup.drawing')}
-                  onClick={() => setFloorDrawingOpen(true)}
+                  onClick={() => runFunction('plan.drawing')}
                   disabled={!floorId}
                 />
                 <Big icon={<TableRegular />} label={t('setup.backup')} onClick={props.file.onBom} />
@@ -722,9 +743,9 @@ export function Ribbon(props: {
             )}
           </div>
         )}
-        {floorDrawingOpen && (
+        {dialog === 'drawing' && (
           <Suspense fallback={null}>
-            <FloorDrawingDialog onClose={() => setFloorDrawingOpen(false)} />
+            <FloorDrawingDialog onClose={closeDialog} />
           </Suspense>
         )}
       </div>
@@ -805,16 +826,17 @@ export function Ribbon(props: {
                     <Big
                       icon={<ClipboardTaskListLtrRegular />}
                       label={t('services.open')}
-                      onClick={() => setServicesOpen(true)}
+                      onClick={() => runFunction('plan.services')}
                       testId="open-services"
                     />
                     <Big
                       icon={<TemperatureRegular />}
                       label={t('heat.open')}
-                      onClick={() => setHeatOpen(true)}
+                      onClick={() => runFunction('plan.heat')}
                       testId="open-heat"
                     />
                   </Group>
+                  {drawing}
                 </>
               )}
               <PlanGallery />
@@ -838,10 +860,17 @@ export function Ribbon(props: {
                     <Big
                       icon={<WeatherSunnyRegular />}
                       label={t('energy.open')}
-                      onClick={() => setEnergyOpen(true)}
+                      onClick={() => runFunction('plan.energy')}
                       testId="open-energy"
                     />
+                    <Big
+                      icon={<FlashRegular />}
+                      label={t('earthing.open')}
+                      onClick={() => runFunction('plan.earthing')}
+                      testId="open-earthing"
+                    />
                   </Group>
+                  {drawing}
                 </>
               )}
               <DcRibbon />
@@ -850,19 +879,29 @@ export function Ribbon(props: {
           )}
         </div>
       )}
-      {energyOpen && (
+      {dialog === 'drawing' && (
         <Suspense fallback={null}>
-          <EnergyDialog onClose={() => setEnergyOpen(false)} />
+          <FloorDrawingDialog onClose={closeDialog} />
         </Suspense>
       )}
-      {heatOpen && (
+      {dialog === 'energy' && (
         <Suspense fallback={null}>
-          <HeatDialog onClose={() => setHeatOpen(false)} />
+          <EnergyDialog onClose={closeDialog} />
         </Suspense>
       )}
-      {servicesOpen && (
+      {dialog === 'earthing' && (
         <Suspense fallback={null}>
-          <ServicesDialog onClose={() => setServicesOpen(false)} />
+          <EarthingDialog onClose={closeDialog} />
+        </Suspense>
+      )}
+      {dialog === 'heat' && (
+        <Suspense fallback={null}>
+          <HeatDialog onClose={closeDialog} />
+        </Suspense>
+      )}
+      {dialog === 'services' && (
+        <Suspense fallback={null}>
+          <ServicesDialog onClose={closeDialog} />
         </Suspense>
       )}
     </div>
@@ -876,7 +915,7 @@ function ViewMenu() {
   const reset = useLayoutStore((s) => s.reset);
   const updateSettings = useProjectStore((s) => s.updateSettings);
   return (
-    <Popover positioning="below-end">
+    <Popover positioning={{ position: 'below', align: 'end', autoSize: 'height' }}>
       <PopoverTrigger disableButtonEnhancement>
         <button type="button" className="view-menu" data-testid="ribbon-view">
           <EyeRegular aria-hidden />

@@ -15,6 +15,12 @@ dialog.model3 .model-tools label {
   font-weight: 600;
   cursor: pointer;
 }
+/* barva vrstvy je u popisku zvlášť, text zůstává čitelný */
+.model-tools label > i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
 .model3 .model-tools input[type='checkbox'] {
   width: 17px;
   height: 17px;
@@ -93,32 +99,6 @@ dialog.model3 .model-detail label {
   align-items: flex-start;
   gap: 12px;
 }
-.conduit-layers {
-  flex: 1 1 420px;
-  background: var(--ui-surface-soft);
-  border-radius: 8px;
-  padding: 8px 12px;
-}
-.conduit-layers summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--ui-accent-strong);
-}
-.conduit-layers form {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-.conduit-layers fieldset {
-  flex: 1 1 260px;
-  min-width: 0;
-  border: 1px solid var(--ui-line);
-  border-radius: 7px;
-}
-.conduit-layers legend {
-  font-weight: bold;
-}
 dialog.model3 .conduit-layers label {
   display: flex;
   align-items: center;
@@ -138,15 +118,6 @@ dialog.model3 .conduit-layers input {
   color: #972f14;
 }
 
-.model-head-actions {
-  display: flex;
-  gap: 8px;
-}
-.model-head-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
 dialog.elevation.model3.full {
   position: fixed;
   inset: 0;

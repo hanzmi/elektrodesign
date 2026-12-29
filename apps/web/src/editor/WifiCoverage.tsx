@@ -203,28 +203,30 @@ export function WifiCoverage() {
           {c.rooms.length === 0 ? (
             <p className="hint">{t('wifi.noRooms')}</p>
           ) : (
-            <table className="knx-ga">
-              <thead>
-                <tr>
-                  <th>{t('wifi.room')}</th>
-                  <th>{t('wifi.covered')}</th>
-                  <th>{t('wifi.weakest')}</th>
-                  <th>{t('wifi.mainAp')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {c.rooms.map((r) => (
-                  <tr key={r.roomId} data-testid="wifi-room">
-                    <td>{roomName(r.roomId)}</td>
-                    <td className={r.coveredPct === 100 ? '' : 'warn'}>
-                      {r.coveredPct === null ? '—' : r.coveredPct + ' %'}
-                    </td>
-                    <td>{r.weakestDbm === null ? '—' : dbm(r.weakestDbm)}</td>
-                    <td>{r.mainApId ? caption(r.mainApId) : '—'}</td>
+            <div className="table-scroll">
+              <table className="knx-ga">
+                <thead>
+                  <tr>
+                    <th>{t('wifi.room')}</th>
+                    <th>{t('wifi.covered')}</th>
+                    <th>{t('wifi.weakest')}</th>
+                    <th>{t('wifi.mainAp')}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {c.rooms.map((r) => (
+                    <tr key={r.roomId} data-testid="wifi-room">
+                      <td>{roomName(r.roomId)}</td>
+                      <td className={r.coveredPct === 100 ? '' : 'warn'}>
+                        {r.coveredPct === null ? '—' : r.coveredPct + ' %'}
+                      </td>
+                      <td>{r.weakestDbm === null ? '—' : dbm(r.weakestDbm)}</td>
+                      <td>{r.mainApId ? caption(r.mainApId) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}

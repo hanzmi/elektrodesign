@@ -18,11 +18,13 @@ import { money } from './InvoiceBudget';
 import { Choice, Num, Text } from './diaryRows';
 import { useCableTable } from './routing';
 import { Action } from '../ui/controls';
+import { openArea } from '../navigate';
+import './diary.css';
 
 const qty = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 3 });
 
-/** Skutečné výdaje, vlastní práce, odhad dokončení a zůstatek materiálu. */
-export function SiteCosts() {
+/** Skutečné výdaje proti plánu; doklad se počítá jednou, i když je ve více zápisech. */
+function Spending() {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const { catalog } = useCatalog();
@@ -30,10 +32,6 @@ export function SiteCosts() {
   const { lines } = bomFor(project, catalog, table);
   const spent = useMemo(() => siteSpending(project), [project]);
   const plan = useMemo(() => costToFinish(project, lines), [project, lines]);
-  const material = useMemo(() => materialBalance(project), [project]);
-  const [editing, edit] = useState<SiteCostInput | null>(null);
-  const [error, setError] = useState('');
-  const rate = project.siteCosts?.ownRateCents ?? null;
   const rows: [string, string][] = [
     [t('siteCost.invoices'), money(spent.invoiceCents)],
     [t('siteCost.cash'), money(spent.cashCents)],
@@ -66,6 +64,48 @@ export function SiteCosts() {
           {t('siteCost.unassigned', { sum: money(plan.unassignedCents) })}
         </p>
       )}
+    </>
+  );
+}
+
+/** Zkratka v Realizaci: stav nákladů a materiálu bez úprav. Upravují se v Rozpočtu. */
+export function SiteCostsSummary() {
+  const { t } = useTranslation();
+  return (
+    <>
+      <div className="diary-quick">
+        <button
+          data-testid="open-costs"
+          onClick={() => openArea({ kind: 'budget', tab: 'actual', scope: 'all' })}
+        >
+          {t('siteCost.edit')}
+        </button>
+      </div>
+      <Spending />
+      <MaterialBalance />
+    </>
+  );
+}
+
+/** Skutečné výdaje, vlastní práce, odhad dokončení a zůstatek materiálu. */
+export function SiteCosts({ onDirty }: { onDirty: (dirty: boolean) => void }) {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const spent = useMemo(() => siteSpending(project), [project]);
+  const [editing, setEditing] = useState<SiteCostInput | null>(null);
+  const [error, setError] = useState('');
+  const rate = project.siteCosts?.ownRateCents ?? null;
+  /** Rozepsaný výdaj; otevření ani uložení změnou není. */
+  const edit = (
+    next: SiteCostInput | null | ((old: SiteCostInput | null) => SiteCostInput | null),
+    changed = false,
+  ) => {
+    setEditing(next);
+    onDirty(changed);
+  };
+  return (
+    <section className="site-costs" data-mcp-private="">
+      <Spending />
       <h3>{t('siteCost.own')}</h3>
       <div className="diary-line">
         <Num
@@ -120,24 +160,26 @@ export function SiteCosts() {
               type="date"
               required
               value={editing.date}
-              onChange={(date) => edit({ ...editing, date })}
+              onChange={(date) => edit({ ...editing, date }, true)}
             />
             <Choice
               label={t('siteCost.kindLabel')}
               value={editing.kind}
               options={SITE_COST_KINDS.map((k) => [k, t(`siteCost.kind.${k}`)])}
-              onChange={(kind) => edit({ ...editing, kind })}
+              onChange={(kind) => edit({ ...editing, kind }, true)}
             />
             <Text
               label={t('siteCost.name')}
               required
               value={editing.name}
-              onChange={(name) => edit({ ...editing, name })}
+              onChange={(name) => edit({ ...editing, name }, true)}
             />
             <Num
               label={t('siteCost.amount')}
               value={editing.cents ? editing.cents / 100 : null}
-              onChange={(v) => edit((old) => old && { ...old, cents: Math.round((v ?? 0) * 100) })}
+              onChange={(v) =>
+                edit((old) => old && { ...old, cents: Math.round((v ?? 0) * 100) }, true)
+              }
             />
             <Choice<string>
               label={t('siteCost.bill')}
@@ -148,7 +190,7 @@ export function SiteCosts() {
                   (i) => [i.id, `${i.supplier} · ${i.number}`] as const,
                 ),
               ]}
-              onChange={(v) => edit({ ...editing, invoiceId: (v || null) as Id | null })}
+              onChange={(v) => edit({ ...editing, invoiceId: (v || null) as Id | null }, true)}
             />
           </div>
           <div className="diary-quick">
@@ -170,6 +212,18 @@ export function SiteCosts() {
         </button>
       )}
       {error && <p role="alert">{error}</p>}
+      <MaterialBalance />
+    </section>
+  );
+}
+
+/** Dodáno, spotřebováno a zbývá. */
+function MaterialBalance() {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const material = useMemo(() => materialBalance(project), [project]);
+  return (
+    <>
       <h3>{t('siteCost.material')}</h3>
       {material.length ? (
         <div style={{ overflowX: 'auto' }}>

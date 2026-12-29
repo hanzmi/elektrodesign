@@ -1,7 +1,6 @@
 import type { CatalogItem } from '@ed/catalog';
 import {
   type ControlFunction,
-  KEY_ACTIONS,
   knxFunctionActions,
   type KeyAction,
   type Id,
@@ -17,13 +16,8 @@ import {
   addControlLink,
   keyBinding,
   keyNames,
-  setKeyBinding,
-  setGroupAddress,
-  gaDpt,
   knxIndex,
-  linkRole,
-  roleDpt,
-  knxSchemeOf,
+  knxKeyCount,
   channelFunction,
   channelName,
   connectDevice,
@@ -50,7 +44,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
-import { TextField } from './fields';
+import { KeyAddress, KeyCommand, KeyPress, keyNumbers } from './KnxKeys';
 import { deviceCaption, functionName } from '../proposalText';
 import { useProjectStore } from '../store';
 import { Switcher } from '../ui/controls';
@@ -265,11 +259,8 @@ export function ConnectPopover(props: {
 
   // ovládání: co prvek ovládá a odkud je ovládán
   const controls = Object.values(p.controlLinks).filter((l) => l.controllerId === d.id);
-  const count =
-    item?.category === 'knxPushbutton' || item?.symbol === 'knxInput'
-      ? Math.min(8, item.knx?.channels ?? 0)
-      : 0;
-  const keys = Array.from({ length: count }, (_, i) => i + 1);
+  const count = knxKeyCount(item);
+  const keys = keyNumbers(count);
   const used = controls.some((l) => l.binding?.key === key && l.binding.long === long);
   const terminal = trace.terminal;
   const controlledBy = Object.values(p.controlLinks).filter(
@@ -287,18 +278,6 @@ export function ConnectPopover(props: {
       : l.target.kind === 'function'
         ? functionName(p, l.target.functionId)
         : terminalLabel(p, { panelDeviceId: l.target.panelDeviceId, channel: l.target.channel });
-  const functionOf = (l: (typeof controls)[number]) =>
-    l.target.kind === 'function' ? p.knxFunctions[l.target.functionId] : undefined;
-  const actionsOf = (l: (typeof controls)[number]): readonly KeyAction[] => {
-    const f = functionOf(l);
-    return f ? knxFunctionActions(f) : KEY_ACTIONS;
-  };
-  const scenesOf = (l: (typeof controls)[number]): { number: number; name: string }[] => {
-    const f = functionOf(l);
-    return f?.kind === 'scenes'
-      ? f.scenes
-      : Array.from({ length: 64 }, (_, i) => ({ number: i + 1, name: '' }));
-  };
   /** Povely centrálních funkcí a scény, které může klávesa volat. */
   const functionKeys = Object.values(p.knxFunctions).flatMap(
     (f): { id: Id; action: KeyAction; scene?: number; text: string }[] =>
@@ -637,7 +616,7 @@ export function ConnectPopover(props: {
         <div className="link-controls">
           {count > 0 && (
             <div className="knx-keys">
-              <h4>Klávesa pro nový povel</h4>
+              <h4>{t('knxMember.newCommand')}</h4>
               <div>
                 {keys.map((n) => (
                   <button
@@ -663,7 +642,7 @@ export function ConnectPopover(props: {
                       setLong(v);
                     }}
                   >
-                    {v ? 'Dlouhý stisk' : 'Krátký stisk'}
+                    {t(v ? 'knxMember.longPress' : 'knxMember.shortPress')}
                   </button>
                 ))}
               </div>
@@ -699,9 +678,7 @@ export function ConnectPopover(props: {
                   ))}
                 </select>
               )}
-              {used && (
-                <small>Stisk je obsazený. Povel upravte níže nebo vyberte jiný stisk.</small>
-              )}
+              {used && <small>{t('knxMember.taken')}</small>}
             </div>
           )}
           <h4>{t('link.controls')}</h4>
@@ -712,89 +689,8 @@ export function ConnectPopover(props: {
                 <span style={{ minWidth: 0 }}>
                   {count > 0 && (
                     <div className="knx-key-row">
-                      <select
-                        aria-label="Klávesa a stisk"
-                        value={l.binding ? l.binding.key * 2 + Number(l.binding.long) : ''}
-                        onChange={(e) => {
-                          const v = Number(e.target.value);
-                          dispatch(
-                            setKeyBinding({
-                              id: l.id,
-                              binding: {
-                                ...(l.binding ?? keyBinding(1, false, l.function)),
-                                key: Math.floor(v / 2),
-                                long: !!(v % 2),
-                              },
-                            }),
-                          );
-                        }}
-                      >
-                        <option disabled value="">
-                          Přiřadit klávesu…
-                        </option>
-                        {keys.flatMap((n) =>
-                          [false, true].map((v) => (
-                            <option
-                              key={2 * n + Number(v)}
-                              value={2 * n + Number(v)}
-                              disabled={controls.some(
-                                (other) =>
-                                  other.id !== l.id &&
-                                  other.binding?.key === n &&
-                                  other.binding.long === v,
-                              )}
-                            >
-                              {n} · {v ? 'dlouhý' : 'krátký'}
-                            </option>
-                          )),
-                        )}
-                      </select>
-                      {l.binding && (
-                        <select
-                          aria-label="Povel"
-                          value={l.binding.action}
-                          onChange={(e) => {
-                            const action = e.target.value as KeyAction;
-                            dispatch(
-                              setKeyBinding({
-                                id: l.id,
-                                binding: {
-                                  key: l.binding!.key,
-                                  long: l.binding!.long,
-                                  action,
-                                  ...(action === 'scene' ? { scene: 1 } : {}),
-                                },
-                              }),
-                            );
-                          }}
-                        >
-                          {actionsOf(l).map((a) => (
-                            <option key={a} value={a}>
-                              {keyNames[a]}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                      {l.binding?.action === 'scene' && (
-                        <select
-                          aria-label="Číslo scény"
-                          value={l.binding.scene}
-                          onChange={(e) =>
-                            dispatch(
-                              setKeyBinding({
-                                id: l.id,
-                                binding: { ...l.binding!, scene: Number(e.target.value) },
-                              }),
-                            )
-                          }
-                        >
-                          {scenesOf(l).map((s) => (
-                            <option value={s.number} key={s.number}>
-                              Scéna {s.number} {s.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
+                      <KeyPress link={l} siblings={controls} count={count} />
+                      <KeyCommand link={l} index={knx} />
                     </div>
                   )}
                   {t(`link.function.${l.function}`)}
@@ -802,33 +698,8 @@ export function ConnectPopover(props: {
                   {describeTarget(l)}
                   {count > 0 && (
                     <>
-                      <TextField
-                        label={
-                          'Skupinová adresa · ' +
-                          (knx.addressFor(l)
-                            ? (gaDpt(p, knx.addressFor(l)!) ?? '?')
-                            : roleDpt(knxSchemeOf(p), linkRole(l)))
-                        }
-                        testId="key-address"
-                        value={knx.addressFor(l)?.address ?? ''}
-                        onCommit={(address) =>
-                          dispatch(
-                            setGroupAddress({
-                              ...knx.addressSlot(l),
-                              address,
-                              ...(!knx.addressFor(l)
-                                ? {
-                                    name:
-                                      describeTarget(l) + ' – ' + t('link.function.' + l.function),
-                                  }
-                                : {}),
-                            }),
-                          )
-                        }
-                      />
-                      {!knx.addressFor(l) && (
-                        <small>Zadejte např. 1/0/1 nebo použijte Navrhnout zapojení.</small>
-                      )}
+                      <KeyAddress link={l} index={knx} name={describeTarget(l)} />
+                      {!knx.addressFor(l) && <small>{t('knxMember.addressHint')}</small>}
                     </>
                   )}
                 </span>

@@ -92,7 +92,16 @@ function supported() {
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   return !!gl;
 }
-export default function Model({ initial, onLeave }: { initial: Id; onLeave: () => void }) {
+export default function Model({
+  initial,
+  target,
+  onLeave,
+}: {
+  initial: Id;
+  /** Stěna nebo prvek, ze kterých se náhled otevřel. */
+  target: Id | null;
+  onLeave: () => void;
+}) {
   const { t } = useTranslation();
   const [ok] = useState(supported);
   const p = useProjectStore((s) => s.project);
@@ -146,7 +155,14 @@ export default function Model({ initial, onLeave }: { initial: Id; onLeave: () =
           <p>{t('model3.empty')}</p>
         )
       ) : ok ? (
-        <Floor key={id} id={id} building={building} report={report} />
+        <Floor
+          key={id}
+          id={id}
+          building={building}
+          report={report}
+          target={target}
+          onLeave={onLeave}
+        />
       ) : (
         <p role="alert">{t('model3.error')}</p>
       )}
@@ -163,7 +179,19 @@ export default function Model({ initial, onLeave }: { initial: Id; onLeave: () =
     </>
   );
 }
-function Floor({ id, building, report }: { id: Id; building: BuildingModel; report: SpaceReport }) {
+function Floor({
+  id,
+  building,
+  report,
+  target,
+  onLeave,
+}: {
+  id: Id;
+  building: BuildingModel;
+  report: SpaceReport;
+  target: Id | null;
+  onLeave: () => void;
+}) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const { list } = useCables();
@@ -176,7 +204,10 @@ function Floor({ id, building, report }: { id: Id; building: BuildingModel; repo
   };
   const [hidden, hide] = useState<Id[]>([]);
   const [reset, setReset] = useState(0);
-  const [selected, pick] = useState<Id | null>(null);
+  const [selected, pick] = useState<Id | null>(() =>
+    target && p.devices[target]?.floorId === id ? target : null,
+  );
+  const marked = target && p.walls[target]?.floorId === id ? p.walls[target] : null;
   const [flags, toggle] = useState({
     roof: false,
     ghost: true,
@@ -339,15 +370,15 @@ function Floor({ id, building, report }: { id: Id; building: BuildingModel; repo
         ))}
       <div className="model-tools">
         {(Object.keys(flags) as (keyof typeof flags)[]).map((k) => (
-          <label
-            key={k}
-            style={{ color: k in colors ? colors[k as keyof typeof colors] : undefined }}
-          >
+          <label key={k}>
             <input
               type="checkbox"
               checked={flags[k]}
               onChange={() => toggle({ ...flags, [k]: !flags[k] })}
             />
+            {k in colors && (
+              <i aria-hidden style={{ background: colors[k as keyof typeof colors] }} />
+            )}
             {t('model3.' + k)}
           </label>
         ))}
@@ -381,6 +412,11 @@ function Floor({ id, building, report }: { id: Id; building: BuildingModel; repo
         </small>
       )}
       {flags.bands && <BandLegend project={p} profile={profile} />}
+      {marked && (
+        <p data-testid="model3-wall">
+          {t('model3.wall', { type: t(`wallType.${marked.type}`), mm: marked.thicknessMm })}
+        </p>
+      )}
       <div className="model-viewport">
         <Canvas
           frameloop="demand"
@@ -418,7 +454,7 @@ function Floor({ id, building, report }: { id: Id; building: BuildingModel; repo
                 >
                   <extrudeGeometry args={[s.shape, { depth: s.depth, bevelEnabled: false }]} />
                   <meshStandardMaterial
-                    color={SOLID_COLORS[s.kind]}
+                    color={wall && s.wallId === marked?.id ? '#f0a53a' : SOLID_COLORS[s.kind]}
                     side={DoubleSide}
                     transparent={clear}
                     depthWrite={!clear}
@@ -588,6 +624,17 @@ function Floor({ id, building, report }: { id: Id; building: BuildingModel; repo
           <div>
             <strong>{active.name}</strong>{' '}
             {!active.unknownHeight && <> · {Math.round(active.pos[1])} mm</>}{' '}
+            <button
+              data-testid="model3-to-plan"
+              onClick={() => {
+                const s = useProjectStore.getState();
+                s.setFloor(id);
+                s.select({ kind: 'device', id: active.id });
+                onLeave();
+              }}
+            >
+              {t('model3.toPlan')}
+            </button>{' '}
             <button onClick={() => pick(null)}>{t('model3.dismiss')}</button>
           </div>
           {active.cabinet && (
