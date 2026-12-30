@@ -15,7 +15,7 @@ const views = {
 };
 
 /** Vedlejší pohled načteme poprvé až při otevření, bez odpojení editoru půdorysu. */
-function SecondaryView({ view }: { view: Exclude<MainView, 'plan'> }) {
+function SecondaryView({ view }: { view: Exclude<MainView, 'plan' | 'site'> }) {
   const { t } = useTranslation();
   const setMainView = useProjectStore((s) => s.setMainView);
   const View = views[view];

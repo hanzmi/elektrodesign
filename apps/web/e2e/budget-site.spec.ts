@@ -1,9 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { clickMm, newProject, pickItem, ribbonTab, selectMode } from './helpers';
+import { clickMm, newProject, pickItem, ribbonTab, selectMode, sitePage } from './helpers';
 
 const budget = (page: Page) => page.getByRole('dialog', { name: 'Materiál a rozpočet' });
-const diary = (page: Page) => page.getByRole('dialog', { name: 'Stavební deník' });
+const diary = (page: Page) => page.getByRole('dialog', { name: 'Řízení stavby' });
 const shot = async (page: Page, name: string) => {
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-${name}.png` });
 };
@@ -95,18 +95,19 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
   await expect(b).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
+  // z hlavní lišty stránka, z otevřeného Rozpočtu okno nad ním
+  const own = sitePage(page);
   const d = diary(page);
-  await d.getByRole('button', { name: '+ Přidat zápis' }).click();
-  await d.getByLabel('Provedené práce').fill('Kabely');
-  await d.getByRole('checkbox', { name: /F-07/ }).check();
-  await d.getByRole('button', { name: /Převzít materiál z faktury F-07/ }).click();
-  await d.getByRole('group', { name: 'Dodávky a materiál' }).getByLabel('Množství').fill('50');
-  await d.getByRole('button', { name: '+ Činnost' }).click();
-  const job = d.getByRole('group', { name: 'Činnosti' });
+  await own.getByRole('button', { name: '+ Přidat zápis' }).click();
+  await own.getByLabel('Provedené práce').fill('Kabely');
+  await own.getByRole('checkbox', { name: /F-07/ }).check();
+  await own.getByRole('button', { name: /Převzít materiál z faktury F-07/ }).click();
+  await own.getByRole('group', { name: 'Dodávky a materiál' }).getByLabel('Množství').fill('50');
+  await own.getByRole('button', { name: '+ Činnost' }).click();
+  const job = own.getByRole('group', { name: 'Činnosti' });
   await job.getByRole('textbox', { name: 'Činnost' }).fill('Tažení kabelů');
   await job.getByLabel('Místnost').selectOption({ index: 1 });
-  await d.getByRole('button', { name: 'Uložit zápis' }).click();
-  await d.getByRole('button', { name: 'Zavřít', exact: true }).click();
+  await own.getByRole('button', { name: 'Uložit zápis' }).click();
 
   await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
   await b.getByTestId('budget-search').fill('kabel');
@@ -142,17 +143,17 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
   await expect(d).toHaveCount(0);
   await expect(page.getByTestId('back-to-area')).toHaveText('Zpět do Řízení');
   await page.getByTestId('back-to-area').click();
-  await expect(d.locator('article[data-shown]')).toContainText('Tažení kabelů');
+  await expect(own.locator('article[data-shown]')).toContainText('Tažení kabelů');
   await shot(page, 'zapis');
-  await d.getByRole('button', { name: 'Zavřít', exact: true }).click();
 
   // po obnovení na telefonu je doklad i zápis jednou
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.setViewportSize({ width: 390, height: 800 });
   await page.reload();
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  await expect(d.locator('article')).toHaveCount(1);
-  await d.getByTestId('entry-item').click();
+  await own.getByRole('tab', { name: 'Deník' }).click();
+  await expect(own.locator('article')).toHaveCount(1);
+  await own.getByTestId('entry-item').click();
   await expect(item.getByTestId('item-invoice')).toHaveCount(1);
   await expect(item.getByTestId('item-entry')).toHaveCount(1);
   await item.getByTestId('item-invoice').click();

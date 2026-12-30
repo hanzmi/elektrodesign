@@ -2,7 +2,7 @@ import { closeArea, useNavStore } from '../navigate';
 import { BudgetWindow } from './RoomBudgetButton';
 import { DiaryWindow } from './SiteDiary';
 
-/** Rozpočet a Realizace otevřené odkazem; nové otevření přijde vždy navrch. */
+/** Rozpočet a zápis deníku otevřené odkazem; nové otevření přijde vždy navrch. */
 export function AreaWindows() {
   const { budget, site } = useNavStore((s) => s.areas);
   const windows = [

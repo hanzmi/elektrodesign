@@ -2025,7 +2025,7 @@ export const actions: Action[] = [
   a(
     'diary.entry',
     'Vést stavební deník',
-    'Řízení',
+    'Řízení → Deník',
     'Titulek → Stavební deník',
     {
       'editor/SiteDiary.tsx': ['*'],
@@ -2115,11 +2115,25 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
-    'diary.stages',
-    'Vést etapy stavby, jejich úkoly, rozpočet a dokumenty',
-    'Řízení → Etapy',
+    'site.tenders',
+    'Vést poptávky, stav došlých nabídek a vybrat dodavatele',
+    'Řízení → Nabídky',
     '',
-    { 'editor/SiteStages.tsx': ['*'], 'editor/SiteDocs.tsx': ['*'] },
+    { 'editor/Tenders.tsx': ['*'] },
+    'tenders',
+    DIARY,
+  ),
+  a(
+    'diary.stages',
+    'Vést harmonogram: etapy, návaznosti, milníky, úkoly s podúkoly, rozpočet a dokumenty',
+    'Řízení → Harmonogram',
+    '',
+    {
+      'editor/SiteStages.tsx': ['*'],
+      'editor/Timeline.tsx': ['*'],
+      'editor/TaskTree.tsx': ['*'],
+      'editor/SiteDocs.tsx': ['*'],
+    },
     'diary',
     DIARY,
   ),

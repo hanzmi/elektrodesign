@@ -324,3 +324,57 @@
   width: 100%;
   text-align: left;
 }
+
+.app .site-diary.manage {
+  width: min(1100px, 96vw);
+}
+.tender-state {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #e3ebf0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.tender-state[data-state='toDecide'] {
+  background: #ffe9c7;
+  color: #7a4a00;
+}
+.tender-state[data-state='decided'] {
+  background: #d5efe2;
+  color: #14603a;
+}
+.tender-scroll {
+  overflow-x: auto;
+}
+.tender-bids {
+  font-size: 14px;
+  /* okno láme i uvnitř slov, v úzkém sloupci by se rozpadly nadpisy */
+  overflow-wrap: break-word;
+  width: 100%;
+  min-width: 720px;
+  margin-top: 10px;
+  border-collapse: collapse;
+}
+.tender-bids th,
+.tender-bids td {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid #ccdce6;
+  text-align: left;
+  vertical-align: top;
+}
+.tender-bids strong {
+  white-space: nowrap;
+}
+.tender-bids small {
+  display: block;
+  font-weight: 400;
+}
+.tender-bids tr[data-state='rejected'] > *,
+.tender-bids tr[data-state='declined'] > * {
+  color: #48677b;
+}
+.tender-actions button {
+  margin: 0 4px 4px 0;
+}

@@ -5,6 +5,7 @@ import {
   type Invoice,
   type SitePlace,
   deleteDiaryEntry,
+  diaryHours,
   diaryMissing,
   siteRecords,
 } from '@ed/core';
@@ -24,11 +25,12 @@ import { SiteOverview } from './SiteOverview';
 import { SiteStages } from './SiteStages';
 import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
 import './diary.css';
-import { Switcher } from '../ui/controls';
+import { Action, Switcher } from '../ui/controls';
 import { useEnabled } from '../professions';
 import { Window } from '../ui/window';
 import { FilterBar, matches } from '../ui/filter';
-import { openArea } from '../navigate';
+import { SITE_TABS, type SiteAt, type SiteTab, openArea, useNavStore } from '../navigate';
+import { Tenders } from './Tenders';
 import { EntryLinks } from './EntryLinks';
 
 const billLabel = (i: Invoice) =>
@@ -37,7 +39,7 @@ const billLabel = (i: Invoice) =>
   i.number +
   ' · ' +
   (i.amount / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
-/** Deník stavby; s `place` jen záznamy ke stěně nebo místnosti. */
+/** Tlačítko do Řízení; s `place` otevře okno jen se záznamy ke stěně nebo místnosti. */
 export function SiteDiary({
   disabled,
   place,
@@ -45,11 +47,12 @@ export function SiteDiary({
 }: {
   disabled?: boolean;
   place?: SitePlace;
-  /** Vlastní popisek; bez něj je to volba oblasti Realizace. */
+  /** Vlastní popisek; bez něj je to volba oblasti Řízení. */
   label?: string;
 }) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
+  const current = useProjectStore((s) => s.mainView === 'site' && !s.home);
   const found = place && siteRecords(project, place);
   const [open, setOpen] = useState(false);
   if (!useEnabled('site')) return null;
@@ -59,8 +62,9 @@ export function SiteDiary({
         data-mcp-skip={place ? undefined : ''}
         data-mcp-private={place ? '' : undefined}
         data-testid={place ? 'site-records' : label ? undefined : 'area-site'}
+        {...(!place && !label && current && { 'aria-current': 'page' as const })}
         disabled={disabled}
-        onClick={() => setOpen(true)}
+        onClick={() => (place ? setOpen(true) : openSite())}
       >
         {found
           ? t('site.records', { n: found.photos.length + found.inspections.length })
@@ -71,7 +75,79 @@ export function SiteDiary({
   );
 }
 
-/** Okno deníku; `entryId` ukáže zápis, ke kterému vedl odkaz z dokladu nebo z výkresu. */
+/** Rozepsaný formulář Řízení, společný pro stránku i okno. */
+function useDraft() {
+  const { t } = useTranslation();
+  const projectId = useProjectStore((s) => s.project.id);
+  const [editing, edit] = useState<Draft>(null);
+  const [busy, setBusy] = useState(false);
+  /** Rozepsaná poptávka, nabídka nebo etapa. */
+  const [dirty, setDirty] = useState(false);
+  const title = t(
+    editing === 'site'
+      ? 'site.title'
+      : editing && typeof editing === 'object'
+        ? 'diary.edit'
+        : editing
+          ? 'diary.new'
+          : 'manage.title',
+  );
+  /** Zahodí po potvrzení rozepsaný zápis nebo kartu. */
+  const leave = () => {
+    if (!editing || !window.confirm(t('diary.leaveForm'))) return;
+    if (editing !== 'site') void clearDraft(projectId);
+    edit(null);
+  };
+  return { editing, edit, busy, setBusy, dirty, setDirty, title, leave };
+}
+
+/**
+ * Řízení stavby jako stránka. Po odchodu jinam zůstane skrytá, takže rozepsaný formulář,
+ * záložka i hledání počkají na návrat.
+ */
+export function SitePage({ hidden }: { hidden: boolean }) {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const open = useNavStore((s) => s.sitePage);
+  const form = useDraft();
+  // rozepsaný zápis se ukládá průběžně, karta stavby ani ostatní formuláře ne
+  const unsaved = form.dirty || form.editing === 'site';
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+  if (!open) return null;
+  return (
+    <div className="site-page" hidden={hidden}>
+      <section
+        className="site-diary"
+        data-mcp-private=""
+        data-mcp-page=""
+        aria-label={t('manage.title')}
+      >
+        <div className="site-page-head">
+          <div>
+            <small>{project.name}</small>
+            <h2>{form.title}</h2>
+          </div>
+          {form.editing && (
+            <Action disabled={form.busy} onClick={form.leave}>
+              {t('invoice.cancel')}
+            </Action>
+          )}
+        </div>
+        <Diary place={undefined} at={open.at} visit={open.n} {...form} />
+      </section>
+    </div>
+  );
+}
+
+/** Okno se záznamy místa nebo se zápisem, ke kterému vedl odkaz z dokladu. */
 export function DiaryWindow({
   place,
   entryId,
@@ -83,37 +159,22 @@ export function DiaryWindow({
 }) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
-  const [editing, edit] = useState<Draft>(null);
-  const [busy, setBusy] = useState(false);
-  const projectId = project.id;
+  const form = useDraft();
+  const { editing, busy, dirty, title } = form;
   function cancel() {
-    if (busy) return;
-    if (editing) {
-      if (window.confirm(t('diary.leaveForm'))) {
-        if (editing !== 'site') void clearDraft(projectId);
-        edit(null);
-      }
-    } else onClose();
+    if (busy || (dirty && !window.confirm(t('tender.leave')))) return;
+    if (editing) form.leave();
+    else onClose();
   }
   return (
     <Window
-      className="site-diary"
+      className="site-diary manage"
       data-mcp-private=""
-      label={t('diary.window')}
+      label={t('manage.title')}
       heading={
         <div>
           <small>{project.name}</small>
-          <h2>
-            {t(
-              editing === 'site'
-                ? 'site.title'
-                : editing && typeof editing === 'object'
-                  ? 'diary.edit'
-                  : editing
-                    ? 'diary.new'
-                    : 'diary.title',
-            )}
-          </h2>
+          <h2>{title}</h2>
         </div>
       }
       kind={editing ? 'draft' : 'live'}
@@ -122,29 +183,29 @@ export function DiaryWindow({
       onRequest={cancel}
       onClose={onClose}
     >
-      <Diary
-        place={place}
-        entryId={entryId}
-        editing={editing}
-        edit={edit}
-        busy={busy}
-        setBusy={setBusy}
-      />
+      <Diary place={place} at={{ kind: 'site', entryId }} visit={0} {...form} />
     </Window>
   );
 }
+const openSite = () => openArea({ kind: 'site' });
 type Draft = DiaryEntry | 'new' | 'photo' | 'site' | 'draft' | null;
-const TABS = ['entries', 'photos', 'inspections', 'stages', 'costs', 'labels'] as const;
 function Diary({
   place: from,
-  entryId,
+  at: { tab: startTab, entryId },
+  visit,
+  dirty,
+  setDirty,
   editing,
   edit,
   busy,
   setBusy,
 }: {
   place: SitePlace | undefined;
-  entryId: Id | undefined;
+  at: SiteAt;
+  /** Pořadí otevření; nové přepne na vyžádanou část. */
+  visit: number;
+  dirty: boolean;
+  setDirty: (dirty: boolean) => void;
   editing: Draft;
   edit: (d: Draft) => void;
   busy: boolean;
@@ -155,13 +216,22 @@ function Diary({
   const entries = project.diary ?? [],
     bills = project.invoices ?? [];
   const [query, search] = useState('');
-  const [tab, setTab] = useState<(typeof TABS)[number]>(from ? 'photos' : 'entries');
+  const [tab, setTab] = useState<SiteTab>(
+    from ? 'photos' : (startTab ?? (entryId ? 'entries' : 'overview')),
+  );
+  useEffect(() => {
+    const next = startTab ?? (entryId ? 'entries' : undefined);
+    // rozepsaný formulář má přednost, odkaz ho nesmí zahodit
+    if (visit && next && !dirty && !editing) setTab(next);
+    // jen při novém otevření, ne po každé změně formuláře
+  }, [visit]);
   const [place, setPlace] = useState<SitePlace>(from ?? {});
   const [problem, setProblem] = useState('');
   const [newTask, setNewTask] = useState(false);
   /** Zápis, který zůstal rozepsaný, když se stránka zavřela. */
   const [saved, setSaved] = useState<DiaryDraft | null>(null);
   const projectId = project.id;
+  const hours = diaryHours(entries);
   const blank = !project.diary && !Object.keys(project.walls).length;
   useEffect(() => {
     if (editing) return;
@@ -185,12 +255,14 @@ function Diary({
       ? (entries.find((e) => e.id === resumed?.entry.id) ?? null)
       : editing;
   const done = () => {
+    // uložený zápis se hned ukáže v deníku
+    if (editing !== 'site' && tab === 'overview') setTab('entries');
     edit(null);
     search('');
   };
   useEffect(() => {
     if (entryId) document.getElementById(`entry-${entryId}`)?.scrollIntoView({ block: 'center' });
-  }, [entryId]);
+  }, [entryId, visit, tab]);
   const list = entries
     .filter((e) => !here || here.has(e.id))
     .filter((e) =>
@@ -229,30 +301,35 @@ function Diary({
         <>
           <Switcher
             kind="tabs"
-            label={t('diary.title')}
+            label={t('manage.title')}
             value={tab}
-            options={TABS.map((k) => [k, t(`diary.tab.${k}`)] as const)}
+            options={SITE_TABS.map((k) => [k, t(`manage.tab.${k}`)] as const)}
             onChange={(k) => {
+              if (dirty && !window.confirm(t('tender.leave'))) return;
+              setDirty(false);
               setNewTask(false);
               setTab(k);
             }}
           />
-          <div className="diary-quick">
-            <button onClick={() => edit('site')}>{t('site.title')}</button>
-            <button
-              disabled={busy}
-              onClick={() => {
-                setBusy(true);
-                setProblem('');
-                import('../export/diary-pdf')
-                  .then((m) => m.diaryPdf(project, assets, t))
-                  .catch(() => setProblem(t('diary.pdfError')))
-                  .finally(() => setBusy(false));
-              }}
-            >
-              {t('diary.pdf')}
-            </button>
-          </div>
+          {/* rozepsaná nabídka by se odchodem na kartu nebo zápis ztratila */}
+          {!dirty && tab !== 'tenders' && (
+            <div className="diary-quick">
+              <button onClick={() => edit('site')}>{t('site.title')}</button>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  setBusy(true);
+                  setProblem('');
+                  import('../export/diary-pdf')
+                    .then((m) => m.diaryPdf(project, assets, t))
+                    .catch(() => setProblem(t('diary.pdfError')))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                {t('diary.pdf')}
+              </button>
+            </div>
+          )}
           {filtered && (
             <p>
               {t('site.only', { place: placeText(project, place, t) })}{' '}
@@ -260,7 +337,7 @@ function Diary({
             </p>
           )}
           {problem && <p role="alert">{problem}</p>}
-          {saved && (
+          {saved && !dirty && tab !== 'tenders' && (
             <div className="diary-bar diary-missing" data-testid="diary-unsaved">
               <span>
                 {t('diary.unsaved', { at: new Date(saved.savedAt).toLocaleString('cs-CZ') })}
@@ -281,6 +358,17 @@ function Diary({
               </span>
             </div>
           )}
+          {tab === 'overview' && (
+            <SiteOverview
+              onEntry={(photo) => start(photo ? 'photo' : 'new')}
+              onTask={() => {
+                setNewTask(true);
+                setTab('stages');
+              }}
+              onOpen={setTab}
+            />
+          )}
+          {tab === 'tenders' && <Tenders onDirty={setDirty} />}
           {tab === 'photos' && (
             <DiaryPhotos
               place={place}
@@ -289,21 +377,10 @@ function Diary({
           )}
           {tab === 'costs' && <SiteCostsSummary />}
           {tab === 'labels' && <SiteLabels />}
-          {tab === 'stages' && <SiteStages newTask={newTask} />}
+          {tab === 'stages' && <SiteStages newTask={newTask} onDirty={setDirty} />}
           {tab === 'inspections' && <Inspections place={place} />}
           {tab === 'entries' && (
             <>
-              {!filtered && (
-                <SiteOverview
-                  onEntry={(photo) => start(photo ? 'photo' : 'new')}
-                  onTask={() => {
-                    setNewTask(true);
-                    setTab('stages');
-                  }}
-                  onStages={() => setTab('stages')}
-                  onInspections={() => setTab('inspections')}
-                />
-              )}
               <div className="diary-bar">
                 <FilterBar
                   label={t('diary.search')}
@@ -313,12 +390,18 @@ function Diary({
                   shown={list.length}
                   total={entries.length}
                 />
-                {filtered && (
-                  <button className="primary" onClick={() => start('new')}>
-                    {t('overview.addEntry')}
-                  </button>
-                )}
+                <button className="primary" onClick={() => start('new')}>
+                  {t('overview.addEntry')}
+                </button>
               </div>
+              {hours.own + hours.paid > 0 && (
+                <p>
+                  {t('diary.sum', {
+                    own: hours.own.toLocaleString('cs-CZ'),
+                    paid: hours.paid.toLocaleString('cs-CZ'),
+                  })}
+                </p>
+              )}
               {!list.length && <p>{t(entries.length ? 'diary.noMatch' : 'diary.first')}</p>}
               {list.map((e) => (
                 <article

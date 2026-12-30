@@ -232,7 +232,7 @@ interface ProjectStore {
 export const HOME_VIEWS = ['files', 'import', 'export', 'settings'] as const;
 export type HomeView = (typeof HOME_VIEWS)[number];
 export type MainView =
-  'plan' | 'topology' | 'circuits' | 'knx' | 'cables' | 'panel' | 'rack' | 'alarm';
+  'plan' | 'topology' | 'circuits' | 'knx' | 'cables' | 'panel' | 'rack' | 'alarm' | 'site';
 export type PanelSub = 'front' | 'schema' | 'circuits' | 'loads' | 'protection' | 'check' | '3d';
 
 function snapshot(history: History, floorId: Id | null, selection: Selection) {

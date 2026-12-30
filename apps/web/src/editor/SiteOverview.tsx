@@ -1,30 +1,37 @@
-import { currentStage, diaryHours, stageSummaries, upcoming } from '@ed/core';
+import { currentStage, stageSummaries, tenderOverview, upcoming } from '@ed/core';
 import { siteSpending } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
+import type { SiteTab } from '../navigate';
 import { useProjectStore } from '../store';
 import { today } from './DiaryForm';
 import { money } from './InvoiceBudget';
 import { RoomBudget } from './RoomBudgetButton';
 import { inspectionName } from './siteText';
 
-/** Úvod deníku: kde stavba je, co se blíží a rychlé přidání. */
+const WHERE = {
+  document: null,
+  task: 'stages',
+  inspection: 'inspections',
+  tender: 'tenders',
+  bid: 'tenders',
+} as const;
+
+/** Úvod řízení stavby: kde stavba je, co se blíží a rychlé přidání. */
 export function SiteOverview({
   onEntry,
   onTask,
-  onStages,
-  onInspections,
+  onOpen,
 }: {
   onEntry: (photo: boolean) => void;
   onTask: () => void;
-  onStages: () => void;
-  onInspections: () => void;
+  onOpen: (tab: SiteTab) => void;
 }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const now = currentStage(p);
   const stage = stageSummaries(p).stages.find((s) => s.stage.id === now?.id);
   const spent = siteSpending(p);
-  const { own, paid } = diaryHours(p.diary ?? []);
+  const bids = tenderOverview(p);
   const next = upcoming(p, today());
   return (
     <>
@@ -50,30 +57,32 @@ export function SiteOverview({
           <dt>{t('siteCost.total')}</dt>
           <dd>{money(spent.totalCents)}</dd>
         </div>
+        {!!p.tenders?.length && (
+          <div>
+            <dt>{t('tender.title')}</dt>
+            <dd data-testid="overview-tenders">
+              <button className="linklike" onClick={() => onOpen('tenders')}>
+                {t('tender.counts', { ...bids })}
+              </button>
+              {bids.decided > 0 &&
+                ` · ${t('tender.accepted', { amount: money(bids.acceptedCents) })}`}
+              {bids.unknown > 0 && ` · ${t('tender.unknown', { n: bids.unknown })}`}
+            </dd>
+          </div>
+        )}
       </dl>
-      {own + paid > 0 && (
-        <p>
-          {t('diary.sum', {
-            own: own.toLocaleString('cs-CZ'),
-            paid: paid.toLocaleString('cs-CZ'),
-          })}
-        </p>
-      )}
       <h3>{t('overview.next')}</h3>
       {!next.length && <p>{t('overview.nothing')}</p>}
       <ul className="diary-next" data-testid="overview-next">
         {next.slice(0, 10).map((x) => {
+          const where = WHERE[x.kind];
           const inspection = p.inspections?.find((i) => i.id === x.id);
           return (
             <li key={x.kind + x.id} className={x.late ? 'diary-missing' : undefined}>
               {new Date(x.date + 'T12:00').toLocaleDateString('cs-CZ')} ·{' '}
               {t(`overview.kind.${x.kind}`)}: {inspection ? inspectionName(inspection, t) : x.name}
               {x.late && ` · ${t('overview.late')}`}{' '}
-              {x.kind !== 'document' && (
-                <button onClick={x.kind === 'task' ? onStages : onInspections}>
-                  {t('overview.open')}
-                </button>
-              )}
+              {where && <button onClick={() => onOpen(where)}>{t('overview.open')}</button>}
             </li>
           );
         })}

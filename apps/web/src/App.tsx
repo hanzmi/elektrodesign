@@ -44,6 +44,7 @@ import {
 import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
 import { useNavStore } from './navigate';
+import { SitePage } from './editor/SiteDiary';
 import { AreaWindows } from './editor/AreaWindows';
 import { BackBar, BackToView, LightingWindow, useTargetRow } from './editor/Related';
 import { SimpleMode } from './editor/SelectionCard';
@@ -714,6 +715,7 @@ export function App() {
             {!home && mainView === 'panel' && <PanelView />}
             {!home && mainView === 'rack' && <RackView />}
             {!home && mainView === 'alarm' && <AlarmView />}
+            <SitePage key={`site-${session}`} hidden={!!home || mainView !== 'site'} />
             <LightingWindow />
             <AreaWindows />
             <FindingsPanel />

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { newProject, ribbonTab } from './helpers';
+import { newProject, ribbonTab, sitePage, leaveHome } from './helpers';
 
 test('telefon: druhý den stačí převzít údaje, zkontrolovat je a napsat práci', async ({ page }) => {
   test.setTimeout(90_000);
@@ -8,7 +8,7 @@ test('telefon: druhý den stačí převzít údaje, zkontrolovat je a napsat pr�
   const open = page.getByRole('button', { name: 'Řízení', exact: true });
   await open.click();
   await page.setViewportSize({ width: 390, height: 800 });
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = sitePage(page);
 
   await d.getByRole('button', { name: 'Karta stavby' }).click();
   await d.getByLabel('Číslo povolení').fill('12/2026');
@@ -61,7 +61,7 @@ test('telefon: druhý den stačí převzít údaje, zkontrolovat je a napsat pr�
   expect(await d.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] + '-list.png' });
 
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   const saved = page.waitForEvent('download');
   await ribbonTab(page, 'Domů');
@@ -75,5 +75,6 @@ test('telefon: druhý den stačí převzít údaje, zkontrolovat je a napsat pr�
     .setInputFiles({ name: 'a.edc', mimeType: 'application/zip', buffer });
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await open.click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article')).toHaveCount(3);
 });

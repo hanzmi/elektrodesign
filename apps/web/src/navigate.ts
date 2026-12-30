@@ -174,6 +174,8 @@ interface NavStore {
     budget: { n: number; at: BudgetAt } | null;
     site: { n: number; at: SiteAt } | null;
   };
+  /** Stránka Řízení: naposledy vyžádaná část. null = ještě se neotevřela. */
+  sitePage: { n: number; at: SiteAt } | null;
   /** Okno nebo místo, ze kterého se přešlo do výkresu či k nalezenému objektu. */
   backTo: AreaAt | FoundFrom | null;
   /** Okno otevřené z lišty nad výkresem. */
@@ -207,6 +209,7 @@ export const useNavStore = create<NavStore>((set) => ({
   rack: NO_RACK,
   budget: ALL_ITEMS,
   areas: { budget: null, site: null },
+  sitePage: null,
   backTo: null,
   dialog: null,
   floorSettings: false,
@@ -233,9 +236,22 @@ export interface BudgetAt {
   item?: string | undefined;
   invoiceId?: Id | undefined;
 }
-/** Místo v okně Realizace. */
+/** Část okna Řízení stavby. */
+export const SITE_TABS = [
+  'overview',
+  'tenders',
+  'stages',
+  'entries',
+  'photos',
+  'inspections',
+  'costs',
+  'labels',
+] as const;
+export type SiteTab = (typeof SITE_TABS)[number];
+/** Místo v okně Řízení stavby. */
 export interface SiteAt {
   kind: 'site';
+  tab?: SiteTab | undefined;
   entryId?: Id | undefined;
 }
 export type AreaAt = BudgetAt | SiteAt;
@@ -243,10 +259,16 @@ export const filterBudget = (patch: Partial<BudgetNav>) =>
   useNavStore.setState((s) => ({ budget: { ...s.budget, ...patch } }));
 
 let opened = 0;
-/** Otevře Rozpočet nebo Realizaci na daném místě, i nad už otevřeným oknem. */
+/** Otevře Rozpočet nebo Řízení stavby na daném místě, i nad už otevřeným oknem. */
 export function openArea(at: AreaAt) {
   opened += 1;
   const window = { n: opened, at };
+  // odkaz z otevřeného okna (doklad v Rozpočtu) ukáže zápis nad ním, jinak je Řízení stránka
+  if (at.kind === 'site' && !(at.entryId && document.querySelector('dialog.ui-window[open]'))) {
+    useNavStore.setState({ sitePage: { n: opened, at } });
+    useProjectStore.getState().setMainView('site');
+    return;
+  }
   useNavStore.setState((s) => ({
     areas: { ...s.areas, [at.kind]: window },
   }));
@@ -581,6 +603,7 @@ useProjectStore.subscribe((s, before) => {
     useNavStore.setState({
       fromView: null,
       backTo: null,
+      sitePage: null,
       cables: ALL_CABLES,
       rack: NO_RACK,
       budget: ALL_ITEMS,

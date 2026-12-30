@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { newProject, ribbonTab } from './helpers';
+import { newProject, ribbonTab, sitePage } from './helpers';
 
 test('společné prvky: záložky klávesnicí, viditelný fokus a stejné mazání ve dvou modulech', async ({
   page,
 }) => {
   await newProject(page);
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const diary = page.getByRole('dialog', { name: 'Stavební deník' });
+  const diary = sitePage(page);
   const tabs = diary.getByRole('tab');
   await tabs.first().focus();
   await page.keyboard.press('End');
@@ -33,7 +33,6 @@ test('společné prvky: záložky klávesnicí, viditelný fokus a stejné mazá
   if (shot) await diary.screenshot({ path: shot + '-ui-denik.png' });
   page.once('dialog', (d) => d.accept());
   await diary.getByRole('button', { name: 'Zrušit' }).click();
-  await page.keyboard.press('Escape');
 
   await ribbonTab(page, 'Elektro');
   await page.getByTestId('open-energy').click();

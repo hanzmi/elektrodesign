@@ -1,4 +1,19 @@
-# Stavební deník
+# Řízení stavby a stavební deník
+
+Stránka **Řízení** má části Přehled, Nabídky, Harmonogram, Deník, Fotografie, Kontroly, Náklady a Štítky. Další části popisuje [plán modulu](plan/rizeni-stavby.md).
+
+## Poptávky a nabídky
+
+- **Poptávka** je to, co sháníte. K ní patří oslovení dodavatelé a nabídky, které přišly, i na práce, které ve výkresu nejsou.
+- **Stav nabídky:** poptáno, došla, jedná se, přijatá, nevybraná, dodavatel odmítl. Změny stavu a ceny zůstávají v historii nabídky.
+- **Přijmout** jde jedna nabídka s cenou. Ostatní otevřené se označí jako nevybrané a přijatá nejde měnit, dokud přijetí nezrušíte.
+- **Porovnání** je s DPH, v režimu firmy bez DPH. Nabídka v jiném základu bez zadané sazby se neporovná.
+- Přehled připomene termín pro nabídky a platnost nabídky, která končí do 14 dnů.
+- Příloha PDF je součástí projektu, záloh i souboru `.edc`.
+
+Model je v `packages/core/src/tenders.ts`.
+
+## Deník
 
 Pracovní evidence stavby v projektu. **Není to zákonný elektronický stavební deník.** Podmínky pro takový režim jsou v #57 a nikdo je zatím neověřil.
 
@@ -32,13 +47,19 @@ Model je v `packages/core/src/inspections.ts`, určení místa v `packages/geome
 
 Výpočet je v `packages/electrical/src/site-cost.ts`, příkazy v `packages/core/src/site-costs.ts`.
 
-## Přehled a etapy
+## Přehled a harmonogram
 
-- Úvod deníku ukáže aktuální etapu, výdaje, vlastní hodiny a **co se blíží**: úkoly s termínem, kontroly, které ještě neproběhly, a dokumenty nebo záruky končící do 60 dnů. Zápis, fotka, faktura a úkol jdou přidat odtud.
+- Přehled ukáže aktuální etapu, výdaje, stav nabídek a **co se blíží**: úkoly s termínem, kontroly, které ještě neproběhly, a dokumenty nebo záruky končící do 60 dnů. Zápis, fotka, faktura a úkol jdou přidat odtud.
 - **Etapy** od přípravy po kolaudaci jsou jen návrh, jde je přejmenovat, přeřadit i odebrat. Etapu, ke které patří zápis, odebrat nejde.
 - U etapy jsou úkoly, rozpočet, dokumenty s platností, počet zápisů a fotek, vlastní hodiny a faktury. Faktura u zápisů více etap se nepočítá do žádné a vypíše se zvlášť.
 
-Model je v `packages/core/src/site-stages.ts`.
+- **Úkoly** jdou skládat do podúkolů v libovolné hloubce. Enter zapíše úkol a nabídne další. Úroveň a pořadí mění tlačítka v podrobnostech úkolu nebo Alt+Shift+šipka na jeho řádku.
+- **Nadřazený úkol** přebírá termíny a postup z podúkolů. Jeho splnění označí i všechny podúkoly.
+- **Časová osa** ukáže etapy s termínem, dnešek, milníky a návaznosti. Klepnutí na pruh otevře úpravu etapy.
+- **Navazuje na** určí, po které etapě a s jakým odstupem má etapa začít. Začíná-li dřív, osa to napíše. Termíny změní až tlačítko **Posunout navazující etapy**: posune jen plánované etapy, na později a i s jejich nesplněnými úkoly.
+- Dny jsou kalendářní, víkendy a svátky se nepřeskakují.
+
+Model je v `packages/core/src/site-stages.ts`, výpočet termínů v `packages/core/src/site-schedule.ts`.
 
 ## Bez signálu
 

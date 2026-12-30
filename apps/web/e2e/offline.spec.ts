@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { leaveHome, newProject, ribbonTab } from './helpers';
+import { leaveHome, newProject, ribbonTab, sitePage } from './helpers';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -14,7 +14,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await page.reload();
   const open = page.getByRole('button', { name: 'Řízení', exact: true });
   await open.click();
-  const d = page.getByRole('dialog', { name: 'Stavební deník' });
+  const d = sitePage(page);
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Provedené práce').fill('Kabely v kuchyni');
   const png = await page.evaluate(() => {
@@ -60,7 +60,7 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   const pdf = page.waitForEvent('download');
   await d.getByRole('button', { name: 'Stáhnout deník PDF' }).click();
   await pdf;
-  await d.getByText('Zavřít', { exact: true }).click();
+  await leaveHome(page);
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
 
   await ribbonTab(page, 'Domů');
@@ -70,10 +70,11 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await expect(backups.getByRole('status')).toHaveText('Aktuální stav je v zálohách.');
   await leaveHome(page);
   await open.click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   page.once('dialog', (x) => x.accept());
   await d.locator('article').getByRole('button', { name: 'Smazat' }).click();
   await expect(d.locator('article')).toHaveCount(0);
-  await d.getByText('Zavřít', { exact: true }).click();
+  await leaveHome(page);
   await ribbonTab(page, 'Domů');
   await page.getByTestId('home-item-backup').getByRole('button').click();
   await backups
@@ -83,12 +84,14 @@ test('bez signálu jde zapsat den s fotkou, rozepsaný zápis přežije a fotka 
   await backups.getByRole('button', { name: 'Obnovit jako samostatnou stavbu' }).click();
   await expect(page.getByRole('status')).toContainText('Obnovena záloha');
   await open.click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article img')).toHaveCount(1);
 
   await context.setOffline(false);
-  await d.getByText('Zavřít', { exact: true }).click();
+  await leaveHome(page);
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await open.click();
+  await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article img')).toHaveCount(1);
 });

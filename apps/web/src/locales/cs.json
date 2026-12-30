@@ -2481,7 +2481,8 @@
     "cables": "Nastavení elektro",
     "panel": "Rozvaděč",
     "rack": "Rack a porty",
-    "alarm": "EZS"
+    "alarm": "EZS",
+    "site": "Řízení stavby"
   },
   "topology": {
     "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
@@ -4906,14 +4907,6 @@
     "save": "Uložit zápis",
     "saveDraft": "Uložit jako koncept",
     "sum": "Odpracováno: vlastní práce {{own}} h, placení řemeslníci {{paid}} h.",
-    "tab": {
-      "entries": "Zápisy",
-      "photos": "Fotografie",
-      "inspections": "Kontroly",
-      "costs": "Náklady",
-      "stages": "Etapy",
-      "labels": "Štítky"
-    },
     "pdf": "Stáhnout deník PDF",
     "pdfError": "PDF se nepodařilo vytvořit. Zkuste to znovu.",
     "notLegal": "Pracovní evidence stavby, zápisy lze zpětně upravovat. Nenahrazuje zákonný stavební deník.",
@@ -5105,11 +5098,13 @@
     "addTask": "+ Úkol",
     "stage": "Aktuální etapa",
     "next": "Co se blíží",
-    "nothing": "Žádný úkol, kontrola ani končící záruka s termínem.",
+    "nothing": "Žádný úkol, kontrola, nabídka ani končící záruka s termínem.",
     "kind": {
       "task": "Úkol",
       "inspection": "Kontrola",
-      "document": "Končí platnost"
+      "document": "Končí platnost",
+      "tender": "Nabídky mají dorazit",
+      "bid": "Končí platnost nabídky"
     },
     "late": "po termínu",
     "open": "Otevřít",
@@ -5130,11 +5125,6 @@
     "from": "Začátek",
     "to": "Konec",
     "budget": "Rozpočet etapy (Kč)",
-    "taskList": "Úkoly",
-    "addTask": "+ Úkol etapy",
-    "task": "Úkol",
-    "due": "Termín",
-    "taskDone": "Splněno",
     "note": "Poznámka k etapě",
     "save": "Uložit etapu",
     "tasks": "úkoly {{done}} z {{total}}",
@@ -5156,7 +5146,12 @@
       "finishing": "Dokončovací práce",
       "facade": "Fasáda a okolí",
       "approval": "Revize a kolaudace"
-    }
+    },
+    "after": "Navazuje na",
+    "addAfter": "+ Předchozí etapa",
+    "afterStage": "Začne po etapě",
+    "lag": "Odstup (dny)",
+    "pick": "Vyberte etapu"
   },
   "labels": {
     "title": "Štítky s QR kódem",
@@ -5894,7 +5889,9 @@
         "actual": "výdaje vlastní práce zůstatek materiálu"
       },
       "site": {
-        "diary": "realizace zápis fotografie kontroly etapy úkoly štítky"
+        "diary": "realizace zápis fotografie kontroly etapy úkoly štítky",
+        "manage": "realizace řízení projektu přehled stavby harmonogram časová osa milníky úkoly podúkoly",
+        "tenders": "poptávky dodavatelé cenové nabídky výběr"
       },
       "help": {
         "findings": "nálezy chyby upozornění",
@@ -6184,7 +6181,8 @@
         "saveStages": "Upravit etapy",
         "setCoverConsent": "Změnit souhlas se zakrytím",
         "setOwnRate": "Změnit sazbu vlastní práce",
-        "setWeatherStation": "Změnit zdroj počasí"
+        "setWeatherStation": "Změnit zdroj počasí",
+        "reschedule": "Posunout navazující etapy"
       },
       "unit": {
         "remove": "Smazat zařízení TZB",
@@ -6205,6 +6203,13 @@
       },
       "wallNode": {
         "move": "Posunout roh stěny"
+      },
+      "tender": {
+        "save": "Uložit poptávku",
+        "remove": "Smazat poptávku",
+        "saveBid": "Uložit nabídku dodavatele",
+        "removeBid": "Smazat nabídku dodavatele",
+        "decide": "Rozhodnout o nabídce"
       }
     }
   },
@@ -6316,5 +6321,167 @@
       "zone": "Prvek by zasáhl do ochranné zóny."
     },
     "addSkipped": "Přidat zamčené a vázané prvky z obdélníku ({{count}})"
+  },
+  "manage": {
+    "title": "Řízení stavby",
+    "tab": {
+      "overview": "Přehled",
+      "tenders": "Nabídky",
+      "stages": "Harmonogram",
+      "entries": "Deník",
+      "photos": "Fotografie",
+      "inspections": "Kontroly",
+      "costs": "Náklady",
+      "labels": "Štítky"
+    }
+  },
+  "tender": {
+    "title": "Poptávky a nabídky",
+    "note": "Poptávka je to, co sháníte, třeba střecha nebo okna. K ní zapište oslovené dodavatele a nabídky, které přišly.",
+    "none": "Zatím žádná poptávka.",
+    "noMatch": "Hledání nic nenašlo.",
+    "add": "+ Poptávka",
+    "edit": "Upravit poptávku",
+    "save": "Uložit poptávku",
+    "name": "Co poptáváte",
+    "scope": "Rozsah a požadavky",
+    "due": "Nabídky do",
+    "noteLabel": "Poznámka",
+    "stage": "Etapa",
+    "noStage": "Bez etapy",
+    "search": "Hledat poptávku nebo dodavatele",
+    "searchHint": "Název, dodavatel nebo poznámka",
+    "filter": "Ukázat",
+    "filters": {
+      "all": "Vše",
+      "open": "K rozhodnutí a čekající",
+      "decided": "Rozhodnuté"
+    },
+    "state": {
+      "empty": "nikdo neosloven",
+      "waiting": "čeká na nabídky",
+      "toDecide": "k rozhodnutí",
+      "decided": "vybráno: {{supplier}}",
+      "none": "bez použitelné nabídky"
+    },
+    "counts": "k rozhodnutí {{toDecide}}, čeká {{waiting}}, vybráno {{decided}}",
+    "accepted": "přijaté za {{amount}}",
+    "unknown": "přijaté bez sazby DPH, v součtu chybí: {{n}}",
+    "remove": "Smazat poptávku",
+    "removeAsk": "Smazat poptávku {{name}} i se všemi nabídkami?",
+    "leave": "Zahodit rozepsané změny?"
+  },
+  "bid": {
+    "add": "+ Dodavatel nebo nabídka",
+    "new": "Nová nabídka: {{name}}",
+    "edit": "Upravit nabídku: {{name}}",
+    "save": "Uložit nabídku",
+    "supplier": "Dodavatel",
+    "contact": "Kontakt (osoba, telefon, e-mail)",
+    "number": "Číslo nabídky",
+    "stateLabel": "Stav",
+    "state": {
+      "asked": "poptáno",
+      "received": "došla",
+      "negotiating": "jedná se",
+      "accepted": "přijatá",
+      "rejected": "nevybraná",
+      "declined": "dodavatel odmítl"
+    },
+    "askedOn": "Poptáno dne",
+    "receivedOn": "Došla dne",
+    "validUntil": "Platí do",
+    "price": "Celková cena (Kč)",
+    "vat": "Cena je",
+    "vats": {
+      "incl": "s DPH",
+      "excl": "bez DPH"
+    },
+    "vatPct": "Sazba DPH (%)",
+    "delivery": "Termín dodání nebo provedení",
+    "warranty": "Záruka",
+    "excluded": "Co v ceně není",
+    "note": "Poznámka",
+    "total": {
+      "gross": "Cena s DPH",
+      "net": "Cena bez DPH"
+    },
+    "actions": "Akce",
+    "lowest": "nejnižší",
+    "expired": "platnost skončila",
+    "noRate": "Bez sazby DPH nejde porovnat",
+    "accept": "Přijmout",
+    "acceptAsk": "Přijmout nabídku {{name}}? Ostatní otevřené nabídky se označí jako nevybrané.",
+    "noPrice": "Nejdřív doplňte cenu.",
+    "revoke": "Zrušit přijetí",
+    "revokeAsk": "Zrušit přijetí nabídky {{name}}? Nabídky se vrátí do předchozího stavu.",
+    "lockedReason": "Přijatou nabídku nejde měnit. Nejdřív zrušte přijetí.",
+    "removeAsk": "Smazat nabídku {{name}}?",
+    "history": "Historie",
+    "file": "Nabídka v PDF, JPG nebo PNG (do 10 MB)",
+    "reading": "Čtu soubor…"
+  },
+  "timeline": {
+    "title": "Časová osa",
+    "scale": "Měřítko",
+    "months": "Měsíce",
+    "weeks": "Týdny",
+    "today": "dnes",
+    "milestone": "Milník",
+    "after": "po etapě {{name}}",
+    "empty": "Zadejte u etap začátek a konec a ukážou se tu na časové ose.",
+    "conflict": "{{name}} začíná dřív, než dovolí etapa {{before}}. Nejdřív může {{date}}.",
+    "moves": "Posune se:",
+    "move_one": "{{name}} o {{count}} den",
+    "move_few": "{{name}} o {{count}} dny",
+    "move_many": "{{name}} o {{count}} dne",
+    "move_other": "{{name}} o {{count}} dní",
+    "shift": "Posunout navazující etapy",
+    "fixed": "Probíhající a hotové etapy se neposouvají, jejich data upravte ručně.",
+    "legend": "Klepnutím na pruh etapu nebo úkol upravíte, trojúhelníkem u názvu rozbalíte úkoly. Kosočtverec je milník, šipka mezi pruhy návaznost."
+  },
+  "task": {
+    "list": "Úkoly etapy {{name}}",
+    "add": "+ Úkol etapy",
+    "addSub": "+ Podúkol",
+    "addSubTo": "Přidat podúkol k úkolu {{name}}",
+    "newName": "Nový úkol",
+    "newSub": "Nový podúkol: {{name}}",
+    "create": "Přidat",
+    "close": "Zavřít",
+    "toggle": "Podúkoly: {{name}}",
+    "doneOf": "Splněno: {{name}}",
+    "name": "Název úkolu",
+    "who": "Kdo",
+    "from": "Začátek",
+    "due": "Termín",
+    "progress": "Postup (%)",
+    "priority": "Priorita",
+    "noPriority": "bez priority",
+    "priorities": {
+      "urgent": "naléhavá",
+      "important": "důležitá",
+      "medium": "střední",
+      "low": "nízká"
+    },
+    "computed": "Termíny a postup se počítají z podúkolů.",
+    "save": "Uložit úkol",
+    "leave": "Zahodit rozepsaný úkol?",
+    "move": "Místo ve struktuře",
+    "moves": {
+      "in": "→ Odsadit",
+      "out": "← Předsadit",
+      "up": "↑ Výš",
+      "down": "↓ Níž"
+    },
+    "moveHint": "Také Alt+Shift+šipka na řádku úkolu",
+    "removeAsk": "Odebrat úkol {{name}}?",
+    "removeBranchAsk": "Odebrat úkol {{name}} i s podúkoly ({{n}})?",
+    "blocked": {
+      "in": "Nad úkolem není úkol, pod který by šel odsadit.",
+      "out": "Úkol už je na nejvyšší úrovni.",
+      "up": "Úkol je na své úrovni první.",
+      "down": "Úkol je na své úrovni poslední."
+    }
   }
 }

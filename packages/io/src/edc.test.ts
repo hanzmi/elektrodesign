@@ -2,17 +2,22 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   type CableSizingSettings,
+  type Command,
   DEFAULT_AUTO_ROUTE,
   DEFAULT_CABLE_SIZING,
+  type Project,
   SCHEMA_VERSION,
   addFloor,
   createProject,
   createSeededIdGenerator,
   execute,
+  saveBid,
+  saveTender,
 } from '@ed/core';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { EdcError } from './errors';
+import { usedAssets } from './backup';
 import { loadEdc, saveEdc } from './edc';
 import { migrateProject, schemaVersionOf } from './migrations';
 import { deviceSchema, parseProject } from './schema';
@@ -81,6 +86,44 @@ describe('.edc', () => {
     const loaded = loadEdc(saveEdc(withFloor, { savedAt, assets: { 'pudorys.pdf': pdf } }));
     expect(loaded.project).toEqual(withFloor);
     expect(loaded.assets['pudorys.pdf']).toEqual(pdf);
+  });
+
+  it('poptávka s přílohou nabídky projde souborem, odebraná příloha se do zálohy nedostane', () => {
+    const ids = createSeededIdGenerator(8);
+    const run = (p: Project, command: Command) => execute(p, command, { ids, actor: 'user' }).state;
+    const assetId = 'offers/00000000-0000-4000-8000-000000000001.pdf';
+    const head = { name: 'Okna', scope: '', stageId: null, due: '', note: '' };
+    const asked = run(newProject().empty, saveTender(head));
+    const project = run(
+      asked,
+      saveBid({
+        tenderId: asked.tenders![0]!.id,
+        at: savedAt,
+        bid: {
+          supplier: 'A',
+          contact: '',
+          state: 'received',
+          number: '',
+          askedOn: '',
+          receivedOn: '',
+          validUntil: '',
+          cents: 100,
+          vat: 'incl',
+          vatPct: null,
+          delivery: '',
+          warranty: '',
+          excluded: '',
+          note: '',
+          attachment: { assetId, name: 'okna.pdf' },
+        },
+      }),
+    );
+    const assets = { [assetId]: new Uint8Array([1]), 'offers/stara.pdf': new Uint8Array([2]) };
+    const used = usedAssets(project, assets);
+    expect(Object.keys(used)).toEqual([assetId]);
+    const loaded = loadEdc(saveEdc(project, { savedAt, assets: used }));
+    expect(loaded.project).toEqual(project);
+    expect(loaded.assets).toEqual(used);
   });
 
   it('stejný projekt dá stejné bajty (determinismus)', () => {
