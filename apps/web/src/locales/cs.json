@@ -1036,6 +1036,8 @@
     "description": "Co je špatně?",
     "placeholder": "Popište, co jste dělali, co se stalo a co jste čekali…",
     "selectHint": "Táhnutím vyberte oblast okna · klik = celé okno · Esc zruší",
+    "publicWarning": "Hlášení je veřejné. Popis, název podlaží, počty prvků, adresu stránky a údaje o prohlížeči uvidí na GitHubu kdokoli.",
+    "attach": "Přiložit a zveřejnit snímek. Může být vidět půdorys, adresa nebo jiné soukromé údaje.",
     "send": "Odeslat",
     "cancel": "Zrušit",
     "close": "Zavřít",

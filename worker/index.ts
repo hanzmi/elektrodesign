@@ -9,7 +9,9 @@ export { LiveProject } from './live';
  * Konfigurace (Cloudflare → Worker → Settings → Variables and Secrets):
  * - GITHUB_TOKEN (secret): fine-grained token jen pro repo, oprávnění Issues + Contents: read/write
  * - GITHUB_REPO (proměnná, ve wrangler.jsonc): „vlastník/repo“
- * Obrázek se nahraje do větve `bug-reports` (aby nezasíral master) a issue na něj odkazuje.
+ * Repozitář je veřejný, a tím i hlášení. Snímek se proto nahraje jen s výslovným souhlasem
+ * uživatele (`publicImage: true`), a to do větve `bug-reports` (aby nezasíral master); issue na něj
+ * odkazuje. Bez souhlasu se issue založí bez snímku.
  */
 
 export interface Env {
@@ -28,7 +30,8 @@ const MAX_TEXT = 5000;
 
 interface Report {
   description: string;
-  image: string;
+  /** PNG v base64; null = uživatel nesouhlasil se zveřejněním snímku. */
+  image: string | null;
   context: Record<string, unknown>;
 }
 
@@ -44,15 +47,18 @@ export function parseReport(body: unknown): Report | string {
   const b = body as Record<string, unknown>;
   if (typeof b.description !== 'string' || !b.description.trim()) return 'no-description';
   if (b.description.length > MAX_TEXT) return 'description-too-long';
-  if (typeof b.image !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(b.image)) return 'bad-image';
-  if (b.image.length > MAX_IMAGE_B64) return 'image-too-large';
   const context =
     b.context && typeof b.context === 'object' ? (b.context as Record<string, unknown>) : {};
-  return { description: b.description.trim(), image: b.image, context };
+  const description = b.description.trim();
+  // starší verze aplikace z mezipaměti posílá snímek bez varování: bez souhlasu se zahodí
+  if (b.publicImage !== true) return { description, image: null, context };
+  if (typeof b.image !== 'string' || !/^[A-Za-z0-9+/]+=*$/.test(b.image)) return 'bad-image';
+  if (b.image.length > MAX_IMAGE_B64) return 'image-too-large';
+  return { description, image: b.image, context };
 }
 
 /** Text issue: popisek, obrázek a kontext aplikace jako tabulka. */
-export function issueBody(r: Report, imageUrl: string): string {
+export function issueBody(r: Report, imageUrl: string | null): string {
   const rows = Object.entries(r.context)
     .map(([k, v]) => {
       const val = typeof v === 'string' ? v : JSON.stringify(v);
@@ -62,7 +68,7 @@ export function issueBody(r: Report, imageUrl: string): string {
   return [
     r.description,
     '',
-    `![výřez okna](${imageUrl})`,
+    imageUrl ? `![výřez okna](${imageUrl})` : '_Bez snímku okna._',
     '',
     '<details><summary>Kontext aplikace</summary>',
     '',
@@ -80,6 +86,42 @@ export function issueBody(r: Report, imageUrl: string): string {
 export function issueTitle(description: string): string {
   const line = description.split('\n')[0]!.trim();
   return `Hlášení chyby: ${line.length > 70 ? `${line.slice(0, 67)}…` : line}`;
+}
+
+/** Nahraje snímek do větve `bug-reports`; vrací cestu, nebo krok, na kterém GitHub selhal. */
+async function uploadImage(
+  gh: Fetch,
+  image: string,
+  now: Date,
+): Promise<{ path: string } | { error: string; status: number }> {
+  // větev na obrázky: založit z výchozí větve, pokud ještě není
+  const ref = await gh(`/git/ref/heads/${BRANCH}`);
+  if (ref.status === 404) {
+    const repo = (await (await gh('')).json()) as { default_branch: string };
+    const base = (await (await gh(`/git/ref/heads/${repo.default_branch}`)).json()) as {
+      object: { sha: string };
+    };
+    const created = await gh('/git/refs', {
+      method: 'POST',
+      body: JSON.stringify({ ref: `refs/heads/${BRANCH}`, sha: base.object.sha }),
+    });
+    if (!created.ok) return { error: 'branch', status: created.status };
+  } else if (!ref.ok) {
+    return { error: 'ref', status: ref.status };
+  }
+
+  const stamp = now.toISOString().replace(/[:.]/g, '-');
+  const path = `bug-reports/${stamp}-${Math.random().toString(36).slice(2, 8)}.png`;
+  const put = await gh(`/contents/${path}`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      message: `chore: snímek k hlášení chyby ${stamp}`,
+      content: image,
+      branch: BRANCH,
+    }),
+  });
+  if (!put.ok) return { error: 'upload', status: put.status };
+  return { path };
 }
 
 export async function handleBugReport(
@@ -108,35 +150,13 @@ export async function handleBugReport(
   };
   const gh = (path: string, init?: RequestInit) => fetchFn(`${api}${path}`, { headers, ...init });
 
-  // větev na obrázky: založit z výchozí větve, pokud ještě není
-  const ref = await gh(`/git/ref/heads/${BRANCH}`);
-  if (ref.status === 404) {
-    const repo = (await (await gh('')).json()) as { default_branch: string };
-    const base = (await (await gh(`/git/ref/heads/${repo.default_branch}`)).json()) as {
-      object: { sha: string };
-    };
-    const created = await gh('/git/refs', {
-      method: 'POST',
-      body: JSON.stringify({ ref: `refs/heads/${BRANCH}`, sha: base.object.sha }),
-    });
-    if (!created.ok) return json(502, { error: 'branch', status: created.status });
-  } else if (!ref.ok) {
-    return json(502, { error: 'ref', status: ref.status });
+  let imageUrl: string | null = null;
+  if (report.image) {
+    const uploaded = await uploadImage(gh, report.image, now());
+    if ('error' in uploaded) return json(502, uploaded);
+    imageUrl = `https://github.com/${env.GITHUB_REPO}/blob/${BRANCH}/${uploaded.path}?raw=true`;
   }
 
-  const stamp = now().toISOString().replace(/[:.]/g, '-');
-  const path = `bug-reports/${stamp}-${Math.random().toString(36).slice(2, 8)}.png`;
-  const put = await gh(`/contents/${path}`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      message: `chore: snímek k hlášení chyby ${stamp}`,
-      content: report.image,
-      branch: BRANCH,
-    }),
-  });
-  if (!put.ok) return json(502, { error: 'upload', status: put.status });
-
-  const imageUrl = `https://github.com/${env.GITHUB_REPO}/blob/${BRANCH}/${path}?raw=true`;
   const issue = await gh('/issues', {
     method: 'POST',
     body: JSON.stringify({
