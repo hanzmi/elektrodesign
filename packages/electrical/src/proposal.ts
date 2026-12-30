@@ -61,6 +61,7 @@ import {
   setGroupAddress,
 } from './wiring-commands';
 import { twoOptOpenPath } from './two-opt';
+import { proposeProtection } from './protection-proposal';
 import { KnxRangeError, planGroupAddresses } from './knx-plan';
 
 /**
@@ -88,6 +89,8 @@ export interface ProposalOptions {
   /** Doplnit pouze chybějící účastníky KNX pro návrh tras. */
   busOnly?: boolean;
   fillAddresses?: boolean;
+  /** Jištění doplní volající sám (návrh tras až podle hotových tras). */
+  skipProtection?: boolean;
 }
 
 export type ProposalChange =
@@ -104,6 +107,8 @@ export type ProposalChange =
   /** napájení přístroje v rozvaděči (LED aktor ze zdroje 12/24 V) */
   | { kind: 'supply'; panelDeviceId: Id; supplyId: Id }
   | { kind: 'removePanelDevice'; id: Id; label: string }
+  /** hodnoty jističe nebo chrániče a chránič nad jističem; nový stav je v náhledu */
+  | { kind: 'protection'; panelDeviceId: Id }
   | { kind: 'addControlLink'; controllerId: Id; target: ControlTarget; function: ControlFunction }
   | { kind: 'removeControlLink'; id: Id; controllerId: Id; target: ControlTarget }
   | { kind: 'phase'; panelDeviceId: Id; phase: Phase; from: Phase | null }
@@ -139,6 +144,14 @@ export type ProposalWarningCode =
   | 'noLedSource'
   | 'noRoom'
   | 'noSwitch'
+  /** výchozí jištění ještě nikdo nepotvrdil */
+  | 'protectionMissing'
+  /** prvek bez počtu fází */
+  | 'protectionPhases'
+  /** výchozí jistič je menší než proud spotřebičů */
+  | 'protectionLoad'
+  /** výchozí jistič je větší než dovolený proud kabelu */
+  | 'protectionCable'
   /** hlavní skupina nemá volnou podskupinu */
   | 'groupRangeFull';
 
@@ -385,6 +398,17 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
   const run = (cmd: Command) => {
     state = execute(state, cmd, ctx).state;
     commands.push(cmd);
+  };
+
+  /** Jištění se počítá až podle hotového zapojení a fází. */
+  const protect = (only?: ReadonlySet<Id>) => {
+    if (opts.skipProtection) return;
+    const { itemOf, profile, ids } = opts;
+    const plan = proposeProtection(state, { itemOf, profile, ids, ...(only ? { only } : {}) });
+    commands.push(...plan.commands);
+    changes.push(...plan.changes);
+    warnings.push(...plan.warnings);
+    state = plan.preview;
   };
 
   const panels = Object.values(project.panels).sort(byLabel);
@@ -1026,6 +1050,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       changes.push({ kind: 'addControlLink', ...l });
     }
     phaseStage(state, infos, opts, run, changes, warn);
+    protect(new Set(newDevices.map((d) => d.id)));
     return { commands, changes, warnings, preview: state };
   }
 
@@ -1091,7 +1116,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
 
   // nepotřebné automatické přístroje z dřívějšího návrhu
   const removeUnused = (pd: PanelDevice): boolean => {
-    if (!canAutomationModify(pd) || pd.kind === 'rcd') return false;
+    if (!canAutomationModify(pd) || pd.kind === 'rcd' || pd.kind === 'spd') return false;
     const used =
       Object.values(state.connections).some(
         (c) => c.to.kind === 'panelDevice' && c.to.panelDeviceId === pd.id,
@@ -1128,6 +1153,8 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
 
   // ---------------------------------------------------------------- 6. fáze
   phaseStage(state, infos, opts, run, changes, warn);
+  // ---------------------------------------------------------------- jištění
+  protect();
   // ---------------------------------------------------------------- 7. KNX linie
   busStage(state, infos, panelFor, opts, run, changes, () => state);
   // ---------------------------------------------------------------- 8. skupinové adresy

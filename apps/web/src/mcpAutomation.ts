@@ -147,6 +147,10 @@ export function routeNetwork(
   if (connected) lines.push(t('autoRoute.connected', { count: connected }));
   if (addedDevices.length)
     lines.push(t('autoRoute.addedDevices', { list: addedDevices.join(', ') }));
+  if (plan.protection.length) {
+    const { byCode, labels } = texts(p, opts.itemOf);
+    lines.push(...plan.protection.map(wiringChangeText(p, plan.preview, byCode, labels, t)));
+  }
   return { ...draft(p, plan.commands, lines, true), manualCommands: plan.manualCommands };
 }
 

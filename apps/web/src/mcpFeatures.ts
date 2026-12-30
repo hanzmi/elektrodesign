@@ -442,7 +442,7 @@ export const features = {
   preview_circuits: {
     mode: 'proposal',
     description:
-      'Automatický návrh zapojení podle editoru: rozdělení do obvodů, jističe a aktory, fáze, ovládání, KNX linie a adresy. Bez deviceIds přepočítá nepřipojené prvky a dřívější návrh, s deviceIds zapojí jen vyjmenované. Ruční a zamčené zapojení zůstane. Typ instalace a limity na obvod nastav předem příkazy project.setInstallMode a project.setRuleOverride. Upozornění jsou na začátku changes.',
+      'Automatický návrh zapojení podle editoru: rozdělení do obvodů, jističe a aktory, fáze, ovládání, KNX linie a adresy. Bez deviceIds přepočítá nepřipojené prvky a dřívější návrh, s deviceIds zapojí jen vyjmenované. Ruční a zamčené zapojení zůstane. Typ instalace a limity na obvod nastav předem příkazy project.setInstallMode a project.setRuleOverride. Jističe, chrániče a přepěťovou ochranu doplní podle výchozího jištění z project.setProtectionDefaults; jeho hodnoty si vyžádej od uživatele, nevymýšlej je. Upozornění jsou na začátku changes.',
     schema: z.strictObject({ deviceIds: z.array(id).min(1).max(500).optional() }),
   },
   preview_route_network: {

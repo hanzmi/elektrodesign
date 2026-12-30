@@ -11,10 +11,11 @@ import type { GaRole, KnxScheme } from './knx';
 import type { CentralRole, SceneRole } from './knx-functions';
 import type { LoadSettings } from './load-settings';
 import type { DeviceProtection, ProtectionSettings } from './protection';
+import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 48;
+export const SCHEMA_VERSION = 49;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1602,6 +1603,8 @@ export interface Project {
   loads?: LoadSettings;
   /** Údaje o síti v hlavním rozvaděči pro kontrolu ochran; chybí = nezadáno. */
   protection?: ProtectionSettings;
+  /** Výchozí jištění pro návrh zapojení; chybí = uživatel hodnoty ještě nepotvrdil. */
+  protectionDefaults?: ProtectionDefaults;
   /** Přepisy vah vedení (heuristika, M4 Q23); chybějící = výchozí hodnota v kódu. */
   routingWeights: Record<string, number>;
   /** Vlastní katalogové položky použité v projektu. */

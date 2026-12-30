@@ -13,6 +13,7 @@ import { autoCtx, ids, useProjectStore } from '../store';
 import { warningText, wiringChangeText } from '../proposalText';
 import { useCircuitLabels } from './circuit-labels';
 import { OptionalNumberField, SelectField } from './fields';
+import { ProtectionSection } from './ProtectionDefaultsForm';
 
 /**
  * Návrh zapojení (M3b, obdoba „Auto-draw cables“): nastavení, souhrn, upozornění a změny proti
@@ -53,6 +54,7 @@ export function ProposalPanel() {
     return {
       connect: n('connect'),
       add: n('addPanelDevice'),
+      protection: n('protection'),
       phase: n('phase'),
       bus: n('addBusLine', 'busMember'),
       ga: n('groupAddress', 'removeGroupAddress'),
@@ -95,6 +97,7 @@ export function ProposalPanel() {
         <summary>{t('proposal.settings')}</summary>
         <WiringSettings />
       </details>
+      <ProtectionSection />
 
       {proposal && (
         <>

@@ -8,6 +8,7 @@ import {
   type InstallMode,
   type Project,
   type RoomType,
+  SUGGESTED_PROTECTION,
   addFloor,
   createProject,
   createSeededIdGenerator,
@@ -22,6 +23,7 @@ import {
   connectDevice,
   createPanel,
   setConnectionLocked,
+  updatePanelDevice,
 } from './connection-commands';
 import { circuitDevices, linkStatus, traceToPanel } from './connections';
 import { collectFindings } from './findings';
@@ -34,6 +36,7 @@ import {
   setGroupAddress,
   setGroupAddressScheme,
   setInstallMode,
+  setProtectionDefaults,
   setRuleOverride,
 } from './wiring-commands';
 
@@ -120,6 +123,7 @@ function build(mode: InstallMode = 'classic') {
     propose,
     apply,
     floorId,
+    ids,
   };
 }
 
@@ -648,5 +652,168 @@ describe('návrh zapojení – LED pásky 12/24 V', () => {
     expect(ofKind(s, 'dcSupply')).toHaveLength(0);
     expect(Object.keys(s.p.panelDevices)).toHaveLength(before);
     expect(s.propose().changes).toEqual([]);
+  });
+});
+
+describe('jištění v návrhu zapojení', () => {
+  const defaults = SUGGESTED_PROTECTION;
+  const rcds = (s: Setup) =>
+    Object.values(s.p.panelDevices)
+      .filter((d) => d.kind === 'rcd')
+      .sort((a, b) => a.label.localeCompare(b.label));
+  const codes = (r: { warnings: { code: string }[] }) => r.warnings.map((w) => w.code);
+  const setup = (mode: InstallMode = 'classic', d = defaults) => {
+    const s = build(mode);
+    s.run(setProtectionDefaults({ defaults: d }));
+    return s;
+  };
+  const pdOf = (s: Setup, key: string) => s.p.panelDevices[terminalOf(s, key)!.panelDeviceId]!;
+
+  it('bez potvrzených hodnot nic nevyplní a řekne to', () => {
+    const s = build();
+    const r = s.apply();
+    expect(codes(r)).toContain('protectionMissing');
+    expect(breakers(s).every((d) => d.ratedCurrentA === null && d.rcdId === null)).toBe(true);
+    expect(Object.values(s.p.panelDevices).some((d) => ['rcd', 'spd'].includes(d.kind))).toBe(
+      false,
+    );
+  });
+
+  it('výchozí hodnoty nastaví jen uživatel', () => {
+    const s = build();
+    expect(() =>
+      execute(s.p, setProtectionDefaults({ defaults }), {
+        ids: createSeededIdGenerator(1),
+        actor: 'automation',
+      }),
+    ).toThrow();
+  });
+
+  it('jistič podle druhu obvodu, chránič nad ním a SPD v hlavním rozvaděči', () => {
+    const s = setup();
+    s.apply();
+    expect(pdOf(s, 'Z1')).toMatchObject({ ratedCurrentA: 16, characteristic: 'B', poles: 1 });
+    const lit = s.p.panelDevices[terminalOf(s, 'L1')!.panelDeviceId]!;
+    expect(lit).toMatchObject({ ratedCurrentA: 10, characteristic: 'B', poles: 1 });
+    expect(rcds(s).length).toBeGreaterThan(0);
+    for (const r of rcds(s)) {
+      expect(r).toMatchObject({
+        ratedCurrentA: 40,
+        residualMa: 30,
+        rcdType: 'A',
+        poles: 4,
+        origin: 'auto',
+      });
+      const under = breakers(s).filter((b) => b.rcdId === r.id).length;
+      expect(under).toBeGreaterThan(0);
+      expect(under).toBeLessThanOrEqual(6);
+    }
+    expect(breakers(s).every((b) => b.rcdId !== null)).toBe(true);
+    expect(Object.values(s.p.panelDevices).filter((d) => d.kind === 'spd')).toHaveLength(1);
+    const found = collectFindings(s.p, {
+      itemOf,
+      profile,
+      cables: cableTable(s.p, { itemOf, profile }).rows,
+    }).map((f) => f.code);
+    for (const code of ['socketNoRcd', 'noRating', 'noSpd', 'manyCircuits'])
+      expect(found).not.toContain(code);
+  });
+
+  it('druhý návrh nic nemění, změněná výchozí hodnota se propíše', () => {
+    for (const mode of ['classic', 'hybrid', 'knx'] as const) {
+      const s = setup(mode);
+      s.apply();
+      expect(s.propose().commands).toEqual([]);
+    }
+    const s = setup();
+    s.apply();
+    s.run(
+      setProtectionDefaults({
+        defaults: { ...defaults, rcd: { ...defaults.rcd!, ratedCurrentA: 63, maxCircuits: 2 } },
+      }),
+    );
+    s.apply();
+    expect(rcds(s).every((r) => r.ratedCurrentA === 63)).toBe(true);
+    for (const r of rcds(s))
+      expect(breakers(s).filter((b) => b.rcdId === r.id).length).toBeLessThanOrEqual(2);
+    expect(s.propose().commands).toEqual([]);
+  });
+
+  it('jen zásuvky pod chráničem: ostatní jističe zůstanou bez něj', () => {
+    const s = setup('classic', { ...defaults, rcd: { ...defaults.rcd!, groups: [] } });
+    s.apply();
+    expect(pdOf(s, 'Z1').rcdId).not.toBeNull();
+    expect(pdOf(s, 'L1').rcdId).toBeNull();
+  });
+
+  it('ruční a zamčené přístroje a přístroje z importu nepřepíše', () => {
+    const s = setup();
+    const manual = s.apply() && pdOf(s, 'Z1');
+    s.run(updatePanelDevice({ id: manual.id, ratedCurrentA: 13, rcdId: null }));
+    const other = breakers(s).find((b) => b.id !== manual.id)!;
+    const lock = (id: Id, patch: object) => ({
+      ...s.p,
+      panelDevices: { ...s.p.panelDevices, [id]: { ...s.p.panelDevices[id]!, ...patch } },
+    });
+    const next = { ...defaults, breakers: { ...defaults.breakers } };
+    for (const g of Object.keys(next.breakers) as (keyof typeof next.breakers)[])
+      next.breakers[g] = { ratedCurrentA: 6, characteristic: 'C' };
+    for (const patch of [{ locked: true }, { review: 'pending' }]) {
+      const p = {
+        ...(lock(other.id, patch) as Project),
+        protectionDefaults: next,
+      };
+      const r = proposeWiring(p, { itemOf, profile, ids: createSeededIdGenerator(9) });
+      expect(r.preview.panelDevices[manual.id]).toEqual(p.panelDevices[manual.id]);
+      expect(r.preview.panelDevices[other.id]).toEqual(p.panelDevices[other.id]);
+      const third = breakers(s).find((b) => b.id !== manual.id && b.id !== other.id)!;
+      expect(r.preview.panelDevices[third.id]!.ratedCurrentA).toBe(6);
+    }
+  });
+
+  it('jistič nad dovolený proud kabelu ani pod proud spotřebiče nenavrhne', () => {
+    const big = setup('classic', {
+      ...defaults,
+      breakers: { ...defaults.breakers, socket: { ratedCurrentA: 63, characteristic: 'B' } },
+    });
+    const r = big.apply();
+    expect(codes(r)).toContain('protectionCable');
+    expect(pdOf(big, 'Z1').ratedCurrentA).toBeNull();
+    expect(big.propose().commands).toEqual([]);
+
+    const s = setup();
+    const strong = (code: string) => {
+      const item = itemOf(code);
+      return item?.category === 'luminaire'
+        ? { ...item, electrical: { ...item.electrical!, powerW: 5000 } }
+        : item;
+    };
+    const plan = proposeWiring(s.p, { itemOf: strong, profile, ids: s.ids });
+    expect(codes(s.apply(plan))).toContain('protectionLoad');
+    expect(pdOf(s, 'L1').ratedCurrentA).toBeNull();
+  });
+
+  it('spotřebič bez počtu fází nechá na uživateli', () => {
+    const s = setup();
+    const wallbox = s.place('GEN-PP-WALLBOX', [1500, 100]);
+    const r = s.apply();
+    expect(codes(r)).toContain('protectionPhases');
+    const pd = s.p.panelDevices[traceToPanel(s.p, wallbox).terminal!.panelDeviceId]!;
+    expect(pd).toMatchObject({ ratedCurrentA: null, rcdId: null });
+  });
+
+  it('zapojení jen vybraných prvků nesáhne na hotové přístroje', () => {
+    const s = build();
+    s.apply();
+    s.run(setProtectionDefaults({ defaults }));
+    const before = structuredClone(s.p.panelDevices);
+    const added = s.place('GEN-PP-TROUBA', [1500, 100]);
+    const r = proposeWiring(s.p, { itemOf, profile, ids: s.ids, only: new Set([added]) });
+    for (const id of Object.keys(before) as Id[])
+      expect(r.preview.panelDevices[id]).toEqual(before[id]);
+    const pd = r.preview.panelDevices[traceToPanel(r.preview, added).terminal!.panelDeviceId]!;
+    expect(pd).toMatchObject({ ratedCurrentA: 16, poles: 1 });
+    expect(pd.rcdId).not.toBeNull();
+    expect(Object.values(r.preview.panelDevices).some((d) => d.kind === 'spd')).toBe(false);
   });
 });

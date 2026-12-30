@@ -819,6 +819,21 @@ button.linklike.ctl {
   flex-direction: row;
   gap: 0.4rem;
 }
+.protection-defaults {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.protection-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.protection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
 .proposal-summary {
   font-weight: 600;
   margin: 0;
