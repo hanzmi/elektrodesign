@@ -2843,7 +2843,7 @@
     "ownBathroom": "Koupelna na samostatných obvodech",
     "ownOutdoor": "Venek na samostatných obvodech",
     "ruleHint": "Hodnoty z norem aplikace nevymýšlí – zadej je podle normy nebo svého projektu.",
-    "summary": "Připojení {{connect}} · nové přístroje {{add}} · fáze {{phase}} · KNX {{bus}} · adresy {{ga}}",
+    "summary": "Připojení {{connect}} · nové přístroje {{add}} · jištění {{protection}} · fáze {{phase}} · KNX {{bus}} · adresy {{ga}}",
     "none": "Návrh nic nemění – vše už je zapojené.",
     "apply": "Použít návrh",
     "close": "Zavřít",
@@ -2863,7 +2863,9 @@
       "addBusLine": "nová KNX linie {{address}}",
       "busMember": "{{member}} → {{address}}",
       "groupAddress": "{{address}} {{name}}",
-      "removeGroupAddress": "odebrat adresu {{address}}"
+      "removeGroupAddress": "odebrat adresu {{address}}",
+      "noRating": "bez jmenovitého proudu",
+      "underRcd": "pod chráničem {{rcd}}"
     },
     "warning": {
       "noPanel": "V projektu není rozvaděč – vlož prvek Rozvaděč z katalogu.",
@@ -2876,12 +2878,38 @@
       "noLedSource": "LED pásky bez zdroje: {{count}}. Dej do místnosti LED zdroj (u barevných a digitálních pásků i ovladač), nebo přepni instalaci na KNX.",
       "noRoom": "{{count}} prvků neleží v žádné místnosti.",
       "noSwitch": "{{room}}: svítidlo nebo motor bez spínače v místnosti – připojí se přímo do obvodu.",
-      "groupRangeFull": "Skupinové adresy se nenavrhly. {{reason}}"
+      "groupRangeFull": "Skupinové adresy se nenavrhly. {{reason}}",
+      "protectionMissing": "Jističe bez jmenovitého proudu: {{count}}. Potvrď výchozí jištění a návrh doplní jističe, chrániče i přepěťovou ochranu.",
+      "protectionPhases": "Jištění zadej ručně, spotřebič nemá počet fází: {{list}}.",
+      "protectionLoad": "{{label}}: spotřebiče odebírají {{current}} A, víc než výchozí jistič {{rating}} A. Hodnota zůstala prázdná.",
+      "protectionCable": "{{label}}: výchozí jistič {{rating}} A je víc, než kabel při daném uložení a souběhu unese ({{current}} A). Hodnota zůstala prázdná. Pomůže vést obvody odděleně (Nastavení, vypnout společné koridory), větší průřez nebo menší jistič."
     },
     "kind": {
       "socket": "zásuvky",
       "lighting": "světla"
     }
+  },
+  "protectionDefaults": {
+    "title": "Jištění",
+    "suggested": "Předvyplněné jsou časté hodnoty z bytů, ne údaje z normy. Návrh je použije, až je potvrdíš.",
+    "saved": "Hodnoty jsou potvrzené a návrh je používá. Ruční, zamčené a importované přístroje nemění.",
+    "group": {
+      "socket": "Zásuvky",
+      "lighting": "Světla",
+      "blind": "Žaluzie",
+      "fixed": "Spotřebiče 230 V",
+      "threePhase": "Spotřebiče 400 V"
+    },
+    "rcd": "Doplnit proudové chrániče",
+    "rcdA": "Chránič (A)",
+    "residual": "Reziduální proud (mA)",
+    "maxCircuits": "Jističů na chránič",
+    "under": "Pod chráničem",
+    "spd": "Doplnit přepěťovou ochranu do hlavního rozvaděče",
+    "verify": "Návrh nenahrazuje dimenzování. Jištění ověř s projektantem nebo revizním technikem.",
+    "confirm": "Potvrdit hodnoty",
+    "save": "Uložit změny",
+    "off": "Nedoplňovat jištění"
   },
   "installMode": {
     "label": "Instalační režim",
@@ -2896,7 +2924,11 @@
   },
   "knx": {
     "topology": "Zapojení sběrnice",
-    "topologyMode": { "chain": "Průběžné", "star": "Hvězda", "tree": "Strom podle pořadí" },
+    "topologyMode": {
+      "chain": "Průběžné",
+      "star": "Hvězda",
+      "tree": "Strom podle pořadí"
+    },
     "title": "Linie a účastníci",
     "empty": "Zatím žádná KNX linie – založí ji návrh zapojení.",
     "line": "Linie {{address}}",
@@ -4166,7 +4198,6 @@
     "fixed": "Zapojení, pořadí zásuvek i KNX zůstanou beze změny.",
     "safe": "Doplní chybějící připojení. Ruční pořadí se změní jen na vyžádání. Zamčené úseky zůstanou zachované.",
     "sized": "Dimenzování · kabelů {{total}}, překročení {{over}}, neúplné údaje {{unknown}}.",
-
     "phase": {
       "graph": "Geometrie",
       "paths": "Cesty kabelů",
@@ -4294,7 +4325,8 @@
     "corridors": "Koridory: {{count}}, celkem {{length}} m",
     "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Nové zásuvkové obvody rozdělí podle místností a limitu vývodů. V podlaze upřednostní dveře a průchody před vrtáním. K prvkům na fasádě vede drážka po vnitřním líci a prostup kolmo skrz stěnu. Prostup nesmí zasáhnout překlad. Prvky KNX propojí podle pořadí na linii. Pořadí upravíte v záložce KNX.",
     "takeDrawn": "Vést koridory i ručně nakreslené ({{count}})",
-    "takeDrawnHint": "Jejich ruční tvar se zahodí. Vrátíš ho tlačítkem Zpět."
+    "takeDrawnHint": "Jejich ruční tvar se zahodí. Vrátíš ho tlačítkem Zpět.",
+    "protection": "Jištění ({{count}})"
   },
   "mcp": {
     "compare": {
@@ -6086,6 +6118,7 @@
         "setKnxScheme": "Změnit schéma KNX",
         "setLedMaxDrop": "Změnit povolený úbytek LED pásků",
         "setLoads": "Změnit nastavení zatížení",
+        "setProtectionDefaults": "Změnit výchozí jištění",
         "setMasonrySpec": "Změnit nastavení zdiva",
         "setProtection": "Změnit nastavení ochran",
         "setRoutingWeight": "Změnit váhy tras",

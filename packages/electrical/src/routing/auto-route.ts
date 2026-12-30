@@ -53,12 +53,14 @@ import {
 } from '../connections';
 import { assemblyGroups } from '../assembly-bridges';
 import {
+  type ProposalChange,
   type ProposalWarningCode,
   circuitKindOf,
   deviceInfos,
   proposeWiring,
   isKnxDevice,
 } from '../proposal';
+import { proposeProtection } from '../protection-proposal';
 import { twoOptOpenPath } from '../two-opt';
 import {
   type RoutedCable,
@@ -145,6 +147,8 @@ export interface AutoRoutePlan {
   /** Kolik nezapojených zásuvek návrh připojil a jaké přístroje kvůli tomu do rozvaděče přidal. */
   connected: number;
   addedDevices: string[];
+  /** Doplněné jističe, chrániče a přepěťová ochrana. */
+  protection: ProposalChange[];
   /** Kolik zásuvek návrh přepojil podle zvolené topologie. */
   rewired: number;
   manualCommands: Command[];
@@ -1206,7 +1210,7 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
   const addedDevices: string[] = [];
   const only = roots();
   if (only.size) {
-    const wiring = proposeWiring(state, { ...opts, only });
+    const wiring = proposeWiring(state, { ...opts, only, skipProtection: true });
     commands.push(...wiring.commands);
     state = wiring.preview;
     for (const c of wiring.changes) if (c.kind === 'addPanelDevice') addedDevices.push(c.label);
@@ -1218,6 +1222,21 @@ function wireSockets(project: Project, opts: AutoRouteOptions) {
 }
 
 export function proposeRoutes(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
+  const plan = proposeNetwork(source, opts);
+  // neproveditelný návrh nic nemění; samotné trasy do rozvaděče nesahají
+  if (opts.routesOnly || plan.warnings.some((w) => w.code === 'bendRadius')) return plan;
+  // jištění až podle hotových tras: dovolený proud závisí na uložení a souběhu kabelů
+  const guard = proposeProtection(plan.preview, opts);
+  return {
+    ...plan,
+    commands: [...plan.commands, ...guard.commands],
+    preview: guard.preview,
+    warnings: [...plan.warnings, ...guard.warnings],
+    protection: guard.changes,
+  };
+}
+
+function proposeNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
   const plan = planNetwork(source, opts);
   if (!plan.manualOrder.length) return plan;
 
@@ -1606,6 +1625,7 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
         kept: Object.keys(source.routeEdges).length,
         connected: 0,
         addedDevices: [],
+        protection: [],
         rewired: 0,
         manualCommands: [],
         manualOrder: [],
@@ -1640,6 +1660,7 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
     kept,
     connected: wired.connected,
     addedDevices: wired.addedDevices,
+    protection: [],
     rewired: topology.commands.length + topology.manualCommands.length,
     manualCommands: topology.manualCommands,
     manualOrder: topology.manualOrder,
