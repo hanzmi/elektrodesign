@@ -1,4 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
+import { textMatcher } from '@ed/catalog';
 import type { Id } from '@ed/core';
 import cs from './locales/cs.json';
 import {
@@ -53,4 +54,27 @@ it('jednoduchý režim a chybějící podlaží mají stejná omezení jako liš
   expect(at('wiring.routes', true, floor)).toBeNull();
   expect(at('plan.lighting', false, null)).toBe('search.noFloor');
   expect(at('plan.wall', true, floor)).toBeNull();
+});
+
+it('běžná slova najdou správnou funkci', () => {
+  const find = (query: string) => {
+    const match = textMatcher(query);
+    return FUNCTIONS.filter((x) =>
+      match([text(x.name), text(`search.area.${x.area}`), text(`search.words.${x.id}`)]),
+    ).map((x) => x.id);
+  };
+  for (const [query, id] of [
+    ['cena', 'budget.summary'],
+    ['světlo', 'plan.lighting'],
+    ['nabídka', 'site.tenders'],
+    ['kamera', 'plan.device'],
+    ['wifi', 'network.rack'],
+    ['proudový chránič', 'panels.panel'],
+    ['faktura', 'budget.invoices'],
+  ] as const)
+    expect(find(query), query).toContain(id);
+});
+
+it('každá kategorie katalogu má slova pro hledání', () => {
+  expect(Object.keys(cs.catalog.words).sort()).toEqual(Object.keys(cs.catalog.category).sort());
 });

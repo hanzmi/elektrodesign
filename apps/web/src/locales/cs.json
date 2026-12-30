@@ -1381,7 +1381,7 @@
     "split": "Rozděl pásek na víc napájených úseků.",
     "drop": "Úbytek na pásku {{pct}} % ({{v}} V)",
     "brightness": "nejnižší jas {{pct}} %",
-    "missing": "Pro úplný výsledek doplň: {{list}}.",
+    "missing": "Pro úplný výsledek doplňte: {{list}}.",
     "gap": {
       "maxRun": "nejvyšší délku",
       "track": "odpor dráhy",
@@ -1438,7 +1438,7 @@
     },
     "swap": {
       "now": "Teď použitý: {{kind}}",
-      "pending": "Zatím nevyměněno. Potvrď tlačítkem níže.",
+      "pending": "Zatím nevyměněno. Potvrďte tlačítkem níže.",
       "choose": "Vybrat jiný pásek…",
       "scope": "Co vyměnit",
       "scopes": {
@@ -1446,7 +1446,7 @@
         "light": "Celé světlo (počet úseků: {{n}})",
         "type": "Všechny pásky tohoto typu v projektu ({{n}})"
       },
-      "voltage": "Napětí pásku se změní z {{from}} V na {{to}} V. Zkontroluj zdroj.",
+      "voltage": "Napětí pásku se změní z {{from}} V na {{to}} V. Zkontrolujte zdroj.",
       "moved": "Na LED aktoru se upraví kanály: {{names}}.",
       "dropped": "Výměnou se odpojí:",
       "apply": "Vyměnit pásek",
@@ -1530,6 +1530,31 @@
       "alarmPanel": "Ústředna EZS",
       "rack": "Datový rozvaděč",
       "access": "Přístupový systém"
+    },
+    "words": {
+      "socket": "elektrická zásuvka zástrčka",
+      "socket400": "třífázová zásuvka průmyslová zásuvka",
+      "fixedOutlet": "spotřebič přívod",
+      "switch": "vypínač spínač",
+      "knxPushbutton": "vypínač spínač ovladač",
+      "luminaire": "světlo lampa osvětlení žárovka",
+      "blind": "stínění roleta žaluzie",
+      "windowContact": "čidlo okna",
+      "knxSensor": "čidlo senzor",
+      "knxModule": "aktor",
+      "panel": "rozvodnice jistič proudový chránič pojistky",
+      "other": "",
+      "dataOutlet": "internet síť ethernet LAN",
+      "tvOutlet": "televize televizor anténa satelit",
+      "wifiAp": "wifi bezdrátová síť internet router",
+      "camera": "kamerový systém CCTV",
+      "ezsDetector": "alarm čidlo pohybu zabezpečovačka",
+      "ezsContact": "alarm zabezpečovačka čidlo dveří okna",
+      "ezsKeypad": "alarm zabezpečovačka",
+      "ezsSiren": "alarm zabezpečovačka houkačka",
+      "alarmPanel": "alarm zabezpečovačka",
+      "rack": "skříň switch router internet",
+      "access": "videotelefon čtečka karet zámek zvonek"
     },
     "searchHint": "Hledat prvek nebo kód",
     "ownCircuit": "vlastní obvod",
@@ -1657,7 +1682,7 @@
     "save": "Uložit",
     "panelTitle": "Rozvaděč {{label}}",
     "occupancy": "Obsazeno vývodů a kanálů: {{used}}/{{total}}",
-    "panelHint": "Přístroje a vývody upravíš v panelu vlastností vpravo.",
+    "panelHint": "Přístroje a vývody upravíte v panelu vlastností vpravo.",
     "status": {
       "connected": "Připojeno: {{target}} · {{order}}",
       "input": "Připojeno na vstup: {{device}}",
@@ -1666,10 +1691,10 @@
     },
     "toPanel": "Do rozvaděče",
     "toDevice": "Za prvek",
-    "noPanel": "V projektu zatím není rozvaděč – vlož prvek Rozvaděč z katalogu.",
+    "noPanel": "V projektu zatím není rozvaděč – vložte prvek Rozvaděč z katalogu.",
     "panel": "Rozvaděč",
     "panelDevice": "Přístroj",
-    "choose": "— vyber —",
+    "choose": "— vyberte —",
     "channel": "Vývod / kanál",
     "colorChannel": "Kanál – {{color}}",
     "colorTaken": "obsazený jiným páskem",
@@ -1730,7 +1755,7 @@
     "after": "Za prvkem: {{device}}",
     "afterNone": "Zatím za žádným prvkem.",
     "pick": "Vybrat předchozí prvek v půdorysu",
-    "picking": "Klepni na prvek v půdorysu…",
+    "picking": "Klepněte na prvek v půdorysu…",
     "notPowered": "Prvek nemá silové připojení ani kontakt pro vstup. Sběrnice KNX se zapojuje v pohledu KNX.",
     "lv": {
       "connected": "Připojeno do racku: {{target}}, port {{port}}",
@@ -1755,11 +1780,11 @@
     "addControlled": "+ ovládaný prvek",
     "addChannel": "+ kanál aktoru…",
     "disconnect": "Odpojit",
-    "pickPanel": "K rozvaděči se připojuje přes přístroj – přepni na „Do rozvaděče“.",
-    "pickConnect": "Klepni na prvek, za který se má připojit (Esc zruší).",
+    "pickPanel": "K rozvaděči se připojuje přes přístroj – přepněte na „Do rozvaděče“.",
+    "pickConnect": "Klepněte na prvek, za který se má připojit (Esc zruší).",
     "pickBus": "Vyberte předchozí prvek KNX nebo rozvaděč. Esc výběr zruší.",
-    "pickControl": "Klepni na prvek, který má ovládat (Esc zruší).",
-    "pickTraveller": "Klepni na spínač řazení 6 nebo 7, i na jiném podlaží (Esc zruší).",
+    "pickControl": "Klepněte na prvek, který má ovládat (Esc zruší).",
+    "pickTraveller": "Klepněte na spínač řazení 6 nebo 7, i na jiném podlaží (Esc zruší).",
     "undoConnect": "Připojit prvek",
     "undoControl": "Přidat ovládaný prvek",
     "layer": {
@@ -2496,7 +2521,7 @@
     "site": "Řízení stavby"
   },
   "topology": {
-    "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
+    "empty": "Zatím žádný rozvaděč – vložte prvek Rozvaděč z katalogu.",
     "panel": "Rozvaděč {{label}}",
     "loose": "Nepřipojené prvky ({{count}})",
     "phase": "fáze {{phase}}"
@@ -2584,8 +2609,8 @@
     "u0": "Rovnoměrnost U₀",
     "ugr": "Nejvyšší UGR",
     "ugrMissing": "UGR potřebuje svítící plochu ze souboru IES nebo LDT. Chybí u {{count}} světel.",
-    "noteDirect": "Orientační výpočet přímého světla bez odrazů. Výchozí odhad 100 lm/W a 120° uprav podle výrobce. Nenahrazuje doklad o splnění normy.",
-    "noteFull": "Orientační výpočet s rozptylnými odrazy od ploch. Výchozí odhad 100 lm/W a 120° uprav podle výrobce. Nenahrazuje doklad o splnění normy.",
+    "noteDirect": "Orientační výpočet přímého světla bez odrazů. Výchozí odhad 100 lm/W a 120° upravte podle výrobce. Nenahrazuje doklad o splnění normy.",
+    "noteFull": "Orientační výpočet s rozptylnými odrazy od ploch. Výchozí odhad 100 lm/W a 120° upravte podle výrobce. Nenahrazuje doklad o splnění normy.",
     "noteDaylight": "Činitel denní osvětlenosti, umělé světlo se do mapy nepočítá.",
     "reflections": "Počítat odrazy",
     "daylight": "Denní světlo",
@@ -2855,7 +2880,7 @@
     "maxLighting": "Max. svítidel na obvod",
     "ownBathroom": "Koupelna na samostatných obvodech",
     "ownOutdoor": "Venek na samostatných obvodech",
-    "ruleHint": "Hodnoty z norem aplikace nevymýšlí – zadej je podle normy nebo svého projektu.",
+    "ruleHint": "Hodnoty z norem aplikace nevymýšlí – zadejte je podle normy nebo svého projektu.",
     "summary": "Připojení {{connect}} · nové přístroje {{add}} · jištění {{protection}} · fáze {{phase}} · KNX {{bus}} · adresy {{ga}}",
     "none": "Návrh nic nemění – vše už je zapojené.",
     "apply": "Použít návrh",
@@ -2881,19 +2906,19 @@
       "underRcd": "pod chráničem {{rcd}}"
     },
     "warning": {
-      "noPanel": "V projektu není rozvaděč – vlož prvek Rozvaděč z katalogu.",
+      "noPanel": "V projektu není rozvaděč – vložte prvek Rozvaděč z katalogu.",
       "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
-      "maxOutletsMissing": "Chybí max. počet vývodů na obvod ({{kind}}) – návrh skupiny nedělí. Doplň hodnotu v nastavení.",
+      "maxOutletsMissing": "Chybí max. počet vývodů na obvod ({{kind}}) – návrh skupiny nedělí. Doplňte hodnotu v nastavení.",
       "powerUnknown": "{{count}} prvků nemá příkon – fáze se rozloží podle počtu obvodů.",
-      "actuatorChannelsUnknown": "Nový aktor {{label}} nemá počet kanálů – doplň ho v rozvaděči.",
-      "dcPowerUnknown": "Nový zdroj {{label}} nemá výkon – pásky s vyplněnou spotřebou a délkou potřebují {{watts}} W. Doplň ho v rozvaděči.",
-      "dcLoadUnknown": "Nový zdroj {{label}} nemá výkon – doplň ho v rozvaděči a u LED pásků vyplň spotřebu na metr a délku.",
-      "noLedSource": "LED pásky bez zdroje: {{count}}. Dej do místnosti LED zdroj (u barevných a digitálních pásků i ovladač), nebo přepni instalaci na KNX.",
+      "actuatorChannelsUnknown": "Nový aktor {{label}} nemá počet kanálů – doplňte ho v rozvaděči.",
+      "dcPowerUnknown": "Nový zdroj {{label}} nemá výkon – pásky s vyplněnou spotřebou a délkou potřebují {{watts}} W. Doplňte ho v rozvaděči.",
+      "dcLoadUnknown": "Nový zdroj {{label}} nemá výkon – doplňte ho v rozvaděči a u LED pásků vyplňte spotřebu na metr a délku.",
+      "noLedSource": "LED pásky bez zdroje: {{count}}. Dejte do místnosti LED zdroj (u barevných a digitálních pásků i ovladač), nebo přepněte instalaci na KNX.",
       "noRoom": "{{count}} prvků neleží v žádné místnosti.",
       "noSwitch": "{{room}}: svítidlo nebo motor bez spínače v místnosti – připojí se přímo do obvodu.",
       "groupRangeFull": "Skupinové adresy se nenavrhly. {{reason}}",
-      "protectionMissing": "Jističe bez jmenovitého proudu: {{count}}. Potvrď výchozí jištění a návrh doplní jističe, chrániče i přepěťovou ochranu.",
-      "protectionPhases": "Jištění zadej ručně, spotřebič nemá počet fází: {{list}}.",
+      "protectionMissing": "Jističe bez jmenovitého proudu: {{count}}. Potvrďte výchozí jištění a návrh doplní jističe, chrániče i přepěťovou ochranu.",
+      "protectionPhases": "Jištění zadejte ručně, spotřebič nemá počet fází: {{list}}.",
       "protectionLoad": "{{label}}: spotřebiče odebírají {{current}} A, víc než výchozí jistič {{rating}} A. Hodnota zůstala prázdná.",
       "protectionCable": "{{label}}: výchozí jistič {{rating}} A je víc, než kabel při daném uložení a souběhu unese ({{current}} A). Hodnota zůstala prázdná. Pomůže vést obvody odděleně (Nastavení, vypnout společné koridory), větší průřez nebo menší jistič."
     },
@@ -2904,7 +2929,7 @@
   },
   "protectionDefaults": {
     "title": "Jištění",
-    "suggested": "Předvyplněné jsou časté hodnoty z bytů, ne údaje z normy. Návrh je použije, až je potvrdíš.",
+    "suggested": "Předvyplněné jsou časté hodnoty z bytů, ne údaje z normy. Návrh je použije, až je potvrdíte.",
     "saved": "Hodnoty jsou potvrzené a návrh je používá. Ruční, zamčené a importované přístroje nemění.",
     "group": {
       "socket": "Zásuvky",
@@ -2919,7 +2944,7 @@
     "maxCircuits": "Jističů na chránič",
     "under": "Pod chráničem",
     "spd": "Doplnit přepěťovou ochranu do hlavního rozvaděče",
-    "verify": "Návrh nenahrazuje dimenzování. Jištění ověř s projektantem nebo revizním technikem.",
+    "verify": "Návrh nenahrazuje dimenzování. Jištění ověřte s projektantem nebo revizním technikem.",
     "confirm": "Potvrdit hodnoty",
     "save": "Uložit změny",
     "off": "Nedoplňovat jištění"
@@ -3018,7 +3043,7 @@
       "error": {
         "not-zip": "Soubor není archiv projektu ETS.",
         "not-knxproj": "Soubor není projekt ETS (.knxproj).",
-        "protected": "Projekt je chráněný heslem. Exportuj ho v ETS bez hesla a načti znovu.",
+        "protected": "Projekt je chráněný heslem. Exportujte ho v ETS bez hesla a načtěte znovu.",
         "unsupported-version": "Projekt je ze staré verze ETS4 – načíst jde projekt z ETS5 nebo ETS6.",
         "invalid-xml": "Data projektu ETS jsou poškozená.",
         "unknown": "Projekt ETS se nepodařilo načíst."
@@ -3894,9 +3919,9 @@
   },
   "alarm": {
     "title": "Zabezpečení (EZS)",
-    "empty": "Zatím žádná ústředna. Vlož z katalogu prvek Ústředna EZS.",
+    "empty": "Zatím žádná ústředna. Vložte z katalogu prvek Ústředna EZS.",
     "create": "Založit {{label}}",
-    "needsPanel": "Nejdřív založ ústřednu.",
+    "needsPanel": "Nejdřív založte ústřednu.",
     "units": "Ústředna a expandéry",
     "partitions": "Podsystémy",
     "zones": "Zóny",
@@ -3969,7 +3994,7 @@
     "nothing": "Není co zapojit.",
     "warning": {
       "noUnit": "Chybí ústředna.",
-      "inputsFull": "Bez volného vstupu zůstalo prvků: {{count}}. Přidej expandér nebo vstupy."
+      "inputsFull": "Bez volného vstupu zůstalo prvků: {{count}}. Přidejte expandér nebo vstupy."
     }
   },
   "alarmCheck": {
@@ -4182,10 +4207,10 @@
       "dac": "DAC"
     },
     "issue": {
-      "linkSpeedMismatch": "Porty mají různou rychlost. Ověř, že modul nebo port nižší rychlost podporuje.",
-      "dacBetweenRacks": "DAC vede mezi racky. Ověř, že jeho délka stačí.",
+      "linkSpeedMismatch": "Porty mají různou rychlost. Ověřte, že modul nebo port nižší rychlost podporuje.",
+      "dacBetweenRacks": "DAC vede mezi racky. Ověřte, že jeho délka stačí.",
       "mediumConnectorConflict": "Kabel neodpovídá konektoru portu.",
-      "networkLoop": "Spoj uzavírá smyčku. Ověř nastavení STP nebo agregace linek.",
+      "networkLoop": "Spoj uzavírá smyčku. Ověřte nastavení STP nebo agregace linek.",
       "slowSwitchPort": "Prvek umí {{device}}, port jen {{port}}.",
       "portPoeTooLow": "Prvek potřebuje {{need}} W, port zaručí {{available}} W.",
       "missingRackLink": "Není zapojený do racku. Zapojí ho Navrhnout kabeláž.",
@@ -4362,17 +4387,17 @@
     "warning": {
       "unconnected": "Prvky, které se nepodařilo připojit (vynechané): {{count}}.",
       "noPath": "Bez přípustné trasy: {{count}} ({{circuits}}). {{reason}}",
-      "feederNoBreaker": "Přívod rozvaděče {{panels}} nemá zadaný jistič, návrh ho nevede. Vyber ho v pohledu Rozvaděč v poli Napájen z.",
-      "wallPenetrations": "Prostupy stěnou mimo dveře: {{count}}. Ověř, zda se v těch místech smí vrtat (nosné stěny, jiné rozvody).",
+      "feederNoBreaker": "Přívod rozvaděče {{panels}} nemá zadaný jistič, návrh ho nevede. Vyberte ho v pohledu Rozvaděč v poli Napájen z.",
+      "wallPenetrations": "Prostupy stěnou mimo dveře: {{count}}. Ověřte, zda se v těch místech smí vrtat (nosné stěny, jiné rozvody).",
       "noRiser": "Jiné podlaží bez stoupačky: {{count}} ({{circuits}}). Nakresli stoupačku.",
       "floorBuildUpUnknown": "Skladba podlahy není zadaná ({{floors}}). Nejde ověřit, že se kabely vejdou pod systémovou desku a projdou ve dveřích.",
       "userCables": "Zamčené kabely a kabely se zvolenou trasou návrh nezměnil: {{count}}.",
       "topologyLocked": "Ručně připojené nebo zamčené zásuvky návrh nepřepojil: {{count}}.",
       "bendRadius": "Návrh nelze použít. U {{count}} kabelů není místo na zadaný poloměr ohybu. Změňte odstup nebo vedení.",
       "sharedUnavoidable": "Společný úsek se nedal obejít u obvodů {{circuits}}.",
-      "noPanel": "V projektu není rozvaděč. Vlož ho do výkresu, prvky pak návrh připojí sám.",
+      "noPanel": "V projektu není rozvaděč. Vložte ho do výkresu, prvky pak návrh připojí sám.",
       "noPanelForFloor": "Podlaží {{floor}} nenapájí žádný rozvaděč.",
-      "noRoom": "Nově připojené prvky mimo místnost: {{count}}. Do obvodů se dělí jen podle podlaží, pro rozdělení po místnostech doplň místnosti.",
+      "noRoom": "Nově připojené prvky mimo místnost: {{count}}. Do obvodů se dělí jen podle podlaží, pro rozdělení po místnostech doplňte místnosti.",
       "maxOutletsMissing": "Největší počet vývodů na obvod ({{kind}}) není zadaný, nové obvody ho neomezují. Nastavíte ho po vypnutí návrhu tras.",
       "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Kabely vedené podlahou k němu návrh přivede podlahou.",
       "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}.",
@@ -4392,7 +4417,7 @@
     "corridors": "Koridory: {{count}}, celkem {{length}} m",
     "layingHint": "Podlahou nebo stropem vede podle Vedení kabelu u každého prvku a nastavení nemění. Automaticky znamená podlahou, u prvku na stropě stropem. Nové zásuvkové obvody rozdělí podle místností a limitu vývodů. V podlaze upřednostní dveře a průchody před vrtáním. K prvkům na fasádě vede drážka po vnitřním líci a prostup kolmo skrz stěnu. Prostup nesmí zasáhnout překlad. Prvky KNX propojí podle pořadí na linii. Pořadí upravíte v záložce KNX.",
     "takeDrawn": "Vést koridory i ručně nakreslené ({{count}})",
-    "takeDrawnHint": "Jejich ruční tvar se zahodí. Vrátíš ho tlačítkem Zpět.",
+    "takeDrawnHint": "Jejich ruční tvar se zahodí. Vrátíte ho tlačítkem Zpět.",
     "protection": "Jištění ({{count}})"
   },
   "mcp": {
@@ -5917,12 +5942,12 @@
         "opening": "dveře okno průchod",
         "room": "pokoj plocha",
         "equipment": "nábytek kuchyň sanita",
-        "device": "zásuvka vypínač svítidlo katalog prvků čidlo",
+        "device": "zásuvka vypínač svítidlo světlo kamera wifi televize katalog prvků čidlo",
         "route": "kabelová trasa nakreslit trasu drážka žlab",
         "riser": "stoupací vedení svislá trasa",
         "protect": "koupelna zóna zakázaná oblast",
         "service": "voda odpad vzduchotechnika topení",
-        "lighting": "světla lux model místnosti LED pásek scéna",
+        "lighting": "světla svítidla lampy lux model místnosti LED pásek scéna",
         "model3": "náhled domu model vizualizace",
         "floor": "podlaží výška strop podklad měřítko skladba",
         "fit": "přiblížit celý půdorys",
@@ -5943,23 +5968,23 @@
         "routes": "automaticky kabelové trasy návrh tras"
       },
       "panels": {
-        "panel": "jistič chránič svorky osazení DIN",
+        "panel": "rozvodnice jistič proudový chránič svorky osazení DIN",
         "export": "schéma dokumentace rozvaděče štítky"
       },
       "network": {
-        "rack": "rack ethernet slaboproud datový rozvaděč switch patch panel PoE VLAN Wi-Fi zásuvky",
+        "rack": "rack ethernet slaboproud datový rozvaděč switch patch panel PoE VLAN Wi-Fi internet kamery zásuvky",
         "alarm": "zabezpečení alarm zóny čidla"
       },
       "budget": {
-        "summary": "celkový soupis výkaz ceny položky práce nabídky",
+        "summary": "celkový soupis výkaz cena ceny náklady položky práce nabídky",
         "procurement": "objednáno dodáno stav nákup",
-        "invoices": "doklady účtenka platba",
+        "invoices": "faktury doklady účtenka platba",
         "actual": "výdaje vlastní práce zůstatek materiálu"
       },
       "site": {
         "diary": "realizace zápis fotografie kontroly etapy úkoly štítky",
         "manage": "realizace řízení projektu přehled stavby harmonogram časová osa milníky úkoly podúkoly",
-        "tenders": "poptávky dodavatelé cenové nabídky výběr"
+        "tenders": "poptávky dodavatelé cenové nabídky cena výběr"
       },
       "help": {
         "findings": "nálezy chyby upozornění",

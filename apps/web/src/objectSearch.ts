@@ -17,4 +17,5 @@ export const objectIndex = (
     wall: t('search.kind.wall'),
     opening: t('search.kind.opening'),
     cable: t('search.kind.cable'),
+    category: (c) => t(`catalog.words.${c}`),
   });
