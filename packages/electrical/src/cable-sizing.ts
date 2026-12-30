@@ -177,6 +177,14 @@ export function voltageDropV(v: {
   return k * conductor * v.load.currentA * v.load.powerFactor;
 }
 
+/** Jistič, který kabel prvku chrání; u aktoru přístroj, který jistí jeho kanál. */
+export function cableGuard(p: Project, deviceId: Id): PanelDevice | null {
+  const t = cableTerminal(p, deviceId);
+  const pd = t ? p.panelDevices[t.panelDeviceId] : undefined;
+  if (!pd || !t) return null;
+  return pd.kind === 'knxActuator' ? channelBreaker(p, pd, t.channel) : pd;
+}
+
 const EPS = 1e-9;
 const uniq = <T>(xs: T[]) => [...new Set(xs)];
 
@@ -328,8 +336,7 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
     const common: SizingGap[] = [];
     const t = cableTerminal(p, id);
     const pd = t ? p.panelDevices[t.panelDeviceId] : undefined;
-    const guard: PanelDevice | null =
-      pd && t ? (pd.kind === 'knxActuator' ? channelBreaker(p, pd, t.channel) : pd) : null;
+    const guard = cableGuard(p, id);
     if (!pd) common.push(feeder ? 'feed' : 'circuit');
     const inA = guard?.ratedCurrentA ?? null;
 

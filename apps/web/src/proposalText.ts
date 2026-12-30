@@ -3,6 +3,7 @@ import type { ConnectionTarget, ControlTarget, Device, Id, Project } from '@ed/c
 import {
   type BulkField,
   type BulkRow,
+  type CableRemedyPlan,
   type ProposalChange,
   channelName,
   panelByDevice,
@@ -172,3 +173,14 @@ export const bulkReason = (t: TFunction, r: NonNullable<BulkRow['refusal']>): st
   t([`bulkEdit.refusal.${r.reason}`, `picker.refusal.${r.reason}`], {
     field: r.field ? t(`bulkEdit.field.${r.field}`) : '',
   });
+
+const amps = (v: number) => String(v).replace('.', ',');
+/** Seznam změn nápravy přetížených kabelů. */
+export const remedyLines = (plan: Pick<CableRemedyPlan, 'split' | 'changes'>, t: TFunction) => [
+  ...(plan.split ? [t('remedy.splitChange')] : []),
+  ...plan.changes.map((c) =>
+    c.kind === 'section'
+      ? t('remedy.sectionChange', { id: c.id, from: c.from, to: c.to })
+      : t('remedy.breakerChange', { circuit: c.circuit, from: amps(c.fromA), to: amps(c.toA) }),
+  ),
+];

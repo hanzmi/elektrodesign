@@ -342,6 +342,27 @@ function Exports({ onSave }: { onSave: () => void }) {
             {t('home.download', { format: 'XLSX' })}
           </Action>
         </Item>
+        <Item id="dossier" reason={project.floorOrder.length ? null : t('home.need.floor')}>
+          <Action
+            data-testid="export-dossier"
+            reason={project.floorOrder.length ? undefined : t('home.need.floor')}
+            busy={busy}
+            onClick={() =>
+              run(async () => {
+                const { buildingDossier } = await import('./export/dossier');
+                const name = t('mcp.document.complete', { name: project.name });
+                const preferred = { scale: 50, format: 'A3' } as const;
+                await exportSheetsPdf(
+                  buildingDossier(project, routing, catalog, preferred, t),
+                  name,
+                  name,
+                );
+              })
+            }
+          >
+            {t('home.download', { format: 'PDF' })}
+          </Action>
+        </Item>
         <Item id="floor" reason={floorId ? null : t('home.need.floor')}>
           <select
             aria-label={t('home.floorScope')}

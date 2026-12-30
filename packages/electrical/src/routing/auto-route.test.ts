@@ -52,10 +52,12 @@ import {
   connectDevice,
   createPanel,
   removePanelDevice,
+  updatePanelDevice,
 } from '../connection-commands';
 import { traceToPanel } from '../connections';
 import { setCircuitPhase, setRuleOverride } from '../wiring-commands';
-import { cableSizing } from '../cable-sizing';
+import { proposeCableRemedy, remedyState, withoutSharedCorridors } from '../cable-remedy';
+import { cableSizing, setCableSizing } from '../cable-sizing';
 import {
   type AutoRoutePlan,
   cableChanges,
@@ -1288,6 +1290,45 @@ describe('více obvodů', () => {
     const both = (r: typeof apart) =>
       r.segments.filter((x) => x.circuits.length === 2).reduce((n, x) => n + x.lenMm, 0);
     expect(both(apart)).toBeLessThan(both(shared));
+  });
+
+  it('náprava přetíženého svazku: nové trasy ho rozdělí a sedí s úplným výpočtem', () => {
+    const s = room();
+    s.run(setCableSizing({ offRouteCircuits: 1, powerFactor: 1 }));
+    (
+      [
+        [1500, 2950],
+        [7000, 2950],
+        [7950, 1500],
+        [50, 1500],
+        [6000, 50],
+        [3000, 2950],
+      ] as Pt[]
+    ).forEach((at, i) => {
+      s.breaker(`F${i}`);
+      s.run(updatePanelDevice({ id: s.id(`F${i}`), ratedCurrentA: 16, poles: 1 }));
+      s.socket(`Z${i}`, at, `F${i}`);
+    });
+    s.apply(s.propose());
+    const over = (p: Project) =>
+      cableSizing(p, { ...opts, cables: cableTable(p, opts).rows }).rows.filter(
+        (r) => r.load.status === 'over',
+      ).length;
+    const today = remedyState(s.p, cableTable(s.p, opts).rows, opts);
+    expect(today.over).toBe(6);
+    // jističe přidal uživatel, ty návrh nechá
+    expect(today.remedies.every((r) => r.breaker.reason === 'breakerKept')).toBe(true);
+    const setting = withoutSharedCorridors(s.p, s.ids);
+    const routes = proposeRoutes(setting.project, { ...opts, ids: s.ids, routesOnly: true });
+    const state = remedyState(routes.preview, cableTable(routes.preview, opts).rows, opts);
+    const apart = { state, setting: setting.command, commands: routes.commands };
+    for (const kind of ['section', 'split'] as const) {
+      const choices = new Map(today.remedies.map((r) => [r.key, kind]));
+      const plan = proposeCableRemedy(today, choices, { ...opts, ids: s.ids }, apart);
+      expect(plan.after.over).toBe(over(plan.preview));
+      expect(plan.after.over).toBe(0);
+      expect(plan.split).toBe(kind === 'split');
+    }
   });
 
   it('zásuvky různých obvodů nikdy nepropojí', () => {

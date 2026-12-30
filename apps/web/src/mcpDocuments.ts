@@ -1,3 +1,4 @@
+import { type Catalog, DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import type { Id, Project } from '@ed/core';
 import {
   type FloorDrawing,
@@ -68,7 +69,12 @@ const RULES: Record<
   complete: { formats: ['pdf', 'svg'], allows: ['scale', 'paper'] },
 };
 
-async function content(p: Project, input: Input, opts: RoutingOptions): Promise<Content> {
+async function content(
+  p: Project,
+  input: Input,
+  opts: RoutingOptions,
+  catalog: Catalog,
+): Promise<Content> {
   const { document, format, floorId, panelId, roomId, wallId, side } = input;
   const byCode = { get: (code: string) => opts.itemOf(code) ?? undefined };
   const preferred = {
@@ -161,13 +167,10 @@ async function content(p: Project, input: Input, opts: RoutingOptions): Promise<
       return wallSheets({ ...ctx, wall: known(p.walls, wallId!, 'Neznámá stěna'), side });
     }
     case 'complete': {
+      const { buildingDossier } = await import('./export/dossier');
       return {
         title: t('mcp.document.complete', { name: p.name }),
-        sheets: [
-          ...(await floors()).map((d) => d.sheet),
-          ...allPanelDocs(p, opts, t),
-          ...(Object.keys(p.portLinks).length + Object.keys(p.rackLinks).length ? racks() : []),
-        ],
+        sheets: buildingDossier(p, opts, catalog, preferred, t),
       };
     }
     default:
@@ -175,7 +178,12 @@ async function content(p: Project, input: Input, opts: RoutingOptions): Promise<
   }
 }
 
-async function create(p: Project, input: Input, opts: RoutingOptions): Promise<Stored> {
+async function create(
+  p: Project,
+  input: Input,
+  opts: RoutingOptions,
+  catalog: Catalog,
+): Promise<Stored> {
   const rule = input.document && RULES[input.document];
   const format = input.format ?? rule?.formats[0] ?? 'pdf';
   if (rule) {
@@ -198,7 +206,7 @@ async function create(p: Project, input: Input, opts: RoutingOptions): Promise<S
       .find((k) => !rule.allows.includes(k));
     if (extra) throw Error('Parametr ' + extra + ' k dokumentu ' + input.document + ' nepatří.');
   }
-  const { title, sheets, bytes: ready } = await content(p, { ...input, format }, opts);
+  const { title, sheets, bytes: ready } = await content(p, { ...input, format }, opts, catalog);
   let bytes = ready;
   if (!bytes) {
     if (!sheets?.length) throw Error('Dokument nemá žádný list.');
@@ -232,6 +240,7 @@ export async function exportDocument(
   input: Input,
   opts: RoutingOptions,
   partBytes = PART_BYTES,
+  catalog: Catalog = DEFAULT_CATALOG_CZ,
 ) {
   const { documentId, part = 1, ...rest } = input;
   if (documentId && Object.values(rest).some((v) => v !== undefined))
@@ -239,7 +248,7 @@ export async function exportDocument(
   if (!documentId && part !== 1) throw Error('Další část vyžaduje documentId.');
   const doc = documentId
     ? recent.find((d) => d.documentId === documentId && d.projectId === p.id)
-    : await create(p, input, opts);
+    : await create(p, input, opts, catalog);
   if (!doc) throw Error('Dokument už není k dispozici. Vytvoř ho znovu.');
   const parts = Math.max(1, Math.ceil(doc.bytes.length / partBytes));
   if (part > parts) throw Error('Dokument má jen ' + parts + ' části.');

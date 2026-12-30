@@ -780,6 +780,17 @@ describe('jištění v návrhu zapojení', () => {
     expect(codes(r)).toContain('protectionCable');
     expect(pdOf(big, 'Z1').ratedCurrentA).toBeNull();
     expect(big.propose().commands).toEqual([]);
+    // nižší jistič z nápravy kabelů zůstane, vyšší než kabel ne
+    const id = pdOf(big, 'Z1').id;
+    const ours = { ids: big.ids, actor: 'automation' as const };
+    for (const [ratedCurrentA, kept] of [
+      [10, 10],
+      [50, null],
+    ] as const) {
+      const lowered = execute(big.p, updatePanelDevice({ id, ratedCurrentA }), ours).state;
+      const next = proposeWiring(lowered, { itemOf, profile, ids: big.ids });
+      expect(next.preview.panelDevices[id]!.ratedCurrentA).toBe(kept);
+    }
 
     const s = setup();
     const strong = (code: string) => {

@@ -47,6 +47,28 @@ function cableTotalsSheet(table: CableTable, t: TFunction, name: string): XlsxSh
   };
 }
 
+/** Řádky kabelové tabulky, první je hlavička. Společné pro XLSX a PDF. */
+export const cableRows = (table: CableTable, t: TFunction) => [
+  ['id', 'kindCol', 'type', 'from', 'to', 'circuit', 'length', 'route'].map((k) =>
+    t(`cables.${k}`),
+  ),
+  ...table.rows.map((r): (string | number | null)[] => [
+    r.id,
+    t(`cables.kind.${r.kind}`),
+    r.cableType ?? t('cables.unknownType'),
+    r.from,
+    r.to,
+    r.circuit,
+    r.lengthMm === null ? null : Math.round(r.lengthMm / 100) / 10,
+    [
+      r.status === 'direct' ? t('laying.direct') : r.routes.join(' → '),
+      r.layings.map((l) => t(`laying.${l}`)).join(', '),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  ]),
+];
+
 /** Kabelová tabulka (SPEC Výstupy): ID, typ, od–do, obvod, délka, trasa; list součtů. */
 export function cableWorkbook(project: Project, catalog: Catalog, t: TFunction): Uint8Array | null {
   const table = projectCableTable(project, catalog);
@@ -55,32 +77,11 @@ export function cableWorkbook(project: Project, catalog: Catalog, t: TFunction):
     name: t('cables.sheet'),
     columnWidths: [16, 8, 22, 22, 22, 12, 10, 30, 40],
     rows: [
-      [
-        t('cables.id'),
-        t('cables.kindCol'),
-        t('cables.type'),
-        t('cables.from'),
-        t('cables.to'),
-        t('cables.circuit'),
-        t('cables.length'),
-        t('cables.route'),
-        t('cables.findings'),
-      ],
-      ...table.rows.map((r) => [
-        r.id,
-        t(`cables.kind.${r.kind}`),
-        r.cableType ?? t('cables.unknownType'),
-        r.from,
-        r.to,
-        r.circuit,
-        r.lengthMm === null ? null : Math.round(r.lengthMm / 100) / 10,
-        [
-          r.status === 'direct' ? t('laying.direct') : r.routes.join(' → '),
-          r.layings.map((l) => t(`laying.${l}`)).join(', '),
-        ]
-          .filter(Boolean)
-          .join(' · '),
-        r.findings.map((f) => t(`cable.finding.${f}`)).join(' '),
+      ...cableRows(table, t).map((cells, i) => [
+        ...cells,
+        i
+          ? table.rows[i - 1]!.findings.map((f) => t(`cable.finding.${f}`)).join(' ')
+          : t('cables.findings'),
       ]),
       [],
       [t('bom.note')],
