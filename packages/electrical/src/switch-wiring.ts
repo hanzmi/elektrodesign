@@ -322,7 +322,7 @@ export function planStripLinks(p: Project, itemOf: ItemOf, ids: readonly Id[]) {
     const root = t.path[t.path.length - 1]!;
     if (t.terminal || !ids.includes(root)) {
       if (powered && !traceToPanel(p, powered).path.includes(root))
-        return fail('Pásky mají různé přívody. Zapojení uprav ručně.');
+        return fail('Pásky mají různé přívody. Zapojení upravte ručně.');
       powered ??= id;
     } else roots.add(root);
   }
@@ -333,7 +333,7 @@ export function planStripLinks(p: Project, itemOf: ItemOf, ids: readonly Id[]) {
       if (p.devices[anchor]!.locked || p.devices[deviceId]!.locked)
         return fail('Pásek je zamčený.');
       const plan = planConnectBehind(p, itemOf, deviceId, anchor);
-      if (!plan.ok) return fail('Pásky nelze propojit. Zkontroluj napětí a počet kanálů.');
+      if (!plan.ok) return fail('Pásky nelze propojit. Zkontrolujte napětí a počet kanálů.');
       links.push({ deviceId, to: { kind: 'device', deviceId: anchor } });
     }
   return { links, error: '', powered: !!powered && !!traceToPanel(p, powered).terminal };

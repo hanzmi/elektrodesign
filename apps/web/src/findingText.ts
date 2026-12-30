@@ -12,14 +12,14 @@ export function remedy(code: string) {
     case 'noRating':
       return 'Doplňte jmenovitý proud v rozvaděči po ověření dimenzování.';
     case 'reservesMissing':
-      return 'V záložce Kabely nastavte rezervu v krabici a rozvaděči.';
+      return 'V Elektro, Nastavení doplňte rezervu v krabici a rozvaděči.';
     case 'voltageDropOver':
     case 'voltageDropOverPartial':
-      return 'Zvětšete průřez, zkraťte trasu nebo rozdělte obvod. Vstupy jsou v záložce Kabely, Dimenzování.';
+      return 'Zvětšete průřez, zkraťte trasu nebo rozdělte obvod. Vstupy jsou v Obvodech, Dimenzování.';
     case 'cableOverIz':
-      return 'Zvětšete průřez, změňte uložení nebo zvolte menší jistič. Vstupy jsou v záložce Kabely, Dimenzování.';
+      return 'Zvětšete průřez, změňte uložení nebo zvolte menší jistič. Vstupy jsou v Obvodech, Dimenzování.';
     case 'sizingUnknown':
-      return 'V záložce Kabely, Dimenzování doplňte údaje uvedené u kabelů.';
+      return 'V Obvodech, Dimenzování doplňte údaje uvedené u kabelů.';
     case 'mainBreakerOver':
       return 'Vyvažte fáze, snižte soudobý příkon nebo zvolte větší hlavní jistič. Podklady jsou v rozvaděči, Bilance.';
     case 'loopOver':

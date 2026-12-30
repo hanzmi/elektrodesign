@@ -17,7 +17,7 @@ test('jednoduchý režim navrhne zapojení i trasy bez přepnutí do úplného',
     [0, 0],
   ] as const)
     await clickMm(page, x, y);
-  await tool('Elektro').click();
+  await page.getByTestId('area-wiring').click();
   await pickItem(page, 'GEN-RZV');
   await clickMm(page, 3200, 300);
   await pickItem(page, 'GEN-ZAS-1');

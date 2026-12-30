@@ -258,7 +258,7 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
                   JSON.stringify({ secret, gui: guiEnabled, trades: limit }),
                 );
               } catch {
-                setMessage('Klíč nelze uložit. Povol úložiště nebo vypni trvalý odkaz.');
+                setMessage('Klíč nelze uložit. Povolte úložiště nebo vypněte trvalý odkaz.');
                 return;
               }
             }
@@ -353,8 +353,8 @@ export function LiveMcp({ dialog }: { dialog: RefObject<HTMLDialogElement | null
               </button>
               <p>
                 V ChatGPT v režimu vývojáře vytvoř aplikaci MCP s touto adresou bez dalšího
-                ověřování. V Codexu zvol HTTP server. Nech kartu výkresu otevřenou. Odkaz nesdílej v
-                chatu.
+                ověřování. V Codexu zvolte HTTP server. Nechte kartu výkresu otevřenou. Odkaz
+                nesdílejte v chatu.
               </p>
             </>
           ) : (
