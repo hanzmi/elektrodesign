@@ -759,7 +759,11 @@ export const actions: Action[] = [
     'Spočítat materiál věnce, objednat zdivo a zkontrolovat řady',
     'Stavba → Věnec nebo výběr stěny → Zdivo a elektroinstalace → Objednávka',
     '',
-    { 'editor/MasonryOrder.tsx': ['*'], 'editor/RingReport.tsx': ['*'] },
+    {
+      'Ribbon.tsx': ['ring-open'],
+      'editor/MasonryOrder.tsx': ['*'],
+      'editor/RingReport.tsx': ['*'],
+    },
     'masonry',
     'Zdivo a kladečský plán',
   ),

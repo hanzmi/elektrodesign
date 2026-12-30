@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { masonryQuantities, setMasonrySpec, ringTotals } from '@ed/geometry';
 import { useProjectStore } from '../store';
-import { Window } from '../ui/window';
+import type { MasonrySpec } from '@ed/core';
 import { OptionalNumberField } from './fields';
 import { GROUPS } from './MasonryOrder';
 import './ring-report.css';
@@ -10,36 +10,60 @@ import './ring-report.css';
 const fmt = (x: number | null, unit: string) =>
   x === null ? '—' : x.toLocaleString('cs-CZ', { maximumFractionDigits: 3 }) + ' ' + unit;
 
-export function RingReport({ disabled }: { disabled: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button disabled={disabled} data-testid="ring-open" onClick={() => setOpen(true)}>
-        Věnec
-      </button>
-      {open && (
-        <Window
-          label="Materiál na věnec"
-          kind="live"
-          className="ring-report"
-          onClose={() => setOpen(false)}
-        >
-          <Report />
-        </Window>
-      )}
-    </>
-  );
-}
-function Report() {
+const steelFields = [
+  'ringBars',
+  'cornerBars',
+  'cornerLengthMm',
+  'stirrupStepMm',
+  'stirrupLengthMm',
+  'barStockM',
+  'barLapMm',
+  'ringBarMm',
+  'cornerDiameterMm',
+  'stirrupMm',
+] as const;
+const sample: MasonrySpec = {
+  ringBars: 4,
+  cornerBars: 4,
+  cornerLengthMm: 1200,
+  stirrupStepMm: 250,
+  stirrupLengthMm: 800,
+};
+
+export function RingReport() {
   const { t } = useTranslation();
-  const { project: p, dispatch } = useProjectStore();
+  const { project: p, dispatch, batch, commandError } = useProjectStore();
   const [floor, setFloor] = useState('');
-  const { rings, orders, issues } = masonryQuantities(p);
+  const [demo, setDemo] = useState(false);
+  const stored = masonryQuantities(p);
+  const { rings, orders, issues } = demo
+    ? masonryQuantities({
+        ...p,
+        masonrySpecs: Object.fromEntries(
+          stored.orders.map((o) => [o.key, { ...sample, ...o.spec }]),
+        ),
+      })
+    : stored;
   const rows = rings.filter((r) => !floor || r.floorId === floor);
   const total = ringTotals(rows);
+  const groups = orders.filter((o) => rows.some((r) => r.key === o.key));
+  const common = (field: (typeof steelFields)[number]) =>
+    groups.every((o) => o.spec[field] === groups[0]!.spec[field]);
+  const missing = groups.flatMap((o) => {
+    const sub = ringTotals(rows.filter((r) => r.key === o.key));
+    const fields = [
+      sub.barsM === null && (!o.spec.ringBars ? 'počet podélných prutů' : 'platný přesah'),
+      sub.cornerPieces === null ? 'počet prutů na roh' : sub.cornerM === null && 'délka L',
+      sub.stirrups === null && 'rozteč třmínků',
+      !o.spec.stirrupLengthMm && 'délka třmínku',
+    ].filter(Boolean);
+    return fields.length ? [o.block.name + ' – ' + fields.join(', ')] : [];
+  });
   const warnings = issues.filter((i) => !floor || p.walls[i.wallId]?.floorId === floor);
   return (
-    <div className="ring-body">
+    <div className="ring-body" data-testid="ring-page">
+      <h2>Materiál na věnec</h2>
+      {commandError && <p role="alert">{commandError}</p>}
       <label>
         Podlaží{' '}
         <select value={floor} onChange={(e) => setFloor(e.target.value)}>
@@ -75,10 +99,62 @@ function Report() {
               </div>
             ))}
           </dl>
-          <p>
-            Počítají se uložené řady věnce. Pomlčka znamená neúplné údaje. Počty a rozvinuté délky
-            výztuže včetně ohybů zadejte podle statického návrhu.
-          </p>
+          {missing.length > 0 && (
+            <div role="status">
+              <strong>Pro výpočet oceli doplňte</strong>
+              {missing.map((m, i) => (
+                <div key={i}>{m}</div>
+              ))}
+            </div>
+          )}
+          {(demo || missing.length > 0) && (
+            <button data-testid="ring-example" aria-pressed={demo} onClick={() => setDemo(!demo)}>
+              {demo ? 'Zpět k údajům projektu' : 'Ukázat příklad výpočtu bez uložení'}
+            </button>
+          )}
+          {demo && (
+            <p className="warn">
+              Pouze příklad. Za chybějící údaje jsou dosazeny 4 podélné pruty, 4 pruty L po 1,2 m na
+              roh a třmínky délky 800 mm po 250 mm. Hodnoty se neukládají a neslouží k dimenzování.
+            </p>
+          )}
+          {!demo && (
+            <section className="knx-line">
+              <h3>
+                Výztuž ·{' '}
+                {groups.length === 1
+                  ? groups[0]!.block.name
+                  : 'společné zadání pro všechny zobrazené typy zdiva'}
+              </h3>
+              <p>
+                Vyplňte podle statického návrhu. Změna pole platí pro dané typy na všech podlažích.
+                Délky L a třmínků zahrnují ohyby. Bez délky tyče a přesahu je výpočet bez přesahů.
+              </p>
+              <div className="ring-fields">
+                {steelFields.map((name) => (
+                  <OptionalNumberField
+                    key={name}
+                    testId={'steel-' + name}
+                    label={t('masonryOrder.' + name) + (common(name) ? '' : ' · různé')}
+                    value={common(name) ? (groups[0]!.spec[name] ?? null) : null}
+                    onCommit={(value) => {
+                      batch(
+                        groups.map((o) => {
+                          const spec = { ...o.spec };
+                          delete spec[name];
+                          return setMasonrySpec({
+                            block: o.key,
+                            spec: value === null ? spec : { ...spec, [name]: value },
+                          });
+                        }),
+                        'Výztuž věnce',
+                      );
+                    }}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
           {orders.map(({ key, block, spec }) => {
             const parts = rows.filter((r) => r.key === key);
             if (!parts.length) return null;
@@ -93,34 +169,36 @@ function Report() {
                   · podélně {fmt(subtotal.barsM, 'm')} · rohy {fmt(subtotal.cornerM, 'm')} · třmínky{' '}
                   {fmt(subtotal.stirrupsM, 'm')}
                 </div>
-                <details>
-                  <summary data-testid="ring-inputs">Rozměry, bednění a výztuž</summary>
-                  <p>
-                    Údaje platí pro tuto tvárnici na všech podlažích. Bez věncovek se počítají dvě
-                    boční plochy. U profil má přednost a nahrazuje obě. Pro přesahy vyplňte délku
-                    tyče i přesah.
-                  </p>
-                  <div className="ring-fields">
-                    {GROUPS.ring.map((name) => (
-                      <OptionalNumberField
-                        key={name}
-                        testId={'ring-' + name}
-                        label={t('masonryOrder.' + name)}
-                        value={spec[name] ?? null}
-                        onCommit={(value) => {
-                          const next = { ...spec };
-                          delete next[name];
-                          dispatch(
-                            setMasonrySpec({
-                              block: key,
-                              spec: value === null ? next : { ...next, [name]: value },
-                            }),
-                          );
-                        }}
-                      />
-                    ))}
-                  </div>
-                </details>
+                {!demo && (
+                  <details>
+                    <summary data-testid="ring-inputs">Rozměry, bednění a výztuž</summary>
+                    <p>
+                      Údaje platí pro tuto tvárnici na všech podlažích. Bez věncovek se počítají dvě
+                      boční plochy. U profil má přednost a nahrazuje obě. Pro přesahy vyplňte délku
+                      tyče i přesah.
+                    </p>
+                    <div className="ring-fields">
+                      {GROUPS.ring.map((name) => (
+                        <OptionalNumberField
+                          key={name}
+                          testId={'ring-' + name}
+                          label={t('masonryOrder.' + name)}
+                          value={spec[name] ?? null}
+                          onCommit={(value) => {
+                            const next = { ...spec };
+                            delete next[name];
+                            dispatch(
+                              setMasonrySpec({
+                                block: key,
+                                spec: value === null ? next : { ...next, [name]: value },
+                              }),
+                            );
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </details>
+                )}
                 {spec.barStockM && spec.barLapMm && spec.barLapMm >= spec.barStockM * 1000 ? (
                   <p className="warn">Přesah musí být kratší než tyč.</p>
                 ) : null}

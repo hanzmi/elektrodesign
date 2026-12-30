@@ -2485,6 +2485,7 @@
     "knx": "KNX",
     "cables": "Nastavení elektro",
     "panel": "Rozvaděč",
+    "ring": "Věnec",
     "rack": "Síť",
     "alarm": "EZS",
     "site": "Řízení stavby"
@@ -5313,6 +5314,7 @@
     "home": "Domů",
     "plan": "Stavba",
     "wiring": "Elektro",
+    "ring": "Věnec",
     "rack": "Síť",
     "cables": "Nastavení",
     "water": "Voda a odpady",

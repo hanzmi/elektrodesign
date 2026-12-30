@@ -466,6 +466,12 @@ test('Stavba – výkaz věnce přepočítá bednění a ocel z uložené řady'
   await d.getByRole('button', { name: 'Uložit ke stěně' }).click();
   await page.getByTestId('area-plan').click();
   await page.getByTestId('ring-open').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByTestId('ring-page')).toBeVisible();
+  await page.getByTestId('ring-example').click();
+  await expect(page.getByTestId('ring-totals')).toContainText('36,8 m');
+  await page.getByTestId('ring-example').click();
+  await expect(page.getByTestId('steel-ringBars')).toHaveValue('');
   const totals = page.getByTestId('ring-totals');
   await expect(totals).toContainText('2,5 m²');
   await page.getByTestId('ring-inputs').click();
