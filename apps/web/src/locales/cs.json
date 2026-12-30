@@ -435,11 +435,19 @@
     "prices": {
       "all": "Všechny",
       "missing": "Bez ceny",
-      "own": "Ručně zadané"
+      "own": "Ručně zadané",
+      "old": "Zastaralé"
     },
     "filtered": "Zobrazené položky {{amount}}. Součet nahoře, tisk a Excel obsahují vždy celý rozsah.",
     "bill": "Doklad {{number}}",
-    "entry": "Zápis {{date}}"
+    "entry": "Zápis {{date}}",
+    "rate": "Hodinová sazba",
+    "priceOld": "Cena je starší než půl roku",
+    "minutes": "Pracnost (min)",
+    "minutesFor": "Minuty na {{unit}} · {{name}}",
+    "workRate": "Hodinová sazba (Kč/h)",
+    "workHours": "Odhad práce {{hours}} h · Bez pracnosti: {{missing}}.",
+    "workRateNote": "Cena práce je pracnost v minutách na jednotku krát hodinová sazba. Vlastní cena za kus nebo metr má přednost."
   },
   "wallPdf": {
     "room": "Stáhnout stěny místnosti v PDF",
@@ -6319,6 +6327,9 @@
         "removeChange": "Smazat změnu smlouvy",
         "savePayment": "Uložit platbu smlouvy",
         "removePayment": "Smazat platbu smlouvy"
+      },
+      "price": {
+        "set": "Uložit ceny položek"
       }
     }
   },
@@ -6732,6 +6743,80 @@
       "out": "Úkol už je na nejvyšší úrovni.",
       "up": "Úkol je na své úrovni první.",
       "down": "Úkol je na své úrovni poslední."
+    }
+  },
+  "priceImport": {
+    "open": "Načíst ceník",
+    "template": "Podklad k ocenění",
+    "templateHint": "Excel se všemi položkami. Dodavatel doplní ceny a soubor načtete zpět.",
+    "title": "Načíst ceny ze souboru",
+    "note": "Nabídka nebo ceník z Excelu (XLSX) nebo CSV. Soubor zůstává ve vašem počítači, do stavby se uloží jen vybrané ceny.",
+    "file": "Soubor s cenami",
+    "sheetPick": "List",
+    "sheet": "Podklad k ocenění",
+    "columns": "Co je ve kterém sloupci",
+    "noColumn": "Není v souboru",
+    "column": {
+      "key": "Klíč položky",
+      "code": "Kód výrobku",
+      "name": "Název",
+      "unit": "Jednotka",
+      "price": "Cena za jednotku"
+    },
+    "unitPriceIncl": "Cena za jednotku s DPH",
+    "unitPriceExcl": "Cena za jednotku bez DPH",
+    "dateColumn": "Datum ceny",
+    "vat": "Ceny v souboru jsou",
+    "incl": "S DPH",
+    "excl": "Bez DPH",
+    "vatPct": "Sazba DPH (%)",
+    "convert": {
+      "incl": "Rozpočet je s DPH. Zadejte sazbu, kterou se ceny ze souboru zvýší.",
+      "excl": "Rozpočet je bez DPH. Zadejte sazbu, o kterou se ceny ze souboru sníží."
+    },
+    "source": "Zdroj ceny",
+    "date": "Ceny platí k",
+    "needColumns": "Vyberte sloupec s cenou a alespoň název nebo kód.",
+    "found": "Nalezeno {{n}} z {{total}} položek rozpočtu.",
+    "read": "Řádků s cenou v souboru: {{n}}.",
+    "skipped": "Řádky bez čitelné ceny v Kč: {{n}}.",
+    "show": "Které položky ukázat",
+    "shown": {
+      "found": "Nalezené",
+      "missing": "Nenalezené",
+      "all": "Všechny"
+    },
+    "none": "Žádná položka neodpovídá výběru.",
+    "use": "Použít",
+    "useItem": "Použít cenu · {{name}}",
+    "inFile": "V souboru",
+    "newPrice": "Nová cena",
+    "current": "Dosavadní cena",
+    "line": "Řádek {{n}}",
+    "by": {
+      "key": "Podle klíče",
+      "code": "Podle kódu",
+      "name": "Podle názvu",
+      "similar": "Podobný název, ověřte",
+      "manual": "Vybráno ručně"
+    },
+    "otherUnit": "V souboru je cena za „{{file}}“, v rozpočtu za {{item}}. Ověřte, než cenu použijete.",
+    "noUnit": "Soubor jednotku neuvádí, cena se bere za {{item}}.",
+    "change": "Vybrat jiný řádek",
+    "pick": "Vybrat ručně",
+    "searchFor": "Hledat v ceníku pro {{name}}",
+    "search": "Název nebo kód v ceníku",
+    "noHit": "V ceníku nic neodpovídá.",
+    "drop": "Nepřiřazovat",
+    "close": "Zavřít hledání",
+    "save": "Uložit ceny ({{n}})",
+    "nothing": "Není vybraná žádná nová cena.",
+    "saved": "Uložené ceny: {{n}}. Vrátíte je tlačítkem Zpět.",
+    "error": {
+      "not-xlsx": "Soubor nejde přečíst. Použijte Excel (XLSX) nebo CSV.",
+      "old-xls": "Starý formát XLS neumíme načíst. Uložte soubor v Excelu jako XLSX.",
+      "too-big": "Soubor je příliš velký.",
+      "empty": "V souboru nejsou žádné řádky."
     }
   }
 }

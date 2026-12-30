@@ -147,6 +147,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   catalogItems: 'catalog',
   importProfiles: 'catalog',
   materialPricesCzk: 'catalog',
+  priceInfo: 'catalog',
   costSettings: 'settings',
   costItems: 'catalog',
   offers: 'catalog',

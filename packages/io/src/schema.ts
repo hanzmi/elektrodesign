@@ -1179,6 +1179,9 @@ export const projectSchema = z
       .refine((rows) => new Set(rows.map((i) => i.id)).size === rows.length)
       .optional(),
     materialPricesCzk: z.record(z.string(), z.number().nonnegative()).optional(),
+    priceInfo: z
+      .record(z.string(), z.strictObject({ date: z.iso.date(), source: z.string() }))
+      .optional(),
     costSettings: z
       .strictObject({
         mode: z.enum(['selfBuild', 'company']).optional(),
@@ -1187,6 +1190,7 @@ export const projectSchema = z
         materialVatPct: percent(100).optional(),
         workVatPct: percent(100).optional(),
         reservePct: percent(100).optional(),
+        workRateCzk: z.number().nonnegative().optional(),
         wastePct: z.record(z.string(), percent(100)).optional(),
       })
       .optional(),
@@ -1198,6 +1202,7 @@ export const projectSchema = z
           wastePct: percent(100).optional(),
           packQty: z.number().positive().optional(),
           offerId: id.optional(),
+          minutes: z.number().nonnegative().optional(),
         }),
       )
       .optional(),

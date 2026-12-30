@@ -642,6 +642,8 @@ export const scenarios: Scenario[] = [
       'editor/RoomBudgetButton.tsx',
       'editor/AreaWindows.tsx',
       'budgetView.ts',
+      'editor/PriceImport.tsx',
+      'priceFile.ts',
       'editor/CostViews.tsx',
       'editor/OfferViews.tsx',
       'editor/StatusViews.tsx',
@@ -653,11 +655,15 @@ export const scenarios: Scenario[] = [
       'procurement_report',
       'preview_item_status',
     ],
-    commands: ['project.materialPrice', 'cost.', 'offer.', 'procurement.set'],
+    commands: ['project.materialPrice', 'price.', 'cost.', 'offer.', 'procurement.set'],
+    inputs: {
+      'editor/PriceImport.tsx': [{ what: 'ceník XLSX nebo CSV', way: { except: LOCAL_FILE } }],
+    },
     ribbon: ['setup.backup'],
     outputs: {
       'budgetView.ts': [
         { what: 'rozpočet XLSX', way: { mcp: ['bill_of_materials', 'cost_report'] } },
+        { what: 'podklad k ocenění XLSX', way: { mcp: ['bill_of_materials'] } },
       ],
       'editor/RoomBudget.tsx': [{ what: 'tisk rozpočtu', way: { mcp: ['bill_of_materials'] } }],
     },

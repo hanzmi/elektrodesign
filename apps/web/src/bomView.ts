@@ -6,6 +6,7 @@ import {
   FUSE_TERMINAL,
   bomTotals,
   linePrice,
+  priceTarget,
   projectBom,
   projectCost,
   type BomLine,
@@ -168,10 +169,14 @@ export const statusName = (s: CostStatus, t: TFunction) => s.name ?? t('status.d
 export const vatNote = (p: Project, t: TFunction) =>
   t(isCompany(p) ? 'budget.vatCompany' : 'budget.vatSelf');
 
+/** Název bez označení přístrojů ve výkresu, jak ho může mít i ceník. */
+export const bomName = (line: BomLine, t: TFunction) =>
+  specName({ ...line, sources: [] }, t).replace(/[\s·]+$/, '');
+
 export type BomRow = ReturnType<typeof bomRow>;
 /** Řádek výkazu s názvem a cenou. `cost` je null, když částka není úplně nebo vůbec známá. */
 export function bomRow(p: Project, line: BomLine, t: TFunction) {
-  const { price, own, source, cents } = linePrice(p, line);
+  const { price, own, source, cents, info } = linePrice(p, line);
   return {
     ...line,
     name: specName(line, t),
@@ -179,6 +184,7 @@ export function bomRow(p: Project, line: BomLine, t: TFunction) {
     price,
     own,
     source,
+    info,
     cents,
     cost: !line.qty && line.missing ? null : cents,
   };
@@ -245,6 +251,42 @@ export function budgetSheet(
       ]),
       [],
       ...footer,
+    ],
+  };
+}
+
+/**
+ * Podklad k ocenění: dodavatel doplní ceny a soubor jde načíst zpět. Podle klíče se cena vrátí
+ * přesně ke své položce, i v jiné stavbě.
+ */
+export function pricingSheet(p: Project, lines: readonly BomLine[], t: TFunction): XlsxSheet {
+  return {
+    name: t('priceImport.sheet'),
+    columnWidths: [65, 22, 12, 11, 24, 13, 26, 45],
+    rows: [
+      [
+        t('budget.item'),
+        t('priceImport.column.code'),
+        t('budget.amount'),
+        t('budget.measure'),
+        t(isCompany(p) ? 'priceImport.unitPriceExcl' : 'priceImport.unitPriceIncl'),
+        t('priceImport.dateColumn'),
+        t('priceImport.source'),
+        t('priceImport.column.key'),
+      ],
+      ...lines.map((l) => {
+        const r = bomRow(p, l, t);
+        return [
+          r.name,
+          priceTarget(l, '').codes[0] ?? null,
+          r.qty,
+          r.unit,
+          r.price,
+          r.info?.date ?? null,
+          r.info?.source || null,
+          r.key,
+        ];
+      }),
     ],
   };
 }

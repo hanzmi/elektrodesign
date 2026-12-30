@@ -1,4 +1,6 @@
-import { Costing, Procurement } from './CostViews';
+import { Costing, Decimal, Procurement } from './CostViews';
+import { today } from './DiaryForm';
+import { PriceImport } from './PriceImport';
 import { Invoices } from './Invoices';
 import { Offers } from './OfferViews';
 import { StatusBadge } from './StatusViews';
@@ -6,8 +8,23 @@ import { createPortal } from 'react-dom';
 import { distance, lerp, resolveDevice } from '@ed/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isCompany, itemRecords, setMaterialPrice, type Id } from '@ed/core';
-import { actualCosts, lineCost, type BomLineSource } from '@ed/electrical';
+import {
+  isCompany,
+  itemRecords,
+  setPrices,
+  updateCostItem,
+  updateCostSettings,
+  type Id,
+} from '@ed/core';
+import {
+  actualCosts,
+  isPriceOld,
+  lineCost,
+  workHours,
+  type BomLine,
+  type BomLineSource,
+  type LinePrice,
+} from '@ed/electrical';
 import { bomFor, roomLabels, vatNote } from '../bomView';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
@@ -23,6 +40,7 @@ import {
   type BudgetTab,
   budgetView,
   downloadBudget,
+  downloadPricing,
   formatCzk as money,
 } from '../budgetView';
 import { filterBudget, openArea, PRICE_FILTERS, showFromArea, useNavStore } from '../navigate';
@@ -63,6 +81,9 @@ export function Budget({
   const tab = !company && selectedTab === 'offers' ? 'summary' : selectedTab;
   const [prices, setPrices] = useState(true);
   const [focus, setFocus] = useState(invoiceId);
+  /** Načítání ceníku nahradí tabulku; číslo = kolik cen se naposledy uložilo. */
+  const [importing, setImporting] = useState(false);
+  const [saved, setSaved] = useState(0);
   const [selectedScope, setScope] = useState<string>(id);
   const invoices = tab === 'invoices';
   /** Pohledy na celou stavbu bez tisku: balení, nabídky a faktury se po místnostech nedělí. */
@@ -86,7 +107,12 @@ export function Budget({
     (r) =>
       r.key === expanded ||
       (matches(query, r.name) &&
-        (price === 'all' || (price === 'missing' ? r.price === null : r.source === 'own'))),
+        (price === 'all' ||
+          (price === 'missing'
+            ? r.price === null
+            : price === 'old'
+              ? isPriceOld(r.info, today())
+              : r.source === 'own'))),
   );
   const filtering = !!query.trim() || price !== 'all';
   const body = useRef<HTMLTableSectionElement>(null);
@@ -99,6 +125,8 @@ export function Budget({
   const selectTab = (next: BudgetTab) => {
     if (dirty && !window.confirm(t('budget.leaveForm'))) return;
     onDirty(false);
+    setImporting(false);
+    setSaved(0);
     setTab(next);
     onPlace?.({ tab: next, scope: selectedScope });
     expand('');
@@ -262,7 +290,7 @@ export function Budget({
     <>
       <WindowHead>
         <select
-          disabled={whole}
+          disabled={whole || importing}
           aria-label={t('budget.scope')}
           value={scope}
           onChange={(e) => {
@@ -281,12 +309,34 @@ export function Budget({
           <option value="none">{t('budget.none')}</option>
           {entityId && <option value="entity">{t('budget.entityScope')}</option>}
         </select>
-        {report && (
+        {report && !importing && (
+          <>
+            <Action
+              data-testid="price-import-open"
+              disabled={!bom.lines.length}
+              onClick={() => {
+                setSaved(0);
+                setImporting(true);
+              }}
+            >
+              {t('priceImport.open')}
+            </Action>
+            <Action
+              data-testid="price-template"
+              hint={t('priceImport.templateHint')}
+              disabled={!bom.lines.length}
+              onClick={() => downloadPricing(project, bom, t)}
+            >
+              {t('priceImport.template')}
+            </Action>
+          </>
+        )}
+        {report && !importing && (
           <Action disabled={!rows.length} onClick={() => window.print()}>
             {t('budget.print')}
           </Action>
         )}
-        {(report || tab === 'costing') && (
+        {(report || tab === 'costing') && !importing && (
           <Action disabled={!rows.length} onClick={() => downloadBudget(project, view, t)}>
             {t('budget.excel')}
           </Action>
@@ -307,7 +357,7 @@ export function Budget({
           secret={['invoices']}
           onChange={selectTab}
         />
-        {report && (
+        {report && !importing && (
           <label>
             <input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />
             {t('budget.printPrices')}
@@ -334,8 +384,23 @@ export function Budget({
         <Offers lines={bom.lines} onDirty={onDirty} />
       ) : tab === 'procurement' ? (
         <Procurement key={scope} lines={bom.lines} roomId={scope === 'all' ? null : scope} />
+      ) : importing ? (
+        <PriceImport
+          lines={bom.lines}
+          onDirty={onDirty}
+          onDone={(n) => {
+            setImporting(false);
+            setSaved(n);
+          }}
+        />
       ) : (
         <>
+          {saved > 0 && (
+            <p role="status" className="hint" data-testid="price-saved">
+              {t('priceImport.saved', { n: saved })}
+            </p>
+          )}
+          {tab === 'labor' && rows.length > 0 && <WorkRate lines={view.shownLines} />}
           {rows.length > 0 &&
             createPortal(
               <article className="budget-paper">
@@ -492,7 +557,13 @@ export function Budget({
                 <table>
                   <thead>
                     <tr>
-                      {['item', 'amount', 'unit', 'cost'].map((k) => (
+                      {[
+                        'item',
+                        'amount',
+                        ...(tab === 'labor' ? ['minutes'] : []),
+                        'unit',
+                        'cost',
+                      ].map((k) => (
                         <th key={k}>{t('budget.' + k)}</th>
                       ))}
                     </tr>
@@ -584,6 +655,20 @@ export function Budget({
                         <td>
                           {r.qty.toLocaleString('cs-CZ')} {r.unit}
                         </td>
+                        {tab === 'labor' && (
+                          <td>
+                            <Decimal
+                              label={t('budget.minutesFor', { name: r.name, unit: r.unit })}
+                              value={project.costItems?.[r.key]?.minutes}
+                              max={1e5}
+                              commit={(minutes) =>
+                                useProjectStore
+                                  .getState()
+                                  .dispatch(updateCostItem({ key: r.key, minutes }))
+                              }
+                            />
+                          </td>
+                        )}
                         <td>
                           <Price
                             key={scope + ':' + r.price + ':' + r.own}
@@ -591,6 +676,7 @@ export function Budget({
                             name={r.name}
                             value={r.price}
                             source={r.source}
+                            info={r.info}
                           />
                         </td>
                         <td>{r.cost === null ? '—' : money(r.cost)}</td>
@@ -614,11 +700,13 @@ function Price({
   name,
   value,
   source,
+  info,
 }: {
   code: string;
   name: string;
   value: number | null;
-  source: 'own' | 'offer' | 'catalog' | null;
+  source: LinePrice['source'];
+  info: LinePrice['info'];
 }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
@@ -632,9 +720,45 @@ function Price({
         min={0}
         max={999_999_999}
         value={value}
-        onCommit={(price) => dispatch(setMaterialPrice({ key: code, price }))}
+        onCommit={(price) =>
+          dispatch(setPrices({ rows: [{ key: code, price }], date: today(), source: '' }))
+        }
       />
-      {source && <small>{t('budget.' + source)}</small>}
+      {source && (
+        <small>
+          {[t('budget.' + source), info?.source, info && shortDay(info.date)]
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
+      )}
+      {isPriceOld(info, today()) && <small className="price-old">{t('budget.priceOld')}</small>}
     </>
+  );
+}
+
+/** Hodinová sazba a odhad času ze zadané pracnosti. */
+function WorkRate({ lines }: { lines: readonly BomLine[] }) {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const { hours, missing } = workHours(project, lines);
+  return (
+    <div className="work-rate">
+      <label>
+        {t('budget.workRate')}
+        <Decimal
+          label={t('budget.workRate')}
+          value={project.costSettings?.workRateCzk}
+          commit={(workRateCzk) => dispatch(updateCostSettings({ workRateCzk }))}
+        />
+      </label>
+      <p data-testid="work-hours">
+        {t('budget.workHours', {
+          hours: hours.toLocaleString('cs-CZ', { maximumFractionDigits: 1 }),
+          missing,
+        })}{' '}
+        {t('budget.workRateNote')}
+      </p>
+    </div>
   );
 }

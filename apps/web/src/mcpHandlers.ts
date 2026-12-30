@@ -486,8 +486,9 @@ const handlers: Handlers = {
       total: lines.length,
       offset,
       items: lines.slice(offset, offset + limit).map((line) => {
+        const row = bomRow(p, line, i18n.t);
         const { sources, spec, name, key, trade, unit, qty, missing, price, own, source, cost } =
-          bomRow(p, line, i18n.t);
+          row;
         const { group, ...parameters } = spec;
         return {
           key,
@@ -500,6 +501,7 @@ const handlers: Handlers = {
           priceCzk: price,
           ownPrice: own,
           priceSource: source,
+          priceInfo: row.info,
           totalCzk: cost === null ? null : czk(cost),
           parameters:
             'code' in parameters && 'item' in parameters
@@ -578,6 +580,8 @@ const handlers: Handlers = {
           buyQty: r.buyQty,
           priceCzk: r.price,
           priceSource: r.source,
+          priceInfo: r.info,
+          ...(r.work ? { minutes: p.costItems?.[r.key]?.minutes ?? null } : {}),
           costCzk: czk(r.costCents),
           ...(company
             ? {

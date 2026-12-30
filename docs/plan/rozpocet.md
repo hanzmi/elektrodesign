@@ -10,7 +10,7 @@ v `packages/core/src/cost-commands.ts`. GUI, Excel i MCP používají stejné fu
   a nabídky. Přepnutí nic nesmaže a uložené ceny nepřepočítá, aplikace na to upozorní.
 - Body níže o prodeji, marži, DPH a nabídkách platí jen pro firmu. Sazby DPH, přirážka, rezerva ani prořez nemají výchozí
   hodnotu; nezadaná sazba dá neznámou DPH, ne nulu.
-- Nákupní cena: ruční cena → vybraná nabídka → katalog. Výběr nabídky ruční cenu nepřepíše.
+- Nákupní cena: ruční cena → vybraná nabídka → pracnost × hodinová sazba (jen práce) → katalog. Výběr nabídky ruční cenu nepřepíše.
 - Množství k nákupu = výkres + prořez, kusy nahoru na celé, pak nahoru na balení. Zaokrouhluje se
   jednou za stavbu, místnost dostane poměrný podíl.
 - Prodejní cena: ruční → nákup + přirážka. Platí pro množství k nákupu. Marže je zisk z prodejní
@@ -31,5 +31,6 @@ v `packages/core/src/cost-commands.ts`. GUI, Excel i MCP používají stejné fu
 
 ## Omezení
 
-- Ceny nabídky se opisují ručně nebo přes MCP, import ceníku ze souboru není.
+- Ceny nabídky v režimu firmy se opisují ručně nebo přes MCP. Vlastní ceny položek jde načíst ze
+  souboru, viz [cenik.md](cenik.md).
 - Verze schématu 27: starší verze aplikace soubor neotevře.

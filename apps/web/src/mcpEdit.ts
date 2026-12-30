@@ -763,6 +763,7 @@ const projectFields = {
   contracts: false,
   invoices: false,
   materialPricesCzk: true,
+  priceInfo: true,
   costSettings: true,
   costItems: true,
   procurement: true,

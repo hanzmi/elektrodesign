@@ -14,6 +14,8 @@
 
 **Smlouvy a platby.** V Řízení přibyla část Smlouvy. Smlouvu založíte z přijaté nabídky, doplníte platební kalendář se zálohami a pozastávkou a zapisujete vícepráce i méněpráce. Výdaje nově ukazují plán, zasmluvněno, fakturováno a zaplaceno po etapách a výhled plateb po měsících. Přehled připomene splatnost a termín dokončení. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Ceník a cena práce.** Rozpočet umí načíst ceny z nabídky nebo ceníku v Excelu (XLSX) a CSV. Položky najde podle kódu a názvu, ostatní přiřadíte ručně, a uloží jen ceny, které zaškrtnete. Podklad k ocenění je Excel se všemi položkami, který dodavatel vyplní a vy ho načtete zpět. U ceny je datum a zdroj a filtr Zastaralé ukáže ceny starší než půl roku. V záložce Práce zadáte hodinovou sazbu a pracnost v minutách. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

@@ -17,7 +17,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 52;
+export const SCHEMA_VERSION = 53;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1460,6 +1460,8 @@ export interface CostSettings {
   materialVatPct?: number;
   workVatPct?: number;
   reservePct?: number;
+  /** Hodinová sazba práce v Kč, se kterou se násobí `CostItem.minutes`. */
+  workRateCzk?: number;
   /** Prořez podle skupiny výkazu (začátek klíče řádku, např. `cable`). */
   wastePct?: Record<string, number>;
 }
@@ -1474,6 +1476,15 @@ export interface CostItem {
   packQty?: number;
   /** Nabídka, podle které se kupuje. */
   offerId?: Id;
+  /** Pracnost v minutách na jednotku, jen u řádků práce. */
+  minutes?: number;
+}
+/** Kdy a odkud je cena z `materialPricesCzk`. */
+export interface PriceInfo {
+  /** YYYY-MM-DD */
+  date: string;
+  /** Dodavatel, soubor nebo prázdný text u ručně zadané ceny. */
+  source: string;
 }
 /** Jedna verze nabídky dodavatele. Zamčená (přijatá) se nemění, nová cena je nová verze. */
 export interface Offer extends EntityBase {
@@ -1531,6 +1542,8 @@ export interface Project {
   contracts?: Contract[];
   invoices?: Invoice[];
   materialPricesCzk?: Record<string, number>;
+  /** Původ vlastních cen; starší cena ho nemá. */
+  priceInfo?: Record<string, PriceInfo>;
   equipment: Record<Id, Equipment>;
   protectionZones: Record<Id, ProtectionZone>;
   passages: Record<Id, Passage>;

@@ -7,6 +7,7 @@ import {
   saveOffer,
   setGroupWaste,
   setOfferLocked,
+  setPrices,
   setProcurement,
   updateCostItem,
   updateCostSettings,
@@ -166,4 +167,40 @@ it('vlastní cenu přijme každá skupina celkového soupisu', () => {
   for (const key of ['accessory:LISTA', 'pipe:["cold"]', 'fitting:[]', 'unit:[]', 'device:X'])
     expect(isBomKey(key), key).toBe(true);
   expect(isBomKey('neznámé:1')).toBe(false);
+});
+
+it('ceník uloží ceny s datem a zdrojem jedním krokem', () => {
+  const { run, get } = setup();
+  const list = { date: '2026-12-01', source: ' Velkoobchod ' };
+  run(
+    setPrices({
+      ...list,
+      rows: [
+        { key: 'device:a', price: 100 },
+        { key: 'cable:b', price: 0 },
+      ],
+    }),
+  );
+  expect(get().materialPricesCzk).toEqual({ 'device:a': 100, 'cable:b': 0 });
+  expect(get().priceInfo!['cable:b']).toEqual({ date: '2026-12-01', source: 'Velkoobchod' });
+  // cena bez původu nesmí zdědit datum té předchozí
+  run(setMaterialPrice({ key: 'device:a', price: 90 }));
+  expect(get().priceInfo).not.toHaveProperty('device:a');
+  run(setPrices({ ...list, rows: [{ key: 'cable:b', price: null }] }));
+  expect(get().materialPricesCzk).toEqual({ 'device:a': 90 });
+  expect(get().priceInfo).toEqual({});
+  const row = { key: 'device:a', price: 1 };
+  expect(() => run(setPrices({ ...list, rows: [row, row] }))).toThrow('dvakrát');
+  expect(() => run(setPrices({ ...list, rows: [{ key: 'x', price: 1 }] }))).toThrow('ceník');
+  expect(() => run(setPrices({ ...list, date: 'dnes', rows: [row] }))).toThrow('ceník');
+});
+
+it('pracnost patří jen k práci', () => {
+  const { run } = setup();
+  expect(run(updateCostSettings({ workRateCzk: 600 })).costSettings!.workRateCzk).toBe(600);
+  expect(run(updateCostItem({ key: 'work:hole', minutes: 5 })).costItems).toEqual({
+    'work:hole': { minutes: 5 },
+  });
+  expect(run(updateCostItem({ key: 'work:hole', minutes: null })).costItems).toEqual({});
+  expect(() => run(updateCostItem({ key: 'device:a', minutes: 5 }))).toThrow('Pracnost');
 });
