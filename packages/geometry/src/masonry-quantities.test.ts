@@ -66,6 +66,7 @@ it('přímá stěna 5 × 2,5 m: ruční výpočet tvárnic, dořezů a věnce', 
     [5000, 0],
   ]);
   expect(masonryQuantities(s.p)).toEqual({
+    rings: [],
     quantities: [],
     orders: [],
     issues: [{ code: 'noPlan', wallId: s.walls[0]!.id }],
@@ -167,7 +168,7 @@ it('změna ceny výměry nepřepočítává, SDK příčka zdivo nemá', () => {
     'drywall',
   );
   const first = masonryQuantities(s.p);
-  expect(first).toEqual({ quantities: [], orders: [], issues: [] });
+  expect(first).toEqual({ rings: [], quantities: [], orders: [], issues: [] });
   expect(masonryQuantities({ ...s.p, materialPricesCzk: { 'work:hole': 1 } })).toBe(first);
 });
 
@@ -210,3 +211,41 @@ it('sdílení dořezů mezi stěnami sníží nákup, plán i počet dořezů z�
 });
 const total2 = (x: ReturnType<typeof masonryQuantities>) =>
   x.quantities.reduce((sum, q) => sum + (q.material.group === 'masonry' ? q.qty : 0), 0);
+
+it('věnec přes rozdělenou stěnu, jeden roh a jednostranné bednění', () => {
+  const s = setup([
+    [0, 0],
+    [2000, 0],
+    [5000, 0],
+    [5000, 3000],
+  ]);
+  for (const w of s.walls) s.run(updateWall({ id: w.id, masonry: { ...block, ringRow: 10 } }));
+  const spec = {
+    ringBars: 4,
+    ringBarMm: 12,
+    cornerBars: 4,
+    cornerLengthMm: 1200,
+    cornerDiameterMm: 12,
+    stirrupStepMm: 250,
+    stirrupLengthMm: 800,
+    ringFaces: 1 as const,
+    ringBlockDepthMm: 50,
+  };
+  s.run(setMasonrySpec({ block: blockKey(block), spec }));
+  const { rings } = masonryQuantities(s.p);
+  expect(rings).toHaveLength(2);
+  expect(rings.reduce((n, r) => n + r.corners, 0)).toBe(1);
+  expect(rings.reduce((n, r) => n + r.cornerM!, 0)).toBeCloseTo(4.8);
+  for (const r of rings) {
+    expect(r.concreteM3).toBeCloseTo(r.lengthM * 0.15 * 0.25);
+    expect(r.formworkM2).toBeCloseTo(r.lengthM * 0.25);
+    expect(r.barsM).toBeCloseTo(r.lengthM * 4);
+    expect(r.stirrupsM).toBeCloseTo(r.stirrups! * 0.8);
+  }
+  s.run(setMasonrySpec({ block: blockKey(block), spec: { uProfileMm: 500 } }));
+  expect(masonryQuantities(s.p).rings[0]).toMatchObject({
+    formworkM2: 0,
+    concreteM3: null,
+    barsM: null,
+  });
+});

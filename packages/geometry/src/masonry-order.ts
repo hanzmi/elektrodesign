@@ -27,6 +27,9 @@ export const masonrySpecSchema = z.strictObject({
   ringInsulationMm: mm,
   uProfileMm: mm,
   uCoreCm2: amount,
+  cornerBars: z.number().int().min(0).max(1000).optional(),
+  cornerLengthMm: z.number().positive().max(100000).optional(),
+  cornerDiameterMm: z.number().positive().max(100000).optional(),
   ringBars: count,
   ringBarMm: mm,
   barStockM: amount,
@@ -218,13 +221,11 @@ export function masonryAux(plan: Plan, m: Masonry, spec: MasonrySpec): AuxNeed[]
       add('concrete', ring.w * core * 1e-9);
     }
     if (spec.ringBars && spec.ringBarMm) {
-      const laps = spec.barStockM
-        ? Math.max(0, Math.ceil(ring.w / 1000 / spec.barStockM - 1e-9) - 1)
-        : 0;
-      add('rebar', (spec.ringBars * (ring.w + laps * (spec.barLapMm ?? 0))) / 1000, spec.ringBarMm);
+      const length = ringBarLength(ring.w, spec);
+      if (length !== null) add('rebar', length, spec.ringBarMm);
     }
     if (spec.stirrupStepMm && spec.stirrupMm)
-      add('stirrup', Math.floor(ring.w / spec.stirrupStepMm + 1e-9) + 1, spec.stirrupMm);
+      add('stirrup', ringStirrups(ring.w, spec.stirrupStepMm), spec.stirrupMm);
   }
   const butts = [m.leftJoin, m.rightJoin].filter((j) => j === 'butt').length;
   if (spec.tieRows && butts) {
@@ -233,6 +234,18 @@ export function masonryAux(plan: Plan, m: Masonry, spec: MasonrySpec): AuxNeed[]
     if (spec.tieScrews) add('tieScrew', ties * spec.tieScrews);
   }
   return out;
+}
+
+export const ringStirrups = (mm: number, stepMm: number) => Math.floor(mm / stepMm + 1e-9) + 1;
+
+/** Každá další tyč prodlouží řadu jen o délku po odečtení přesahu. */
+export function ringBarLength(mm: number, s: MasonrySpec) {
+  if (!s.ringBars) return null;
+  const stock = (s.barStockM ?? 0) * 1000,
+    lap = s.barLapMm ?? 0;
+  if (stock && lap >= stock) return null;
+  const joins = stock ? Math.max(0, Math.ceil((mm - stock) / (stock - lap) - 1e-9)) : 0;
+  return (s.ringBars * (mm + joins * lap)) / 1000;
 }
 
 /** Hmotnost betonářské oceli, kg/m, z průměru a hustoty 7850 kg/m³. */

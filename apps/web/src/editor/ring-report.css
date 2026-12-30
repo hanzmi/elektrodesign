@@ -1,0 +1,56 @@
+.ring-body {
+  padding: 16px;
+}
+.ring-body dl,
+.ring-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 10px;
+}
+.ring-body dl div {
+  background: var(--ui-surface-soft);
+  padding: 12px;
+  border-radius: 8px;
+}
+.ring-body dd {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+.ring-body dl div:last-child {
+  background: var(--ui-accent-soft);
+}
+.ring-body summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: var(--ui-accent-strong);
+}
+.ring-body .field {
+  min-width: 0;
+}
+.ring-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--ui-surface-soft);
+}
+.ring-body h2 {
+  margin: 0 0 12px;
+}
+.ring-body dl div {
+  background: var(--ui-surface);
+}
+.ring-body [role='status'] {
+  padding: 10px 12px;
+  border-left: 3px solid #cb8100;
+  background: #fff3dc;
+  margin-bottom: 8px;
+}
+.ring-body .knx-line {
+  margin-top: 12px;
+  padding: 14px;
+}
+.ring-body h3 {
+  margin: 0 0 8px;
+}

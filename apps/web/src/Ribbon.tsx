@@ -497,7 +497,10 @@ export function Ribbon(props: {
       if (!home && (mainView !== 'site' || !siteOn)) s.setHome('settings');
       return;
     }
-    if (mainView !== 'plan' && (mainView === 'site' ? !siteOn : disabled.includes('wiring'))) {
+    if (
+      mainView !== 'plan' &&
+      (mainView === 'site' ? !siteOn : disabled.includes(mainView === 'ring' ? 'plan' : 'wiring'))
+    ) {
       useProjectStore.setState({ mainView: 'plan', pick: null });
     }
     if (disabled.includes(profession) || (target && disabled.includes(target))) {
@@ -519,7 +522,14 @@ export function Ribbon(props: {
   }, [proposing]);
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
-  const area = mainView === 'plan' ? profession : mainView === 'site' ? null : 'wiring';
+  const area =
+    mainView === 'plan'
+      ? profession
+      : mainView === 'ring'
+        ? 'plan'
+        : mainView === 'site'
+          ? null
+          : 'wiring';
   const lastElectrical = useRef<MainView>('plan');
   useEffect(() => {
     if (area === 'wiring') lastElectrical.current = mainView;
@@ -700,11 +710,11 @@ export function Ribbon(props: {
               homeViews
             ) : (
               <>
-                {building && !props.simple && (
+                {building && (!props.simple || mainView === 'ring') && (
                   <button
                     type="button"
                     data-testid="plan-plan"
-                    aria-pressed="true"
+                    aria-pressed={plan}
                     onClick={() => openArea('plan')}
                   >
                     {t('ribbon.draw')}
@@ -739,6 +749,17 @@ export function Ribbon(props: {
                       </button>
                     ))}
                   </>
+                )}
+                {building && (
+                  <button
+                    type="button"
+                    data-testid="ring-open"
+                    disabled={props.disabled}
+                    aria-pressed={mainView === 'ring'}
+                    onClick={() => setMainView('ring')}
+                  >
+                    Věnec
+                  </button>
                 )}
                 {plan && electro && <Lighting disabled={props.disabled} />}
                 {plan && !disabled.includes('plan') && (

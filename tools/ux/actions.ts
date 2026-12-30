@@ -756,10 +756,14 @@ export const actions: Action[] = [
   ),
   a(
     'wall.masonryOrder',
-    'Objednat zdivo, využít dořezy a zkontrolovat řady',
-    'Stavba → výběr → pravý panel stěny → Zdivo a elektroinstalace → Objednávka',
+    'Spočítat materiál věnce, objednat zdivo a zkontrolovat řady',
+    'Stavba → Věnec nebo výběr stěny → Zdivo a elektroinstalace → Objednávka',
     '',
-    { 'editor/MasonryOrder.tsx': ['*'] },
+    {
+      'Ribbon.tsx': ['ring-open'],
+      'editor/MasonryOrder.tsx': ['*'],
+      'editor/RingReport.tsx': ['*'],
+    },
     'masonry',
     'Zdivo a kladečský plán',
   ),

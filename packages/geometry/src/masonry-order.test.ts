@@ -7,6 +7,7 @@ import {
   masonryAux,
   masonryOrder,
   rowBalance,
+  ringBarLength,
   shareCuts,
   steelKgPerM,
 } from './masonry-order';
@@ -141,4 +142,11 @@ describe('bilance a objednávka', () => {
     expect(of({ ringFaces: 2, ringBlockMm: 500 })['concrete']).toBeUndefined();
     expect(steelKgPerM(10)).toBeCloseTo(0.617, 3);
   });
+});
+
+it('přesahy zkrátí využitelnou délku každé navazující tyče', () => {
+  const spec = { ringBars: 4, barStockM: 6, barLapMm: 500 };
+  expect(ringBarLength(11500, spec)).toBe(48);
+  expect(ringBarLength(12000, spec)).toBe(52);
+  expect(ringBarLength(12000, { ...spec, barLapMm: 6000 })).toBeNull();
 });

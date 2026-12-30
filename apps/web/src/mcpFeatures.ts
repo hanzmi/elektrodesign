@@ -674,7 +674,7 @@ export const features = {
   masonry_order: {
     mode: 'read',
     description:
-      'Objednávka zdiva po druzích tvárnic pro celou stavbu: celé kusy, dořezy, tvárnice na dořezy, úspora sdílením dořezů mezi stěnami, rezerva, palety, odpad a pomocný materiál (lepidlo, malta, beton, U profily, věncovky, výztuž, třmínky, kotvy, vruty). Údaje výrobce a projektu mění příkaz project.setMasonrySpec s key z odpovědi jako block. Co není zadané, se nepočítá. cuts vypíše rozdělení dořezů.',
+      'Objednávka zdiva po druzích tvárnic pro celou stavbu: celé kusy, dořezy, tvárnice na dořezy, úspora sdílením dořezů mezi stěnami, rezerva, palety, odpad a pomocný materiál (lepidlo, malta, beton, U profily, věncovky, výztuž, třmínky, kotvy, vruty). Údaje výrobce a projektu mění příkaz project.setMasonrySpec s key z odpovědi jako block. Co není zadané, se nepočítá. cuts vypíše rozdělení dořezů. rings obsahuje průběžné věnce, beton v m³, boční bednění v m², metry podélné výztuže, třmínků a rohových prutů. Rohy se počítají jednou u širšího zdiva. cornerBars je počet na roh, cornerLengthMm rozvinutá délka kusu a cornerDiameterMm průměr.',
     schema: z.strictObject({ cuts: z.boolean().optional() }),
   },
   ets_handover: {
