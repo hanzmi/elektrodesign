@@ -7,7 +7,7 @@ import {
   createSeededIdGenerator,
   execute,
 } from '@ed/core';
-import { addOpening, addRoom, addRoutePath, addWalls, placeDevice } from '@ed/geometry';
+import { addOpening, addRoom, addRoutePath, addWalls, placeDevice, resolveDevice } from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import type { DrawingItem, DrawingText } from '../panel/drawing';
 import {
@@ -165,6 +165,18 @@ describe('výkres podlaží (M8b)', () => {
     expect(t).toContain('floorDrawing.scale{"scale":50}');
     expect(t).toContain('panelDrawing.legalNote');
     expect(t).toContain('panelDrawing.date{"date":"12. 12. 2026"}');
+  });
+
+  it('popisek na stěně pokračuje v ose značky, u vodorovné stěny svisle', () => {
+    const { p, floorId, labels } = setup();
+    const d = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META);
+    const wall = Object.values(p.devices).filter((x) => x.mounting === 'wall' && labels.has(x.id));
+    expect(wall.length).toBeGreaterThan(0);
+    for (const dev of wall) {
+      const { rotationDeg } = resolveDevice(p, dev)!.pose;
+      const label = d.sheet.items.find((i) => i.kind === 'text' && i.text === labels.get(dev.id));
+      expect(label).toMatchObject({ angle: Math.round(rotationDeg / 90) % 2 ? -90 : 0 });
+    }
   });
 
   it('měřítko 1:100 kreslí poloviční rozměry; značky mají na papíře stejnou velikost', () => {

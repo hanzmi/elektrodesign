@@ -10,8 +10,8 @@ test('přepínače v Zobrazení reagují na klik přímo na přepínač i na pop
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   };
   const switches = page.locator('.view-options .fui-Switch');
-  await expect(switches).toHaveCount(4);
-  for (let i = 0; i < 4; i++) {
+  await expect(switches).toHaveCount(5);
+  for (let i = 0; i < 5; i++) {
     const input = switches.nth(i).locator('input');
     const was = await input.isChecked();
     await hit(`.view-options .fui-Switch >> nth=${i} >> .fui-Switch__indicator`);

@@ -1594,7 +1594,8 @@
     "selectAssembly": "Vybrat rámeček",
     "noWall": "Nástěnný prvek umístěte k líci stěny.",
     "din": "Přístroj na DIN lištu patří do rozvaděče (M5).",
-    "showLabels": "Popisky výšky u prvků",
+    "showLabels": "Popisky obvodů u prvků",
+    "showHeights": "Výšky u prvků",
     "multi": "Vybráno prvků: {{count}}",
     "toFrameH": "Do rámečku vodorovně",
     "toFrameV": "Do rámečku svisle"

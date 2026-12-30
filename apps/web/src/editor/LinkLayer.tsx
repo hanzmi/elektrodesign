@@ -1,4 +1,5 @@
-import { labelRows } from './label-layout';
+import { PlanLabel } from './PlanLabel';
+import { labelPlace } from './label-layout';
 import { type Id, type Point, type Project, connectionOfDevice, isAssemblyBridge } from '@ed/core';
 import {
   type LinkStatus,
@@ -14,7 +15,7 @@ import {
   traceToPanel,
 } from '@ed/electrical';
 import { Fragment, memo } from 'react';
-import { Circle, Group, Line, Text } from 'react-konva';
+import { Circle, Group, Line } from 'react-konva';
 import { shiftSegment } from '@ed/geometry';
 import { BendHandles } from './BendHandles';
 import type { LinkLayer as Layer } from '../store';
@@ -35,6 +36,10 @@ const STATUS: Record<LinkStatus, string> = {
   open: '#f79009',
   none: '#98a2b3',
 };
+
+/** Barva popisku obvodu jako ve výkresech: osvětlení a jeho ovládání modře, ostatní červeně. */
+const labelColor = (v: DeviceView) =>
+  v.item?.category === 'luminaire' || v.item?.category === 'switch' ? '#0000d6' : '#e00000';
 
 /**
  * Propojení v půdorysu (M3a): prvek → předchozí prvek → rozvaděč; s trasami (M4) kabel po trase,
@@ -385,7 +390,6 @@ export const LinkLayer = memo(function LinkLayer(props: {
             return null;
           const c = statusPoint(v);
           const label = props.labels.get(v.device.id);
-          const rows = labelRows(v, px);
           const S = v.size;
           const r = Math.max(px(4), S * 0.12);
           return (
@@ -401,17 +405,12 @@ export const LinkLayer = memo(function LinkLayer(props: {
                 data-testid={`link-status-${st}`}
               />
               {props.showLabels && label && (
-                <Text
-                  x={v.pose.x + rows.x - S * 2}
-                  y={v.pose.y + rows.circuit.y}
-                  width={S * 4}
-                  align="center"
+                <PlanLabel
                   text={label}
-                  fontSize={rows.circuit.fontSize}
-                  fontStyle="bold"
-                  fill={hot.has(v.device.id) ? HIGHLIGHT : '#b54708'}
-                  listening={false}
-                  data-testid="circuit-label"
+                  origin={v.pose}
+                  place={labelPlace(v, px)}
+                  color={hot.has(v.device.id) ? HIGHLIGHT : labelColor(v)}
+                  testId="circuit-label"
                 />
               )}
             </Fragment>

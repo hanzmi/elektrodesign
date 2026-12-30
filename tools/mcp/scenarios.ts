@@ -208,6 +208,7 @@ export const scenarios: Scenario[] = [
       'editor/BulkEdit.tsx',
       'bulkEdit.ts',
       'editor/DeviceLayer.tsx',
+      'editor/PlanLabel.tsx',
       'editor/SocketDimensions.tsx',
       'editor/SocketRow.tsx',
       'editor/SocketLoad.tsx',

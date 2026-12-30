@@ -28,6 +28,7 @@ import type {
   FloorLayer,
 } from '../panel/drawing';
 import { defaultHeightMm } from '../placement';
+import { labelOrientation, labelRowShift } from './label';
 import { type SymbolId, type SymbolShape, symbolDepthMm, symbolOf, symbolShapes } from './symbols';
 
 /**
@@ -180,7 +181,7 @@ export function floorDrawing(
     y: number,
     s: string,
     size: number,
-    opts: { anchor?: 'start' | 'middle' | 'end'; bold?: boolean } = {},
+    opts: { anchor?: 'start' | 'middle' | 'end'; bold?: boolean; angle?: 0 | -90 } = {},
   ) =>
     items.push({
       kind: 'text',
@@ -188,7 +189,7 @@ export function floorDrawing(
       y: r2(y),
       text: s,
       size,
-      angle: 0,
+      angle: opts.angle ?? 0,
       anchor: opts.anchor ?? 'start',
       ...(opts.bold ? { bold: true } : {}),
     });
@@ -311,11 +312,14 @@ export function floorDrawing(
     const rot = r.pose.rotationDeg;
     const facing: Vec2 = { x: Math.cos((rot * Math.PI) / 180), y: Math.sin((rot * Math.PI) / 180) };
     const pl = d.placement;
+    // svislý rámeček pokračuje do místnosti, proto má popisky vedle
+    let aside: Vec2 | null = null;
     if (pl.kind === 'assembly') {
       const a = p.assemblies[pl.assemblyId];
       const base = a ? resolvePlacement(p, a.placement) : null;
       if (a && base) {
         const index = a.members.indexOf(d.id);
+        if (a.orientation === 'vertical') aside = alongOf(base.rotationDeg);
         const pitch = Math.max(a.pitchMm / o.scale, SYMBOL);
         const axis = a.orientation === 'horizontal' ? alongOf(base.rotationDeg) : facing;
         const k = a.orientation === 'horizontal' ? index - (a.members.length - 1) / 2 : index;
@@ -337,14 +341,19 @@ export function floorDrawing(
       lines.push(tr('floorDrawing.height', { height: r.heightMm ?? '?' }));
     if (lines.length) {
       const depth = sym ? symbolDepthMm(sym, SYMBOL) : SYMBOL * 0.6;
-      const anchor: [number, number] = centered
-        ? [at[0], at[1] + depth / 2 + SYMBOL * 0.5]
-        : [at[0] + facing.x * (depth + 2.5), at[1] + facing.y * (depth + 2.5)];
-      lines.forEach((s, i) =>
-        text(anchor[0], anchor[1] + 0.7 + (i - (lines.length - 1) / 2) * 2.2, s, 1.8, {
-          anchor: 'middle',
-        }),
-      );
+      const dir = aside ?? facing;
+      const start = aside
+        ? add(vscale(facing, depth / 2), vscale(aside, SYMBOL * 0.55))
+        : vscale(facing, depth + 0.8);
+      const from = centered ? { x: 0, y: depth / 2 + SYMBOL * 0.5 } : start;
+      const { angle, anchor } = centered
+        ? { angle: 0 as const, anchor: 'middle' as const }
+        : labelOrientation(dir);
+      lines.forEach((s, i) => {
+        // 0,7 mm je z osy řádku na účaří
+        const row = labelRowShift(angle, 0.7 + (i - (lines.length - 1) / 2) * 2.2);
+        text(at[0] + from.x + row.x, at[1] + from.y + row.y, s, 1.8, { anchor, angle });
+      });
     }
   }
 
