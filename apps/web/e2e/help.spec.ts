@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newProject, openView } from './helpers';
+import { newProject, openView, sitePage } from './helpers';
 
 test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s panelem Kontroly', async ({
   page,
@@ -83,11 +83,13 @@ test('Kde to je teď: každá dřívější cesta otevře dnešní místo, v jed
   for (const [before, now] of [
     ['Domů → Výkresy podlaží', 'Stavba · ASŘ → Výkres PDF'],
     ['Lišta → Kabely', 'Elektro · ZSE → Nastavení elektro'],
-    ['Titulek → Celkový soupis', 'Rozpočet → Materiál a rozpočet'],
+    ['Titulek → Celkový soupis', 'Řízení · Rozpočet → Materiál a rozpočet'],
   ] as const) {
     const row = rows.filter({ hasText: before });
     await row.getByRole('button', { name: now }).click();
-    if (before !== 'Lišta → Kabely') {
+    if (before === 'Titulek → Celkový soupis')
+      await expect(sitePage(page).getByRole('tab', { name: 'Rozpočet' })).toBeVisible();
+    else if (before !== 'Lišta → Kabely') {
       await expect(page.locator('dialog[open]')).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(page.locator('dialog[open]')).toHaveCount(0);

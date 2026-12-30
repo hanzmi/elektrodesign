@@ -169,7 +169,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
   }),
   f('network.rack', 'view.rack', view('rack')),
   f('network.alarm', 'view.alarm', view('alarm')),
-  ...(['summary', 'procurement', 'invoices', 'actual'] as const).map((tab) =>
+  ...(['summary', 'procurement', 'invoices'] as const).map((tab) =>
     f(
       `budget.${tab}`,
       tab === 'summary' ? 'budget.title' : `budget.${tab}`,
@@ -177,6 +177,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
       BOTH,
     ),
   ),
+  f('budget.actual', 'budget.actual', () => openArea({ kind: 'site', tab: 'costs' }), BOTH),
   f('site.manage', 'manage.title', () => openArea({ kind: 'site' }), BOTH),
   f('site.tenders', 'tender.title', () => openArea({ kind: 'site', tab: 'tenders' }), BOTH),
   f('site.diary', 'diary.window', () => openArea({ kind: 'site', tab: 'entries' }), BOTH),
@@ -211,6 +212,8 @@ export const runFunction = (id: string) => functionById.get(id)!.run();
 
 export function availableFunction(x: AppFunction, disabled: ModuleId[]) {
   if (x.area === 'home' || x.area === 'help') return true;
+  // výdaje jsou v Řízení i se samotným Rozpočtem
+  if (x.id === 'budget.actual') return !disabled.includes('budget') || !disabled.includes('site');
   if (x.id === 'plan.services' || x.id === 'plan.service')
     return (
       !disabled.includes('water') ||

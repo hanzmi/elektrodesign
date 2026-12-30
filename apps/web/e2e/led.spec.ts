@@ -10,6 +10,9 @@ import {
   useTool,
   openView,
   pickProduct,
+  openBudget,
+  sitePage,
+  leaveHome,
 } from './helpers';
 
 test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délky kabelu', async ({
@@ -131,11 +134,11 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('led-max-drop')).toHaveValue('6');
 
   // soupis: pásek v metrech, ne v kusech
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const strip = page.getByRole('dialog').getByRole('row').filter({ hasText: 'GEN-LED24-RGB' });
+  await openBudget(page);
+  const strip = sitePage(page).getByRole('row').filter({ hasText: 'GEN-LED24-RGB' });
   await expect(strip.first()).toContainText('5 m');
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-bom.png` });
-  await page.keyboard.press('Escape');
+  await leaveHome(page);
 
   // potřeba pásku proti výkonu zdrojů: nejdřív zdroj chybí, pak stačí
   const shot = process.env['SHOT'];

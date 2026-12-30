@@ -1,18 +1,18 @@
 import { expect, test } from '@playwright/test';
-import { newProject, sitePage } from './helpers';
+import { newProject, sitePage, openBudget, leaveHome } from './helpers';
 
 test('materiál z faktury, výdaj, vlastní práce a zůstatek bez zdvojení', async ({ page }) => {
   test.setTimeout(90_000);
   await newProject(page);
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const b = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await openBudget(page);
+  const b = sitePage(page);
   await b.getByText('Faktury', { exact: true }).click();
   await b.getByText('Přidat fakturu').click();
   await b.getByLabel('Dodavatel').fill('Stavebniny');
   await b.getByLabel('Číslo faktury').fill('F-01');
   await b.getByLabel('Částka (Kč)').fill('1000');
   await b.getByText('Uložit fakturu').click();
-  await b.getByText('Zavřít').click();
+  await b.getByRole('tab', { name: 'Přehled' }).click();
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = sitePage(page);
   // dva zápisy se stejnou fakturou
@@ -35,13 +35,10 @@ test('materiál z faktury, výdaj, vlastní práce a zůstatek bez zdvojení', a
     await d.getByRole('checkbox', { name: /F-01/ }).check();
     await d.getByRole('button', { name: 'Uložit zápis' }).click();
   }
-  await d.getByRole('tab', { name: 'Náklady' }).click();
+  await d.getByRole('tab', { name: 'Výdaje' }).click();
   const table = d.getByTestId('site-spending');
   await expect(table.getByRole('row', { name: /Výdaje celkem/ })).toContainText(/1\s000,00/);
   await expect(d.getByTestId('material-balance')).toContainText('7,5 pytel');
-  // výdaje se upravují na jediném místě, v Rozpočtu
-  await expect(d.getByRole('button', { name: '+ Výdaj' })).toHaveCount(0);
-  await d.getByTestId('open-costs').click();
   const total = b.getByTestId('site-spending').getByRole('row', { name: /Výdaje celkem/ });
   await b.getByRole('button', { name: '+ Výdaj' }).click();
   await b.getByLabel('Popis výdaje').fill('Míchačka');
@@ -62,10 +59,10 @@ test('materiál z faktury, výdaj, vlastní práce a zůstatek bez zdvojení', a
   await b.getByRole('combobox', { name: 'Doklad' }).selectOption({ index: 1 });
   await b.getByRole('button', { name: 'Uložit výdaj' }).click();
   await expect(b.getByRole('alert')).toContainText('přesahují');
-  // zavření nad deníkem ukáže stejný součet
-  page.once('dialog', (x) => void x.accept());
-  await b.getByRole('button', { name: 'Zavřít', exact: true }).click();
-  await expect(table.getByRole('row', { name: /Výdaje celkem/ })).toContainText(/1\s500,50/);
+  // rozepsaný výdaj se odchodem jinam neztratí
+  await leaveHome(page);
+  await page.getByTestId('area-site').click();
+  await expect(b.getByLabel('Popis výdaje')).toHaveValue('Doprava');
 });
 
 test('položku faktury převezme do dodávek jednou a práci vybere z rozpočtu', async ({ page }) => {
@@ -73,8 +70,8 @@ test('položku faktury převezme do dodávek jednou a práci vybere z rozpočtu'
   await newProject(page);
   await page.getByTestId('open-input').setInputFiles('../../fixtures/m4/reference.edc');
   await expect(page.getByText(/Stěny: [1-9]/)).toBeVisible();
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const b = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await openBudget(page);
+  const b = sitePage(page);
   await b.getByText('Faktury', { exact: true }).click();
   await b.getByText('Přidat fakturu').click();
   await b.getByLabel('Dodavatel').fill('Elektro');
@@ -84,7 +81,7 @@ test('položku faktury převezme do dodávek jednou a práci vybere z rozpočtu'
   const cable = await pick.locator('option[value^="cable:"]').first().getAttribute('value');
   await pick.selectOption(cable);
   await b.getByText('Uložit fakturu').click();
-  await b.getByText('Zavřít').click();
+  await b.getByRole('tab', { name: 'Přehled' }).click();
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = sitePage(page);
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
@@ -104,6 +101,6 @@ test('položku faktury převezme do dodávek jednou a práci vybere z rozpočtu'
   await expect(jobs.getByRole('textbox', { name: 'Činnost' })).not.toHaveValue('');
   if (process.env['SHOT']) await jobs.screenshot({ path: process.env['SHOT'] + '-jobs.png' });
   await d.getByRole('button', { name: 'Uložit zápis' }).click();
-  await d.getByRole('tab', { name: 'Náklady' }).click();
+  await d.getByRole('tab', { name: 'Výdaje' }).click();
   await expect(d.getByTestId('material-balance')).toContainText('50 m');
 });

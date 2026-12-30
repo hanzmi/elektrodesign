@@ -26,7 +26,6 @@ import {
   formatCzk as money,
 } from '../budgetView';
 import { filterBudget, openArea, PRICE_FILTERS, showFromArea, useNavStore } from '../navigate';
-import { SiteCosts } from './SiteCosts';
 import { shortDay } from './siteText';
 
 export function Budget({
@@ -35,6 +34,8 @@ export function Budget({
   entityId,
   item,
   invoiceId,
+  modal,
+  onPlace,
   dirty,
   onDirty,
 }: {
@@ -45,7 +46,11 @@ export function Budget({
   /** Položka nebo doklad, kvůli kterým se okno otevřelo. */
   item?: string | undefined;
   invoiceId?: Id | undefined;
-  /** Rozepsaný formulář dokladu, nabídky nebo výdaje. */
+  /** Okno nad výkresem; návrat z výkresu ho otevře znovu jako okno. */
+  modal?: boolean;
+  /** Zvolená část a rozsah, aby se k nim šlo vrátit. */
+  onPlace?: (at: { tab: BudgetTab; scope: string }) => void;
+  /** Rozepsaný formulář dokladu nebo nabídky. */
   dirty: boolean;
   onDirty: (dirty: boolean) => void;
 }) {
@@ -62,7 +67,7 @@ export function Budget({
   const [selectedScope, setScope] = useState<string>(id);
   const invoices = tab === 'invoices';
   /** Pohledy na celou stavbu bez tisku: balení, nabídky a faktury se po místnostech nedělí. */
-  const whole = invoices || tab === 'costing' || tab === 'offers' || tab === 'actual';
+  const whole = invoices || tab === 'costing' || tab === 'offers';
   const report = !whole && tab !== 'procurement';
   const scope =
     whole || (tab === 'procurement' && selectedScope === 'entity') ? 'all' : selectedScope;
@@ -96,6 +101,7 @@ export function Budget({
     if (dirty && !window.confirm(t('budget.leaveForm'))) return;
     onDirty(false);
     setTab(next);
+    onPlace?.({ tab: next, scope: selectedScope });
     expand('');
   };
   const roomNames = roomLabels(project, t);
@@ -162,6 +168,7 @@ export function Budget({
       scope,
       entityId,
       item: key,
+      ...(modal && { modal }),
     });
   }
   const statuses = useMemo(
@@ -262,6 +269,7 @@ export function Budget({
           onChange={(e) => {
             expand('');
             setScope(e.target.value);
+            onPlace?.({ tab, scope: e.target.value });
             if (e.target.value !== 'entity') filterBudget({ scope: e.target.value });
           }}
         >
@@ -315,7 +323,7 @@ export function Budget({
               [key, t('budget.' + (key === 'costing' && !company ? 'costingSelf' : key))] as const,
           )}
           // faktury mají v MCP zvláštní souhlas, klient ovládání editoru je nevidí
-          secret={['invoices', 'actual']}
+          secret={['invoices']}
           onChange={selectTab}
         />
         {report && (
@@ -339,8 +347,6 @@ export function Budget({
             expand(key);
           }}
         />
-      ) : tab === 'actual' ? (
-        <SiteCosts onDirty={onDirty} />
       ) : tab === 'costing' ? (
         <Costing lines={bom.lines} />
       ) : tab === 'offers' ? (

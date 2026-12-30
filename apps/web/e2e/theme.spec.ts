@@ -44,7 +44,7 @@ test('text ovládání je v pracovních pohledech a oknech čitelný', async ({ 
   await page.keyboard.press('Escape');
   await press('area-site');
   await check('realizace');
-  await press('area-budget');
+  await page.getByRole('tab', { name: 'Rozpočet' }).click();
   await check('rozpočet');
 
   // měření opravdu pozná nečitelný text: bílá na tyrkysové má 2,5 : 1

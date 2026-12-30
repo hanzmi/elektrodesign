@@ -35,9 +35,9 @@ test('etapy, úkol a záruka se ukážou v přehledu, zápis patří k etapě', 
 
   // faktura jde přidat bez opuštění deníku
   await d.getByRole('button', { name: '+ Faktura' }).click();
-  const b = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const b = sitePage(page);
   await expect(b.getByText('Přidat fakturu')).toBeVisible();
-  await b.getByText('Zavřít', { exact: true }).click();
+  await d.getByRole('tab', { name: 'Přehled' }).click();
 
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await expect(d.getByRole('combobox', { name: 'Etapa' }).locator('option:checked')).toHaveText(

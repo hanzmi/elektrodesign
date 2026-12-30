@@ -18,7 +18,7 @@ dialog.elevation {
   font-size: 21px;
   margin-right: auto;
 }
-dialog.elevation button {
+.elevation:is(dialog, div) button {
   width: auto;
   min-height: 38px;
   padding: 7px 12px;
@@ -28,14 +28,14 @@ dialog.elevation button {
   border-radius: 7px;
   cursor: pointer;
 }
-dialog.elevation button:hover {
+.elevation:is(dialog, div) button:hover {
   background: var(--ui-accent-soft);
 }
-dialog.elevation label {
+.elevation:is(dialog, div) label {
   display: block;
   font-size: 16px;
 }
-dialog.elevation input {
+.elevation:is(dialog, div) input {
   display: block;
   width: 100%;
   accent-color: #c24b13;
@@ -315,20 +315,23 @@ dialog.elevation .elev-head input[type='checkbox'] {
   justify-content: space-between;
   margin-top: 16px;
 }
-dialog.budget .budget-tabs label {
+.budget:is(dialog, div) .budget-tabs label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   cursor: pointer;
 }
-dialog.budget .budget-tabs input {
+.budget:is(dialog, div) .budget-tabs input {
   width: 18px;
   height: 18px;
   margin: 0;
 }
-dialog.budget .budget-tabs button {
+.budget:is(dialog, div) .budget-tabs button {
   font-weight: 600;
   min-width: 105px;
   padding: 9px 16px;
 }
-dialog.budget .budget-tabs button[aria-pressed='true'] {
+.budget:is(dialog, div) .budget-tabs button[aria-pressed='true'] {
   background: var(--ui-accent);
   color: var(--ui-on-accent);
   border-color: var(--ui-accent);

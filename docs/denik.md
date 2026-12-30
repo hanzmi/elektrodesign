@@ -1,6 +1,6 @@
 # Řízení stavby a stavební deník
 
-Stránka **Řízení** má části Přehled, Nabídky, Harmonogram, Deník, Fotografie, Kontroly, Náklady a Štítky. Další části popisuje [plán modulu](plan/rizeni-stavby.md).
+Stránka **Řízení** má části Přehled, Nabídky, Harmonogram, Rozpočet, Výdaje, Deník, Fotografie, Kontroly a Štítky. Další části popisuje [plán modulu](plan/rizeni-stavby.md).
 
 ## Poptávky a nabídky
 

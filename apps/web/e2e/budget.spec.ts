@@ -1,6 +1,16 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { clickMm, drawPolyline, drawTwoRooms, newProject, ribbonTab, selectMode } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  drawTwoRooms,
+  newProject,
+  ribbonTab,
+  selectMode,
+  openBudget,
+  sitePage,
+  leaveHome,
+} from './helpers';
 test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
@@ -63,11 +73,11 @@ test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', 
 
 test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ page }) => {
   await newProject(page);
-  const show = page.getByRole('button', { name: 'Rozpočet', exact: true });
-  await show.click();
-  const dialog = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const show = () => openBudget(page);
+  await show();
+  const dialog = sitePage(page);
   await expect(dialog.getByRole('combobox')).toHaveValue('all');
-  await dialog.getByText('Zavřít').click();
+  await leaveHome(page);
   await drawTwoRooms(page);
   await page.getByTestId('guide-rooms').click();
   for (const x of [1000, 4000]) {
@@ -76,7 +86,7 @@ test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ p
     await page.getByTestId('room-design').click();
     await page.getByTestId('room-apply').click();
   }
-  await show.click();
+  await show();
   const scope = dialog.getByRole('combobox');
   await expect(scope).toHaveValue('all');
   const sockets = dialog.getByRole('row').filter({ hasText: 'GEN-ZAS-1' });
@@ -102,11 +112,11 @@ test('celkový soupis otevře celou stavbu a sečte obě místnosti', async ({ p
 test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', async ({ page }) => {
   await newProject(page);
   const show = async () => {
-    await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+    await openBudget(page);
     await page.getByRole('button', { name: 'Faktury', exact: true }).click();
   };
   await show();
-  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const d = sitePage(page);
   await d.getByText('Přidat fakturu').click();
   await d.getByLabel('Dodavatel').fill('Test');
   await d.getByLabel('Číslo faktury').fill('F-01');
@@ -117,7 +127,7 @@ test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', as
   await d.getByLabel('Zaplaceno (Kč)').fill('500');
   await d.getByText('Uložit fakturu').click();
   await expect(d.locator('.invoice-summary')).toContainText('734,50');
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await show();
@@ -130,12 +140,12 @@ test('faktura s částečnou úhradou zůstane v projektu a lze ji doplatit', as
 test('PDF faktury přežije obnovení i přenos .edc a lze jej odebrat', async ({ page }) => {
   await newProject(page);
   const show = async () => {
-    await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+    await openBudget(page);
     await page.getByRole('button', { name: 'Faktury', exact: true }).click();
   };
   const pdf = await page.pdf();
   await show();
-  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const d = sitePage(page);
   await d.getByText('Přidat fakturu').click();
   await d.getByLabel('Dodavatel').fill('Test');
   await d.getByLabel('Číslo faktury').fill('PDF-01');
@@ -147,13 +157,13 @@ test('PDF faktury přežije obnovení i přenos .edc a lze jej odebrat', async (
   await file.setInputFiles({ ...input, buffer: pdf });
   await expect(d.getByText('Odebrat přílohu')).toBeVisible();
   await d.getByText('Uložit fakturu').click();
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await show();
   await expect(d.getByText('Stáhnout PDF')).toBeVisible();
   await d.getByText('Označit za uhrazenou').click();
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
   const saved = page.waitForEvent('download');
   await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();
@@ -183,9 +193,9 @@ test('PDF nabídne údaje, zachová ruční hodnotu a nevyplní úhradu', async 
   );
   const buffer = await page.pdf();
   await newProject(page);
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+  await openBudget(page);
   await page.getByRole('button', { name: 'Faktury', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const d = sitePage(page);
   await d.getByText('Přidat fakturu').click();
   await d.getByLabel('Dodavatel').fill('Moje firma');
   await d
@@ -233,9 +243,9 @@ test('fotografie prodejky oddělí dodavatele a načte zaokrouhlenou úhradu', a
     return canvas.toDataURL('image/jpeg', 0.95).split(',')[1]!;
   });
   await newProject(page);
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+  await openBudget(page);
   await page.getByRole('button', { name: 'Faktury', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const d = sitePage(page);
   await d.getByText('Přidat fakturu').click();
   await d.getByLabel(/Příloha PDF/).setInputFiles({
     name: 'prodejka.jpg',
@@ -292,12 +302,12 @@ test('rozdělení faktury na materiál a práci přežije obnovení', async ({ p
   await page.getByTestId('guide-rooms').click();
   await page.getByTestId('room-design').click();
   await page.getByTestId('room-apply').click();
-  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  const d = sitePage(page);
   const show = async () => {
-    await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+    await openBudget(page);
     await d.getByRole('button', { name: 'Faktury', exact: true }).click();
   };
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+  await openBudget(page);
   const price = d.getByRole('textbox').first();
   await price.fill('100');
   await price.press('Enter');
@@ -322,7 +332,7 @@ test('rozdělení faktury na materiál a práci přežije obnovení', async ({ p
   await expect(d.getByLabel(/Přiřazená částka/).last()).toHaveValue('250,00');
   await d.getByText('Uložit fakturu').click();
   await expect(d.locator('details.bill-split')).toContainText('Překročeno o 50,00');
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await show();

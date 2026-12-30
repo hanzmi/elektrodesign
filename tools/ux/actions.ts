@@ -1946,16 +1946,20 @@ export const actions: Action[] = [
   a(
     'budget.open',
     'Otevřít soupis a rozpočet',
-    'Rozpočet → Souhrn, Materiál, Práce, vybraný objekt → Položky ve výkazu, místnost → Materiál a rozpočet',
+    'Řízení → Rozpočet → Souhrn, Materiál, Práce, vybraný objekt → Položky ve výkazu, místnost → Materiál a rozpočet',
     'Titulek → Celkový soupis, vybraný objekt → Položky ve výkazu, místnost → Materiál a rozpočet',
-    { 'editor/RoomBudgetButton.tsx': ['*'], 'editor/RoomBudget.tsx': ['*'] },
+    {
+      'editor/RoomBudgetButton.tsx': ['*'],
+      'editor/RoomBudget.tsx': ['*'],
+      'HomePage.tsx': ['home.budgetOpen'],
+    },
     'budget costs budget-site',
     BUDGET,
   ),
   a(
     'budget.price',
     'Zadat ceny a práci',
-    'Rozpočet → Náklady, ve firemním režimu Náklady a prodej',
+    'Řízení → Rozpočet → Náklady, ve firemním režimu Náklady a prodej',
     'Celkový soupis → Náklady',
     { 'editor/CostViews.tsx': ['*'] },
     'budget costs',
@@ -1964,7 +1968,7 @@ export const actions: Action[] = [
   a(
     'budget.excel',
     'Stáhnout rozpočet XLSX',
-    'Rozpočet → Stáhnout Excel',
+    'Řízení → Rozpočet → Stáhnout Excel',
     'Celkový soupis → Stáhnout Excel',
     {
       'editor/RoomBudget.tsx': ['budget.excel'],
@@ -1976,7 +1980,7 @@ export const actions: Action[] = [
   a(
     'budget.print',
     'Vytisknout rozpočet',
-    'Rozpočet → Tisk / PDF',
+    'Řízení → Rozpočet → Tisk / PDF',
     'Celkový soupis → Tisk / PDF',
     { 'editor/RoomBudget.tsx': ['budget.print', 'checked={prices}'] },
     'budget bom',
@@ -1994,7 +1998,7 @@ export const actions: Action[] = [
   a(
     'budget.offer',
     'Porovnat nabídky',
-    'Rozpočet v režimu Firma → Nabídky',
+    'Řízení → Rozpočet v režimu Firma → Nabídky k položkám',
     'Celkový soupis → Nabídky',
     { 'editor/OfferViews.tsx': ['*'] },
     'costs',
@@ -2003,7 +2007,7 @@ export const actions: Action[] = [
   a(
     'budget.status',
     'Sledovat stav položek a štítky',
-    'Rozpočet → Plnění',
+    'Řízení → Rozpočet → Plnění',
     'Celkový soupis → Plnění',
     { 'editor/StatusViews.tsx': ['*'] },
     'costs',
@@ -2012,7 +2016,7 @@ export const actions: Action[] = [
   a(
     'budget.invoice',
     'Zapsat a uhradit fakturu',
-    'Rozpočet → Faktury',
+    'Řízení → Rozpočet → Faktury',
     'Celkový soupis → Faktury',
     {
       'editor/Invoices.tsx': ['*'],
@@ -2081,7 +2085,7 @@ export const actions: Action[] = [
   a(
     'diary.costs',
     'Sledovat skutečné výdaje, vlastní práci a zůstatek materiálu',
-    'Řízení → Náklady, Rozpočet → Skutečné náklady',
+    'Řízení → Výdaje',
     '',
     { 'editor/SiteCosts.tsx': ['*'] },
     'diary',
@@ -2332,7 +2336,7 @@ export const duplicates: Duplicate[] = [
       'Rozpočet ukáže materiál, práci a ceny',
       'Stáhnout Excel v rozpočtu obsahuje i ceny a práci',
     ],
-    main: 'Rozpočet, soubory v Domů → Exporty',
+    main: 'Řízení → Rozpočet, soubory v Domů → Exporty',
     keep: 'Položky ve výkazu u výběru',
   },
   {

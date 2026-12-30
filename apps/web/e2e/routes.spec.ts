@@ -9,6 +9,8 @@ import {
   toggleProposal,
   useTool,
   openView,
+  openBudget,
+  leaveHome,
 } from './helpers';
 
 /** Místnost 4 × 3 m: rozvaděč a dvě zásuvky na horní stěně, zapojené návrhem. */
@@ -312,15 +314,15 @@ test('rozpočet ocení dvě svislé drážky bez vedení v podlaze', async ({ pa
   await clickMm(page, 600, 150);
   await page.getByTestId('cable-free-power').check();
   await page.getByLabel('Vedení kabelu', { exact: true }).selectOption('floorConduit');
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+  await openBudget(page);
   const rate = page.getByRole('textbox', { name: 'Drážkování zdiva – svislé' });
   await expect(page.getByRole('row').filter({ has: rate })).toContainText('0,6 m');
   await expect(page.getByText('Drážkování zdiva – vodorovné')).toHaveCount(0);
   await rate.fill('200');
   await rate.press('Enter');
   await expect(page.getByTestId('work-summary')).toContainText('120,00');
-  await page.getByRole('dialog').getByText('Zavřít').click();
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+  await leaveHome(page);
+  await openBudget(page);
   await expect(rate).toHaveValue('200');
 });
 

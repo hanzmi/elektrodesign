@@ -113,6 +113,13 @@ export async function openMcp(page: Page): Promise<void> {
 /** Stránka Řízení stavby; okno nad Rozpočtem má roli dialog. */
 export const sitePage = (page: Page) => page.getByRole('region', { name: 'Řízení stavby' });
 
+/** Otevře Rozpočet v Řízení; vrací stránku. */
+export async function openBudget(page: Page) {
+  await page.getByTestId('area-site').click();
+  await sitePage(page).getByRole('tab', { name: 'Rozpočet' }).click();
+  return sitePage(page);
+}
+
 /** Zavře Domů návratem na Výkres. */
 export const leaveHome = (page: Page) => page.getByTestId('area-plan').click();
 

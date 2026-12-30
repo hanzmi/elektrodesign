@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { leaveHome, newProject, openMcp, ribbonTab } from './helpers';
+import { leaveHome, newProject, openMcp, ribbonTab, openBudget, sitePage } from './helpers';
 
 test('Domů – stažený server MCP načte exportovaný projekt', async ({ page }, info) => {
   await newProject(page);
@@ -260,7 +260,7 @@ test('Online MCP – samostatný přístup k obrazovce, potvrzení a ovládání
     const bar = Object.fromEntries(
       (await ask('gui_state')).controls.map((c: { label: string }) => [c.label, c]),
     );
-    for (const name of ['Rozpočet', 'Řízení']) {
+    for (const name of ['Řízení']) {
       expect(bar[name], name).toMatchObject({ disabled: true });
       await expect(ask('preview_gui', { ref: bar[name].ref, action: 'click' })).rejects.toThrow(
         'chráněný',
@@ -733,8 +733,8 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   const ask = await fakeWorker(page);
   await newProject(page);
   // fakturu zapíše uživatel v aplikaci
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const budget = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await openBudget(page);
+  const budget = sitePage(page);
   const tab = (name: string) => budget.getByRole('button', { name, exact: true });
   await tab('Faktury').click();
   await budget.getByText('Přidat fakturu').click();
@@ -743,7 +743,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   await budget.getByLabel('Částka (Kč)').fill('4321');
   await budget.getByText('Uložit fakturu').click();
   await expect(budget.locator('.invoice-summary')).toContainText('4 321,00');
-  await tab('Zavřít').click();
+  await leaveHome(page);
   await openMcp(page);
   await page.getByLabel(/Povolit také ovládání/).check();
   await page.getByText('Vytvořit soukromý odkaz').click();
@@ -763,7 +763,7 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
     }, text);
 
   // rozpočet zůstává přístupný, záložka Faktury ne
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+  await openBudget(page);
   expect(await labels('Materiál')).toContain('Materiál');
   expect(await labels('Faktury')).toEqual([]);
 
@@ -780,10 +780,12 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   expect(await labels('faktur')).toEqual([]);
   for (const text of ['Tajný dodavatel', 'F-77', '4 321,00'])
     expect(await exposed(text), text).toBe(false);
-  await tab('Zavřít').click();
+  await leaveHome(page);
 
-  // deník s doklady je soukromé okno
-  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
+  // ostatní části Řízení jsou soukromé a klient do nich sám nepřepne
+  await openBudget(page);
+  expect(await labels('Deník')).toEqual([]);
+  await budget.getByRole('tab', { name: 'Deník' }).click();
   await expect(ask('gui_state')).rejects.toThrow('Řízení stavby');
   await expect(ask('gui_screenshot')).rejects.toThrow('Řízení stavby');
 });
