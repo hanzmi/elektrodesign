@@ -255,6 +255,9 @@ export interface MasonrySpec {
   /** Věnec v U profilech: délka kusu a průřez jádra. */
   uProfileMm?: number | undefined;
   uCoreCm2?: number | undefined;
+  cornerBars?: number | undefined;
+  cornerLengthMm?: number | undefined;
+  cornerDiameterMm?: number | undefined;
   ringBars?: number | undefined;
   ringBarMm?: number | undefined;
   barStockM?: number | undefined;

@@ -11,7 +11,7 @@ import { useProjectStore } from '../store';
 import { OptionalNumberField } from './fields';
 
 const num = (v: number, digits = 1) => v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
-const GROUPS = {
+export const GROUPS = {
   block: ['kerfMm', 'reservePct', 'palletPcs'],
   binder: ['glueKgPerM3', 'glueBagKg', 'mortarKgPerM3', 'mortarBagKg'],
   ring: [
@@ -22,6 +22,9 @@ const GROUPS = {
     'uProfileMm',
     'uCoreCm2',
     'ringBars',
+    'cornerBars',
+    'cornerLengthMm',
+    'cornerDiameterMm',
     'ringBarMm',
     'barStockM',
     'barLapMm',

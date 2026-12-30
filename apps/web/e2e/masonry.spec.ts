@@ -447,3 +447,40 @@ test('objednávka zdiva: sdílení dořezů, palety a kusy po řadách', async (
     await page.screenshot({ path: `${process.env['SHOT']}-masonry.png` });
   }
 });
+
+test('Stavba – výkaz věnce přepočítá bednění a ocel z uložené řady', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [5000, 0],
+    ],
+    false,
+  );
+  await page.keyboard.press('Escape');
+  await clickMm(page, 500, 0);
+  await page.getByTestId('wall-detail-open').click();
+  const d = page.getByRole('dialog', { name: 'Kladečský plán' });
+  await d.getByLabel('Řada věnce').selectOption('5');
+  await d.getByRole('button', { name: 'Uložit ke stěně' }).click();
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('ring-open').click();
+  const totals = page.getByTestId('ring-totals');
+  await expect(totals).toContainText('2,5 m²');
+  await page.getByTestId('ring-inputs').click();
+  for (const [key, value] of Object.entries({
+    ringBars: 4,
+    ringFaces: 1,
+    ringBlockDepthMm: 50,
+    stirrupStepMm: 250,
+    stirrupLengthMm: 800,
+  })) {
+    const input = page.getByTestId('ring-' + key);
+    await input.fill(String(value));
+    await input.press('Enter');
+  }
+  await expect(totals).toContainText('1,25 m²');
+  await expect(totals).toContainText('36,8 m');
+  if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] + '-venec.png' });
+});

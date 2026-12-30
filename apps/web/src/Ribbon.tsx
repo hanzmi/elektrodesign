@@ -65,6 +65,7 @@ import { drawRoute, useNavStore } from './navigate';
 import { useCatalog } from './catalog';
 import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
 import { HOME_VIEWS, type MainView, type Tool, useProjectStore } from './store';
+import { RingReport } from './editor/RingReport';
 import { BuildingPreview } from './editor/BuildingPreview';
 import { Lighting } from './editor/LightingButton';
 import { SiteDiary } from './editor/SiteDiary';
@@ -758,6 +759,7 @@ export function Ribbon(props: {
                     ))}
                   </>
                 )}
+                {plan && building && <RingReport disabled={props.disabled} />}
                 {plan && electro && <Lighting disabled={props.disabled} />}
                 {plan && !disabled.includes('plan') && (
                   <BuildingPreview disabled={props.disabled} />

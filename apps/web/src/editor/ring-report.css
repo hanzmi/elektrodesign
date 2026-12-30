@@ -1,0 +1,33 @@
+dialog.ring-report {
+  width: min(980px, 95vw);
+}
+.ring-body {
+  padding: 16px;
+}
+.ring-body dl,
+.ring-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 10px;
+}
+.ring-body dl div {
+  background: var(--ui-surface-soft);
+  padding: 12px;
+  border-radius: 8px;
+}
+.ring-body dd {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 6px 0 0;
+}
+.ring-body dl div:last-child {
+  background: var(--ui-accent-soft);
+}
+.ring-body summary {
+  cursor: pointer;
+  padding: 8px 0;
+  color: var(--ui-accent-strong);
+}
+.ring-body .field {
+  min-width: 0;
+}
