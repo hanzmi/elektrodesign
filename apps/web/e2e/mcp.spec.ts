@@ -787,3 +787,24 @@ test('Online MCP – faktury a deník klient ovládání editoru nevidí ani neo
   await expect(ask('gui_state')).rejects.toThrow('Řízení stavby');
   await expect(ask('gui_screenshot')).rejects.toThrow('Řízení stavby');
 });
+
+test('Online MCP – stránku Řízení klient nevidí, po odchodu z ní ovládá editor dál', async ({
+  page,
+}) => {
+  const ask = await fakeWorker(page);
+  await newProject(page);
+  await openMcp(page);
+  await page.getByLabel(/Povolit také ovládání/).check();
+  await page.getByText('Vytvořit soukromý odkaz').click();
+  await expect(page.getByLabel(/Webový editor · obrazovka/)).toBeVisible();
+  await page
+    .getByRole('dialog', { name: 'Stavonaut MCP' })
+    .getByRole('button', { name: 'Zavřít', exact: true })
+    .click();
+  await page.getByTestId('area-site').click();
+  await expect(ask('gui_state')).rejects.toThrow('Řízení stavby');
+  await expect(ask('gui_screenshot')).rejects.toThrow('Řízení stavby');
+  await page.getByTestId('area-plan').click();
+  const labels = (await ask('gui_state', { search: 'Karta stavby' })).controls;
+  expect(labels).toEqual([]);
+});

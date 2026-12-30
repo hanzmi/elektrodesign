@@ -687,6 +687,7 @@ export const scenarios: Scenario[] = [
       'cuzk.ts',
       'siteLabels.ts',
       'editor/SiteStages.tsx',
+      'editor/Timeline.tsx',
       'editor/Tenders.tsx',
       'pdfFile.ts',
       'editor/SiteDocs.tsx',
@@ -709,6 +710,7 @@ export const scenarios: Scenario[] = [
       'site.removeCost',
       'site.setOwnRate',
       'site.saveStages',
+      'site.reschedule',
       'tender.save',
       'tender.remove',
       'tender.saveBid',
@@ -719,6 +721,9 @@ export const scenarios: Scenario[] = [
       'project.saveInvoice',
       'project.deleteInvoice',
     ],
+    automation: {
+      planShift: { mcp: ['preview_edit'], note: 'Příkaz site.reschedule s prázdným objektem.' },
+    },
     outputs: {
       'editor/SiteLabels.tsx': [
         {

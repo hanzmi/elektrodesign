@@ -1,6 +1,6 @@
 # Řízení stavby a stavební deník
 
-Okno **Řízení** má části Přehled, Nabídky, Etapy, Deník, Fotografie, Kontroly, Náklady a Štítky. Další části popisuje [plán modulu](plan/rizeni-stavby.md).
+Stránka **Řízení** má části Přehled, Nabídky, Harmonogram, Deník, Fotografie, Kontroly, Náklady a Štítky. Další části popisuje [plán modulu](plan/rizeni-stavby.md).
 
 ## Poptávky a nabídky
 
@@ -47,13 +47,17 @@ Model je v `packages/core/src/inspections.ts`, určení místa v `packages/geome
 
 Výpočet je v `packages/electrical/src/site-cost.ts`, příkazy v `packages/core/src/site-costs.ts`.
 
-## Přehled a etapy
+## Přehled a harmonogram
 
 - Přehled ukáže aktuální etapu, výdaje, stav nabídek a **co se blíží**: úkoly s termínem, kontroly, které ještě neproběhly, a dokumenty nebo záruky končící do 60 dnů. Zápis, fotka, faktura a úkol jdou přidat odtud.
 - **Etapy** od přípravy po kolaudaci jsou jen návrh, jde je přejmenovat, přeřadit i odebrat. Etapu, ke které patří zápis, odebrat nejde.
 - U etapy jsou úkoly, rozpočet, dokumenty s platností, počet zápisů a fotek, vlastní hodiny a faktury. Faktura u zápisů více etap se nepočítá do žádné a vypíše se zvlášť.
 
-Model je v `packages/core/src/site-stages.ts`.
+- **Časová osa** ukáže etapy s termínem, dnešek, milníky a návaznosti. Klepnutí na pruh otevře úpravu etapy.
+- **Navazuje na** určí, po které etapě a s jakým odstupem má etapa začít. Začíná-li dřív, osa to napíše. Termíny změní až tlačítko **Posunout navazující etapy**: posune jen plánované etapy, na později a i s jejich nesplněnými úkoly.
+- Dny jsou kalendářní, víkendy a svátky se nepřeskakují.
+
+Model je v `packages/core/src/site-stages.ts`, výpočet termínů v `packages/core/src/site-schedule.ts`.
 
 ## Bez signálu
 

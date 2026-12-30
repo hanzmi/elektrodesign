@@ -44,7 +44,6 @@ test('text ovládání je v pracovních pohledech a oknech čitelný', async ({ 
   await page.keyboard.press('Escape');
   await press('area-site');
   await check('realizace');
-  await page.keyboard.press('Escape');
   await press('area-budget');
   await check('rozpočet');
 

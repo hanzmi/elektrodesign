@@ -1,0 +1,182 @@
+.timeline {
+  margin: 14px 0 20px;
+}
+.timeline-conflicts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline-scroll {
+  display: flex;
+  margin: 10px 0 6px;
+  overflow-x: auto;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.timeline-names {
+  position: sticky;
+  z-index: 3;
+  left: 0;
+  flex: none;
+  width: clamp(110px, 22%, 220px);
+  border-right: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+}
+.timeline-names > div {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+.timeline-names span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.2;
+}
+.timeline-plot {
+  position: relative;
+  flex: 1 0 auto;
+}
+.timeline-plot svg {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+.timeline-plot svg path {
+  stroke: #48677b;
+  stroke-width: 1.5;
+}
+.timeline-plot svg .tip {
+  fill: #48677b;
+  stroke: none;
+}
+.timeline-plot svg .bad path {
+  stroke: #a13408;
+}
+.timeline-plot svg .bad .tip {
+  fill: #a13408;
+}
+.timeline-month,
+.timeline-week {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  padding-left: 4px;
+  border-left: 1px solid var(--ui-line);
+  color: var(--ui-ink);
+  white-space: nowrap;
+}
+.timeline-week {
+  top: 17px;
+  border-color: var(--ui-line-soft);
+  color: #48677b;
+  font-size: 12px;
+}
+.timeline-row {
+  position: absolute;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+.timeline-today {
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  bottom: 0;
+  border-left: 2px solid #c62828;
+  pointer-events: none;
+}
+.timeline-today span {
+  padding: 0 4px;
+  background: #c62828;
+  color: #fff;
+  font-size: 11px;
+}
+.app .site-diary button.timeline-bar {
+  position: absolute;
+  z-index: 1;
+  top: 9px;
+  height: 26px;
+  min-width: 4px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #48677b;
+  border-radius: 4px;
+  background: #c9d9e3;
+}
+.app .site-diary button.timeline-bar[data-state='active'] {
+  border-color: #075e5a;
+  background: #0a9a94;
+}
+.app .site-diary button.timeline-bar[data-state='done'] {
+  border-color: #14603a;
+  background: #a9d8bf;
+}
+.app .site-diary button.timeline-bar[data-state='late'] {
+  border-color: #a13408;
+  background: #f3b08c;
+}
+.timeline-milestone {
+  position: absolute;
+  z-index: 2;
+  top: 15px;
+  width: 13px;
+  height: 13px;
+  margin-left: -7px;
+  transform: rotate(45deg);
+  border: 2px solid #fff;
+  outline: 1px solid #4a2b80;
+  background: #6b4fa0;
+}
+.timeline-milestone[data-done] {
+  outline-color: #14603a;
+  background: #1b7a4b;
+}
+
+/* Řízení jako stránka: posouvá se obsah, záhlaví aplikace zůstává */
+.site-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--ui-surface);
+}
+.site-page[hidden] {
+  display: none;
+}
+.app .site-page > .site-diary {
+  width: auto;
+  max-width: 1240px;
+  max-height: none;
+  margin: 0 auto;
+  padding: 16px 24px 32px;
+  border-radius: 0;
+}
+.site-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.app .site-page .diary-save {
+  bottom: 0;
+}
+@media (max-width: 600px) {
+  .app .site-page > .site-diary {
+    padding: 14px 14px 24px;
+  }
+}
+.site-page .diary-quick {
+  margin-bottom: 8px;
+}
+/* bez oblíbených by nad stránkou zbyl prázdný pruh */
+.ribbon.only-favorites:not(:has([data-testid='favorites'])) {
+  display: none;
+}

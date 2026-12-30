@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, sitePage } from './helpers';
 
 const table = (header: string, values: unknown[][]) => ({ data: { data: { header, values } } });
 const ID = '0-20000-0-11518';
@@ -42,7 +42,7 @@ test('počasí ze stanice se doplní samo, změna dne ho přepíše a výpadek n
   });
   await newProject(page);
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
+  const d = sitePage(page);
   await d.getByRole('button', { name: '+ Přidat zápis' }).click();
   await d.getByLabel('Datum').fill('2026-12-01');
   await d.getByRole('button', { name: 'Doplňovat počasí ze stanice ČHMÚ' }).click();

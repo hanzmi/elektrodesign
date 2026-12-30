@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import type { Id } from './ids';
 import type { Project } from './model';
+import { stageOrder } from './site-schedule';
 import { tenderDates } from './tenders';
 import { type DiaryEntry, diaryHours, siteDocSchema } from './site';
 
@@ -32,9 +33,23 @@ export const stageSchema = z.strictObject({
   budgetCents: z.int().nonnegative().max(1e12).nullable(),
   note: z.string().trim().max(4000),
   tasks: z
-    .array(z.strictObject({ id: key, text: line.min(1), due: day, done: z.boolean() }))
+    .array(
+      z.strictObject({
+        id: key,
+        text: line.min(1),
+        due: day,
+        done: z.boolean(),
+        /** Důležitý termín, ukáže se na časové ose. */
+        milestone: z.boolean().optional(),
+      }),
+    )
     .max(500),
   docs: z.array(siteDocSchema).max(200),
+  /** Etapy, po kterých může začít, a kolik dní odstupu mezi nimi má být. */
+  after: z
+    .array(z.strictObject({ id: key, lagDays: z.int().min(0).max(3650) }))
+    .max(100)
+    .optional(),
 });
 export type SiteStage = z.infer<typeof stageSchema>;
 const listSchema = z.array(stageSchema).max(100);
@@ -45,8 +60,13 @@ export const saveStages = defineCommand<{ stages: SiteStage[] }>(
   (draft, { stages }) => {
     const parsed = listSchema.safeParse(stages);
     if (!parsed.success) throw new CommandError('Neplatná etapa');
-    const next = parsed.data;
-    const ids = new Set(next.map((s) => s.id));
+    const ids = new Set(parsed.data.map((s) => s.id));
+    const old = new Set(draft.siteStages?.map((s) => s.id));
+    // s odebranou etapou zanikne i návaznost na ni
+    const next = parsed.data.map(({ after, ...s }) => {
+      const kept = after?.filter((a) => ids.has(a.id) || !old.has(a.id));
+      return kept?.length ? { ...s, after: kept } : s;
+    });
     if (
       ids.size !== next.length ||
       next.some(
@@ -56,6 +76,13 @@ export const saveStages = defineCommand<{ stages: SiteStage[] }>(
       )
     )
       throw new CommandError('Neplatná etapa');
+    for (const s of next as SiteStage[]) {
+      const links = s.after?.map((a) => a.id) ?? [];
+      if (links.some((id) => !ids.has(id))) throw new CommandError('Neznámá předchozí etapa');
+      if (new Set(links).size !== links.length)
+        throw new CommandError('Předchozí etapa je u etapy dvakrát');
+    }
+    if (!stageOrder(next)) throw new CommandError('Návaznosti etap vedou do kruhu');
     if (
       draft.siteStages?.some((s) => !ids.has(s.id) && draft.diary?.some((e) => e.stageId === s.id))
     )

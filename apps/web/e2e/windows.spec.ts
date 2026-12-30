@@ -1,5 +1,5 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, selectMode } from './helpers';
+import { clickMm, drawPolyline, newProject, selectMode, sitePage } from './helpers';
 
 const wallPlan = async (page: Page) => {
   await newProject(page);
@@ -89,17 +89,23 @@ test('průběžné ukládání nabízí Zpět jen pro změny z okna, vnořené o
     false,
   );
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const diary = page.getByRole('dialog', { name: 'Řízení stavby' });
-  await expect(diary.getByText('Změny se ukládají průběžně')).toBeVisible();
-  // předchozí kroky výkresu odsud vrátit nejdou
-  await expect(diary.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();
+  const diary = sitePage(page);
+  const area = page.getByTestId('area-site');
+  await expect(area).toHaveAttribute('aria-current', 'page');
   await diary.getByRole('button', { name: '+ Faktura' }).click();
   const budget = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
   await expect(budget).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(budget).toHaveCount(0);
   await expect(diary).toBeVisible();
-  await page.keyboard.press('Escape');
+  // stránka se nezavírá, odchází se z ní jinam a rozepsané počká
+  await diary.getByRole('tab', { name: 'Nabídky' }).click();
+  await page.getByTestId('area-plan').click();
   await expect(diary).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Řízení', exact: true })).toBeFocused();
+  await expect(area).not.toHaveAttribute('aria-current', 'page');
+  await area.click();
+  await expect(diary.getByRole('tab', { name: 'Nabídky' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
 });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { newProject, ribbonTab } from './helpers';
+import { newProject, ribbonTab, sitePage } from './helpers';
 
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -53,7 +53,7 @@ test('místo stavby z adresy i klepnutím, počasí pak bere nejbližší stanic
   });
   await newProject(page);
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
+  const d = sitePage(page);
   await d.getByRole('button', { name: 'Karta stavby' }).click();
   expect(tiles).toBe(0);
   await d.getByRole('button', { name: 'Vybrat místo na mapě' }).click();

@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, sitePage } from './helpers';
 
 test('etapy, úkol a záruka se ukážou v přehledu, zápis patří k etapě', async ({ page }) => {
   test.setTimeout(45_000);
   await newProject(page);
   await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
-  await d.getByRole('tab', { name: 'Etapy' }).click();
+  const d = sitePage(page);
+  await d.getByRole('tab', { name: 'Harmonogram' }).click();
   await d.getByRole('button', { name: 'Vyplnit obvyklé etapy' }).click();
   await expect(d.locator('article')).toHaveCount(11);
   const stage = d.locator('article').filter({ hasText: 'Základy' });
@@ -43,7 +43,7 @@ test('etapy, úkol a záruka se ukážou v přehledu, zápis patří k etapě', 
   );
   await d.getByLabel('Provedené práce').fill('Betonáž');
   await d.getByRole('button', { name: 'Uložit zápis' }).click();
-  await d.getByRole('tab', { name: 'Etapy' }).click();
+  await d.getByRole('tab', { name: 'Harmonogram' }).click();
   await stage.getByRole('checkbox', { name: /Objednat beton/ }).check();
   await expect(stage).toContainText('úkoly 1 z 1 · zápisy 1, fotky 0');
   page.once('dialog', (x) => x.accept());

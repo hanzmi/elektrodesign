@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { newProject, ribbonTab } from './helpers';
+import { newProject, ribbonTab, sitePage, leaveHome } from './helpers';
 test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', async ({ page }) => {
   test.setTimeout(120000);
   await newProject(page);
@@ -14,7 +14,7 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
   await b.getByText('Uložit fakturu').click();
   await b.getByText('Zavřít').click();
   const open = () => page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
+  const d = sitePage(page);
   await open();
   await d.getByText('Přidat zápis').click();
   await d.getByLabel('Provedené práce').fill('Montáž zásuvek');
@@ -32,13 +32,13 @@ test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', asyn
   await expect(d.locator('img')).toBeVisible();
   await d.getByText('Uložit zápis').click();
   await expect(d.locator('article')).toContainText('F-01');
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await open();
   await d.getByRole('tab', { name: 'Deník' }).click();
   await expect(d.locator('article')).toContainText('Montáž zásuvek');
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
   const saved = page.waitForEvent('download');
   await ribbonTab(page, 'Domů');
   await page.getByRole('button', { name: 'Uložit .edc' }).click();

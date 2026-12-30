@@ -25,11 +25,11 @@ import { SiteOverview } from './SiteOverview';
 import { SiteStages } from './SiteStages';
 import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
 import './diary.css';
-import { Switcher } from '../ui/controls';
+import { Action, Switcher } from '../ui/controls';
 import { useEnabled } from '../professions';
 import { Window } from '../ui/window';
 import { FilterBar, matches } from '../ui/filter';
-import { SITE_TABS, type SiteTab, openArea } from '../navigate';
+import { SITE_TABS, type SiteAt, type SiteTab, openArea, useNavStore } from '../navigate';
 import { Tenders } from './Tenders';
 import { EntryLinks } from './EntryLinks';
 
@@ -39,7 +39,7 @@ const billLabel = (i: Invoice) =>
   i.number +
   ' · ' +
   (i.amount / 100).toLocaleString('cs-CZ', { style: 'currency', currency: 'CZK' });
-/** Deník stavby; s `place` jen záznamy ke stěně nebo místnosti. */
+/** Tlačítko do Řízení; s `place` otevře okno jen se záznamy ke stěně nebo místnosti. */
 export function SiteDiary({
   disabled,
   place,
@@ -52,6 +52,7 @@ export function SiteDiary({
 }) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
+  const current = useProjectStore((s) => s.mainView === 'site' && !s.home);
   const found = place && siteRecords(project, place);
   const [open, setOpen] = useState(false);
   if (!useEnabled('site')) return null;
@@ -61,8 +62,9 @@ export function SiteDiary({
         data-mcp-skip={place ? undefined : ''}
         data-mcp-private={place ? '' : undefined}
         data-testid={place ? 'site-records' : label ? undefined : 'area-site'}
+        {...(!place && !label && current && { 'aria-current': 'page' as const })}
         disabled={disabled}
-        onClick={() => setOpen(true)}
+        onClick={() => (place ? setOpen(true) : openSite())}
       >
         {found
           ? t('site.records', { n: found.photos.length + found.inspections.length })
@@ -73,33 +75,96 @@ export function SiteDiary({
   );
 }
 
-/** Okno Řízení stavby; `entryId` ukáže zápis, ke kterému vedl odkaz z dokladu nebo z výkresu. */
+/** Rozepsaný formulář Řízení, společný pro stránku i okno. */
+function useDraft() {
+  const { t } = useTranslation();
+  const projectId = useProjectStore((s) => s.project.id);
+  const [editing, edit] = useState<Draft>(null);
+  const [busy, setBusy] = useState(false);
+  /** Rozepsaná poptávka, nabídka nebo etapa. */
+  const [dirty, setDirty] = useState(false);
+  const title = t(
+    editing === 'site'
+      ? 'site.title'
+      : editing && typeof editing === 'object'
+        ? 'diary.edit'
+        : editing
+          ? 'diary.new'
+          : 'manage.title',
+  );
+  /** Zahodí po potvrzení rozepsaný zápis nebo kartu. */
+  const leave = () => {
+    if (!editing || !window.confirm(t('diary.leaveForm'))) return;
+    if (editing !== 'site') void clearDraft(projectId);
+    edit(null);
+  };
+  return { editing, edit, busy, setBusy, dirty, setDirty, title, leave };
+}
+
+/**
+ * Řízení stavby jako stránka. Po odchodu jinam zůstane skrytá, takže rozepsaný formulář,
+ * záložka i hledání počkají na návrat.
+ */
+export function SitePage({ hidden }: { hidden: boolean }) {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const open = useNavStore((s) => s.sitePage);
+  const form = useDraft();
+  // rozepsaný zápis se ukládá průběžně, karta stavby ani ostatní formuláře ne
+  const unsaved = form.dirty || form.editing === 'site';
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+  if (!open) return null;
+  return (
+    <div className="site-page" hidden={hidden}>
+      <section
+        className="site-diary"
+        data-mcp-private=""
+        data-mcp-page=""
+        aria-label={t('manage.title')}
+      >
+        <div className="site-page-head">
+          <div>
+            <small>{project.name}</small>
+            <h2>{form.title}</h2>
+          </div>
+          {form.editing && (
+            <Action disabled={form.busy} onClick={form.leave}>
+              {t('invoice.cancel')}
+            </Action>
+          )}
+        </div>
+        <Diary place={undefined} at={open.at} visit={open.n} {...form} />
+      </section>
+    </div>
+  );
+}
+
+/** Okno se záznamy místa nebo se zápisem, ke kterému vedl odkaz z dokladu. */
 export function DiaryWindow({
   place,
-  tab,
   entryId,
   onClose,
 }: {
   place?: SitePlace | undefined;
-  tab?: SiteTab | undefined;
   entryId?: Id | undefined;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
-  const [editing, edit] = useState<Draft>(null);
-  const [busy, setBusy] = useState(false);
-  /** Rozepsaná poptávka nebo nabídka. */
-  const [dirty, setDirty] = useState(false);
-  const projectId = project.id;
+  const form = useDraft();
+  const { editing, busy, dirty, title } = form;
   function cancel() {
     if (busy || (dirty && !window.confirm(t('tender.leave')))) return;
-    if (editing) {
-      if (window.confirm(t('diary.leaveForm'))) {
-        if (editing !== 'site') void clearDraft(projectId);
-        edit(null);
-      }
-    } else onClose();
+    if (editing) form.leave();
+    else onClose();
   }
   return (
     <Window
@@ -109,17 +174,7 @@ export function DiaryWindow({
       heading={
         <div>
           <small>{project.name}</small>
-          <h2>
-            {t(
-              editing === 'site'
-                ? 'site.title'
-                : editing && typeof editing === 'object'
-                  ? 'diary.edit'
-                  : editing
-                    ? 'diary.new'
-                    : 'manage.title',
-            )}
-          </h2>
+          <h2>{title}</h2>
         </div>
       }
       kind={editing ? 'draft' : 'live'}
@@ -128,25 +183,16 @@ export function DiaryWindow({
       onRequest={cancel}
       onClose={onClose}
     >
-      <Diary
-        place={place}
-        startTab={tab}
-        entryId={entryId}
-        dirty={dirty}
-        setDirty={setDirty}
-        editing={editing}
-        edit={edit}
-        busy={busy}
-        setBusy={setBusy}
-      />
+      <Diary place={place} at={{ kind: 'site', entryId }} visit={0} {...form} />
     </Window>
   );
 }
+const openSite = () => openArea({ kind: 'site' });
 type Draft = DiaryEntry | 'new' | 'photo' | 'site' | 'draft' | null;
 function Diary({
   place: from,
-  startTab,
-  entryId,
+  at: { tab: startTab, entryId },
+  visit,
   dirty,
   setDirty,
   editing,
@@ -155,8 +201,9 @@ function Diary({
   setBusy,
 }: {
   place: SitePlace | undefined;
-  startTab: SiteTab | undefined;
-  entryId: Id | undefined;
+  at: SiteAt;
+  /** Pořadí otevření; nové přepne na vyžádanou část. */
+  visit: number;
   dirty: boolean;
   setDirty: (dirty: boolean) => void;
   editing: Draft;
@@ -172,6 +219,12 @@ function Diary({
   const [tab, setTab] = useState<SiteTab>(
     from ? 'photos' : (startTab ?? (entryId ? 'entries' : 'overview')),
   );
+  useEffect(() => {
+    const next = startTab ?? (entryId ? 'entries' : undefined);
+    // rozepsaný formulář má přednost, odkaz ho nesmí zahodit
+    if (visit && next && !dirty && !editing) setTab(next);
+    // jen při novém otevření, ne po každé změně formuláře
+  }, [visit]);
   const [place, setPlace] = useState<SitePlace>(from ?? {});
   const [problem, setProblem] = useState('');
   const [newTask, setNewTask] = useState(false);
@@ -209,7 +262,7 @@ function Diary({
   };
   useEffect(() => {
     if (entryId) document.getElementById(`entry-${entryId}`)?.scrollIntoView({ block: 'center' });
-  }, [entryId]);
+  }, [entryId, visit, tab]);
   const list = entries
     .filter((e) => !here || here.has(e.id))
     .filter((e) =>
@@ -259,7 +312,7 @@ function Diary({
             }}
           />
           {/* rozepsaná nabídka by se odchodem na kartu nebo zápis ztratila */}
-          {tab !== 'tenders' && (
+          {!dirty && tab !== 'tenders' && (
             <div className="diary-quick">
               <button onClick={() => edit('site')}>{t('site.title')}</button>
               <button
@@ -284,7 +337,7 @@ function Diary({
             </p>
           )}
           {problem && <p role="alert">{problem}</p>}
-          {saved && tab !== 'tenders' && (
+          {saved && !dirty && tab !== 'tenders' && (
             <div className="diary-bar diary-missing" data-testid="diary-unsaved">
               <span>
                 {t('diary.unsaved', { at: new Date(saved.savedAt).toLocaleString('cs-CZ') })}
@@ -324,7 +377,7 @@ function Diary({
           )}
           {tab === 'costs' && <SiteCostsSummary />}
           {tab === 'labels' && <SiteLabels />}
-          {tab === 'stages' && <SiteStages newTask={newTask} />}
+          {tab === 'stages' && <SiteStages newTask={newTask} onDirty={setDirty} />}
           {tab === 'inspections' && <Inspections place={place} />}
           {tab === 'entries' && (
             <>

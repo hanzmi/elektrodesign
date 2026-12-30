@@ -511,10 +511,10 @@ export function Ribbon(props: {
     const s = useProjectStore.getState();
     const fallback = PROFESSIONS.find((a) => !disabled.includes(a));
     if (!fallback) {
-      if (!home) s.setHome('settings');
+      if (!home && (mainView !== 'site' || disabled.includes('site'))) s.setHome('settings');
       return;
     }
-    if (disabled.includes('wiring') && mainView !== 'plan') {
+    if (mainView !== 'plan' && disabled.includes(mainView === 'site' ? 'site' : 'wiring')) {
       useProjectStore.setState({ mainView: 'plan', pick: null });
     }
     if (disabled.includes(profession) || (target && disabled.includes(target))) {
@@ -536,7 +536,7 @@ export function Ribbon(props: {
   }, [proposing]);
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
-  const area = mainView === 'plan' ? profession : 'wiring';
+  const area = mainView === 'plan' ? profession : mainView === 'site' ? null : 'wiring';
   const lastElectrical = useRef<MainView>('plan');
   useEffect(() => {
     if (area === 'wiring') lastElectrical.current = mainView;
@@ -705,7 +705,10 @@ export function Ribbon(props: {
         </nav>,
       )}
       <div
-        className={props.simple ? 'ribbon basic-tools' : 'ribbon'}
+        className={
+          (props.simple ? 'ribbon basic-tools' : 'ribbon') +
+          (mainView === 'site' && !home ? ' only-favorites' : '')
+        }
         data-testid={props.simple ? 'basic-tools' : undefined}
       >
         {mcp}

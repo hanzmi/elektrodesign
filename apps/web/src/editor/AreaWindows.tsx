@@ -2,7 +2,7 @@ import { closeArea, useNavStore } from '../navigate';
 import { BudgetWindow } from './RoomBudgetButton';
 import { DiaryWindow } from './SiteDiary';
 
-/** Rozpočet a Řízení stavby otevřené odkazem; nové otevření přijde vždy navrch. */
+/** Rozpočet a zápis deníku otevřené odkazem; nové otevření přijde vždy navrch. */
 export function AreaWindows() {
   const { budget, site } = useNavStore((s) => s.areas);
   const windows = [
@@ -12,13 +12,7 @@ export function AreaWindows() {
     },
     site && {
       n: site.n,
-      window: (
-        <DiaryWindow
-          tab={site.at.tab}
-          entryId={site.at.entryId}
-          onClose={() => closeArea('site')}
-        />
-      ),
+      window: <DiaryWindow entryId={site.at.entryId} onClose={() => closeArea('site')} />,
     },
   ];
   return windows

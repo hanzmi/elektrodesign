@@ -107,11 +107,11 @@ test('telefon: zápis do deníku a jeho uložení', async ({ browser }) => {
   // pod přilepenou lištou nesmí prosvítat posouvaný formulář
   const gap = await save.evaluate((el) => {
     const bar = el.closest('.diary-save')!.getBoundingClientRect();
-    return el.closest('.ui-window-body')!.getBoundingClientRect().bottom - bar.bottom;
+    return el.closest('.site-page')!.getBoundingClientRect().bottom - bar.bottom;
   });
   expect(gap).toBeLessThan(2);
   await shot(page, 'denik-telefon');
   await save.tap();
-  await expect(page.locator('dialog[open]')).toContainText('Osazení krabic');
+  await expect(page.locator('.site-page')).toContainText('Osazení krabic');
   await context.close();
 });

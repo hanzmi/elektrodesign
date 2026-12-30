@@ -11,6 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ids, useProjectStore } from '../store';
 import { attempt } from './attempt';
+import { Timeline } from './Timeline';
 import { SiteDocs } from './SiteDocs';
 import { Check, Choice, Num, Rows, Text } from './diaryRows';
 import { money } from './InvoiceBudget';
@@ -29,10 +30,17 @@ const blank = (name: string): SiteStage => ({
 });
 const shortDay = (d: string) => new Date(d + 'T12:00').toLocaleDateString('cs-CZ');
 
+type After = NonNullable<SiteStage['after']>[number];
 const blankTask = () => ({ text: '', due: '', done: false });
 
 /** Průvodce stavbou: etapy, jejich úkoly, dokumenty a postup. S `newTask` rovnou přidá úkol do aktuální etapy. */
-export function SiteStages({ newTask }: { newTask: boolean }) {
+export function SiteStages({
+  newTask,
+  onDirty,
+}: {
+  newTask: boolean;
+  onDirty: (dirty: boolean) => void;
+}) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const [editing, edit] = useState<SiteStage | null>(() => {
@@ -62,12 +70,17 @@ export function SiteStages({ newTask }: { newTask: boolean }) {
     return (
       <StageForm
         value={editing}
+        others={list.filter((s) => s.id !== editing.id)}
         error={error}
         onSave={(s) => {
-          if (change(s)) edit(null);
+          if (!change(s)) return;
+          onDirty(false);
+          edit(null);
         }}
+        onDirty={onDirty}
         onBack={() => {
           setError('');
+          onDirty(false);
           edit(null);
         }}
       />
@@ -86,6 +99,11 @@ export function SiteStages({ newTask }: { newTask: boolean }) {
       </div>
       {error && <p role="alert">{error}</p>}
       {!list.length && <p>{t('stage.none')}</p>}
+      <Timeline
+        stages={list}
+        onEdit={edit}
+        onShift={(command) => setError(attempt(command) ?? '')}
+      />
       {stages.map((s, at) => (
         <article key={s.stage.id}>
           <div className="diary-bar">
@@ -136,7 +154,11 @@ export function SiteStages({ newTask }: { newTask: boolean }) {
           {s.stage.tasks.map((x) => (
             <Check
               key={x.id}
-              label={x.text + (x.due ? ` · ${shortDay(x.due)}` : '')}
+              label={
+                (x.milestone ? `${t('timeline.milestone')}: ` : '') +
+                x.text +
+                (x.due ? ` · ${shortDay(x.due)}` : '')
+              }
               checked={x.done}
               onChange={(done) =>
                 change({
@@ -172,23 +194,33 @@ export function SiteStages({ newTask }: { newTask: boolean }) {
 
 function StageForm({
   value,
+  others,
   error,
   onSave,
+  onDirty,
   onBack,
 }: {
   value: SiteStage;
+  /** Etapy, na které může navázat. */
+  others: readonly SiteStage[];
   error: string;
   onSave: (s: SiteStage) => void;
+  onDirty: (dirty: boolean) => void;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
   const [v, setV] = useState(value);
-  const set = (c: Partial<SiteStage>) => setV((old) => ({ ...old, ...c }));
+  const set = (c: Partial<SiteStage>) => {
+    setV((old) => ({ ...old, ...c }));
+    onDirty(true);
+  };
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(v);
+        // nevybraný řádek návaznosti se neukládá
+        const after = v.after?.filter((a) => others.some((s) => s.id === a.id));
+        onSave({ ...v, after });
       }}
     >
       <div className="diary-line">
@@ -238,9 +270,40 @@ function StageForm({
               checked={x.done}
               onChange={(done) => change({ done })}
             />
+            <Check
+              label={t('timeline.milestone')}
+              checked={!!x.milestone}
+              onChange={(milestone) => change({ milestone })}
+            />
           </>
         )}
       </Rows>
+      {others.length > 0 && (
+        <Rows<After>
+          label={t('stage.after')}
+          add={t('stage.addAfter')}
+          items={v.after ?? []}
+          blank={() => ({ lagDays: 0 })}
+          onChange={(after) => set({ after })}
+        >
+          {(a, change) => (
+            <>
+              <Choice
+                label={t('stage.afterStage')}
+                value={others.some((s) => s.id === a.id) ? a.id : ''}
+                options={[['', t('stage.pick')], ...others.map((s) => [s.id, s.name] as const)]}
+                onChange={(id) => change({ id })}
+              />
+              <Num
+                label={t('stage.lag')}
+                value={a.lagDays}
+                max={3650}
+                onChange={(n) => change({ lagDays: Math.round(n ?? 0) })}
+              />
+            </>
+          )}
+        </Rows>
+      )}
       <SiteDocs docs={v.docs} onChange={(docs) => set({ docs })} />
       <label>
         {t('stage.note')}

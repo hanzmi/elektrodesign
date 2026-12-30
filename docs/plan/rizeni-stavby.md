@@ -4,22 +4,22 @@ Nahrazuje dosavadní okno Stavební deník. Deník je jednou z částí, dosavad
 
 ## Co modul obsáhne
 
-| Část     | Obsah                                                                              | Stav       |
-| -------- | ---------------------------------------------------------------------------------- | ---------- |
-| Přehled  | aktuální etapa, výdaje, nabídky k rozhodnutí, co se blíží                          | 1. dodávka |
-| Nabídky  | poptávky, oslovení dodavatelé, došlé nabídky, stav, porovnání, výběr               | 1. dodávka |
-| Etapy    | dosavadní etapy a úkoly, nově časová osa, návaznosti a milníky                     | 2. dodávka |
-| Smlouvy  | z přijaté nabídky smlouva, platební kalendář, vícepráce, pozastávka                | 3. dodávka |
-| Náklady  | plán × zasmluvněno × fakturováno × zaplaceno po etapách, výhled plateb po měsících | 3. dodávka |
-| Kontakty | adresář firem a osob společný pro nabídky, smlouvy a deník                         | 4. dodávka |
-| Vady     | vady a nedodělky mimo kontroly před zakrytím, předání, záruky a reklamace          | 4. dodávka |
-| Deník    | zápisy, fotografie, kontroly před zakrytím, štítky, PDF                            | hotovo     |
+| Část        | Obsah                                                                              | Stav       |
+| ----------- | ---------------------------------------------------------------------------------- | ---------- |
+| Přehled     | aktuální etapa, výdaje, nabídky k rozhodnutí, co se blíží                          | 1. dodávka |
+| Nabídky     | poptávky, oslovení dodavatelé, došlé nabídky, stav, porovnání, výběr               | 1. dodávka |
+| Harmonogram | etapy a úkoly na časové ose, návaznosti a milníky                                  | 2. dodávka |
+| Smlouvy     | z přijaté nabídky smlouva, platební kalendář, vícepráce, pozastávka                | 3. dodávka |
+| Náklady     | plán × zasmluvněno × fakturováno × zaplaceno po etapách, výhled plateb po měsících | 3. dodávka |
+| Kontakty    | adresář firem a osob společný pro nabídky, smlouvy a deník                         | 4. dodávka |
+| Vady        | vady a nedodělky mimo kontroly před zakrytím, předání, záruky a reklamace          | 4. dodávka |
+| Deník       | zápisy, fotografie, kontroly před zakrytím, štítky, PDF                            | hotovo     |
 
-Řízení se zatím otevírá jako okno, stejně jako Rozpočet. Ve 2. dodávce se změní na běžnou stránku vedle ostatních oblastí, aby kvůli přechodu jinam nebylo nutné ho zavírat.
+Řízení je běžná stránka vedle ostatních oblastí. Rozepsaný formulář na ní počká, i když uživatel odejde do výkresu. Oknem zůstávají jen záznamy ke stěně nebo místnosti a zápis otevřený z dokladu v Rozpočtu.
 
-Každá dodávka je samostatný PR a po ní je modul použitelný. Pořadí lze změnit.
+Po každé dodávce je modul použitelný. Pořadí lze změnit.
 
-## 1. dodávka: okno a nabídky
+## 1. dodávka: nabídky
 
 - **Poptávka** je to, co se soutěží (střecha, okna, elektro). Má rozsah, etapu, termín pro nabídky a libovolný počet dodavatelů.
 - **Nabídka** patří k poptávce. Stavy: poptáno, došla, jedná se, přijatá, nevybraná, dodavatel odmítl. Drží cenu, DPH, platnost, termín a záruku, co v ceně není, kontakt a přílohu PDF.
@@ -33,8 +33,17 @@ Nabídky v Rozpočtu (`offers`) zůstávají. Oceňují jednotlivé řádky výk
 
 Model je v `packages/core/src/tenders.ts`, verze schématu 49.
 
+## 2. dodávka: harmonogram a stránka
+
+- **Návaznost:** etapa začne po konci předchozí, s volitelným odstupem ve dnech. Kruh ani odkaz na neexistující etapu nejde uložit. Obvyklé etapy žádné návaznosti předem nemají, zadává je uživatel.
+- **Kolize** se jen ukáže. Termíny se samy nemění, posune je až tlačítko **Posunout navazující etapy**, vypíše předem které a o kolik, a vrátí se jedním krokem zpět.
+- **Posun** hýbe jen plánovanými etapami, vždy na později a se stejnou délkou. Nesplněné úkoly etapy se posunou s ní. Probíhající a hotové etapy zůstávají.
+- **Milník** je úkol s termínem označený jako milník.
+- Dny jsou kalendářní, víkendy a svátky se nepřeskakují.
+
+Výpočet je v `packages/core/src/site-schedule.ts`, verze schématu 50.
+
 ## Otázky k dalším dodávkám
 
 1. Jsou ve smlouvách potřeba zálohy a pozastávka, nebo stačí platební kalendář?
-2. Má harmonogram hlídat návaznosti (posun jedné etapy posune další), nebo stačí ruční termíny na časové ose?
-3. Bude modul používat jeden člověk, nebo více lidí na více zařízeních? Projekt je dnes jen v prohlížeči a sdílení je samostatný větší úkol.
+2. Bude modul používat jeden člověk, nebo více lidí na více zařízeních? Projekt je dnes jen v prohlížeči a sdílení je samostatný větší úkol.

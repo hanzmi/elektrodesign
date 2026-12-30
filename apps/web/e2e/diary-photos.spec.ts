@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises';
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, ribbonTab } from './helpers';
+import { clickMm, drawPolyline, newProject, ribbonTab, sitePage, leaveHome } from './helpers';
 
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Řízení stavby' });
+// ze stránky Řízení, nebo okno se záznamy ke stěně
+const dialog = (page: Page) =>
+  sitePage(page).or(page.getByRole('dialog', { name: 'Řízení stavby' }));
 const shot = (page: Page, name: string) =>
   process.env['SHOT'] ? page.screenshot({ path: `${process.env['SHOT']}-${name}.png` }) : null;
 
@@ -57,7 +59,7 @@ test('ze stěny k fotce před zakrytím, kontrole, souhlasu a zápisu, i po pře
   }
   await shot(page, 'photo');
   await d.getByRole('button', { name: 'Uložit zápis' }).click();
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
 
   // z výkresu
   await page.keyboard.press('Escape');

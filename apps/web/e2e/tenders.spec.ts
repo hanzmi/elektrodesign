@@ -1,5 +1,5 @@
 import { type Locator, expect, test } from '@playwright/test';
-import { newProject } from './helpers';
+import { newProject, sitePage } from './helpers';
 
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF');
 
@@ -16,7 +16,7 @@ test('poptávka, porovnání nabídek, výběr a přehled; po obnovení stránky
   test.setTimeout(60_000);
   await newProject(page);
   await page.getByTestId('area-site').click();
-  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
+  const d = sitePage(page);
   await d.getByRole('tab', { name: 'Nabídky' }).click();
   await d.getByRole('button', { name: '+ Poptávka' }).click();
   await d.getByLabel('Co poptáváte').fill('Střecha');
@@ -76,7 +76,7 @@ test('na telefonu se okno vejde a tabulka nabídek se posouvá sama', async ({ p
   await newProject(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.getByTestId('area-site').click();
-  const d = page.getByRole('dialog', { name: 'Řízení stavby' });
+  const d = sitePage(page);
   await d.getByRole('tab', { name: 'Nabídky' }).click();
   await d.getByRole('button', { name: '+ Poptávka' }).click();
   await d.getByLabel('Co poptáváte').fill('Okna');

@@ -88,7 +88,9 @@ function describe(el: HTMLElement) {
   };
 }
 function checkScreen() {
-  const dialog = document.querySelector('dialog[open][data-mcp-private],[data-testid=bug-dialog]');
+  const dialog = document.querySelector(
+    'dialog[open][data-mcp-private],.site-page:not([hidden]) [data-mcp-page],[data-testid=bug-dialog]',
+  );
   if (dialog)
     throw Error(
       'Zavři soukromé okno „' +

@@ -2480,7 +2480,8 @@
     "cables": "Nastavení elektro",
     "panel": "Rozvaděč",
     "rack": "Rack a porty",
-    "alarm": "EZS"
+    "alarm": "EZS",
+    "site": "Řízení stavby"
   },
   "topology": {
     "empty": "Zatím žádný rozvaděč – vlož prvek Rozvaděč z katalogu.",
@@ -5120,7 +5121,12 @@
       "finishing": "Dokončovací práce",
       "facade": "Fasáda a okolí",
       "approval": "Revize a kolaudace"
-    }
+    },
+    "after": "Navazuje na",
+    "addAfter": "+ Předchozí etapa",
+    "afterStage": "Začne po etapě",
+    "lag": "Odstup (dny)",
+    "pick": "Vyberte etapu"
   },
   "labels": {
     "title": "Štítky s QR kódem",
@@ -5859,7 +5865,7 @@
       },
       "site": {
         "diary": "realizace zápis fotografie kontroly etapy úkoly štítky",
-        "manage": "realizace řízení projektu přehled stavby",
+        "manage": "realizace řízení projektu přehled stavby harmonogram časová osa milníky",
         "tenders": "poptávky dodavatelé cenové nabídky výběr"
       },
       "help": {
@@ -6149,7 +6155,8 @@
         "saveStages": "Upravit etapy",
         "setCoverConsent": "Změnit souhlas se zakrytím",
         "setOwnRate": "Změnit sazbu vlastní práce",
-        "setWeatherStation": "Změnit zdroj počasí"
+        "setWeatherStation": "Změnit zdroj počasí",
+        "reschedule": "Posunout navazující etapy"
       },
       "unit": {
         "remove": "Smazat zařízení TZB",
@@ -6294,7 +6301,7 @@
     "tab": {
       "overview": "Přehled",
       "tenders": "Nabídky",
-      "stages": "Etapy",
+      "stages": "Harmonogram",
       "entries": "Deník",
       "photos": "Fotografie",
       "inspections": "Kontroly",
@@ -6387,5 +6394,24 @@
     "history": "Historie",
     "file": "Nabídka v PDF, JPG nebo PNG (do 10 MB)",
     "reading": "Čtu soubor…"
+  },
+  "timeline": {
+    "title": "Časová osa",
+    "scale": "Měřítko",
+    "months": "Měsíce",
+    "weeks": "Týdny",
+    "today": "dnes",
+    "milestone": "Milník",
+    "after": "po etapě {{name}}",
+    "empty": "Zadejte u etap začátek a konec a ukážou se tu na časové ose.",
+    "conflict": "{{name}} začíná dřív, než dovolí etapa {{before}}. Nejdřív může {{date}}.",
+    "moves": "Posune se:",
+    "move_one": "{{name}} o {{count}} den",
+    "move_few": "{{name}} o {{count}} dny",
+    "move_many": "{{name}} o {{count}} dne",
+    "move_other": "{{name}} o {{count}} dní",
+    "shift": "Posunout navazující etapy",
+    "fixed": "Probíhající a hotové etapy se neposouvají, jejich data upravte ručně.",
+    "legend": "Klepnutím na pruh etapu upravíte. Kosočtverec je milník, šipka návaznost."
   }
 }
