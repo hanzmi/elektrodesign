@@ -94,6 +94,18 @@ export function wiringChangeText(
           label: pdLabel(c.panelDeviceId),
           supply: pdLabel(c.supplyId),
         });
+      case 'protection': {
+        const pd = preview.panelDevices[c.panelDeviceId];
+        const rcd = pd?.rcdId ? preview.panelDevices[pd.rcdId] : undefined;
+        const parts = [
+          pd?.ratedCurrentA
+            ? `${pd.characteristic ?? ''}${pd.ratedCurrentA} A`
+            : t('proposal.change.noRating'),
+          pd?.residualMa ? `${pd.residualMa} mA` : '',
+          rcd ? t('proposal.change.underRcd', { rcd: rcd.label }) : '',
+        ];
+        return `${pdLabel(c.panelDeviceId)}: ${parts.filter(Boolean).join(', ')}`;
+      }
       case 'removePanelDevice':
         return t('proposal.change.removePanelDevice', { label: c.label });
       case 'addControlLink':

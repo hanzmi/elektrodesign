@@ -1161,6 +1161,16 @@ export const actions: Action[] = [
     { when: 'Vždy přejde na Výkres. V jednoduchém režimu přímo na liště Výkresu.' },
   ),
   a(
+    'circuit.protectionDefaults',
+    'Potvrdit výchozí jištění pro návrh',
+    'Elektro → Automatický návrh → Jištění, Elektro → Nastavení → Jištění',
+    'Automatický návrh → Jištění',
+    { 'editor/ProtectionDefaultsForm.tsx': ['*'] },
+    'proposal',
+    'Automatický návrh zapojení',
+    { when: 'Předvyplněné hodnoty se použijí až po potvrzení.' },
+  ),
+  a(
     'circuit.topology',
     'Prohlédnout topologii a skočit na prvek',
     'Elektro → Topologie → prvek',

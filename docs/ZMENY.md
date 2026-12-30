@@ -12,6 +12,8 @@
 
 Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](ux/UX-B4.md).
 
+**Automatický návrh doplní i jištění.** V návrhu zapojení, v návrhu tras i v Elektro → Nastavení je část Jištění. Jednou potvrdíte výchozí jističe pro zásuvky, světla, žaluzie a spotřebiče a návrh k obvodům doplní jističe, proudové chrániče a přepěťovou ochranu. Předvyplněné hodnoty jsou časté hodnoty z bytů, ne údaje z normy, a bez potvrzení se nepoužijí. Jistič, který by nestačil spotřebičům nebo byl větší, než unese kabel, zůstane prázdný s vysvětlením. Ruční, zamčené a importované přístroje návrh nemění.
+
 **Značky prvků při přiblížení nezakrývají výkres.** Na obrazovce si drží stejnou velikost, dokud nedojde na skutečnou velikost prvku (jedno místo rámečku, 71 mm), a od ní rostou s výkresem. Popisky a rámečky se zmenšují s nimi. Rozvaděče a racky zůstávají, jak byly.
 
 **Popisky obvodů jako ve výkresech projektantů.** Označení pokračuje v ose značky do místnosti: u svislé stěny vodorovně, u vodorovné svisle. Silnoproud je červeně, osvětlení a vypínače modře. Stejné umístění má i výkres v PDF, SVG a DXF. Výšky prvků jsou ve výkresu skryté, zapnou se v Zobrazení → Výšky u prvků.

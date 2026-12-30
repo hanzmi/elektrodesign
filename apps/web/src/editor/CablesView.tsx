@@ -25,6 +25,7 @@ import { KnxSchemeEditor, KnxSchemeSelect } from './KnxSchemeEditor';
 import { LoadSettingsFields } from './LoadBalance';
 import { SupplyFields } from './Protection';
 import { WiringSettings } from './ProposalPanel';
+import { ProtectionDefaultsForm } from './ProtectionDefaultsForm';
 import { RackSettings } from './RackSettings';
 import { CableSizing, SizingSettings, VoltageSettings } from './CableSizing';
 import { OptionalNumberField, SelectField, TextField } from './fields';
@@ -121,6 +122,10 @@ export function CablesView() {
               <TopologyField />
               <WiringSettings />
             </div>
+          </details>
+          <details>
+            <summary data-testid="settings-protection">{t('protectionDefaults.title')}</summary>
+            <ProtectionDefaultsForm />
           </details>
           <details>
             <summary data-testid="settings-routing">{t('electroSettings.routing')}</summary>

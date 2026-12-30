@@ -13,6 +13,7 @@ import {
   type Origin,
   type Phase,
   type Project,
+  type ProtectionDefaults,
   type RuleParamValue,
   CommandError,
   FUNCTION_ROLE,
@@ -22,6 +23,7 @@ import {
   type KnxFunction,
   knxFunctionRole,
   knxSchemeIssue,
+  protectionDefaultsSchema,
   stripBusOrder,
 } from '@ed/core';
 import { z } from 'zod';
@@ -80,6 +82,17 @@ export const setRuleOverride = defineCommand<{
   }
   (d.rulesOverrides[ruleId] ??= {})[key] = value;
 });
+
+/** Výchozí jištění pro návrh zapojení, potvrzené uživatelem; null = návrh jištění nedoplňuje. */
+export const setProtectionDefaults = defineCommand<{ defaults: ProtectionDefaults | null }>(
+  'project.setProtectionDefaults',
+  (d, { defaults }, ctx) => {
+    userOnly(ctx, 'Výchozí jištění');
+    if (defaults) d.protectionDefaults = protectionDefaultsSchema.parse(defaults);
+    else delete d.protectionDefaults;
+  },
+  z.strictObject({ defaults: protectionDefaultsSchema.nullable() }),
+);
 
 export const setGroupAddressScheme = defineCommand<{ scheme: GroupAddressScheme }>(
   'project.setGroupAddressScheme',

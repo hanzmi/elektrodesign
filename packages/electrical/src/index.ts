@@ -46,6 +46,7 @@ export * from './compliance';
 export * from './cable-sizing';
 export * from './load-balance';
 export * from './protection';
+export * from './protection-proposal';
 export * from './socket-load';
 export * from './room-plan';
 export * from './socket-row';

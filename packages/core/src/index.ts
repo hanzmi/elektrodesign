@@ -14,6 +14,7 @@ export * from './cable-sizing';
 export * from './cable-sizing-defaults';
 export * from './load-settings';
 export * from './protection';
+export * from './protection-defaults';
 export * from './socket-load';
 export * from './site';
 export * from './inspections';
