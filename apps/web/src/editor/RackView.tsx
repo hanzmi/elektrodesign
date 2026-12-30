@@ -1,4 +1,4 @@
-import { useNavStore } from '../navigate';
+import { NETWORK_TABS, openRackPorts, showNetworkTab, useNavStore } from '../navigate';
 import { SelectionHead } from './SelectionCard';
 import { type Id, RACK_DEVICE_KINDS, type RackDevice, type RackDeviceKind } from '@ed/core';
 import {
@@ -9,7 +9,6 @@ import {
   hasPoe,
   occupiedU,
   canPoe,
-  isActive,
   addRackDevice,
   firstFreeU,
   rackRefusal,
@@ -33,7 +32,7 @@ import { NetworkEndpoints, NetworkOverview } from './NetworkEndpoints';
 import { NetworkLinks } from './NetworkLinks';
 import { RackCheck, RackDocs } from './RackCheck';
 import { RackFront } from './RackFront';
-import { PortTable, SwitchPorts } from './RackPorts';
+import { PortMap } from './PortMap';
 import { VlanPlan } from './VlanPlan';
 import { WifiCoverage } from './WifiCoverage';
 
@@ -41,7 +40,7 @@ import { RackSettings } from './RackSettings';
 import { refusalOf } from '../refusal';
 import { ProductChange } from './ProductChange';
 import { ProductPickerButton } from './ProductPickerButton';
-import { Action } from '../ui/controls';
+import { Action, Switcher } from '../ui/controls';
 import { FormNumber } from '../ui/number-field';
 /** Výchozí výška nového racku, U (běžná nástěnná skříň; upraví uživatel). */
 const NEW_RACK_U = 12;
@@ -55,6 +54,7 @@ export function RackView() {
   const { project: p } = useProjectStore();
   const { byCode } = useCatalog();
   const itemOf = (c: string) => byCode.get(c) ?? null;
+  const tab = useNavStore((s) => s.rack.tab);
   const racks = Object.values(p.racks).sort((a, b) =>
     a.label.localeCompare(b.label, 'cs', { numeric: true }),
   );
@@ -75,86 +75,118 @@ export function RackView() {
 
   return (
     <div className="knx-view rack-view" data-testid="rack-view">
-      <NetworkOverview />
-      <RackSettings />
-      {racks.length === 0 && rackDevicesWithout.length === 0 && (
-        <p className="hint" data-testid="rack-empty">
-          {t('rack.empty')}
-        </p>
-      )}
-      <datalist id="rack-sizes">
-        {[4, 6, 9, 12, 15, 18, 22, 24, 27, 32, 36, 42, 45, 47].map((n) => (
-          <option key={n} value={n} />
-        ))}
-      </datalist>
-      {rackDevicesWithout.map((d) => (
-        <NewRack
-          key={d.id}
-          deviceId={d.id}
-          name={deviceCaption(p, d.id, byCode, new Map()) + ' · ' + p.floors[d.floorId]?.name}
-          label={nextLabel()}
+      <div className="network-bar">
+        <Switcher
+          kind="tabs"
+          label={t('view.rack')}
+          value={tab}
+          options={NETWORK_TABS.map((k) => [k, t('network.tabs.' + k)])}
+          onChange={showNetworkTab}
+          testId="net-tab-"
         />
-      ))}
-      <div id="net-racks">
-        {racks.map((r) => (
-          <RackCard key={r.id} rackId={r.id} />
-        ))}
       </div>
-      <NetworkEndpoints />
-
-      <div id="net-links">
-        <NetworkLinks />
-      </div>
-      <div id="net-vlan">{(racks.length > 0 || lvCount > 0) && <VlanPlan />}</div>
-      <div id="net-wifi">
-        <WifiCoverage />
-      </div>
-      <RackDocs />
-
-      {lvCount > 0 && <CablingProposal />}
-
-      {poe.length > 0 && (
-        <section className="knx-line" data-testid="rack-poe">
-          <h3>{t('rack.poe.title')}</h3>
-          <div className="table-scroll">
-            <table className="knx-ga">
-              <thead>
-                <tr>
-                  <th>{t('rack.poe.switch')}</th>
-                  <th>{t('rack.poe.devices')}</th>
-                  <th>{t('rack.poe.demand')}</th>
-                  <th>{t('rack.poe.budget')}</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {poe.map((row) => (
-                  <tr key={row.switchId} data-testid="rack-poe-row">
-                    <td>{row.label}</td>
-                    <td>{row.devices}</td>
-                    <td>{row.demandW === null ? '?' : `${row.demandW} W`}</td>
-                    <td>{row.budgetW === null ? '?' : `${row.budgetW} W`}</td>
-                    <td className={row.over ? 'warn' : ''} data-testid="rack-poe-state">
-                      {row.missingPorts && (
-                        <strong>
-                          {t('rack.poe.missingPorts', { list: row.missingPorts.join(', ') })} ·{' '}
-                        </strong>
-                      )}
-                      {t(
-                        row.over === null
-                          ? 'rack.poe.unknown'
-                          : row.over
-                            ? 'rack.poe.over'
-                            : 'rack.poe.ok',
-                      )}
-                    </td>
+      <div key={tab} className="network-page" role="tabpanel" aria-label={t('network.tabs.' + tab)}>
+        {tab === 'overview' && (
+          <>
+            <NetworkOverview />
+            {rackDevicesWithout.length > 0 && (
+              <Action onClick={() => showNetworkTab('rack')}>{t('network.startRack')}</Action>
+            )}
+            {!racks.length && !rackDevicesWithout.length && (
+              <p className="hint">{t('rack.empty')}</p>
+            )}
+            {lvCount > 0 && <CablingProposal />}
+          </>
+        )}
+        {tab === 'rack' && (
+          <>
+            <details className="net-options">
+              <summary data-testid="rack-options">{t('rack.settings')}</summary>
+              <RackSettings />
+            </details>
+            {racks.length === 0 && rackDevicesWithout.length === 0 && (
+              <p className="hint" data-testid="rack-empty">
+                {t('rack.empty')}
+              </p>
+            )}
+            <datalist id="rack-sizes">
+              {[4, 6, 9, 12, 15, 18, 22, 24, 27, 32, 36, 42, 45, 47].map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+            {rackDevicesWithout.map((d) => (
+              <NewRack
+                key={d.id}
+                deviceId={d.id}
+                name={deviceCaption(p, d.id, byCode, new Map()) + ' · ' + p.floors[d.floorId]?.name}
+                label={nextLabel()}
+              />
+            ))}
+            <div id="net-racks">
+              {racks.map((r) => (
+                <RackCard key={r.id} rackId={r.id} />
+              ))}
+            </div>
+          </>
+        )}
+        {tab === 'ports' && <PortMap />}
+        {tab === 'endpoints' && <NetworkEndpoints />}
+        {tab === 'links' && <NetworkLinks />}
+        {tab === 'vlan' && <VlanPlan />}
+        {tab === 'wifi' && <WifiCoverage />}
+        {tab === 'docs' && <RackDocs empty={t('home.need.rack')} />}
+        {tab === 'overview' && poe.length > 0 && (
+          <section className="knx-line" data-testid="rack-poe">
+            <h3>{t('rack.poe.title')}</h3>
+            <div className="table-scroll">
+              <table className="knx-ga">
+                <thead>
+                  <tr>
+                    <th>{t('rack.poe.switch')}</th>
+                    <th>{t('rack.poe.devices')}</th>
+                    <th>{t('rack.poe.demand')}</th>
+                    <th>{t('rack.poe.budget')}</th>
+                    <th />
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+                </thead>
+                <tbody>
+                  {poe.map((row) => (
+                    <tr key={row.switchId} data-testid="rack-poe-row">
+                      <td>
+                        <button className="linklike" onClick={() => openRackPorts(row.switchId)}>
+                          {row.label}
+                        </button>
+                      </td>
+                      <td>{row.devices}</td>
+                      <td>{row.demandW === null ? '?' : `${row.demandW} W`}</td>
+                      <td>{row.budgetW === null ? '?' : `${row.budgetW} W`}</td>
+                      <td className={row.over ? 'warn' : ''} data-testid="rack-poe-state">
+                        {row.missingPorts && (
+                          <strong>
+                            {t('rack.poe.missingPorts', { list: row.missingPorts.join(', ') })}{' '}
+                            ·{' '}
+                          </strong>
+                        )}
+                        {t(
+                          row.over === null
+                            ? row.demandW !== null
+                              ? 'rack.poe.needBudget'
+                              : row.budgetW !== null
+                                ? 'rack.poe.needDemand'
+                                : 'rack.poe.unknown'
+                            : row.over
+                              ? 'rack.poe.over'
+                              : 'rack.poe.ok',
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }
@@ -348,16 +380,16 @@ function RackCard(props: { rackId: Id }) {
               {t('rack.addPlain')}
             </Action>
           </div>
+          {devs.length > 0 && <p className="hint">{t('network.drag')}</p>}
+          {sel && sel.ports > 0 && (
+            <Action data-testid="rack-open-ports" onClick={() => openRackPorts(sel.id)}>
+              {t('network.openPorts')}
+            </Action>
+          )}
           {sel && <RackDeviceProps id={sel.id} />}
         </div>
       </div>
       {devs.length > 0 && <RackCheck rackId={rack.id} />}
-      {sel && isActive(sel) && <SwitchPorts id={sel.id} />}
-      {devs
-        .filter((d) => d.kind === 'patchPanel' || d.kind === 'tvSplitter')
-        .map((d) => (
-          <PortTable key={d.id} rackDeviceId={d.id} />
-        ))}
     </section>
   );
 }

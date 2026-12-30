@@ -24,7 +24,8 @@ export function selectedTargets(): DeleteTarget[] {
   if (s.mainView === 'panel')
     return s.panelSelection ? [{ kind: 'panelDevice', id: s.panelSelection }] : [];
   if (s.mainView === 'rack') {
-    const id = useNavStore.getState().rack.device;
+    const { device: id, tab } = useNavStore.getState().rack;
+    if (tab !== 'rack') return [];
     return id ? [{ kind: 'rackDevice', id }] : [];
   }
   if (s.mainView !== 'plan') return [];

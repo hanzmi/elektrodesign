@@ -1,5 +1,12 @@
 import type { Id, Project } from '@ed/core';
-import { isActive, portConnector, switchPortAt } from '@ed/lowvoltage';
+import { useState, useRef } from 'react';
+import {
+  updateRackDevice,
+  rackRefusal,
+  isActive,
+  portConnector,
+  switchPortAt,
+} from '@ed/lowvoltage';
 import { useTranslation } from 'react-i18next';
 import { selectRack, useNavStore } from '../navigate';
 import { focusDetail } from '../objectActions';
@@ -30,6 +37,9 @@ export function RackFront({ rackId }: { rackId: Id }) {
   const p = useProjectStore((s) => s.project);
   const { device: selected, port } = useNavStore((s) => s.rack);
   const rack = p.racks[rackId]!;
+  const drag = useRef<{ id: Id; start: number; moved: boolean } | null>(null);
+  const [drop, setDrop] = useState<{ u: number; h: number; invalid: boolean } | null>(null);
+  const dispatch = useProjectStore((s) => s.dispatch);
   const devs = Object.values(p.rackDevices)
     .filter((x) => x.rackId === rack.id)
     .sort((a, b) => a.positionU - b.positionU);
@@ -83,6 +93,38 @@ export function RackFront({ rackId }: { rackId: Id }) {
             tabIndex={0}
             aria-pressed={selected === d.id}
             aria-label={`${d.label}, ${t(`rack.kind.${d.kind}`)}`}
+            onPointerDown={(e) => {
+              drag.current = null;
+              if (e.button !== 0 || d.locked || (e.target as Element).hasAttribute('data-port'))
+                return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              drag.current = { id: d.id, start: e.clientY, moved: false };
+            }}
+            onPointerMove={(e) => {
+              const a = drag.current;
+              if (!a || a.id !== d.id || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+              const delta = e.clientY - a.start;
+              if (!a.moved && Math.abs(delta) < 5) return;
+              a.moved = true;
+              const u = d.positionU + Math.round(delta / U_PX);
+              setDrop({ u, h: d.heightU, invalid: !!rackRefusal(p, rackId, u, d.heightU, d.id) });
+            }}
+            onPointerUp={(e) => {
+              const a = drag.current;
+              if (!a || a.id !== d.id) return;
+              if (a.moved) {
+                const u = d.positionU + Math.round((e.clientY - a.start) / U_PX);
+                if (u !== d.positionU && !rackRefusal(p, rackId, u, d.heightU, d.id))
+                  dispatch(updateRackDevice({ id: d.id, positionU: u }));
+                selectRack(d.id);
+              }
+              drag.current = null;
+              setDrop(null);
+            }}
+            onLostPointerCapture={() => {
+              drag.current = null;
+              setDrop(null);
+            }}
             onClick={() => selectRack(d.id)}
             onKeyDown={(e) => {
               if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -135,6 +177,17 @@ export function RackFront({ rackId }: { rackId: Id }) {
           </g>
         );
       })}
+      {drop && (
+        <rect
+          pointerEvents="none"
+          x={34}
+          width={FRONT_W - 4}
+          y={4 + (drop.u - 1) * U_PX}
+          height={drop.h * U_PX}
+          fill={drop.invalid ? 'var(--ui-danger)' : 'var(--ui-accent)'}
+          opacity=".65"
+        />
+      )}
     </svg>
   );
 }
