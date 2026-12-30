@@ -125,7 +125,7 @@ import {
 import { ConnectPopover, controlFunctionFor } from './ConnectPopover';
 import { shortLabels, useCircuitLabels } from './circuit-labels';
 import { LinkLayer } from './LinkLayer';
-import { SwitchTerminals } from './SwitchTerminals';
+import { SwitchTerminals, terminalPoints } from './SwitchTerminals';
 import { cableColorKey, cableColors, highlightedCircuit } from './cable-colors';
 import { RouteBendHandles, RouteLayer } from './RouteLayer';
 import { useAssemblyBridge } from './bridges';
@@ -1524,7 +1524,7 @@ export function Editor(props: {
   };
 
   /** Posun výkresu pravým tlačítkem; počítá se i tah, který skončí na stejném místě. */
-  const rightDrag = useRef<(Point & { moved: boolean }) | null>(null);
+  const rightDrag = useRef<(Point & { moved: boolean; held: boolean; menu: boolean }) | null>(null);
   /** Zda stisk pravého tlačítka už něco udělal. */
   const rightDown = useRef<{ used: boolean } | null>(null);
   const onDown = (e: Konva.KonvaEventObject<MouseEvent>) => {
@@ -2130,7 +2130,10 @@ export function Editor(props: {
       role="region"
       aria-label={t('ribbon.draw')}
       onPointerDownCapture={(e) => {
-        rightDrag.current = e.button === 2 ? { x: e.clientX, y: e.clientY, moved: false } : null;
+        rightDrag.current =
+          e.button === 2
+            ? { x: e.clientX, y: e.clientY, moved: false, held: true, menu: false }
+            : null;
         settleBeforeHit();
         if (e.target instanceof HTMLCanvasElement) e.currentTarget.focus({ preventScroll: true });
       }}
@@ -2138,8 +2141,34 @@ export function Editor(props: {
         const from = rightDrag.current;
         if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5) from.moved = true;
       }}
-      onPointerUpCapture={settleBeforeHit}
+      onPointerUpCapture={(e) => {
+        settleBeforeHit();
+        const drag = rightDrag.current;
+        if (!drag || e.button !== 2) return;
+        drag.held = false;
+        if (!drag.menu) return;
+        const { target, clientX, clientY } = e;
+        // až po uvolnění, aby posun výkresu skončil dřív, než se nabídka otevře
+        setTimeout(() =>
+          target.dispatchEvent(
+            new MouseEvent('contextmenu', {
+              bubbles: true,
+              cancelable: true,
+              button: 2,
+              clientX,
+              clientY,
+            }),
+          ),
+        );
+      }}
       onContextMenuCapture={(e) => {
+        // macOS a Linux hlásí nabídku už při stisku, tam ještě není jasné, zda nejde o posun
+        if (rightDrag.current?.held) {
+          rightDrag.current.menu = true;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         // po posunu výkresu nabídku neotevře ani prvek, na kterém tah skončil
         if (rightDrag.current?.moved) {
           e.preventDefault();
@@ -3452,6 +3481,10 @@ export function Editor(props: {
                 circuits: circuitsShown,
                 heights: settings.showHeights,
               }).map((b) => (b.y + b.height / 2 - v.pose.y) * view.scale),
+            ),
+            // svorka na konci ramene spínače se vybírá kliknutím
+            ...selectedViews.flatMap((v) =>
+              terminalPoints(v).map((q) => (q.y - v.pose.y) * view.scale + 8),
             ),
           )}
           avoid={dimensionBoxes(measuredFree)}
