@@ -59,6 +59,32 @@ test.describe('prvky z katalogu (M2)', () => {
     await expect(editor).toHaveAttribute('data-ghost', '0');
   });
 
+  test('značka se při přiblížení zmenší až na skutečnou velikost prvku', async ({ page }) => {
+    await pickItem(page, 'GEN-ZAS-1');
+    await clickMm(page, 2000, 120);
+    await expect(stats(page)).toContainText('Prvky: 1');
+    await selectMode(page);
+    const selected = page.getByTestId('device-connect');
+    // v oddáleném pohledu zabírá značka 240 mm od líce
+    await clickMm(page, 2000, 300);
+    await expect(selected).toBeVisible();
+    await clickMm(page, 2000, 2000);
+    await expect(selected).toBeHidden();
+    const at = await screen(page, 2000, 140);
+    await page.mouse.move(at.x, at.y);
+    const scale = async () => Number(await page.getByTestId('editor').getAttribute('data-scale'));
+    while ((await scale()) < 0.6) {
+      const before = await scale();
+      await page.mouse.wheel(0, -200);
+      await expect.poll(scale).toBeGreaterThan(before);
+    }
+    // stejné místo už je vedle značky, u stěny se prvek vybere dál
+    await clickMm(page, 2000, 300);
+    await expect(selected).toBeHidden();
+    await clickMm(page, 2000, 140);
+    await expect(selected).toBeVisible();
+  });
+
   test('elektroměrový pilíř se vloží mimo dům a ve 3D stojí na zemi', async ({ page }) => {
     await pickItem(page, 'GEN-RE');
     await clickMm(page, 5200, 1500);
