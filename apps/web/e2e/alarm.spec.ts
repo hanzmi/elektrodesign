@@ -82,8 +82,8 @@ test('EZS: ústředna, návrh zapojení, zóny a tamper', async ({ page }) => {
   await fill('alarm-backupHours', '24');
   await expect(battery).toHaveAttribute('data-status', 'over');
 
-  await openView(page, 'cables');
-  await expect(page.getByTestId('cables-view')).toContainText('EZS1.01');
+  await openView(page, 'circuits');
+  await expect(page.getByTestId('cables-table')).toContainText('EZS1.01');
 });
 
 test('EZS: okno bez čidla', async ({ page }) => {

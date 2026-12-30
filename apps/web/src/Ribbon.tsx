@@ -377,15 +377,15 @@ function ViewActions(props: { view: MainView }) {
 }
 
 const setProfession = (active: Profession) => useModules.setState({ active });
-const ROUTING_VIEWS: MainView[] = ['topology', 'circuits', 'knx'];
+const ROUTING_VIEWS: MainView[] = ['topology', 'knx'];
 const ELECTRO_VIEWS: MainView[] = [
   'topology',
   'circuits',
-  'cables',
   'knx',
   'panel',
   'rack',
   'alarm',
+  'cables',
 ];
 
 export interface FileActions {

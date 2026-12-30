@@ -82,7 +82,7 @@ test('Kde to je teď: každá dřívější cesta otevře dnešní místo, v jed
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-moved.png` });
   for (const [before, now] of [
     ['Domů → Výkresy podlaží', 'Stavba · ASŘ → Výkres PDF'],
-    ['Lišta → Kabely', 'Elektro · ZSE → Nastavení elektro'],
+    ['Lišta → Kabely', 'Elektro · ZSE → Kabelová tabulka'],
     ['Titulek → Celkový soupis', 'Řízení · Rozpočet → Materiál a rozpočet'],
   ] as const) {
     const row = rows.filter({ hasText: before });
@@ -93,7 +93,7 @@ test('Kde to je teď: každá dřívější cesta otevře dnešní místo, v jed
       await expect(page.locator('dialog[open]')).toHaveCount(1);
       await page.keyboard.press('Escape');
       await expect(page.locator('dialog[open]')).toHaveCount(0);
-    } else await expect(page.getByTestId('cables-view')).toBeVisible();
+    } else await expect(page.getByTestId('circuits-view')).toBeVisible();
   }
   await page.getByTestId('area-home').click();
   await page.getByTestId('home-settings').click();

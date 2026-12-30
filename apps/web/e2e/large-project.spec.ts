@@ -37,7 +37,7 @@ test('kontroly velkého projektu z workeru odpovídají tabulce, změně i vrác
   await page.getByTestId('findings-toggle').click();
   const reserves = page.getByTestId('findings-panel').getByText('Kabely bez zadaných rezerv');
   await expect(reserves).toContainText('(200)');
-  await openView(page, 'cables');
+  await openView(page, 'circuits');
   await expect(page.locator('[data-testid="cables-table"] tbody tr')).toHaveCount(200);
 
   // smazání prvku přepočítá kontroly a krok zpět je vrátí

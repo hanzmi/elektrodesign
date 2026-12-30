@@ -283,6 +283,7 @@ export const scenarios: Scenario[] = [
     name: 'Nastavení elektro a kabelová tabulka',
     files: [
       'editor/CablesView.tsx',
+      'editor/CableTable.tsx',
       'editor/CircuitsView.tsx',
       'editor/CableFacts.tsx',
       'editor/CableExport.tsx',

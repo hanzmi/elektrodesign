@@ -165,6 +165,9 @@ interface RackNav {
 }
 export const ENDPOINT_STATES = ['all', 'unlinked', 'issue'] as const;
 export type EndpointState = (typeof ENDPOINT_STATES)[number];
+/** Oddíly v Obvodech, na které jde přejít jako na řádek (`data-entity`). */
+export const CABLE_TABLE = 'section:cables';
+export const CABLE_SIZING = 'section:sizing';
 const NO_RACK: RackNav = { tab: 'overview', device: null, port: null, query: '', state: 'all' };
 const ALL_CABLES: CableFilter = { circuit: null, path: null, open: null };
 
@@ -407,7 +410,7 @@ export function goTo(
   s.setMainView(view);
   if (every && useProjectStore.getState().mainView === view) {
     s.updateSettings({ discipline: 'all' });
-    if (view === 'cables') useNavStore.setState({ cables: ALL_CABLES });
+    if (view === 'circuits') useNavStore.setState({ cables: ALL_CABLES });
   }
 }
 
@@ -501,7 +504,7 @@ export function openRelated(r: Related) {
         panel: { id: r.panelId, device: r.panelDeviceId, sub: 'circuits' },
       });
     case 'cables':
-      return goTo('cables', r.cable ? `${r.deviceId}#${r.cable}` : r.deviceId, { every: true });
+      return goTo('circuits', r.cable ? `${r.deviceId}#${r.cable}` : r.deviceId, { every: true });
     case 'knx':
       return goTo('knx', r.deviceId);
     case 'port':
@@ -564,7 +567,7 @@ export function openFound({ kind, id }: Pick<SearchObject, 'kind' | 'id'>, itemO
       case 'address':
         return !!p.groupAddresses[id] && go('knx', `ga:${id}`);
       case 'cable':
-        return !!p.devices[id] && go('cables', id, { every: true });
+        return !!p.devices[id] && go('circuits', id, { every: true });
       default:
         return foundInPlan({ kind, id }, itemOf);
     }

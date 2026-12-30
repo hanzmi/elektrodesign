@@ -91,7 +91,8 @@ test('funkce, obvod a stejnojmenné místnosti z klávesnice a zpět', async ({ 
   // dřívější název
   await search(page, 'kabelova tabulka');
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('view-cables')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('view-circuits')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('cables-table')).toBeInViewport();
 
   // obvod: přesný cíl a návrat do pohledu, ze kterého se hledalo
   await search(page, 'fa2');
@@ -100,7 +101,7 @@ test('funkce, obvod a stejnojmenné místnosti z klávesnice a zpět', async ({ 
   const id = Object.values(base.panelDevices).find((d) => d.label === 'FA2')!.id;
   await expect(page.locator(`[data-entity="${id}"][data-shown]`)).toBeVisible();
   await page.getByTestId('back-to-area').click();
-  await expect(page.getByTestId('view-cables')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('view-circuits')).toHaveAttribute('aria-pressed', 'true');
 
   // dvě Ložnice na různých podlažích
   await search(page, 'loznice');
@@ -115,7 +116,7 @@ test('funkce, obvod a stejnojmenné místnosti z klávesnice a zpět', async ({ 
   await expect(page.getByTestId('floors').locator('[aria-pressed="true"]')).toHaveText('2.NP');
   await expect(page.getByRole('heading', { name: 'Ložnice' })).toBeVisible();
   await page.getByTestId('back-to-area').click();
-  await expect(page.getByTestId('view-cables')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('view-circuits')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('bez výsledku, Escape vrátí fokus, cizí projekt a zamčený prvek', async ({ page }) => {

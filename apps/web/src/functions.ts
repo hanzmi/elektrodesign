@@ -1,7 +1,15 @@
 import { professionDefaults, unitProfession, useModules, type ModuleId } from './professions';
 import { create } from 'zustand';
 import type { Id } from '@ed/core';
-import { openArea, openLighting, openModel3, useNavStore } from './navigate';
+import {
+  CABLE_SIZING,
+  CABLE_TABLE,
+  openArea,
+  openLighting,
+  openModel3,
+  showRow,
+  useNavStore,
+} from './navigate';
 import { type HomeView, type MainView, type Tool, useProjectStore } from './store';
 
 /** Akce, které drží hlavní obrazovka; nastaví je při startu. */
@@ -61,6 +69,11 @@ const tool = (id: Tool) => () => {
     store().updateSettings(professionDefaults(area, store().settings));
   }
   store().setTool(id);
+};
+/** Oddíl pohledu Obvody. */
+const section = (id: string) => () => {
+  view('circuits')();
+  showRow(id);
 };
 /** Okno nad výkresem, které drží lišta. */
 const dialog = (id: 'services' | 'heat' | 'energy' | 'earthing' | 'drawing') => () => {
@@ -142,6 +155,8 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('plan.drawing', 'setup.drawing', dialog('drawing'), { simple: true, floor: true }),
   f('wiring.topology', 'view.topology', view('topology')),
   f('wiring.circuits', 'view.circuits', view('circuits')),
+  f('wiring.cableTable', 'cables.title', section(CABLE_TABLE)),
+  f('wiring.sizing', 'sizing.title', section(CABLE_SIZING)),
   f('wiring.cables', 'view.cables', view('cables')),
   f('wiring.knx', 'view.knx', view('knx')),
   f(
@@ -197,7 +212,7 @@ export const MOVED = [
   ['model3', 'plan.model3'],
   ['topology', 'wiring.topology'],
   ['panelCircuits', 'wiring.circuits'],
-  ['cables', 'wiring.cables'],
+  ['cables', 'wiring.cableTable'],
   ['knx', 'wiring.knx'],
   ['propose', 'wiring.propose'],
   ['routes', 'wiring.routes'],

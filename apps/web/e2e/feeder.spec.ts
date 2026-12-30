@@ -65,7 +65,7 @@ test('přívod mezi rozvaděči: napájení, chránička v desce a kabel v ní',
   await page.getByTestId('cable-type-power').press('Enter');
   if (process.env['ZZ_SHOT']) await page.screenshot({ path: process.env['ZZ_SHOT'] });
 
-  await openView(page, 'cables');
+  await openView(page, 'circuits');
   await expect(page.getByTestId('cable-row')).toHaveCount(1);
   await expect(page.getByTestId('cables-table')).toContainText('trubka v podlaze');
   await expect(page.getByTestId('cables-totals')).toContainText('CYKY-J 5×10');

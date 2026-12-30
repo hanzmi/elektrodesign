@@ -137,7 +137,7 @@ test.describe('automatický návrh kabelových tras', () => {
     if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-c.png` });
     await page.getByTestId('auto-route-apply').click();
     await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
-    await openView(page, 'cables');
+    await openView(page, 'circuits');
     await expect(page.getByTestId('cable-row')).toHaveCount(3);
     await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
 
@@ -173,7 +173,7 @@ test.describe('automatický návrh kabelových tras', () => {
     await expect(page.getByTestId('auto-route-circuit')).toHaveCount(2);
     if (process.env['ZZ_SHOT']) await page.screenshot({ path: `${process.env['ZZ_SHOT']}-e.png` });
     await page.getByTestId('auto-route-apply').click();
-    await openView(page, 'cables');
+    await openView(page, 'circuits');
     await expect(page.getByTestId('cable-row')).toHaveCount(5);
     await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
   });
@@ -192,7 +192,7 @@ test.describe('automatický návrh kabelových tras', () => {
     await expect(warning).toHaveCount(0);
     await expect(page.getByTestId('auto-route-take-drawn')).toHaveCount(0);
     await page.getByTestId('auto-route-apply').click();
-    await openView(page, 'cables');
+    await openView(page, 'circuits');
     await expect(page.getByTestId('cables-table')).not.toContainText('volně');
   });
 

@@ -53,7 +53,7 @@ test('zásuvky sloučené v rámečku se připojí jednou a jsou propojené mezi
   // návrh zapojení připojí rámeček jednou
   await toggleProposal(page);
   await page.getByTestId('proposal-apply').click();
-  await openView(page, 'cables');
+  await openView(page, 'circuits');
   await expect(page.getByTestId('cable-row')).toHaveCount(1);
   await openView(page, 'plan');
 

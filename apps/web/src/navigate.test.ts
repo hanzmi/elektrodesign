@@ -55,7 +55,7 @@ it('návrat vrátí podlaží, výběr, filtr i výřez a projekt ani historii n
   const before = store();
 
   openRelated(cables);
-  expect(store()).toMatchObject({ mainView: 'cables', settings: { discipline: 'all' } });
+  expect(store()).toMatchObject({ mainView: 'circuits', settings: { discipline: 'all' } });
   // dál do rozvaděče: návrat pořád vede na začátek cesty
   openRelated(circuit);
   expect(store()).toMatchObject({ mainView: 'panel', panelSub: 'circuits' });
