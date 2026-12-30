@@ -45,7 +45,7 @@ export function StripForm({
             halved.join(' a ') +
             '), rozdělil jsem ho napůl. '
           : '') +
-          'Zkontroluj typ, hodnoty za metr a cenu včetně DPH. Prázdné údaje doplň podle výrobce.',
+          'Zkontrolujte typ, hodnoty za metr a cenu včetně DPH. Prázdné údaje doplňte podle výrobce.',
       );
     } catch (e) {
       message((e as Error).message);
@@ -88,7 +88,7 @@ export function StripForm({
           save(item, by?.value === 'swap');
         } catch {
           message(
-            'Zadej název, kladné hodnoty obou veličin a nezápornou cenu nebo cenu vynech. Odkaz musí začínat https://.',
+            'Zadejte název, kladné hodnoty obou veličin a nezápornou cenu nebo cenu vynechte. Odkaz musí začínat https://.',
           );
         }
       }}
@@ -132,7 +132,7 @@ export function StripForm({
               value={data.voltage}
               onChange={(e) => change('voltage', e.target.value)}
             >
-              <option value="">Vyber…</option>
+              <option value="">Vyberte…</option>
               <option value="12">12 V</option>
               <option value="24">24 V</option>
             </select>

@@ -22,7 +22,8 @@ export async function readStrip(url: string) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
   });
-  if (!res.ok) throw Error('E-shop se nepodařilo načíst. Ověř odkaz HTTPS nebo vyplň údaje ručně.');
+  if (!res.ok)
+    throw Error('E-shop se nepodařilo načíst. Ověřte odkaz HTTPS nebo vyplňte údaje ručně.');
   return (await res.json()) as {
     name?: string;
     voltage?: number;

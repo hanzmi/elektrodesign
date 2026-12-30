@@ -31,7 +31,7 @@ test('klávesnicí lze přeskočit lišty a přepínat pojmenované pohledy', as
 test('přepínače pohledů zůstanou dostupné na úzkém okně', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
-  for (const id of ['home', 'plan', 'wiring', 'water', 'heating', 'ventilation', 'budget', 'site'])
+  for (const id of ['home', 'plan', 'wiring', 'water', 'heating', 'ventilation', 'site'])
     await expect(page.getByTestId(`area-${id}`)).toBeInViewport({ ratio: 1 });
   await page.getByTestId('area-wiring').press('Enter');
   const cableView = page.getByTestId('view-cables');

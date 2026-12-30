@@ -151,7 +151,7 @@ export const saveOffer = defineCommand<z.infer<typeof offerInput>>(
     }
     const offer = draft.offers[existing];
     if (!offer) throw new CommandError('Nabídka nenalezena.');
-    if (offer.locked) throw new CommandError('Nabídka je zamčená. Ulož novou verzi.');
+    if (offer.locked) throw new CommandError('Nabídka je zamčená. Uložte novou verzi.');
     if (same.some((o) => o.version === offer.version))
       throw new CommandError('Tato verze nabídky už existuje.');
     Object.assign(offer, fields, { items });

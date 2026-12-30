@@ -65,6 +65,7 @@ export function CatalogPanel({ onImport }: { onImport?: () => void }) {
           i.code,
           i.orderCode,
           t('catalog.category.' + i.category),
+          t('catalog.words.' + i.category),
         ]),
     );
     return filtered;

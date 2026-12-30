@@ -244,7 +244,7 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
       });
     });
     if (v === undefined)
-      return warn('Pásek se v tomto směru nevejde. Posuň vývod nebo zkrať pásek.');
+      return warn('Pásek se v tomto směru nevejde. Posuňte vývod nebo zkraťte pásek.');
     position(current.a.x, current.a.y, (v + 360) % 360);
   }
   function power(watts: number) {
@@ -257,7 +257,7 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
 
   function setChannel(i: number, field: 'power' | 'flux', v: number) {
     if (!current?.cct || current.d.locked) return;
-    if (v <= 0) return warn('Zadej kladný příkon nebo tok kanálu.');
+    if (v <= 0) return warn('Zadejte kladný příkon nebo tok kanálu.');
     const { d, light } = current;
     const w = [...current.channelW],
       lm = [...current.channelLm];
@@ -348,7 +348,7 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
       if (d.locked || d.placement.kind !== 'free') return;
       if (tool === 'end') {
         if (!current.strip || !fits(origin, pt) || distance(origin, pt) < 50)
-          return warn('Zvol konec uvnitř místnosti, nejméně 5 cm od vývodu.');
+          return warn('Zvolte konec uvnitř místnosti, nejméně 5 cm od vývodu.');
         batch(
           [
             moveDevice({
@@ -442,12 +442,12 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
       if (length <= 0) return warn('Délka musí být větší než nula.');
       if (!fits(a, { x: a.x + dir.x * length * 1000, y: a.y + dir.y * length * 1000 }))
         return warn(
-          `Pásek by přesáhl hranici místnosti. V tomto směru se vejde ${limit} m. Posuň vývod nebo změň směr.`,
+          `Pásek by přesáhl hranici místnosti. V tomto směru se vejde ${limit} m. Posuňte vývod nebo změňte směr.`,
         );
     }
     const next = { ...light, ...change };
     if (next.watts <= 0 || next.lumens <= 0 || next.beamDeg < 5 || next.beamDeg > 180)
-      return warn('Zadej kladný příkon a tok, úhel 5 až 180°.');
+      return warn('Zadejte kladný příkon a tok, úhel 5 až 180°.');
     warn('');
     dispatch(
       updateDevice({
@@ -579,14 +579,14 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
         <div className="lux-status">
           <p>
             {tool === 'end'
-              ? 'Klikni na nový konec pásku. Vývod zůstane na místě.'
+              ? 'Klikněte na nový konec pásku. Vývod zůstane na místě.'
               : tool === 'strip'
                 ? start
-                  ? 'Klikni na konec pásku.'
-                  : 'Klikni na začátek pásku ' + (chosen?.led?.voltageV ?? 24) + ' V.'
+                  ? 'Klikněte na konec pásku.'
+                  : 'Klikněte na začátek pásku ' + (chosen?.led?.voltageV ?? 24) + ' V.'
                 : tool
-                  ? 'Klikni na nové umístění v půdorysu.'
-                  : 'Klikni na stěnu pro kóty vývodu. Tažením přesuň světlo. Delete smaže vybraný prvek.'}
+                  ? 'Klikněte na nové umístění v půdorysu.'
+                  : 'Klikněte na stěnu pro kóty vývodu. Tažením přesuňte světlo. Delete smaže vybraný prvek.'}
           </p>
           <span>{pointLux === null ? '' : fmt(pointLux) + unit + ' v bodě'}</span>
         </div>
@@ -1125,7 +1125,7 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
                     </p>
                   ) : (
                     <p className="lux-hint">
-                      {limit !== null ? 'Do stěny ' + limit + ' m. ' : ''}Potvrď Enterem nebo
+                      {limit !== null ? 'Do stěny ' + limit + ' m. ' : ''}Potvrďte Enterem nebo
                       kliknutím mimo pole.
                     </p>
                   )}

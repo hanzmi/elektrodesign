@@ -76,7 +76,7 @@ describe('EZS: ústředna, zóny a zapojení', () => {
     expect(freeInputs(s.project(), s.panel)).toEqual([2, 3]);
     expect(() => s.link({ deviceId: b, unitId: s.panel, input: 1 })).toThrow('obsazený');
     expect(() => s.link({ deviceId: b, unitId: s.panel, input: 4 })).toThrow('nemá');
-    expect(() => s.link({ deviceId: b, unitId: s.panel })).toThrow('Vyber vstup');
+    expect(() => s.link({ deviceId: b, unitId: s.panel })).toThrow('Vyberte vstup');
     expect(() => s.link({ deviceId: a, unitId: s.panel, input: 3 })).toThrow('zapojený');
     expect(() => s.unit({ id: s.panel, inputs: 1 })).toThrow('obsazený vstup');
     s.link({ deviceId: b, unitId: s.panel, input: 2 });

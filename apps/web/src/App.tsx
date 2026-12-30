@@ -26,6 +26,7 @@ import {
   type SavedDocument,
   StaleProject,
   UnreadableProject,
+  keepStorage,
   loadAutosave,
   loadCatalogLibrary,
   loadSetAside,
@@ -147,6 +148,10 @@ export function App() {
   const pristine = useRef<DocumentData['project'] | null>(null);
   const lastSaved = useRef<DocumentData | null>(null);
   const [saveState, setSaveState] = useState<'blank' | 'saving' | 'saved' | 'unsaved'>('blank');
+  const stored = saveState === 'saved';
+  useEffect(() => {
+    if (stored) void keepStorage();
+  }, [stored]);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [backupFailed, setBackupFailed] = useState(false);
   /** Poslední otevřená stavba nešla načíst; `backup` je její nejnovější použitelná záloha. */

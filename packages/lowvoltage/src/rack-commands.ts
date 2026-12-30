@@ -487,7 +487,7 @@ export const linkPort = defineCommand<
       throw new CommandError(`Port switche ${(p.switchPort ?? 0) + 1} neexistuje.`);
   }
   if (sw && p.switchPort != null && switchPortAt(sw, p.switchPort).sfp)
-    throw new CommandError('Pro patch panel vyber port RJ45, nikoli SFP.');
+    throw new CommandError('Pro patch panel vyberte port RJ45, nikoli SFP.');
   if (sw && p.switchPort != null && rackLinkAt(d, sw.id, p.switchPort))
     throw new CommandError(`Port ${p.switchPort + 1} na ${sw.label} je obsazený.`);
   const existing = Object.values(d.portLinks).find(

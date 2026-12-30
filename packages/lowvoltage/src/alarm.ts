@@ -121,13 +121,13 @@ export const setAlarmUnit = defineCommand<AlarmUnitInput>(
     if (!deviceId || !d.devices[deviceId])
       throw new CommandError('Jednotka EZS potřebuje prvek ve výkresu.');
     if (old && p.deviceId && p.deviceId !== old.deviceId)
-      throw new CommandError('Prvek jednotky nejde vyměnit, založ novou.');
+      throw new CommandError('Prvek jednotky nejde vyměnit, založte novou.');
     if (Object.values(d.alarmUnits).some((u) => u.deviceId === deviceId && u !== old))
       throw new CommandError('Prvek už jednotkou EZS je.');
     const unitId = p.id ?? ctx.ids.next();
     const panelId = keep(p.panelId, old?.panelId, null);
     if (old && panelId !== old.panelId)
-      throw new CommandError('Ústřednu a expandér nejde zaměnit, založ novou jednotku.');
+      throw new CommandError('Ústřednu a expandér nejde zaměnit, založte novou jednotku.');
     if (panelId) mainUnit(d, panelId);
     const label = (p.label ?? old?.label ?? '').trim();
     if (!label) throw new CommandError('Jednotka EZS potřebuje označení.');
@@ -350,7 +350,7 @@ export const setAlarmLink = defineCommand<AlarmLinkInput>(
     const device = deviceId ? d.devices[deviceId] : undefined;
     if (!deviceId || !device) throw new CommandError('Zapojení potřebuje prvek ve výkresu.');
     if (old && p.deviceId && p.deviceId !== deviceId)
-      throw new CommandError('Prvek zapojení nejde vyměnit, založ nové.');
+      throw new CommandError('Prvek zapojení nejde vyměnit, založte nové.');
     if (device.locked) throw new CommandError('Prvek je zamčený.');
     if (Object.values(d.alarmLinks).some((l) => l.deviceId === deviceId && l !== old))
       throw new CommandError('Prvek už je v EZS zapojený.');
@@ -369,9 +369,9 @@ export const setAlarmLink = defineCommand<AlarmLinkInput>(
     if (!ALARM_TAMPERS.includes(tamper)) throw new CommandError('Neznámé zapojení tamperu.');
     const tamperInput =
       tamper === 'separate' ? keep(p.tamperInput, same ? old.tamperInput : undefined, null) : null;
-    if (wired && input === null) throw new CommandError('Vyber vstup.');
+    if (wired && input === null) throw new CommandError('Vyberte vstup.');
     if (tamper === 'separate' && tamperInput === null)
-      throw new CommandError('Vyber vstup pro tamper.');
+      throw new CommandError('Vyberte vstup pro tamper.');
     const free = freeInputs(d, unitId, linkId);
     for (const i of [input, tamperInput])
       if (i !== null && !free.includes(i))

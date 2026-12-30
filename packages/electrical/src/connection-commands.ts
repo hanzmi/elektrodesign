@@ -110,7 +110,7 @@ function checkTarget(d: D, deviceId: Id, to: ConnectionTarget | ControlTarget): 
   if (to.kind === 'panelDevice' && pd.kind === 'knxBinaryInput' && pd.channels === null)
     throw new CommandError(`Binární vstup ${pd.label} nemá zadaný počet vstupů.`);
   if (n === 0 && pd.kind === 'rcd')
-    throw new CommandError('Chránič nemá vývod – připoj prvek k jističi pod ním.');
+    throw new CommandError('Chránič nemá vývod – připojte prvek k jističi pod ním.');
   if (
     !Number.isInteger(to.channel) ||
     to.channel < 1 ||
@@ -632,7 +632,7 @@ export const connectDevice = defineCommand<{
   const deviceId =
     to.kind === 'device' && sameAssembly(d, asked, to.deviceId) ? asked : bridgeLead(d, asked);
   if (Object.values(d.panels).some((p) => p.deviceId === deviceId))
-    throw new CommandError('Rozvaděč se nepřipojuje – nastav, odkud je napájen.');
+    throw new CommandError('Rozvaděč se nepřipojuje – nastavte, odkud je napájen.');
   checkTarget(d, deviceId, to);
   if (to.kind === 'device' && Object.values(d.panels).some((p) => p.deviceId === to.deviceId))
     throw new CommandError('K rozvaděči se připojuje přes jeho přístroj.');

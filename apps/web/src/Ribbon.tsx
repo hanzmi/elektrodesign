@@ -641,11 +641,11 @@ export function Ribbon(props: {
             <a href="/elektrodesign-mcp.cjs" download>
               Stáhnout server MCP
             </a>{' '}
-            pro Node.js 22 nebo novější. Oba soubory ulož do stejné složky.
+            pro Node.js 22 nebo novější. Oba soubory uložte do stejné složky.
           </li>
           <li>
-            Ve složce spusť v terminálu příkaz pro Codex CLI. Nahraď název projektu a použij úplné
-            cesty k oběma souborům.
+            Ve složce spusťte v terminálu příkaz pro Codex CLI. Nahraďte název projektu a použijte
+            úplné cesty k oběma souborům.
           </li>
         </ol>
         <pre
@@ -660,11 +660,11 @@ export function Ribbon(props: {
           "C:/Stavba/projekt.edc"
         </pre>
         <p>
-          Pro export návrhů připoj na konec příkazu cestu k novému souboru, třeba{' '}
-          <code>"C:/Stavba/navrh.edc"</code>. Existující soubor se nepřepíše. Kopii otevři přes Domů
-          → Otevřít .edc.
+          Pro export návrhů připojte na konec příkazu cestu k novému souboru, třeba{' '}
+          <code>"C:/Stavba/navrh.edc"</code>. Existující soubor se nepřepíše. Kopii otevřete přes
+          Domů → Otevřít .edc.
         </p>
-        <p>Po změně projektu znovu ulož soubor a restartuj připojení MCP.</p>
+        <p>Po změně projektu znovu uložte soubor a restartujte připojení MCP.</p>
       </details>
       <button onClick={() => mcpDialog.current?.close()}>Zavřít</button>
     </dialog>
@@ -761,8 +761,8 @@ export function Ribbon(props: {
                     Věnec
                   </button>
                 )}
-                {plan && electro && <Lighting disabled={props.disabled} />}
-                {plan && !disabled.includes('plan') && (
+                {electro && <Lighting disabled={props.disabled} />}
+                {(plan || electro) && !disabled.includes('plan') && (
                   <BuildingPreview disabled={props.disabled} />
                 )}
               </>

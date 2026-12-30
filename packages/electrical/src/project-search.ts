@@ -1,4 +1,4 @@
-import { searchText, type CatalogItem } from '@ed/catalog';
+import { searchTerms, searchText, type CatalogItem } from '@ed/catalog';
 import type { Id, PanelDeviceKind, Project, RackDeviceKind, UnitKind } from '@ed/core';
 import { resolveDevice, resolveFloorRooms, roomChoices, roomFinder } from '@ed/geometry';
 import { circuitLabels } from './connections';
@@ -30,6 +30,8 @@ export interface SearchNames {
   wall: string;
   opening: string;
   cable: string;
+  /** Jiná slova pro kategorii katalogu, která se nevypisují („lampa“ u svítidla). */
+  category?: (category: CatalogItem['category']) => string;
 }
 
 /** Objekty otevřeného projektu pro hledání. Deník, doklady ani výdaje neobsahuje. */
@@ -110,7 +112,7 @@ export function searchIndex(
         detail: [d.label && name, label].filter(Boolean).join(' · '),
         ...place,
       },
-      d.catalogCode,
+      [d.catalogCode, item && names.category?.(item.category)].filter(Boolean).join(' '),
     );
     if (label)
       add({ kind: 'cable', id: d.id, label, detail: `${names.cable} · ${name}`, ...place });
@@ -177,7 +179,7 @@ const ID_MIN = 6;
 /** Objekty se všemi slovy dotazu, nebo s ID, které dotazem začíná; nejlepší první. */
 export function findObjects({ objects, texts }: SearchIndex, query: string): SearchObject[] {
   const q = searchText(query.trim());
-  const terms = q.split(/\s+/).filter(Boolean);
+  const terms = searchTerms(query);
   if (!terms.length) return [];
   const byId = q.length >= ID_MIN && !/\s/.test(q);
   const hits: { o: SearchObject; rank: number }[] = [];

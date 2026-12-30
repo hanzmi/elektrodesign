@@ -7,7 +7,14 @@ import {
   createSeededIdGenerator,
   execute,
 } from '@ed/core';
-import { addOpening, addRoom, addRoutePath, addWalls, placeDevice, resolveDevice } from '@ed/geometry';
+import {
+  addOpening,
+  addRoom,
+  addRoutePath,
+  addWalls,
+  placeDevice,
+  resolveDevice,
+} from '@ed/geometry';
 import { describe, expect, it } from 'vitest';
 import type { DrawingItem, DrawingText } from '../panel/drawing';
 import {

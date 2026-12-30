@@ -189,14 +189,15 @@ test('Jednoduchý režim vybírá podle nástroje a čeká na konkrétní polož
   await choose('Vybavení');
   await clickMm(page, 2000, 1500);
   await expect(page.getByTestId('equipment-item')).toHaveCount(0);
-  await choose('Elektro');
+  await page.getByTestId('area-wiring').click();
   await clickMm(page, 850, 50);
   await expect(stats(page)).toContainText('Prvky: 0');
   await page.locator('[data-code="GEN-ZAS-1"]').first().click();
   await clickMm(page, 850, 50);
   await expect(stats(page)).toContainText('Prvky: 1');
+  await page.getByTestId('area-plan').click();
   await choose('Stěna');
-  await choose('Elektro');
+  await page.getByTestId('area-wiring').click();
   await clickMm(page, 2500, 50);
   await expect(stats(page)).toContainText('Prvky: 1');
 });
