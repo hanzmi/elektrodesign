@@ -3475,7 +3475,7 @@
   "sizing": {
     "candidate": "K prověření {{section}} mm² (Iz {{iz}} A, úbytek {{drop}} %). Ověřte také zkrat a odpojení. Kabel zůstává beze změny.",
     "title": "Dimenzování",
-    "intro": "Úbytek napětí od hlavního rozvaděče a kontrola Ib ≤ In ≤ Iz. Výsledek je pomůcka pro návrh, ne posudek podle normy.",
+    "intro": "Úbytek napětí od hlavního rozvaděče a kontrola Ib ≤ In ≤ Iz. Výsledek je pomůcka pro návrh, ne posudek podle normy. Parametry výpočtu a dovolené úbytky jsou v Elektro → Nastavení.",
     "segment": "Úbytek kabelu (%)",
     "total": "Úbytek celkem (%)",
     "drop": "Úbytek",
@@ -5743,7 +5743,7 @@
     "dropOf": "{{own}} %, celkem {{total}} %"
   },
   "circuitsView": {
-    "intro": "Obvody všech rozvaděčů. Jištění a fáze upravíte v rozvaděči, průběh kabelů ve výkresu.",
+    "intro": "Obvody všech rozvaděčů. Jištění a fáze upravíte v rozvaděči, průběh kabelů ve výkresu. Níže je kabelová tabulka a dimenzování.",
     "open": "Otevřít",
     "cables": "Kabely",
     "plan": "Ukázat ve výkresu",
@@ -5917,7 +5917,9 @@
       "wiring": {
         "topology": "schéma strom napájení",
         "circuits": "okruhy jističe seznam obvodů",
-        "cables": "kabely a trasy kabelová tabulka průřez úbytek napětí LED dimenzování délky rezervy jistič účiník instalační zóny výchozí výšky krabice",
+        "cableTable": "kabely a trasy délky seznam kabelů",
+        "sizing": "průřez úbytek napětí kabely posouzení",
+        "cables": "kabely úbytek napětí LED parametry dimenzování rezervy jistič účiník instalační zóny výchozí výšky krabice",
         "knx": "sběrnice skupinové adresy ETS",
         "propose": "automaticky obvody zapojit návrh",
         "routes": "automaticky kabelové trasy návrh tras"

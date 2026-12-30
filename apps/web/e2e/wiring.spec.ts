@@ -47,14 +47,14 @@ test('návrh tras: rozsah, změna délek, zahození nic nezmění, přijetí je 
 }) => {
   await setup(page);
   // akce pro kreslení a návrh tras v pohledech zapojení
-  for (const view of ['topology', 'circuits', 'knx']) {
+  for (const view of ['topology', 'knx']) {
     await openView(page, view);
     for (const step of ['auto-route-open', 'view-draw-route'])
       await expect(page.getByTestId(step)).toBeVisible();
   }
   const before = await save(page);
 
-  await openView(page, 'circuits');
+  await openView(page, 'topology');
   await page.getByTestId('auto-route-open').click();
   await expect(page.getByTestId('auto-route-scope')).toContainText('prvků 2');
   await page.getByTestId('auto-route-propose').click();
@@ -143,6 +143,7 @@ test('obvody: z tabulky na kabely, do výkresu a do rozvaděče', async ({ page 
   await shot(page, 'obvody');
   await row.getByTestId('circuit-cables').click();
   await expect(page.getByTestId('cables-filter-circuit')).toHaveValue(circuit);
+  await expect(page.getByTestId('cables-table')).toBeInViewport();
   // kabel bez trasy je označený slovem a vede na kreslení
   await expect(page.getByTestId('cable-row').first()).toContainText('chybí trasa');
 

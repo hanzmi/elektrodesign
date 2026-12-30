@@ -71,7 +71,16 @@ test('ribbon a pravý panel odpovídají pohledu', async ({ page }) => {
   await expect(draw).toBeVisible();
   await expect(page.getByTestId('properties')).toBeVisible();
 
+  // Obvody jsou jen přehled, lištu nástrojů nemají
   await openView(page, 'circuits');
+  await expect(page.getByTestId('view-circuits')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.ribbon-body')).toHaveCount(0);
+  await page.getByTestId('circuits-to-sizing').click();
+  await expect(page.getByTestId('sizing').getByRole('heading')).toBeInViewport();
+  await page.getByTestId('circuits-to-cables').click();
+  await expect(page.getByTestId('cables-export')).toBeInViewport();
+
+  await openView(page, 'topology');
   await page.getByTestId('view-draw-route').click();
   await expect(page.getByTestId('area-wiring')).toHaveAttribute('aria-current', 'page');
   await expect(

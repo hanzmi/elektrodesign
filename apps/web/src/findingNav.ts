@@ -8,7 +8,7 @@ import {
 } from '@ed/electrical';
 import type { Finding, FindingSeverity } from '@ed/rules';
 import { create } from 'zustand';
-import { goTo } from './navigate';
+import { CABLE_SIZING, goTo } from './navigate';
 import { useProjectStore } from './store';
 
 export interface FindingRow {
@@ -117,7 +117,9 @@ export function openFinding({ key, f }: FindingRow, index: number): boolean {
     }
     case 'cables': {
       const { deviceId, cable } = target;
-      goTo('cables', deviceId && (cable ? `${deviceId}#${cable}` : deviceId), { every: true });
+      const row = deviceId && (cable ? `${deviceId}#${cable}` : deviceId);
+      // nález bez kabelu je souhrn dimenzování
+      goTo('circuits', row ?? CABLE_SIZING, { every: true });
       break;
     }
     case 'panel':

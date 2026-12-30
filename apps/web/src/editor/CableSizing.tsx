@@ -21,6 +21,7 @@ import {
 import { ruleParam } from '@ed/rules';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CABLE_SIZING } from '../navigate';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { useCableTable, useRoutingOptions } from './routing';
@@ -77,7 +78,7 @@ function TableText(props: {
   );
 }
 
-/** Dimenzování v záložce Kabely: výsledky po kabelech, vstupy výpočtu a podklady z norem. */
+/** Dimenzování v Obvodech: výsledky po kabelech; vstupy výpočtu jsou v Nastavení elektro. */
 export function CableSizing() {
   const { t } = useTranslation();
   const { project: p, setFloor, setMainView, select } = useProjectStore();
@@ -136,7 +137,9 @@ export function CableSizing() {
 
   return (
     <section data-testid="sizing">
-      <h3>{t('sizing.title')}</h3>
+      <header className="cables-head" data-entity={CABLE_SIZING}>
+        <h3>{t('sizing.title')}</h3>
+      </header>
       <p className="hint">{t('sizing.intro')}</p>
       {report.rows.length === 0 ? (
         <p className="hint">{t('cables.none')}</p>
