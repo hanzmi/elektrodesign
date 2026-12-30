@@ -789,6 +789,7 @@ const projectFields = {
   cableSizing: true,
   loads: true,
   protection: true,
+  protectionDefaults: true,
   routingWeights: true,
   catalogItems: true,
   placementDefaults: true,

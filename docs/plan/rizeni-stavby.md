@@ -31,7 +31,7 @@ Po každé dodávce je modul použitelný. Pořadí lze změnit.
 
 Nabídky v Rozpočtu (`offers`) zůstávají. Oceňují jednotlivé řádky výkazu materiálu a fungují jen v režimu firmy; poptávka eviduje nabídku jako celek, i na práce, které ve výkresu nejsou.
 
-Model je v `packages/core/src/tenders.ts`, verze schématu 49.
+Model je v `packages/core/src/tenders.ts`, verze schématu 50.
 
 ## 2. dodávka: harmonogram a stránka
 
@@ -44,7 +44,7 @@ Model je v `packages/core/src/tenders.ts`, verze schématu 49.
 - Zatím chybí návaznosti mezi jednotlivými úkoly a nástěnka se sloupci.
 - Dny jsou kalendářní, víkendy a svátky se nepřeskakují.
 
-Úkoly jsou v `packages/core/src/site-tasks.ts`, výpočet termínů v `packages/core/src/site-schedule.ts`, verze schématu 50.
+Úkoly jsou v `packages/core/src/site-tasks.ts`, výpočet termínů v `packages/core/src/site-schedule.ts`, verze schématu 51.
 
 ## Otázky k dalším dodávkám
 

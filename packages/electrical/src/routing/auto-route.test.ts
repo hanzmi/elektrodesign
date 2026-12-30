@@ -1,7 +1,8 @@
 import { planBusLink } from '../manual-bus';
-import { setBusLineOrder } from '../wiring-commands';
+import { setBusLineOrder, setProtectionDefaults } from '../wiring-commands';
 import { type CatalogItem, DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import {
+  SUGGESTED_PROTECTION,
   type AutoRouteSettings,
   type Command,
   type Id,
@@ -553,6 +554,29 @@ describe('nezapojené zásuvky', () => {
     expect(again.connected).toBe(0);
     expect(again.addedDevices).toEqual([]);
     expect(again.preview.connections).toEqual(s.p.connections);
+  });
+
+  it('potvrzené jištění doplní i do hotového zapojení, samotné trasy ho nemění', () => {
+    const s = room();
+    s.socket('Z1', [3000, 50], null);
+    s.socket('Z2', [5000, 50], null);
+    s.apply(s.propose());
+    expect(codes(s.propose())).toContain('protectionMissing');
+    s.run(setProtectionDefaults({ defaults: SUGGESTED_PROTECTION }));
+    const plan = s.propose();
+    expect(plan.protection.map((c) => c.kind)).toEqual([
+      'addPanelDevice',
+      'protection',
+      'addPanelDevice',
+    ]);
+    s.apply(plan);
+    const list = Object.values(s.p.panelDevices);
+    expect(list.map((d) => d.kind).sort()).toEqual(['breaker', 'rcd', 'spd']);
+    expect(list.find((d) => d.kind === 'breaker')).toMatchObject({
+      ratedCurrentA: 16,
+      rcdId: list.find((d) => d.kind === 'rcd')!.id,
+    });
+    expect(s.propose().protection).toEqual([]);
   });
 
   it('volný jistič využije a hotové zapojení, přístroje ani fáze nemění', () => {

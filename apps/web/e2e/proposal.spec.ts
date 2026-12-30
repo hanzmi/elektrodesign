@@ -47,6 +47,35 @@ async function setup(page: Page) {
 }
 
 test.describe('návrh zapojení (M3b)', () => {
+  test('jištění: potvrzené hodnoty doplní jističe, chránič a přepěťovou ochranu', async ({
+    page,
+  }) => {
+    await setup(page);
+    await toggleProposal(page);
+    const warnings = page.getByTestId('proposal-warnings');
+    await expect(warnings.locator('[data-code="protectionMissing"]')).toHaveCount(1);
+    // změna konceptu se nepoužije, dokud ji uživatel nepotvrdí
+    await page.getByTestId('protection-lighting').fill('6');
+    await page.getByTestId('protection-lighting').press('Enter');
+    await expect(warnings.locator('[data-code="protectionMissing"]')).toHaveCount(1);
+    if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-form.png` });
+    await page.getByTestId('protection-confirm').click();
+    await expect(warnings.locator('[data-code="protectionMissing"]')).toHaveCount(0);
+    await expect(page.getByTestId('proposal-summary')).toContainText(
+      'nové přístroje 4 · jištění 2',
+    );
+    await panel(page)
+      .getByText(/^Změny \(/)
+      .click();
+    const list = panel(page).locator('.proposal-changes');
+    await expect(list).toContainText('B16 A, pod chráničem FI01');
+    await expect(list).toContainText('B6 A, pod chráničem FI01');
+    if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-list.png` });
+    await page.getByTestId('proposal-apply').click();
+    await toggleProposal(page);
+    await expect(page.getByTestId('proposal-none')).toBeVisible();
+  });
+
   test('klasika: náhled, upozornění, použití jedním krokem, fáze, opakování a zpět', async ({
     page,
   }) => {

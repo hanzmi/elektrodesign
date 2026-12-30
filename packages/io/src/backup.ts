@@ -174,6 +174,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   cableSizing: 'settings',
   loads: 'settings',
   protection: 'settings',
+  protectionDefaults: 'settings',
   routingWeights: 'settings',
   placementDefaults: 'settings',
 };

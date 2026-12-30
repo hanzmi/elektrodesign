@@ -74,6 +74,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   cableSizing: 'electrical',
   loads: 'electrical',
   protection: 'electrical',
+  protectionDefaults: 'electrical',
   ledMaxDropPct: 'lighting',
   stripSpecs: 'lighting',
   masonrySpecs: 'construction',

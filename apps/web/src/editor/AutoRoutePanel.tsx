@@ -28,12 +28,13 @@ import {
 import { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { autoCtx, useProjectStore } from '../store';
-import { deviceCaption, warningText } from '../proposalText';
+import { deviceCaption, warningText, wiringChangeText } from '../proposalText';
 import { useCatalog } from '../catalog';
 import { Action } from '../ui/controls';
 import { useCircuitLabels } from './circuit-labels';
 import './cables.css';
 import { NumberField, OptionalNumberField, SelectField } from './fields';
+import { ProtectionSection } from './ProtectionDefaultsForm';
 import { startRoutePlan, type Phase } from '../compute/routePlan';
 import {
   metres,
@@ -343,6 +344,7 @@ export function AutoRoutePanel() {
         <summary data-testid="auto-route-settings">{t('autoRoute.settings')}</summary>
         <RoutingSettings />
       </details>
+      {!routesOnly && <ProtectionSection />}
 
       {plan && (
         <>
@@ -416,6 +418,20 @@ export function AutoRoutePanel() {
               {plan.addedDevices.length > 0 &&
                 ` ${t('autoRoute.addedDevices', { list: plan.addedDevices.join(', ') })}`}
             </p>
+          )}
+          {plan.protection.length > 0 && (
+            <details>
+              <summary data-testid="auto-route-protection">
+                {t('autoRoute.protection', { count: plan.protection.length })}
+              </summary>
+              <ul className="proposal-changes">
+                {plan.protection
+                  .map(wiringChangeText(p, plan.preview, byCode, labels, t))
+                  .map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+              </ul>
+            </details>
           )}
           {changes && (
             <>

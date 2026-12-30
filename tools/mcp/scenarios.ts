@@ -271,9 +271,9 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Automatický návrh zapojení',
-    files: ['editor/ProposalPanel.tsx'],
+    files: ['editor/ProposalPanel.tsx', 'editor/ProtectionDefaultsForm.tsx'],
     tools: ['list_circuits', 'preview_circuits', 'preview_wiring', 'preview_room_templates'],
-    commands: ['project.setInstallMode'],
+    commands: ['project.setInstallMode', 'project.setProtectionDefaults'],
     automation: {
       proposeWiring: { mcp: ['preview_circuits'] },
     },
