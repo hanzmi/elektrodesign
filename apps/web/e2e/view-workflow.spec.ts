@@ -41,9 +41,9 @@ test('Připojit k se otevře jen na vyžádání, pak sleduje výběr a návrh h
   // stav připojení je vidět i bez okna
   await expect(page.getByTestId('link-status')).toHaveText('Nepřipojeno');
   await expect(popover).toHaveCount(0);
-  // lišta prvku nezakrývá jeho popisky (výška a označení obvodu končí asi 40 px pod stěnou)
+  // lišta prvku nezakrývá jeho značku (nepřipojený prvek popisek nemá)
   const bar = (await page.getByTestId('device-toolbar').boundingBox())!;
-  expect(bar.y).toBeGreaterThan((await screen(page, 600, 100)).y + 40);
+  expect(bar.y).toBeGreaterThan((await screen(page, 600, 100)).y + 24);
 
   await openConnect(page);
   await clickMm(page, 1800, 150);

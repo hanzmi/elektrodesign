@@ -30,6 +30,7 @@ export * from './panel/check';
 export * from './panel/import';
 export * from './panel/circuits';
 export * from './panel/drawing';
+export * from './plan/label';
 export * from './plan/symbols';
 export * from './plan/floor-drawing';
 export * from './panel/scene3d';

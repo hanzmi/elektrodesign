@@ -6,7 +6,7 @@ import { ZoomFitRegular, ZoomInRegular, ZoomOutRegular } from '@fluentui/react-i
 import { createPortal } from 'react-dom';
 import { disciplineOf } from '@ed/lowvoltage';
 import { realSizeMm, symbolScaleRange, symbolSizeMm } from './symbol-size';
-import { deviceBoxes, labelRows, roomLabelAt } from './label-layout';
+import { deviceBoxes, roomLabelAt } from './label-layout';
 import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
@@ -927,7 +927,7 @@ export function Editor(props: {
   };
 
   const frameLabel = (a: Assembly) =>
-    a.orientation === 'horizontal' && settings.showDeviceLabels
+    a.orientation === 'horizontal' && settings.showHeights
       ? t('frame.labelHeight', { count: a.members.length, height: a.heightMm ?? '?' })
       : t('frame.label', { count: a.members.length });
 
@@ -1845,10 +1845,17 @@ export function Editor(props: {
   const routePx = usePx(mmPerPx(drawn, 5));
   const linkPx = usePx(mmPerPx(drawn, 2.3));
   const devicePx = usePx(mmPerPx(drawn, 2.3));
+  /** Popisky obvodů kreslí vrstva silnoproudu. */
+  const circuitsShown =
+    settings.showDeviceLabels && (settings.linkLayer === 'power' || settings.linkLayer === 'all');
   // značky a popisky prvků, kterým se vyhnou názvy místností a hodnoty kót
   const takenBoxes = useMemo(
-    () => deviceBoxes(deviceViews, planLabels, devicePx, settings.showDeviceLabels),
-    [deviceViews, planLabels, devicePx, settings.showDeviceLabels],
+    () =>
+      deviceBoxes(deviceViews, planLabels, devicePx, {
+        circuits: circuitsShown,
+        heights: settings.showHeights,
+      }),
+    [deviceViews, planLabels, devicePx, circuitsShown, settings.showHeights],
   );
   const roomLabels = useMemo(
     () =>
@@ -2724,7 +2731,8 @@ export function Editor(props: {
                         (!groupPreview.blocked || groupPreview.blocked === v.device.id)
                       }
                       px={devicePx}
-                      showLabel={settings.showDeviceLabels}
+                      showLabel={settings.showHeights}
+                      hasCircuit={circuitsShown && planLabels.has(v.device.id)}
                       heightText={
                         // vodorovný rámeček má jednu výšku v popisku obrysu
                         v.device.mounting === 'wall' &&
@@ -3434,10 +3442,12 @@ export function Editor(props: {
           }}
           clearance={Math.max(
             22,
-            ...selectedViews.map((v) => {
-              const { circuit } = labelRows(v, px);
-              return (circuit.y + circuit.fontSize) * view.scale;
-            }),
+            ...selectedViews.flatMap((v) =>
+              deviceBoxes([v], planLabels, px, {
+                circuits: circuitsShown,
+                heights: settings.showHeights,
+              }).map((b) => (b.y + b.height / 2 - v.pose.y) * view.scale),
+            ),
           )}
           avoid={dimensionBoxes(measuredFree)}
           points={selectedViews.map((v) => {

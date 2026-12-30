@@ -71,8 +71,10 @@ export interface ToolSettings {
   snapping: boolean;
   /** Položka katalogu, kterou nástroj Prvek vkládá. */
   deviceCode: string | null;
-  /** Popisky výšky u prvků. */
+  /** Popisky obvodů u prvků. */
   showDeviceLabels: boolean;
+  /** Výšky u nástěnných prvků. */
+  showHeights: boolean;
   /** Vrstva propojení (M3): silové připojení, KNX/ovládání, obojí, nic. */
   linkLayer: LinkLayer;
   /** Barvy kabelů (M4b): podle druhu, typu kabelu, nebo obvodu. */
@@ -337,6 +339,7 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
       snapping: true,
       deviceCode: null,
       showDeviceLabels: true,
+      showHeights: false,
       linkLayer: 'power',
       cableColors: 'kind',
       routeLaying: 'wallChase',

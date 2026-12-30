@@ -548,7 +548,14 @@ export const actions: Action[] = [
     'Zapnout popisky, trasy a instalační zóny',
     'Stavba → Zobrazení → Zobrazit',
     'Zobrazení → Zobrazit',
-    { 'Ribbon.tsx': ['device.showLabels', 'route.showRoutes', 'route.showZones'] },
+    {
+      'Ribbon.tsx': [
+        'device.showLabels',
+        'device.showHeights',
+        'route.showRoutes',
+        'route.showZones',
+      ],
+    },
     'view-switches',
     MCP,
     FULL,

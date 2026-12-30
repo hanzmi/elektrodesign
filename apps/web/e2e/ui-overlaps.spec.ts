@@ -49,7 +49,14 @@ async function texts(page: Page) {
       text(): string;
       width(): number;
       getTextWidth(): number;
-      getClientRect(): { x: number; y: number; width: number; height: number };
+      align(): string;
+      rotation(): number;
+      getClientRect(o: { skipStroke: boolean }): {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
     }
     const K = (
       window as unknown as {
@@ -58,10 +65,16 @@ async function texts(page: Page) {
     ).Konva;
     const stage = K.stages.find((s) => s.container().closest('[data-testid="editor"]'))!;
     return stage.find('Text').map((n) => {
-      const r = n.getClientRect();
-      // text je v boxu na střed; nakloněné texty tu nejsou
-      const width = (r.width * n.getTextWidth()) / n.width();
-      return { text: n.text(), x: r.x + (r.width - width) / 2, y: r.y, width, height: r.height };
+      const r = n.getClientRect({ skipStroke: true });
+      // text zabírá jen část svého boxu; svislý popisek se čte zdola nahoru
+      const part = n.getTextWidth() / n.width();
+      const free = { left: 0, center: 0.5, right: 1 }[n.align()] ?? 0;
+      if (n.rotation() === -90) {
+        const height = r.height * part;
+        return { text: n.text(), ...r, y: r.y + (r.height - height) * (1 - free), height };
+      }
+      const width = r.width * part;
+      return { text: n.text(), ...r, x: r.x + (r.width - width) * free, width };
     });
   });
 }
@@ -117,6 +130,9 @@ test('popisky výkresu, spodní lišta ani pole panelu se nepřekrývají', asyn
   await setup(page);
   await toggleProposal(page);
   await page.getByTestId('proposal-apply').click();
+  await ribbonTab(page, 'Zobrazení');
+  await page.getByTestId('show-heights').click();
+  await page.keyboard.press('Escape');
   await clickMm(page, 1000, 150);
 
   // dlouhá volba se vejde do panelu

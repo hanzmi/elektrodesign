@@ -3,11 +3,12 @@ import type { Assembly, Device, Id, Point, Project } from '@ed/core';
 import { type FrameSlot, type Pose, alongOf, resolveDevice, resolvePlacement } from '@ed/geometry';
 import type Konva from 'konva';
 import { memo } from 'react';
-import { Group, Text } from 'react-konva';
+import { Group } from 'react-konva';
 import { Rect } from './planShapes';
-import { labelRows } from './label-layout';
-import { LABEL_MM, realSizeMm, symbolSizeMm } from './symbol-size';
-import { CzechSymbol, isRecessed, symbolDepthMm, symbolOf } from './symbols';
+import { PlanLabel, frameLabelPlace } from './PlanLabel';
+import { labelPlace } from './label-layout';
+import { realSizeMm, symbolSizeMm } from './symbol-size';
+import { CzechSymbol, isRecessed, symbolOf } from './symbols';
 
 const INK = '#1d2939';
 const PENDING = '#dc6803';
@@ -57,22 +58,6 @@ export interface DeviceView {
   size: number;
   /** Člen rámečku: rámeček, pořadí, směr rostoucího pořadí. */
   frame: { assembly: Assembly; index: number; axis: Point } | null;
-}
-
-/**
- * Místo popisku prvku relativně k jeho poloze: za značkou ve směru do místnosti (podle skutečné
- * hloubky značky); u svislého rámečku vedle, protože tam pokračují značky.
- */
-export function labelAnchor(view: DeviceView): Point {
-  const { pose, item, size: S } = view;
-  const rad = (pose.rotationDeg * Math.PI) / 180;
-  const side = view.frame?.assembly.orientation === 'vertical' ? alongOf(pose.rotationDeg) : null;
-  const sym = symbolOf(item);
-  const depth = sym ? symbolDepthMm(sym, S) : S;
-  if (pose.wallId === null) return { x: 0, y: depth / 2 + S * 0.3 };
-  if (side)
-    return { x: Math.cos(rad) * S * 0.5 + side.x * S, y: Math.sin(rad) * S * 0.5 + side.y * S };
-  return { x: Math.cos(rad) * (depth + S * 0.35), y: Math.sin(rad) * (depth + S * 0.35) };
 }
 
 /** Střed značky v souřadnicích podlaží (konec čáry propojení). */
@@ -180,14 +165,6 @@ export function AssemblyFrame(props: {
   const halfAlong = horizontal ? ((n - 1) / 2) * dp + S / 2 : S / 2;
   const depth = horizontal ? S : (n - 1) * dp + S;
   const color = props.selected ? SELECTED : '#667085';
-  // popisek za obrysem ve směru do místnosti, nenatočený (čitelný i na svislé stěně)
-  const rad = (base.rotationDeg * Math.PI) / 180;
-  const lx = depth + pad + S * 0.45;
-  const ly = 0;
-  const tip = {
-    x: lx * Math.cos(rad) - ly * Math.sin(rad),
-    y: lx * Math.sin(rad) + ly * Math.cos(rad),
-  };
   return (
     <Group
       x={base.x}
@@ -219,15 +196,10 @@ export function AssemblyFrame(props: {
           fill={props.selected ? 'rgba(23,92,211,0.06)' : 'rgba(255,255,255,0.01)'}
         />
       </Group>
-      <Text
-        x={tip.x - S * 1.5}
-        y={tip.y - S * 0.2}
-        width={S * 3}
-        align="center"
+      <PlanLabel
         text={props.label}
-        fontSize={Math.max(props.px(11), LABEL_MM)}
-        fill={color}
-        listening={false}
+        place={frameLabelPlace(a, base, { halfAlong, depth, pad }, props.px)}
+        color={color}
       />
     </Group>
   );
@@ -243,6 +215,8 @@ export const DeviceShape = memo(function DeviceShape(props: {
   px: (n: number) => number;
   showLabel: boolean;
   heightText: string | null;
+  /** Prvek má i popisek obvodu; výška je pak na druhém řádku. */
+  hasCircuit?: boolean;
   draggable: boolean;
   onClick?: (e: Konva.KonvaEventObject<MouseEvent>, view: DeviceView) => void;
   /** Konec tažení; altKey = bez slučování do rámečku. */
@@ -263,7 +237,6 @@ export const DeviceShape = memo(function DeviceShape(props: {
       : device.review === 'pending'
         ? PENDING
         : INK;
-  const rows = labelRows(props.view, props.px);
   const recessed = !centered && isRecessed(symbolOf(item));
   return (
     <Group
@@ -308,15 +281,10 @@ export const DeviceShape = memo(function DeviceShape(props: {
         />
       </Group>
       {props.showLabel && props.heightText && (
-        <Text
-          x={rows.x - S * 1.5}
-          y={rows.height.y}
-          width={S * 3}
-          align="center"
+        <PlanLabel
           text={props.heightText}
-          fontSize={rows.height.fontSize}
-          fill={props.view.heightMm === null ? PENDING : '#475467'}
-          listening={false}
+          place={labelPlace(props.view, props.px, props.hasCircuit ? 1 : 0)}
+          color={props.view.heightMm === null ? PENDING : '#475467'}
         />
       )}
     </Group>

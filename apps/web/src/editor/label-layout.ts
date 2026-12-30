@@ -1,6 +1,7 @@
 import type { Id, Point } from '@ed/core';
-import { pointInPolygon } from '@ed/geometry';
-import { type DeviceView, labelAnchor, symbolCenter } from './DeviceLayer';
+import { labelOrientation, labelRowShift, symbolDepthMm, symbolOf } from '@ed/electrical';
+import { alongOf, pointInPolygon } from '@ed/geometry';
+import { type DeviceView, symbolCenter } from './DeviceLayer';
 import { LABEL_MM, SYMBOL_MM } from './symbol-size';
 
 /** Obdélník v mm podlaží (střed a rozměry), kterému se mají popisky vyhnout. */
@@ -24,21 +25,64 @@ const overlapArea = (a: LabelBox, b: LabelBox) =>
       ((a.height + b.height) / 2 - Math.abs(a.y - b.y))
     : 0;
 
+/** Popisek v souřadnicích prvku: bod na ose řádku, natočení a který konec textu v něm leží. */
+export interface LabelPlace {
+  x: number;
+  y: number;
+  angle: 0 | -90;
+  anchor: 'start' | 'middle' | 'end';
+  fontSize: number;
+}
+
+/** Znaky popisků jsou zúžené jako technické písmo ve výkresu. */
+export const LABEL_NARROW = 0.8;
+
+/** Popisek od bodu `from` směrem `dir`; další řádky (`row`) jsou pod ním ve směru čtení. */
+export function placeLabel(from: Point, dir: Point, fontSize: number, row = 0): LabelPlace {
+  const { angle, anchor } = labelOrientation(dir);
+  const shift = labelRowShift(angle, row * fontSize * 1.15);
+  return { x: from.x + shift.x, y: from.y + shift.y, angle, anchor, fontSize };
+}
+
 /**
- * Svislé umístění popisků prvku: výška nejblíž značce, označení obvodu za ní směrem od značky.
- * U značky mířící nahoru se řádky skládají nahoru, aby nezakryly značku.
+ * Místo popisku prvku: v ose značky směrem do místnosti, u svislého rámečku vedle (tam pokračují
+ * značky), u volného prvku vodorovně pod značkou.
  */
-export function labelRows(view: DeviceView, px: (n: number) => number) {
-  const at = labelAnchor(view);
-  const height = Math.max(px(11), LABEL_MM);
-  const circuit = Math.max(px(10), LABEL_MM * 0.9);
-  const up = at.y < -view.size * 0.5;
-  const heightY = up ? at.y + view.size * 0.2 - height : at.y - view.size * 0.2;
-  return {
-    x: at.x,
-    height: { y: heightY, fontSize: height },
-    circuit: { y: up ? heightY - circuit * 1.2 : heightY + height * 1.2, fontSize: circuit },
-  };
+export function labelPlace(view: DeviceView, px: (n: number) => number, row = 0): LabelPlace {
+  const { pose, size: S } = view;
+  const fontSize = Math.max(px(11), LABEL_MM);
+  const gap = Math.max(px(3), S * 0.12);
+  const sym = symbolOf(view.item);
+  const depth = sym ? symbolDepthMm(sym, S) : S;
+  if (pose.wallId === null)
+    return {
+      x: 0,
+      y: depth / 2 + gap + fontSize * (0.5 + row * 1.15),
+      angle: 0,
+      anchor: 'middle',
+      fontSize,
+    };
+  const rad = (pose.rotationDeg * Math.PI) / 180;
+  const facing = { x: Math.cos(rad), y: Math.sin(rad) };
+  if (view.frame?.assembly.orientation === 'vertical') {
+    const side = alongOf(pose.rotationDeg);
+    // za obrysem rámečku
+    const k = S * 0.7 + gap;
+    const from = { x: facing.x * S * 0.5 + side.x * k, y: facing.y * S * 0.5 + side.y * k };
+    return placeLabel(from, side, fontSize, row);
+  }
+  // rámeček má kolem značek obrys, popisek začíná až za ním
+  const k = (view.frame ? S * 1.3 : depth) + gap;
+  return placeLabel({ x: facing.x * k, y: facing.y * k }, facing, fontSize, row);
+}
+
+/** Obdélník, který popisek v půdorysu zabere, relativně k prvku. */
+export function labelBox(text: string, p: LabelPlace): LabelBox {
+  const w = textWidth(text, p.fontSize) * LABEL_NARROW;
+  const k = p.anchor === 'middle' ? 0 : p.anchor === 'start' ? w / 2 : -w / 2;
+  return p.angle === 0
+    ? { x: p.x + k, y: p.y, width: w, height: p.fontSize }
+    : { x: p.x, y: p.y - k, width: p.fontSize, height: w };
 }
 
 /** Místa obsazená značkami prvků a jejich popisky. */
@@ -46,23 +90,18 @@ export function deviceBoxes(
   views: readonly DeviceView[],
   circuitOf: ReadonlyMap<Id, string>,
   px: (n: number) => number,
-  showLabels: boolean,
+  show: { circuits: boolean; heights: boolean },
 ): LabelBox[] {
   return views.flatMap((v) => {
     const c = symbolCenter(v);
     const boxes: LabelBox[] = [{ ...c, width: v.size, height: v.size }];
-    if (!showLabels) return boxes;
-    const rows = labelRows(v, px);
-    const row = (text: string, r: { y: number; fontSize: number }) =>
-      boxes.push({
-        x: v.pose.x + rows.x,
-        y: v.pose.y + r.y + r.fontSize / 2,
-        width: textWidth(text, r.fontSize),
-        height: r.fontSize,
-      });
-    if (v.device.mounting === 'wall') row('h 0000', rows.height);
-    const circuit = circuitOf.get(v.device.id);
-    if (circuit) row(circuit, rows.circuit);
+    const add = (text: string, row: number) => {
+      const b = labelBox(text, labelPlace(v, px, row));
+      boxes.push({ ...b, x: v.pose.x + b.x, y: v.pose.y + b.y });
+    };
+    const circuit = show.circuits ? circuitOf.get(v.device.id) : undefined;
+    if (circuit) add(circuit, 0);
+    if (show.heights && v.device.mounting === 'wall') add('h 0000', circuit ? 1 : 0);
     return boxes;
   });
 }

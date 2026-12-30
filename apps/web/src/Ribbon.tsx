@@ -992,6 +992,12 @@ function ViewMenu() {
               onChange={(_, d) => updateSettings({ showDeviceLabels: d.checked })}
             />
             <Switch
+              label={t('device.showHeights')}
+              data-testid="show-heights"
+              checked={settings.showHeights}
+              onChange={(_, d) => updateSettings({ showHeights: d.checked })}
+            />
+            <Switch
               label={t('route.showRoutes')}
               data-testid="show-routes"
               checked={settings.showRoutes}
