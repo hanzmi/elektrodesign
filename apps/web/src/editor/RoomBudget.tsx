@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { distance, lerp, resolveDevice } from '@ed/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isCompany, itemRecords, setMaterialPrice, updateCostSettings, type Id } from '@ed/core';
+import { isCompany, itemRecords, setMaterialPrice, type Id } from '@ed/core';
 import { actualCosts, lineCost, type BomLineSource } from '@ed/electrical';
 import { bomFor, roomLabels, vatNote } from '../bomView';
 import { useCatalog } from '../catalog';
@@ -58,7 +58,6 @@ export function Budget({
   const [selectedTab, setTab] = useState<BudgetTab>(startTab ?? 'summary');
   const { query, price } = useNavStore((s) => s.budget);
   const project = useProjectStore((s) => s.project);
-  const dispatch = useProjectStore((s) => s.dispatch);
   const company = isCompany(project);
   // nabídky zmizí i po kroku Zpět, který režim vrátí
   const tab = !company && selectedTab === 'offers' ? 'summary' : selectedTab;
@@ -294,24 +293,6 @@ export function Budget({
         )}
       </WindowHead>
       <div className="budget-mode">
-        <div role="group" aria-label={t('budget.mode')}>
-          {(['selfBuild', 'company'] as const).map((mode) => (
-            <button
-              key={mode}
-              aria-pressed={company === (mode === 'company')}
-              onClick={() => {
-                if (company === (mode === 'company')) return;
-                const priced =
-                  Object.keys(project.materialPricesCzk ?? {}).length > 0 ||
-                  project.catalogItems.length > 0;
-                if (!priced || window.confirm(t('budget.modeConfirm.' + mode)))
-                  dispatch(updateCostSettings({ mode }));
-              }}
-            >
-              {t('budget.mode_' + mode)}
-            </button>
-          ))}
-        </div>
         <span>{vatNote(project, t)}</span>
       </div>
       <div className="budget-tabs">

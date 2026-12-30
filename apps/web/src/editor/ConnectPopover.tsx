@@ -41,12 +41,14 @@ import {
   traceToPanel,
   keyFunctions,
 } from '@ed/electrical';
+import { lvPorts } from '@ed/lowvoltage';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { categoryIn, ledChannelsIn, useCatalog } from '../catalog';
 import { KeyAddress, KeyCommand, KeyPress, keyNumbers } from './KnxKeys';
 import { deviceCaption, functionName } from '../proposalText';
 import { useProjectStore } from '../store';
+import { LvConnect } from './LvConnect';
 import { Switcher } from '../ui/controls';
 
 /** Kategorie, které ovládají jiné prvky (spínač, KNX tlačítko a čidla, PIR). */
@@ -202,6 +204,8 @@ export function ConnectPopover(props: {
   // kontakt se připojuje stejným oknem, jen na vstupy místo vývodů
   const connectable = isPowered(item) || contact || elv;
   const controller = isController(item);
+  const ports = lvPorts(item);
+  const lowVoltage = ports.data + ports.coax > 0;
   const wiring = switchWiring(item);
   const terminals = switchTerminals(p, item, d.id);
   const pickingControl = pick?.mode === 'control' && !pick.output;
@@ -568,7 +572,8 @@ export function ConnectPopover(props: {
           )}
         </>
       )}
-      {!connectable && !controller && <p className="hint">{t('link.notPowered')}</p>}
+      {lowVoltage && item && <LvConnect deviceId={d.id} item={item} />}
+      {!connectable && !controller && !lowVoltage && <p className="hint">{t('link.notPowered')}</p>}
 
       {terminals.length > 0 && (
         <div className="link-controls" data-testid="switch-terminals">

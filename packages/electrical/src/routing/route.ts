@@ -18,7 +18,7 @@ import {
   wallRiser,
 } from '@ed/geometry';
 import { type RulesProfile, ruleParam } from '@ed/rules';
-import { type CableSpec, cableSpecs, endpointKey, cablesByEndpoint } from './specs';
+import { type CableSpec, cableSpecs, endpointKey, cablesByEndpoint, rackKey } from './specs';
 import { type RoutingWeights, routingWeights } from './weights';
 import { outsideIntervals, sleeveSegments } from './protection';
 import {
@@ -225,6 +225,8 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
       applies(z, kind === 'power' ? 'power' : 'bus'),
     ),
   ) as Project['protectionZones'];
+  // kabely, kterým návrh určuje trasu po skupinách (obvod, linie KNX, rack)
+  const grouped = kind !== 'signal' && kind !== 'alarm';
   const weights = routingWeights(p);
   const nodes = new Map<Id, GNode>();
   for (const n of Object.values(effectiveRouteNodes(p))) {
@@ -296,12 +298,9 @@ function graphOf(p: Project, profile: RulesProfile, kind: CableKind): Graph {
       outsideHorizontalZone,
       cost,
       auto: e.circuits !== undefined,
-      circuits:
-        (kind === 'power' || kind === 'bus') && e.circuits && untouched.has(e.id)
-          ? new Set(e.circuits)
-          : null,
+      circuits: grouped && e.circuits && untouched.has(e.id) ? new Set(e.circuits) : null,
     };
-    if (kind === 'power' || kind === 'bus') for (const c of e.circuits ?? []) planned.add(c);
+    if (grouped) for (const c of e.circuits ?? []) planned.add(c);
     edges.set(e.id, g);
     for (const n of [e.a, e.b]) {
       const list = adj.get(n) ?? [];
@@ -1160,11 +1159,14 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   // kabel obvodu z automatického návrhu jde svou trasou; když to nejde (úpravy), kterýmikoli
   const terminal =
     spec.kind === 'power' && !via.length && g.planned.size ? cableTerminal(p, spec.deviceId) : null;
+  const rack = Object.values(p.racks).find((r) => r.deviceId === spec.toDeviceId);
   const circuit = terminal
     ? circuitKey(terminal)
     : spec.kind === 'bus' && !via.length && spec.lineId
       ? 'bus:' + spec.lineId
-      : null;
+      : (spec.kind === 'data' || spec.kind === 'coax') && !via.length && rack
+        ? rackKey(rack.id)
+        : null;
   const pick = (from: End, to: End): PathResult | null => {
     let path: PathResult | null = null;
     if (circuit !== null && g.planned.has(circuit))

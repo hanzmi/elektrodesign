@@ -7,6 +7,7 @@ import {
   selectMode,
   useTool,
   openView,
+  ribbonTab,
   pickProduct,
 } from './helpers';
 
@@ -317,4 +318,69 @@ test('odhad pokrytí Wi-Fi podle materiálu a pásma', async ({ page }) => {
   await page.getByTestId('wifi-band').selectOption('6');
   await expect(page.getByTestId('wifi-ap-issue')).toContainText('nevysílá');
   await expect(page.getByTestId('wifi-room')).toContainText('—');
+});
+
+test('automatický návrh tras propojí datové zásuvky do racku a spočítá délky', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [5000, 0],
+      [5000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await pickItem(page, 'GEN-DR');
+  await clickMm(page, 400, 200);
+  await pickItem(page, 'GEN-DZ-2');
+  await clickMm(page, 4000, 200);
+  await selectMode(page);
+  const propose = async () => {
+    await ribbonTab(page, 'Elektro');
+    if (!(await page.getByTestId('auto-route-panel').isVisible()))
+      await page.getByTestId('auto-route-open').click();
+    await page.getByTestId('auto-route-propose').click();
+  };
+  // rozvaděč ve výkresu nestačí, rack se zakládá v Síť → Rack
+  await propose();
+  await expect(page.getByTestId('auto-route-warnings').locator('[data-code=noRack]')).toContainText(
+    'založte ho v Elektro → Síť → Rack',
+  );
+
+  await page.getByTestId('auto-route-discard').click();
+  await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
+  await page.getByTestId('rack-new-height').fill('12');
+  await page.getByTestId('rack-create').click();
+  await page.getByTestId('rack-options').click();
+  await page.getByTestId('rack-data-cable').fill('U/UTP Cat6');
+  await page.getByTestId('rack-data-cable').press('Enter');
+  await propose();
+  await expect(page.getByTestId('auto-route-length')).toContainText(/0,0 → [1-9][\d,]* m \(\+/);
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}/datove-navrh.png` });
+  await page.getByTestId('auto-route-apply').click();
+  await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}/datove-hotovo.png` });
+  // Připojit k… u datové zásuvky ukáže port v racku a kabel je ve výkresu vidět
+  await page.getByTestId('auto-route-open').click();
+  await selectMode(page);
+  await clickMm(page, 4000, 200);
+  await page.getByTestId('device-connect').click();
+  await expect(page.getByTestId('lv-connect-state').first()).toContainText('DR1 · P1, port 01');
+  await page.getByTestId('lv-connect-port').first().selectOption({ label: 'P1.07' });
+  await expect(page.getByTestId('lv-connect-state').first()).toContainText('port 07');
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}/datove-pripojit.png` });
+  await page.getByRole('button', { name: 'Zpět', exact: true }).click();
+  await expect(page.getByTestId('lv-connect-state').first()).toContainText('port 01');
+  // propojení i trasy zmizí jedním krokem zpět
+  await page.getByRole('button', { name: 'Zpět', exact: true }).click();
+  await expect(page.getByTestId('plan-stats')).not.toContainText(/Trasy: [1-9]/);
+  await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
+  await expect(page.getByTestId('rack-device')).toHaveCount(0);
 });

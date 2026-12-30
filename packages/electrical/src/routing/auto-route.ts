@@ -38,6 +38,7 @@ import {
   segmentIntersection,
   sub,
 } from '@ed/geometry';
+import { type CablingWarningCode, lvPorts, proposeCabling } from '@ed/lowvoltage';
 import { ruleParam } from '@ed/rules';
 import { connectDevice } from '../connection-commands';
 import {
@@ -65,15 +66,17 @@ import { twoOptOpenPath } from '../two-opt';
 import {
   type RoutedCable,
   type RoutingOptions,
+  isLowVoltageCable,
   plannedEdges,
   routeAll,
   routeAllows,
   routePlanes,
+  separationEdges,
 } from './route';
-import { cableSpecs, endpointKey, cablesByEndpoint } from './specs';
+import { cableSpecs, endpointKey, cablesByEndpoint, rackKey } from './specs';
 
 /**
- * Automatický návrh kabelových tras napájených prvků v podlaze nebo ve stropě. Čistá a deterministická
+ * Automatický návrh kabelových tras napájených prvků, KNX a datových zásuvek v podlaze nebo ve stropě. Čistá a deterministická
  * funkce: z projektu spočítá příkazy pro automatiku a náhled. Elektrická topologie (připojení
  * prvků) je oddělená od geometrie (uzly a úseky tras); vedení a délky kabelů po hotové síti počítá
  * stávající `routeAll`, soupis a tabulka kabelů proto fungují beze změny.
@@ -97,6 +100,12 @@ export type AutoRouteWarningCode =
   | 'bendRadius'
   /** Upozornění návrhu zapojení, když prvky teprve připojuje. */
   | ProposalWarningCode
+  /** Upozornění návrhu kabeláže do racku. */
+  | CablingWarningCode
+  /** Datové a televizní porty bez propojení do racku nemají kabel. */
+  | 'portsUnlinked'
+  /** Slaboproud vede společnou trasou s jinými kabely a trasa nemá zadané oddělení. */
+  | 'separationMissing'
   /** Zásuvky bez dokončeného připojení k rozvaděči (obvod není znám). */
   | 'unconnected'
   /** Mezi místy nevede přípustná cesta. */
@@ -273,6 +282,36 @@ export const isAutoRouted = (p: Project, opts: Pick<RoutingOptions, 'itemOf'>, i
   return isPowered(item) || isExtraLowVoltage(item);
 };
 
+/** Prvek s datovým nebo televizním portem; kabel mu návrh vede do racku. */
+export const isRackRouted = (p: Project, opts: Pick<RoutingOptions, 'itemOf'>, id: Id): boolean => {
+  const n = lvPorts(opts.itemOf(p.devices[id]?.catalogCode ?? ''));
+  return n.data + n.coax > 0;
+};
+
+/** Prvky, kterým chybí propojení některého portu do racku, a kolik portů to je. */
+function openPorts(p: Project, opts: Pick<RoutingOptions, 'itemOf'>) {
+  const linked = new Set(Object.values(p.portLinks).map(endpointKey));
+  const deviceIds: Id[] = [];
+  let count = 0;
+  for (const d of Object.values(p.devices)) {
+    const n = lvPorts(opts.itemOf(d.catalogCode));
+    let own = 0;
+    for (const kind of ['data', 'coax'] as const)
+      for (let port = 0; port < n[kind]; port++)
+        if (!linked.has(endpointKey({ deviceId: d.id, kind, port }))) own += 1;
+    if (own) deviceIds.push(d.id);
+    count += own;
+  }
+  return { deviceIds, count };
+}
+
+/** Klíč a název skupiny kabelů, které vedou do racku. */
+export const rackCircuit = (rack: Project['racks'][Id]) => ({
+  key: rackKey(rack.id),
+  label: rack.label || 'Rack',
+});
+const isLowCircuit = (circuit: string) => circuit.startsWith(rackKey('' as Id));
+
 const byLabel = (a: string, b: string) => a.localeCompare(b, 'cs', { numeric: true });
 
 export interface RoutedCircuit {
@@ -382,6 +421,8 @@ interface Arc {
   direct?: true;
   /** Úsek opouští místnost (stěnou nebo dveřmi). */
   leaves?: true;
+  /** Nakreslená trasa jen pro slaboproud (`low`), nebo jen pro ostatní kabely. */
+  only?: 'low' | 'other';
 }
 interface Net {
   weights: ModeWeights;
@@ -445,7 +486,9 @@ function buildNet(
     if (v !== undefined && v >= 0 && Number.isFinite(v)) w[key] = v;
   }
   const eff = effectiveRouteNodes(p);
-  const panels = new Set(Object.values(p.panels).map((x) => x.deviceId));
+  const panels = new Set(
+    [...Object.values(p.panels), ...Object.values(p.racks)].map((x) => x.deviceId),
+  );
   const inZone = (e: RouteEdge) => {
     const a = eff[e.a]!;
     const b = eff[e.b]!;
@@ -463,7 +506,7 @@ function buildNet(
   const drawn = rest.filter(
     (e) =>
       (e.laying === laying || e.laying === 'riser') &&
-      routeAllows(p, e.routeId, 'power') &&
+      (routeAllows(p, e.routeId, 'power') || routeAllows(p, e.routeId, 'data')) &&
       !inZone(e),
   );
   const obstacles = rest.filter((e) => e.laying === laying);
@@ -572,6 +615,11 @@ function buildNet(
     const b = eff[e.b]!;
     const abs = (n: typeof a) => p.floors[n.floorId]!.elevationMm + n.zMm;
     const len = distance(a, b) + Math.abs(abs(a) - abs(b));
+    const only = !routeAllows(p, e.routeId, 'data')
+      ? ({ only: 'other' } as const)
+      : !routeAllows(p, e.routeId, 'power')
+        ? ({ only: 'low' } as const)
+        : {};
     let walls = 0;
     if (e.laying !== 'riser') {
       if (!counters.has(a.floorId)) counters.set(a.floorId, floorWallCrossings(p, a.floorId));
@@ -599,6 +647,7 @@ function buildNet(
           base: pr.distance,
           kind: 'stub',
           behind: false,
+          ...only,
         });
       }
     feet.sort((x, y) => x.t - y.t || x.node - y.node);
@@ -614,6 +663,7 @@ function buildNet(
         base: (len * DRAWN + walls * w.penetration) * part,
         kind: 'drawn',
         behind: false,
+        ...only,
       });
     }
   }
@@ -681,6 +731,7 @@ function shortest(
   ban?: ReadonlySet<number>,
 ): Map<number, { cost: number; path: number[] }> {
   const w = net.weights;
+  const barred = isLowCircuit(circuit) ? 'other' : 'low';
   const size = net.nodes.length * net.dirs;
   const dist = new Float64Array(size).fill(Infinity);
   const via = new Int32Array(size).fill(-1);
@@ -703,6 +754,7 @@ function shortest(
     for (const i of net.adj[node]!) {
       if (ban?.has(i)) continue;
       const x = net.arcs[i]!;
+      if (x.only === barred) continue;
       const to = x.a === node ? x.b : x.a;
       const together =
         usage !== null &&
@@ -1059,20 +1111,30 @@ function emit(
     payload.nodes.push({ id, floorId, x, y, zMm: zOf(floorId) });
     return id;
   };
-  const routes = new Map<Id, Id>();
+  const routes = new Map<string, Id>();
   const add = (a: number, b: number, kind: Exclude<RouteLaying, 'riser'>, list: number[]) => {
     const from = nodeId(a);
     const to = nodeId(b);
     if (from === to) return;
     const { floorId } = net.nodes[a]!;
-    let routeId = routes.get(floorId);
+    const own = circuits(list[0]!);
+    // silnoproud, slaboproud a společné úseky mají vlastní trasu: oddělení se zadává jen u společné
+    const discipline = !own.some(isLowCircuit)
+      ? 'electrical'
+      : own.every(isLowCircuit)
+        ? 'lowVoltage'
+        : 'all';
+    const key = `${floorId}:${discipline}`;
+    let routeId = routes.get(key);
     if (!routeId) {
       routeId = ids.next();
-      routes.set(floorId, routeId);
-      payload.routes.push({ id: routeId });
+      routes.set(key, routeId);
+      payload.routes.push(
+        discipline === 'electrical' ? { id: routeId } : { id: routeId, discipline },
+      );
     }
     const id = ids.next();
-    payload.edges.push({ id, routeId, a: from, b: to, laying: kind, circuits: circuits(list[0]!) });
+    payload.edges.push({ id, routeId, a: from, b: to, laying: kind, circuits: own });
     arcsOf.set(id, list);
   };
   const done = new Set<number>();
@@ -1150,6 +1212,26 @@ function restoreSpurs(
     for (const i of missing) used.add(i);
   }
   return used.size > size;
+}
+
+/** Volné datové a televizní porty propojí do racku stejně jako Navrhnout kabeláž v pohledu Rack. */
+function wireRacks(project: Project, opts: AutoRouteOptions) {
+  const before = openPorts(project, opts);
+  if (!before.count)
+    return { state: project, commands: [], warnings: [], connected: 0, addedDevices: [] };
+  const plan = proposeCabling(project, opts);
+  const open = new Set(openPorts(plan.preview, opts).deviceIds);
+  return {
+    state: plan.preview,
+    commands: plan.commands,
+    warnings: plan.warnings,
+    connected: before.deviceIds.filter((id) => !open.has(id)).length,
+    addedDevices: plan.changes.flatMap((c) => {
+      if (c.kind !== 'addRackDevice') return [];
+      const rack = plan.preview.racks[c.rackId]?.label ?? '?';
+      return [`${rack}/${plan.preview.rackDevices[c.id]?.label ?? '?'}`];
+    }),
+  };
 }
 
 /** Nové zásuvky přidá k volnému obvodu téže místnosti. Zbytek rozdělí návrh zapojení. */
@@ -1274,11 +1356,24 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
     Object.values(wired.state.devices).some((d) => isKnxDevice(opts.itemOf(d.catalogCode)))
       ? proposeWiring(wired.state, { ...opts, busOnly: true })
       : null;
-  const project = bus?.preview ?? wired.state;
+  const racks = opts.routesOnly ? null : wireRacks(bus?.preview ?? wired.state, opts);
+  const project = racks?.state ?? wired.state;
   const set = autoRouteSettings(project);
   if (opts.routesOnly) set.topology = 'keep';
   const ctx = { ids: opts.ids, actor: 'automation' as const };
-  const warnings: AutoRouteWarning[] = [...wired.warnings, ...(bus?.warnings ?? [])];
+  const warnings: AutoRouteWarning[] = [
+    ...wired.warnings,
+    ...(bus?.warnings ?? []),
+    ...(racks?.warnings ?? []),
+  ];
+  const ports = openPorts(project, opts);
+  // chybějící rack už řekl návrh kabeláže
+  if (ports.count && !warnings.some((w) => w.code === 'noRack'))
+    warnings.push({
+      code: 'portsUnlinked',
+      params: { count: ports.count },
+      deviceIds: ports.deviceIds,
+    });
   const replaced = replaceableEdges(project);
   const kept = Object.values(project.routeEdges).filter(
     (e) => (e.laying === 'floorConduit' || e.laying === 'ceilingConduit') && !replaced.has(e.id),
@@ -1309,7 +1404,7 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
     for (const d of c.devices) places.add(frameFeed(project, d).id);
   }
   for (const s of cableSpecs(project, opts.itemOf)) {
-    if (s.kind !== 'bus') continue;
+    if (s.kind !== 'bus' && s.kind !== 'data' && s.kind !== 'coax') continue;
     places.add(frameFeed(project, s.deviceId).id);
     places.add(frameFeed(project, s.toDeviceId).id);
   }
@@ -1321,7 +1416,11 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
   };
 
   let base = project;
-  const commands: Command[] = [...wired.commands, ...(bus?.commands ?? [])];
+  const commands: Command[] = [
+    ...wired.commands,
+    ...(bus?.commands ?? []),
+    ...(racks?.commands ?? []),
+  ];
   const topology = topologyCommands(project, opts, set, netOf('floorConduit'), first.circuits);
   for (const c of topology.manualCommands) {
     commands.push(c);
@@ -1355,13 +1454,15 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
   let ceilingPanel = false;
   const unreachable: { label: string; sameFloor: boolean; deviceId: Id }[] = [];
   const entities = cablesByEndpoint(base);
+  const rackAt = new Map(Object.values(base.racks).map((r) => [r.deviceId, r]));
   for (const s of cableSpecs(base, opts.itemOf)) {
     const line = s.kind === 'bus' && s.lineId ? base.busLines[s.lineId] : undefined;
+    const rack = s.kind === 'data' || s.kind === 'coax' ? rackAt.get(s.toDeviceId) : undefined;
     const target = line
       ? { key: 'bus:' + line.id, label: 'KNX ' + line.area + '.' + line.line }
       : s.kind === 'power' || s.kind === 'signal'
         ? circuitOf.get(s.deviceId)
-        : undefined;
+        : rack && rackCircuit(rack);
     if (!target) continue;
     const { key: circuit, label } = target;
     const a = frameFeed(base, s.deviceId);
@@ -1632,6 +1733,14 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
       };
     }
   }
+  if (jobs.some((j) => isLowCircuit(j.circuit))) {
+    const cables = routeAll(preview, opts);
+    const mixed = separationEdges(preview, cables);
+    const low = cables.filter(
+      (c) => isLowVoltageCable(c.kind) && c.edgeIds.some((e) => mixed.has(e)),
+    );
+    if (low.length) warnings.push({ code: 'separationMissing', params: { count: low.length } });
+  }
   if (holes) warnings.push({ code: 'wallPenetrations', params: { count: holes } });
   const unknown = new Set(
     jobs
@@ -1658,8 +1767,8 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
     added,
     removed: removeEdges.length,
     kept,
-    connected: wired.connected,
-    addedDevices: wired.addedDevices,
+    connected: wired.connected + (racks?.connected ?? 0),
+    addedDevices: [...wired.addedDevices, ...(racks?.addedDevices ?? [])],
     protection: [],
     rewired: topology.commands.length + topology.manualCommands.length,
     manualCommands: topology.manualCommands,

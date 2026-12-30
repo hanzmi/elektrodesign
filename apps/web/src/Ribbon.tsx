@@ -40,7 +40,6 @@ import {
   WeatherSunnyRegular,
 } from '@fluentui/react-icons';
 import type { ReactElement, ReactNode, RefObject } from 'react';
-import { DcBars, useDcBalance } from './editor/DcBars';
 import { Suspense, lazy, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NumberField } from './editor/fields';
@@ -90,22 +89,6 @@ const HeatDialog = lazy(() =>
 const ServicesDialog = lazy(() =>
   import('./editor/ServicesDialog').then((m) => ({ default: m.ServicesDialog })),
 );
-
-/** Zdroje malého napětí na záložce Elektro; při kreslení tras místo potřebuje jejich galerie. */
-function DcRibbon() {
-  const { t } = useTranslation();
-  const tool = useProjectStore((s) => s.tool);
-  const balance = useDcBalance();
-  if (tool === 'route' || tool === 'riser' || balance.voltages.length === 0) return null;
-  return (
-    <>
-      <Divider vertical className="ribbon-sep" />
-      <Group label={t('dc.title')}>
-        <DcBars compact />
-      </Group>
-    </>
-  );
-}
 
 /** Skupina nástrojů; název čte čtečka, viditelný je jen v nabídce Zobrazení. */
 function Group(props: {
@@ -500,8 +483,7 @@ export function Ribbon(props: {
       )[0]?.id ?? null,
   );
   const { disabled, active: profession } = useModules();
-  /** Stránka Řízení je i pro samotný Rozpočet. */
-  const siteOn = !disabled.includes('site') || !disabled.includes('budget');
+  const siteOn = !disabled.includes('site');
   const available = PROFESSIONS.filter((a) => !disabled.includes(a));
 
   const dialog = useNavStore((s) => s.dialog);
@@ -909,7 +891,6 @@ export function Ribbon(props: {
                     {drawing}
                   </>
                 )}
-                <DcRibbon />
                 <RouteGallery />
               </>
             )}

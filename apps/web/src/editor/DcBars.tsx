@@ -4,10 +4,8 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
-import { useCircuitLabels } from './circuit-labels';
-import { deviceCaption } from '../proposalText';
 
-export function useDcBalance() {
+function useDcBalance() {
   const p = useProjectStore((s) => s.project);
   const { byCode } = useCatalog();
   return useMemo(() => dcBalance(p, (code) => byCode.get(code) ?? null), [p, byCode]);
@@ -47,14 +45,12 @@ function Bar(props: {
 }
 
 /**
- * Potřeba LED pásků proti výkonu zdrojů po napětích. Bez omezení celý projekt; `panelId` jen
- * zdroje na liště rozvaděče, `deviceId` jen jeden zdroj v místnosti.
+ * Potřeba LED pásků proti výkonu zdrojů po napětích, jen tam, kde zdroje jsou: `panelId` zdroje na
+ * liště rozvaděče, `deviceId` jeden zdroj v místnosti.
  */
-export function DcBars(props: { panelId?: Id; deviceId?: Id; compact?: boolean }) {
+export function DcBars(props: { panelId?: Id; deviceId?: Id }) {
   const { t } = useTranslation();
-  const { project: p, select } = useProjectStore();
-  const { byCode } = useCatalog();
-  const labels = useCircuitLabels();
+  const p = useProjectStore((s) => s.project);
   const balance = useDcBalance();
   const { panelId, deviceId } = props;
 
@@ -73,57 +69,30 @@ export function DcBars(props: { panelId?: Id; deviceId?: Id; compact?: boolean }
       .filter(Boolean)
       .join(' · ');
 
-  if (panelId || deviceId) {
-    const own = balance.voltages
-      .flatMap((v) => v.sources)
-      .filter((s) =>
-        s.at.kind === 'panel' ? s.at.panelId === panelId : s.at.deviceId === deviceId,
-      );
-    const noVoltage = balance.noVoltage.filter((id) => p.panelDevices[id]?.panelId === panelId);
-    if (own.length === 0 && noVoltage.length === 0) return null;
-    return (
-      <div className="dc-bars" data-testid="dc-bars">
-        {own.map((s) => (
-          <div key={s.voltageV}>
-            <Bar voltageV={s.voltageV} value={s} short={dcShort(s)} />
-            <span className={dcShort(s) ? 'hint warn' : 'meta'} data-testid="dc-note">
-              {notes({ ...s, v: s.voltageV })}
-            </span>
-          </div>
-        ))}
-        {noVoltage.map((id) => (
-          <span key={id} className="hint warn">
-            {t('dc.noVoltage', { label: p.panelDevices[id]!.label || '?' })}
-          </span>
-        ))}
-      </div>
-    );
-  }
-
+  const own = balance.voltages
+    .flatMap((v) => v.sources)
+    .filter((s) => (s.at.kind === 'panel' ? s.at.panelId === panelId : s.at.deviceId === deviceId));
+  const noVoltage = balance.noVoltage.filter((id) => p.panelDevices[id]?.panelId === panelId);
+  if (own.length === 0 && noVoltage.length === 0) return null;
   return (
-    <div className={`dc-bars${props.compact ? ' compact' : ''}`} data-testid="dc-bars-project">
-      {balance.voltages.map((v) => (
-        <div key={v.voltageV}>
-          <Bar voltageV={v.voltageV} value={v} short={v.short} />
-          {v.sources
-            .filter((s) => dcShort(s) || s.unrated > 0 || s.unknown > 0)
-            .map((s) => {
-              const id = s.at.kind === 'panel' ? p.panels[s.at.panelId]?.deviceId : s.at.deviceId;
-              if (!id) return null;
-              return (
-                <div key={id} className="dc-source">
-                  <button className="linklike" onClick={() => select({ kind: 'device', id })}>
-                    {s.at.kind === 'panel'
-                      ? t('dc.panel', { label: p.panels[s.at.panelId]!.label || '?' })
-                      : deviceCaption(p, id, byCode, labels)}
-                  </button>
-                  <span className="meta"> {notes({ ...s, v: s.voltageV })}</span>
-                </div>
-              );
-            })}
+    <div className="dc-bars" data-testid="dc-bars">
+      {own.map((s) => (
+        <div key={s.voltageV}>
+          <Bar voltageV={s.voltageV} value={s} short={dcShort(s)} />
+          <span className={dcShort(s) ? 'hint warn' : 'meta'} data-testid="dc-note">
+            {notes({ ...s, v: s.voltageV })}
+          </span>
         </div>
       ))}
-      {balance.loose > 0 && <span className="meta">{t('dc.loose', { count: balance.loose })}</span>}
+      {noVoltage.map((id) => (
+        <span key={id} className="hint warn">
+          {t('dc.noVoltage', { label: p.panelDevices[id]!.label || '?' })}
+        </span>
+      ))}
+      {/* nepřipojené pásky by jinak v součtu tiše chyběly */}
+      {panelId && own.length > 0 && balance.loose > 0 && (
+        <span className="meta">{t('dc.loose', { count: balance.loose })}</span>
+      )}
     </div>
   );
 }

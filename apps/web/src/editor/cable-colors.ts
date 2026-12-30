@@ -40,6 +40,8 @@ export function cableColorKey(p: Project, c: RoutedCable, mode: CableColorMode):
     const line = c.lineId ? p.busLines[c.lineId] : undefined;
     return line ? `KNX ${line.area}.${line.line}` : '?';
   }
+  if (c.kind === 'data' || c.kind === 'coax')
+    return Object.values(p.racks).find((r) => r.deviceId === c.toDeviceId)?.label || 'Rack';
   const t = cableTerminal(p, c.deviceId);
   return t ? terminalLabel(p, t) : '?';
 }

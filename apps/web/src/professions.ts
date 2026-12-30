@@ -86,7 +86,7 @@ export function professionDefaults(
   return update;
 }
 
-export const MODULES = [...PROFESSIONS, 'budget', 'site'] as const;
+export const MODULES = [...PROFESSIONS, 'site'] as const;
 export type ModuleId = (typeof MODULES)[number];
 const KEY = 'ed.disabledModules';
 export function readDisabled(raw: string | null): ModuleId[] {

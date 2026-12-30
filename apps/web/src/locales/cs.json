@@ -1266,7 +1266,6 @@
     "undoLabelRaster": "Import půdorysu z obrázku"
   },
   "dc": {
-    "title": "Zdroje 12/24 V",
     "parallel": "Paralelní provoz (výrobce ho dovoluje)",
     "parallelWith": "Propojeno s {{labels}}, společný výkon {{w}} W.",
     "parallelAlone": "V rozvaděči není další zdroj se stejným napětím a zapnutým paralelním provozem.",
@@ -1276,7 +1275,6 @@
     "volts": "{{v}} V",
     "watts": "{{need}} / {{have}} W",
     "bar": "{{v}} V: pásky potřebují {{need}} W, zdroje dávají {{have}} W",
-    "panel": "Rozvaděč {{label}}",
     "missing": "chybí zdroj {{v}} V",
     "shortBy": "chybí {{w}} W",
     "free": "volných {{w}} W",
@@ -1734,6 +1732,17 @@
     "pick": "Vybrat předchozí prvek v půdorysu",
     "picking": "Klepni na prvek v půdorysu…",
     "notPowered": "Prvek nemá silové připojení ani kontakt pro vstup. Sběrnice KNX se zapojuje v pohledu KNX.",
+    "lv": {
+      "connected": "Připojeno do racku: {{target}}, port {{port}}",
+      "open": "Není připojeno do racku.",
+      "data": "Datový port {{n}}",
+      "coax": "Televizní port {{n}}",
+      "none": "nepřipojeno",
+      "empty": {
+        "data": "V racku není patch panel. Doplní ho Automatický návrh, nebo ho přidejte v Elektro → Síť → Rack.",
+        "coax": "V racku není rozbočovač TV. Doplní ho Automatický návrh, nebo ho přidejte v Elektro → Síť → Rack."
+      }
+    },
     "controls": "Ovládá",
     "none": "nic",
     "controlledBy": "Ovládáno z",
@@ -4282,7 +4291,7 @@
     "open": "Navrhnout trasy",
     "hint": "Program sám najde, kudy kabely povedou. Nejdřív ukáže náhled a změnu délek.",
     "title": "Kabelové trasy",
-    "intro": "Návrh připojí nezapojené prvky (zásuvky, svítidla, vypínače, žaluzie, pevné vývody), doplní chybějící přístroje do rozvaděče a povede kabely, i od zapojených okenních kontaktů, co nejméně společnými koridory.",
+    "intro": "Návrh připojí nezapojené prvky (zásuvky, svítidla, vypínače, žaluzie, pevné vývody), doplní chybějící přístroje do rozvaděče a povede kabely, i od zapojených okenních kontaktů a datových zásuvek k racku, co nejméně společnými koridory.",
     "settings": "Nastavení",
     "wallOffset": "Vzdálenost od hrubé stěny (mm)",
     "wallOffsetHint": "Vlastní preference, ne hodnota z normy.",
@@ -4313,7 +4322,7 @@
     "newOrder": "Návrh",
     "unchangedOrder": "{{circuit}} · kratší pořadí se nenašlo.",
     "lockedHint": "Ruční pořadí lze změnit jednorázově výběrem obvodu při průběžném zapojení. Jistič, zamčené prvky a ruční trasy zůstanou zachované. Rezerva v % platí pro celý projekt.",
-    "scope": "Rozsah: celá stavba, prvků {{count}}. Datové kabely, koaxiální kabely a EZS návrh nevede.",
+    "scope": "Rozsah: celá stavba, prvků {{count}}. Kabely EZS návrh nevede.",
     "lengthChange": "Kabely celkem: {{before}} → {{after}} m ({{diff}} m)",
     "affected": "Dotčené kabely: {{count}}",
     "morePlaces": "Další místa ({{count}})",
@@ -4366,11 +4375,18 @@
       "noRoom": "Nově připojené prvky mimo místnost: {{count}}. Do obvodů se dělí jen podle podlaží, pro rozdělení po místnostech doplň místnosti.",
       "maxOutletsMissing": "Největší počet vývodů na obvod ({{kind}}) není zadaný, nové obvody ho neomezují. Nastavíte ho po vypnutí návrhu tras.",
       "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Kabely vedené podlahou k němu návrh přivede podlahou.",
-      "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}."
+      "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}.",
+      "noRack": "Datové a televizní porty bez kabelu: {{ports}}. Chybí rack: vložte do výkresu datový rozvaděč a založte ho v Elektro → Síť → Rack.",
+      "noRackForFloor": "Podlaží {{floor}} neobsluhuje žádný rack. Přiřaďte ho v Elektro → Síť → Rack.",
+      "rackFull": "Rack {{rack}} je plný, část datových portů zůstala bez kabelu.",
+      "dataCableTypeMissing": "Není zvolený typ datového kabelu. Vyberete ho v Elektro → Síť → Rack.",
+      "coaxCableTypeMissing": "Není zvolený typ koaxiálního kabelu. Vyberete ho v Elektro → Síť → Rack.",
+      "portsUnlinked": "Datové a televizní porty bez propojení do racku nemají kabel: {{count}}. Propojí je Navrhnout zapojení nebo Síť → Navrhnout kabeláž.",
+      "separationMissing": "Datové a televizní kabely ve společné trase s jinými kabely: {{count}}. Zadejte u trasy oddělení slaboproudu."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
     "reservesMissing": "Rezervy v krabici a v rozvaděči nejsou zadané (Elektro → Nastavení), délka je bez nich.",
-    "noSockets": "V projektu zatím není žádný napájený prvek ani účastník KNX.",
+    "noSockets": "V projektu zatím není žádný napájený prvek, účastník KNX ani datová zásuvka.",
     "connected": "Nově připojené prvky: {{count}}.",
     "addedDevices": "Do rozvaděče přibude: {{list}}.",
     "corridors": "Koridory: {{count}}, celkem {{length}} m",
@@ -5297,8 +5313,7 @@
     "off": "Modul je vypnutý. Zapněte ho v Domů → Nastavení."
   },
   "professionHint": {
-    "budget": "Soupis, nákup a faktury v části Řízení",
-    "site": "Nabídky, harmonogram, stavební deník, výdaje a kontroly",
+    "site": "Nabídky, harmonogram, rozpočet, stavební deník, výdaje a kontroly",
     "plan": "ASŘ · Půdorys, stěny, otvory, místnosti a vybavení",
     "wiring": "ZSE · Silnoproud, slaboproud, osvětlení, KNX, síť a zabezpečení",
     "water": "ZTI · Vodovod, kanalizace a závlaha",
@@ -5317,7 +5332,6 @@
     "ventilation": "Větrání",
     "panels": "Rozvaděče",
     "network": "Síť",
-    "budget": "Rozpočet",
     "site": "Řízení"
   },
   "home": {
@@ -5431,6 +5445,10 @@
       "mode": {
         "title": "Rozsah aplikace",
         "text": "Jednoduchý režim zobrazí základní nástroje zapnutých modulů. Projekt se nemění."
+      },
+      "builder": {
+        "title": "Kdo staví",
+        "text": "Platí pro otevřenou stavbu. Svépomocí počítá ceny včetně DPH. Firma je počítá bez DPH a v Rozpočtu přidá nabídky k položkám, přirážky a prodejní ceny."
       },
       "mcp": {
         "title": "Připojení MCP",

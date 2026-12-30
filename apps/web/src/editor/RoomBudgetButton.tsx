@@ -45,7 +45,7 @@ export function BudgetWindow({
 export function RoomBudget({ id, entityId }: { id?: string | undefined; entityId?: Id }) {
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
-  if (!useEnabled('budget')) return null;
+  if (!useEnabled('site')) return null;
   return (
     <>
       <button data-testid={entityId ? 'entity-budget' : undefined} onClick={() => setOpen(true)}>

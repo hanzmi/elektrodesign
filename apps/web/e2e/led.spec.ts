@@ -144,9 +144,9 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   const shot = process.env['SHOT'];
   await selectMode(page);
   await ribbonTab(page, 'Elektro');
-  const project = page.getByTestId('dc-bars-project');
-  await expect(project).toContainText('72 / 0 W');
-  await expect(project).toContainText('chybí zdroj 24 V');
+  // bez zdroje ani mimo rozvaděč se bilance neukazuje
+  const bars = page.getByTestId('dc-bars');
+  await expect(bars).toHaveCount(0);
   if (shot) await page.screenshot({ path: `${shot}-dc1.png` });
   await clickMm(page, 3200, 50);
   await page
@@ -176,17 +176,20 @@ test('RGB pásek na KNX LED stmívači: kanály, příkon a průřez podle délk
   await expect(page.getByTestId('pd-dc-voltage')).toHaveValue('24');
   await page.getByTestId('pd-dc-power').fill('60');
   await page.getByTestId('pd-dc-power').press('Enter');
-  await expect(project).toContainText('chybí 12 W');
+  await expect(bars).toContainText('chybí 12 W');
   await page.getByTestId('pd-dc-power').fill('150');
   await page.getByTestId('pd-dc-power').press('Enter');
-  await expect(project).toContainText('72 / 150 W');
+  await expect(bars).toContainText('72 / 150 W');
   await expect(page.getByTestId('dc-bars')).toContainText('volných 78 W');
+  if (shot) await page.screenshot({ path: `${shot}-zdroje.png` });
   await openView(page, 'panel');
   await expect(page.getByTestId('dc-bars')).toContainText('72 / 150 W');
 
   // jistič zdroje, zdroj sběrnice a zapojení v čelním pohledu
   await openView(page, 'plan');
   await selectMode(page);
+  await clickMm(page, 1000, 1500);
+  await expect(bars).toHaveCount(0);
   await clickMm(page, 3200, 50);
   await page.getByTestId('panel-add-breaker').click();
   await page.getByTestId('panel-add-knxPsu').click();

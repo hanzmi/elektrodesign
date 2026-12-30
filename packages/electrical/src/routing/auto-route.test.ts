@@ -29,12 +29,14 @@ import {
   moveRouteNode,
   placeDevice,
   saveProtection,
+  setRouteDiscipline,
   setRouteEdgeLocked,
   snapToWallFace,
   updateDevice,
   updateRoom,
 } from '@ed/geometry';
 import { resetCableRoutes } from './reset';
+import { addRackDevice, createRack, linkPort } from '@ed/lowvoltage';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
 import {
@@ -1663,4 +1665,111 @@ it('podrobnosti kabelu: konce, jištění, druh vedení a úseky dají délku be
   expect(sum + d.row.reserveMm!).toBeCloseTo(d.row.lengthMm!, -1);
   s.run(setCableFree({ deviceId: s.id('Z1'), kind: 'power', free: true }));
   expect(detail(s.p).path).toBe('manual');
+});
+
+describe('datové kabely do racku', () => {
+  const L: Pt[] = [
+    [0, 0],
+    [8000, 0],
+    [8000, 4000],
+    [0, 4000],
+  ];
+  const dataHouse = (withRack = true) => {
+    const s = house([{ points: L, closed: true }]);
+    const outlet = s.device('D1', 'GEN-DZ-2', [7000, 50], 300);
+    if (withRack) {
+      const deviceId = s.device('DR', 'GEN-DR', [3000, 50], 1500);
+      s.run(createRack({ id: 'rack1' as Id, deviceId, label: 'DR1', heightU: 12 }));
+    }
+    return { s, outlet };
+  };
+  const data = (p: Project) => routeAll(p, opts).filter((c) => c.kind === 'data');
+
+  it('nezapojenou zásuvku propojí do racku a kabely vede koridorem', () => {
+    const { s, outlet } = dataHouse();
+    expect(data(s.p)).toHaveLength(0);
+    const plan = s.propose();
+    expect(plan.connected).toBe(1);
+    expect(plan.addedDevices.some((x) => x.startsWith('DR1/'))).toBe(true);
+    const cables = data(plan.preview);
+    expect(cables.map((c) => [c.deviceId, c.port])).toEqual([
+      [outlet, 0],
+      [outlet, 1],
+    ]);
+    for (const c of cables) {
+      expect(c.status).toBe('route');
+      expect(c.edgeIds.length).toBeGreaterThan(0);
+      expect(c.lengthMm).toBeGreaterThan(4000);
+    }
+    expect(plan.warnings.map((w) => w.code)).toContain('dataCableTypeMissing');
+    const row = circuitRoutes(plan.preview, opts).circuits.find((c) => c.label === 'DR1')!;
+    expect(row).toMatchObject({ missing: 0 });
+    expect(row.cables).toHaveLength(2);
+    expect(row.circuit.outlets).toEqual([outlet]);
+    expect(row.cableMm).toBeCloseTo(cables.reduce((n, c) => n + c.lengthMm!, 0));
+  });
+
+  it('opakovaný návrh nic nepřidá a ruční propojení nemění', () => {
+    const { s, outlet } = dataHouse();
+    const pp = 'pp-manual' as Id;
+    s.run(addRackDevice({ id: pp, rackId: 'rack1' as Id, kind: 'patchPanel', ports: 24 }));
+    s.run(linkPort({ deviceId: outlet, kind: 'data', port: 0, rackDeviceId: pp, rackPort: 7 }));
+    const first = s.propose();
+    const kept = Object.values(first.preview.portLinks).find((l) => l.port === 0)!;
+    expect(kept).toMatchObject({ rackDeviceId: pp, rackPort: 7, origin: 'manual' });
+    const again = proposeRoutes(first.preview, { ...opts, ids: createSeededIdGenerator(5) });
+    expect(Object.keys(again.preview.portLinks)).toEqual(Object.keys(first.preview.portLinks));
+    expect(data(again.preview).map((c) => c.lengthMm)).toEqual(
+      data(first.preview).map((c) => c.lengthMm),
+    );
+  });
+
+  it('samotné trasy volné porty jen ohlásí', () => {
+    const { s, outlet } = dataHouse();
+    const plan = proposeRoutes(s.p, {
+      ...opts,
+      ids: createSeededIdGenerator(5),
+      routesOnly: true,
+    });
+    expect(plan.preview.portLinks).toEqual({});
+    expect(plan.warnings).toContainEqual({
+      code: 'portsUnlinked',
+      params: { count: 2 },
+      deviceIds: [outlet],
+    });
+  });
+
+  it('bez racku řekne, kolik portů zůstane bez kabelu', () => {
+    const { s } = dataHouse(false);
+    const codes = s.propose().warnings.map((w) => w.code);
+    expect(codes).toContain('noRack');
+    expect(codes).not.toContain('portsUnlinked');
+  });
+
+  it('trasu jen pro silnoproud datový kabel nepoužije, společnou bez oddělení ohlásí', () => {
+    const { s } = dataHouse();
+    s.device('Z1', 'GEN-ZAS-1', [7500, 50], 300);
+    const mixed = s.propose();
+    expect(mixed.warnings.map((w) => w.code)).toContain('separationMissing');
+    s.run(
+      addRoutePath({
+        floorId: s.floorId,
+        laying: 'floorConduit',
+        zMm: 0,
+        points: [
+          { x: 900, y: 250 },
+          { x: 7600, y: 250 },
+        ],
+      }),
+    );
+    const drawn = Object.keys(s.p.routes)[0] as Id;
+    s.run(setRouteDiscipline({ id: drawn, discipline: 'electrical' }));
+    const { preview } = s.propose();
+    const own = new Set(
+      Object.values(preview.routeEdges).flatMap((e) => (e.routeId === drawn ? [e.id] : [])),
+    );
+    const cables = data(preview);
+    expect(cables.every((c) => c.status === 'route')).toBe(true);
+    expect(cables.some((c) => c.edgeIds.some((e) => own.has(e)))).toBe(false);
+  });
 });

@@ -1177,26 +1177,30 @@ const shape137 = z.strictObject({
 });
 const shape138 = z.strictObject({
   id: id,
+  discipline: z.enum(['all', 'electrical', 'lowVoltage']).optional(),
+});
+const shape139 = z.strictObject({
+  id: id,
   routeId: id,
   a: id,
   b: id,
   laying: z.enum(['floorConduit', 'ceilingConduit', 'drywall', 'wallChase', 'trunking', 'tray']),
   circuits: z.array(z.string()),
 });
-const shape139 = z.strictObject({
+const shape140 = z.strictObject({
   removeEdges: z.array(id),
   nodes: z.array(shape137),
-  routes: z.array(shape6),
-  edges: z.array(shape138),
+  routes: z.array(shape138),
+  edges: z.array(shape139),
 });
-const shape140 = z.strictObject({
+const shape141 = z.strictObject({
   id: id,
   x: z.number(),
   y: z.number(),
   zMm: z.number().optional(),
 });
-const shape141 = z.strictObject({ id: id, label: z.string() });
-const shape142 = z.strictObject({
+const shape142 = z.strictObject({ id: id, label: z.string() });
+const shape143 = z.strictObject({
   discipline: z
     .enum([
       'heating',
@@ -1236,48 +1240,48 @@ const shape142 = z.strictObject({
     .union([z.null(), z.literal('partition'), z.literal('conduit'), z.literal('distance')])
     .optional(),
 });
-const shape143 = z.strictObject({ id: id, zMm: z.number() });
-const shape144 = z.strictObject({ id: id, locked: z.boolean() });
-const shape145 = z.strictObject({ edgeId: id, routeId: z.union([z.null(), id]) });
-const shape146 = z.strictObject({ edgeId: id, x: z.number(), y: z.number() });
-const shape147 = z.strictObject({
+const shape144 = z.strictObject({ id: id, zMm: z.number() });
+const shape145 = z.strictObject({ id: id, locked: z.boolean() });
+const shape146 = z.strictObject({ edgeId: id, routeId: z.union([z.null(), id]) });
+const shape147 = z.strictObject({ edgeId: id, x: z.number(), y: z.number() });
+const shape148 = z.strictObject({
   id: id,
   laying: z
     .enum(['floorConduit', 'ceilingConduit', 'drywall', 'wallChase', 'trunking', 'tray'])
     .optional(),
   maxCables: z.union([z.null(), z.number()]).optional(),
 });
-const shape148 = z.strictObject({ wallId: id, t: z.number() });
-const shape149 = z.strictObject({ material: z.string(), thicknessMm: z.number() });
-const shape150 = z.strictObject({ tolMm: z.number() });
-const shape151 = z.strictObject({
+const shape149 = z.strictObject({ wallId: id, t: z.number() });
+const shape150 = z.strictObject({ material: z.string(), thicknessMm: z.number() });
+const shape151 = z.strictObject({ tolMm: z.number() });
+const shape152 = z.strictObject({
   floorId: id,
-  points: z.array(z.union([shape14, shape133, shape148])),
+  points: z.array(z.union([shape14, shape133, shape149])),
   closed: z.union([z.literal(false), z.literal(true)]).optional(),
   thicknessMm: z.number(),
   heightMm: z.number().optional(),
   type: z.enum(['exterior', 'loadBearing', 'partition', 'drywall']).optional(),
-  layers: z.array(shape149).optional(),
+  layers: z.array(shape150).optional(),
   origin: z.enum(['auto', 'manual']).optional(),
   confidence: z.union([z.null(), z.number()]).optional(),
   reason: z.union([z.null(), z.string()]).optional(),
   review: z.union([z.null(), z.literal('pending'), z.literal('accepted')]).optional(),
-  autoJoin: shape150.optional(),
+  autoJoin: shape151.optional(),
 });
-const shape152 = z.strictObject({
+const shape153 = z.strictObject({
   id: id,
   side: z.enum(['left', 'right']),
   depth: z.union([z.null(), z.number()]),
 });
-const shape153 = z.strictObject({
+const shape154 = z.strictObject({
   id: id,
   offsetMm: z.number(),
   join: z.union([z.literal(false), z.literal(true)]).optional(),
   joinTolMm: z.number().optional(),
 });
-const shape154 = z.strictObject({ id: id, t: z.number() });
-const shape155 = z.strictObject({ length: z.number(), height: z.number() });
-const shape156 = z.strictObject({
+const shape155 = z.strictObject({ id: id, t: z.number() });
+const shape156 = z.strictObject({ length: z.number(), height: z.number() });
+const shape157 = z.strictObject({
   name: z.string(),
   length: z.number(),
   height: z.number(),
@@ -1286,7 +1290,7 @@ const shape156 = z.strictObject({
   baseJoint: z.number().optional(),
   joint: z.number(),
   ringRow: z.number().optional(),
-  lintelSizes: z.record(safeKey, shape155).optional(),
+  lintelSizes: z.record(safeKey, shape156).optional(),
   lintelHeight: z.number().optional(),
   bearing: z.number().optional(),
   minBond: z.number().optional(),
@@ -1300,15 +1304,15 @@ const shape156 = z.strictObject({
   top: z.number(),
   reverse: z.boolean(),
 });
-const shape157 = z.strictObject({
-  masonry: shape156.optional(),
+const shape158 = z.strictObject({
+  masonry: shape157.optional(),
   id: id,
   thicknessMm: z.number().optional(),
   heightMm: z.number().optional(),
   type: z.enum(['exterior', 'loadBearing', 'partition', 'drywall']).optional(),
-  layers: z.array(shape149).optional(),
+  layers: z.array(shape150).optional(),
 });
-const shape158 = z.strictObject({
+const shape159 = z.strictObject({
   id: id,
   x: z.number(),
   y: z.number(),
@@ -1421,24 +1425,24 @@ export const legacyInputs = {
   'room.update': shape132,
   'route.addPath': shape135,
   'route.addRiser': shape136,
-  'route.applyNet': shape139,
-  'route.moveNode': shape140,
+  'route.applyNet': shape140,
+  'route.moveNode': shape141,
   'route.remove': shape6,
   'route.removeEdge': shape6,
   'route.removeNode': shape6,
-  'route.rename': shape141,
-  'route.setDiscipline': shape142,
-  'route.setEdgeHeight': shape143,
-  'route.setEdgeLocked': shape144,
-  'route.setEdgeRoute': shape145,
-  'route.splitEdge': shape146,
-  'route.updateEdge': shape147,
-  'wall.addPolyline': shape151,
-  'wall.horizontalDepth': shape152,
+  'route.rename': shape142,
+  'route.setDiscipline': shape143,
+  'route.setEdgeHeight': shape144,
+  'route.setEdgeLocked': shape145,
+  'route.setEdgeRoute': shape146,
+  'route.splitEdge': shape147,
+  'route.updateEdge': shape148,
+  'wall.addPolyline': shape152,
+  'wall.horizontalDepth': shape153,
   'wall.join': shape133,
-  'wall.move': shape153,
+  'wall.move': shape154,
   'wall.remove': shape6,
-  'wall.split': shape154,
-  'wall.update': shape157,
-  'wallNode.move': shape158,
+  'wall.split': shape155,
+  'wall.update': shape158,
+  'wallNode.move': shape159,
 } satisfies Record<Exclude<LegacyCommand, 'project.rename' | 'test.wipeFloors'>, z.ZodType>;

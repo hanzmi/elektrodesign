@@ -330,7 +330,12 @@ export function Editor(props: {
             circuitRoutes.routes.circuits.flatMap((c) =>
               c.cables
                 .filter((x) => x.edgeIds.length)
-                .map((x) => (x.kind === 'bus' ? 'bus:' + x.deviceId : x.deviceId)),
+                .map((x) =>
+                  // silová linka téhož prvku se kvůli jeho datovému kabelu neskrývá
+                  x.kind === 'power' || x.kind === 'signal'
+                    ? x.deviceId
+                    : x.kind + ':' + x.deviceId,
+                ),
             ),
           )
         : undefined,
@@ -342,7 +347,7 @@ export function Editor(props: {
     const shown = cables.list.filter((c) =>
       c.kind === 'power' || c.kind === 'signal'
         ? layer === 'power' || layer === 'all'
-        : layer === 'knx' || layer === 'all',
+        : layer === 'all' || (layer === 'knx' && c.kind === 'bus'),
     );
     return cableColors(project, shown, settings.cableColors);
   }, [project, cables, settings.linkLayer, settings.cableColors]);

@@ -232,6 +232,9 @@ export function cableSpecs(p: Project, itemOf: ItemOf): CableSpec[] {
   );
 }
 
+/** Skupina kabelů, které vedou do jednoho racku (obdoba klíče vývodu). */
+export const rackKey = (rackId: Id) => 'rack:' + rackId;
+
 export function endpointKey(v: Pick<CableSpec, 'deviceId' | 'kind' | 'port'>) {
   return v.deviceId + '#' + v.kind + '#' + v.port;
 }

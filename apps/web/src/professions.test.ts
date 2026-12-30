@@ -7,6 +7,13 @@ it('Domů nejde skrýt ani poškozenou volbou', () => {
   expect(readDisabled('["home","wiring","site","wiring","other"]')).toEqual(['wiring', 'site']);
   expect(readDisabled('{')).toEqual([]);
 });
+it('Rozpočet patří k Řízení a dřívější vypnutí samotného Rozpočtu neplatí', () => {
+  expect(readDisabled('["budget"]')).toEqual([]);
+  for (const id of ['budget.summary', 'budget.actual']) {
+    expect(availableFunction(functionById.get(id)!, [])).toBe(true);
+    expect(availableFunction(functionById.get(id)!, ['site'])).toBe(false);
+  }
+});
 it('Elektro zahrnuje slaboproud, rozvaděče i osvětlení', () => {
   for (const id of [
     'network.rack',
