@@ -36,7 +36,7 @@ export interface LineCost extends LinePrice {
 }
 
 export function lineCost(
-  p: Pick<Project, 'materialPricesCzk' | 'costSettings' | 'costItems' | 'offers'>,
+  p: Pick<Project, 'materialPricesCzk' | 'priceInfo' | 'costSettings' | 'costItems' | 'offers'>,
   row: BomLine,
 ): LineCost {
   const work = row.spec.group === 'work';

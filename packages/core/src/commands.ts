@@ -125,6 +125,8 @@ export const setMaterialPrice = defineCommand<{ key: string; price: number | nul
   (draft, { key, price }) => {
     if (!isBomKey(key) || (price !== null && (!Number.isFinite(price) || price < 0)))
       throw new CommandError('Neplatná cena materiálu');
+    // původ patřil k předchozí ceně
+    if (draft.priceInfo) delete draft.priceInfo[key];
     if (price === null) {
       if (draft.materialPricesCzk) delete draft.materialPricesCzk[key];
     } else (draft.materialPricesCzk ??= {})[key] = price;

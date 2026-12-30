@@ -6,6 +6,7 @@ export * from './schema';
 export * from './stable-json';
 export * from './vector-style';
 export * from './xlsx';
+export * from './xlsx-read';
 export * from './dxf';
 export * from './knxproj';
 export * from './knxprod';

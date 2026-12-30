@@ -6,6 +6,7 @@ import {
   bomRow,
   budgetSheet,
   costSheet,
+  pricingSheet,
   roomComparison,
   roomLabels,
   roomSheet,
@@ -145,6 +146,15 @@ export function downloadBudget(project: Project, v: BudgetView, t: TFunction) {
   downloadBytes(
     bytes,
     projectFileName('rozpocet-' + v.title + '-' + v.label).replace(/\.edc$/, '.xlsx'),
+    XLSX_MIME,
+  );
+}
+
+/** Stáhne podklad k ocenění celé stavby, který jde po vyplnění načíst jako ceník. */
+export function downloadPricing(project: Project, bom: ProjectBom, t: TFunction) {
+  downloadBytes(
+    writeXlsx([pricingSheet(project, bom.lines, t)]),
+    projectFileName('podklad-k-oceneni-' + project.name).replace(/\.edc$/, '.xlsx'),
     XLSX_MIME,
   );
 }

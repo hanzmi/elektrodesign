@@ -75,6 +75,33 @@ export function detectDelimiter(headerLine: string): string {
   return candidates[0]![1] > 0 ? candidates[0]![0] : ';';
 }
 
+/**
+ * Tabulka z cizího CSV: pořadí řádků souhlasí se souborem. Starší české programy ukládají
+ * windows-1250, které se pozná podle neplatného UTF-8.
+ */
+export function readCsvTable(bytes: Uint8Array): string[][] {
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    text = new TextDecoder('windows-1250').decode(bytes);
+  }
+  const lines = text
+    .split(/\r?\n/, 40)
+    .filter((l) => l.trim())
+    .slice(0, 20);
+  // čárka bývá i v částkách a názvech, proto až poslední
+  const delimiter =
+    [';', '\t', ','].find((d) => lines.filter((l) => l.includes(d)).length * 2 >= lines.length) ??
+    ';';
+  const rows: string[][] = [];
+  for (const { line, cells } of parseCsv(text, delimiter)) {
+    while (rows.length < line - 1) rows.push([]);
+    rows.push(cells);
+  }
+  return rows;
+}
+
 type Field =
   | 'code'
   | 'category'

@@ -1985,6 +1985,18 @@ export const actions: Action[] = [
     BUDGET,
   ),
   a(
+    'budget.priceImport',
+    'Načíst ceník ze souboru a stáhnout podklad k ocenění',
+    'Řízení → Rozpočet → Načíst ceník, Podklad k ocenění',
+    '',
+    {
+      'editor/PriceImport.tsx': ['*'],
+      'editor/RoomBudget.tsx': ['price-import-open', 'price-template'],
+    },
+    'prices',
+    BUDGET,
+  ),
+  a(
     'budget.mode',
     'Přepnout Svépomocí a Firma',
     'Domů → Nastavení → Kdo staví',

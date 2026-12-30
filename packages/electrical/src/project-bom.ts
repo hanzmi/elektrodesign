@@ -10,6 +10,7 @@ import {
 import {
   isCompany,
   type Id,
+  type PriceInfo,
   type Project,
   type RackDeviceKind,
   type RackLinkMedium,
@@ -558,13 +559,15 @@ export function entityBom(p: Project, lines: readonly BomLine[], id: Id) {
 }
 
 type Prices = Pick<Project, 'materialPricesCzk'> &
-  Partial<Pick<Project, 'costItems' | 'offers' | 'costSettings'>>;
+  Partial<Pick<Project, 'costItems' | 'offers' | 'costSettings' | 'priceInfo'>>;
 
 /** Položka nabídky, podle které se řádek kupuje. Nabídky platí jen v režimu firmy. */
 const chosenOffer = (p: Prices, key: string) => {
   if (!isCompany(p)) return undefined;
   const offerId = p.costItems?.[key]?.offerId;
-  return offerId ? p.offers?.[offerId]?.items.find((i) => i.key === key) : undefined;
+  const offer = offerId ? p.offers?.[offerId] : undefined;
+  const item = offer?.items.find((i) => i.key === key);
+  return offer && item && { ...item, date: offer.date, supplier: offer.supplier };
 };
 
 /** Cena projektu bez katalogu: ruční, jinak z vybrané nabídky. */
@@ -575,28 +578,69 @@ export interface LinePrice {
   price: number | null;
   /** Ručně zadaná cena. */
   own: boolean;
-  source: 'own' | 'offer' | 'catalog' | null;
+  /** `rate` = pracnost krát hodinová sazba. */
+  source: 'own' | 'offer' | 'rate' | 'catalog' | null;
+  /** Datum a původ ceny; null = neznáme. */
+  info: PriceInfo | null;
   /** Balení vybrané nabídky, i když cenu určuje ruční hodnota. */
   offerPack: number | null;
   cents: number | null;
 }
 
 /**
- * Nákupní cena (firma bez DPH, svépomoc s DPH): ruční cena projektu, vybraná nabídka, katalog. Částka v haléřích za
- * množství z výkresu; null = bez ceny.
+ * Nákupní cena (firma bez DPH, svépomoc s DPH): ruční cena projektu, vybraná nabídka, pracnost krát
+ * hodinová sazba, katalog. Částka v haléřích za množství z výkresu; null = bez ceny.
  */
 export function linePrice(p: Prices, row: BomLine): LinePrice {
   const custom = p.materialPricesCzk?.[row.key];
   const offer = chosenOffer(p, row.key);
-  const price = custom ?? offer?.priceCzk ?? row.priceCzk;
+  const minutes = p.costItems?.[row.key]?.minutes;
+  const hourly = p.costSettings?.workRateCzk;
+  const rate =
+    row.spec.group === 'work' && minutes !== undefined && hourly !== undefined
+      ? Math.round((minutes / 60) * hourly * 100) / 100
+      : undefined;
+  const price = custom ?? offer?.priceCzk ?? rate ?? row.priceCzk;
   return {
     price,
     own: custom !== undefined,
     source:
-      custom !== undefined ? 'own' : offer ? 'offer' : row.priceCzk !== null ? 'catalog' : null,
+      custom !== undefined
+        ? 'own'
+        : offer
+          ? 'offer'
+          : rate !== undefined
+            ? 'rate'
+            : row.priceCzk !== null
+              ? 'catalog'
+              : null,
+    info:
+      custom !== undefined
+        ? (p.priceInfo?.[row.key] ?? null)
+        : offer
+          ? { date: offer.date, source: offer.supplier }
+          : null,
     offerPack: offer?.packQty ?? null,
     cents: price === null ? null : Math.round(row.qty * Math.round(price * 100)),
   };
+}
+
+/** Cena starší než půl roku se ukazuje jako zastaralá. */
+export const PRICE_MAX_DAYS = 180;
+export const isPriceOld = (info: PriceInfo | null, today: string) =>
+  info !== null && Date.parse(today) - Date.parse(info.date) > PRICE_MAX_DAYS * 864e5;
+
+/** Odhad pracnosti v hodinách a počet řádků práce, u kterých pracnost chybí. */
+export function workHours(p: Pick<Project, 'costItems'>, lines: readonly BomLine[]) {
+  let minutes = 0;
+  let missing = 0;
+  for (const l of lines) {
+    if (l.spec.group !== 'work') continue;
+    const each = p.costItems?.[l.key]?.minutes;
+    if (each === undefined) missing += 1;
+    else minutes += each * l.qty;
+  }
+  return { hours: minutes / 60, missing };
 }
 
 export interface BomShare {

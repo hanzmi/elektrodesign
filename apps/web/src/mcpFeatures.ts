@@ -338,7 +338,7 @@ export const features = {
   cost_report: {
     mode: 'read',
     description:
-      'Rozpočet celé stavby nad bill_of_materials v Kč. mode volí uživatel nebo cost.updateSettings: selfBuild (svépomoc, výchozí) má ceny s DPH bez prodeje a nabídek, company (firma) ceny bez DPH. Přepnutí ceny nepřepočítá. buyQty je množství k nákupu s prořezem (wastePct) a balením (packQty). priceCzk je nákupní cena a priceSource její zdroj: own ruční, offer vybraná nabídka, catalog. Jen firma: salePriceCzk je prodejní cena, ownSale ruční, summary má i prodej, marži a DPH, null znamená nezadáno. only vybere řádky bez nákupní (unpriced) nebo prodejní ceny (unsold). Mění se příkazy project.materialPrice, cost.updateSettings, cost.setGroupWaste a cost.updateItem.',
+      'Rozpočet celé stavby nad bill_of_materials v Kč. mode volí uživatel nebo cost.updateSettings: selfBuild (svépomoc, výchozí) má ceny s DPH bez prodeje a nabídek, company (firma) ceny bez DPH. Přepnutí ceny nepřepočítá. buyQty je množství k nákupu s prořezem (wastePct) a balením (packQty). priceCzk je nákupní cena a priceSource její zdroj: own ruční, offer vybraná nabídka, rate pracnost krát hodinová sazba, catalog. priceInfo je datum a původ ceny, null neznámý. minutes je pracnost práce v minutách na jednotku. Jen firma: salePriceCzk je prodejní cena, ownSale ruční, summary má i prodej, marži a DPH, null znamená nezadáno. only vybere řádky bez nákupní (unpriced) nebo prodejní ceny (unsold). Mění se příkazy price.set (více cen s datem a zdrojem najednou), project.materialPrice, cost.updateSettings (workRateCzk je hodinová sazba), cost.setGroupWaste a cost.updateItem (minutes).',
     schema: z.strictObject({
       offset: paging.offset,
       limit: z.int().min(1).max(500).default(100),

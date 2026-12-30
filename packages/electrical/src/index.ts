@@ -1,3 +1,4 @@
+export * from './price-list';
 export * from './module';
 export * from './placement';
 export * from './bom';

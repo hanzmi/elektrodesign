@@ -35,7 +35,7 @@ test('rozpočet místnosti násobí cenu počtem a sdílí ji s celou stavbou', 
   await dialog.getByRole('combobox').selectOption('all');
   await expect(first).toHaveValue('123,5');
   await expect(dialog.locator('.budget-total strong')).toContainText('247,00');
-  const rate = dialog.getByRole('textbox', { name: 'Montáž – Zásuvka 230 V' });
+  const rate = dialog.getByRole('textbox', { name: 'Montáž – Zásuvka 230 V', exact: true });
   await rate.fill('150');
   await rate.press('Enter');
   await expect(dialog.getByTestId('work-summary')).toContainText('300,00');

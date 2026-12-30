@@ -8,7 +8,7 @@ import {
   projectCost,
   statusChanges,
 } from './cost';
-import { bomTotals, type BomLine } from './project-bom';
+import { bomTotals, isPriceOld, workHours, type BomLine } from './project-bom';
 
 const ids = createSeededIdGenerator(5);
 const [roomA, roomB, first, second, other] = Array.from({ length: 5 }, () => ids.next()) as [
@@ -308,4 +308,30 @@ it('štítek doplní množství do plánu a částečnou dodávku nesmaže', () 
   expect(a(set(installed, roomA, 'ordered'))).toMatchObject({ delivered: 0, installed: 0 });
   expect(a(set(installed, roomA, 'approved'))).toMatchObject({ delivered: 66.667, installed: 60 });
   expect(() => statusChanges(p, row(p, roomA), 'neznámý')).toThrow('Neznámý štítek');
+});
+
+it('práce: pracnost krát sazba, ruční cena má přednost', () => {
+  const p = project({
+    costSettings: { workRateCzk: 500 },
+    costItems: { 'work:hole': { minutes: 10 } },
+  });
+  // 10 min × 500 Kč/h = 83,33 Kč za kus
+  expect(lineCost(p, work)).toMatchObject({ price: 83.33, source: 'rate', costCents: 33332 });
+  expect(workHours(p, lines)).toEqual({ hours: 40 / 60, missing: 0 });
+  expect(workHours(project(), lines)).toEqual({ hours: 0, missing: 1 });
+  expect(lineCost(project({ costItems: p.costItems! }), work).price).toBeNull();
+  expect(lineCost({ ...p, materialPricesCzk: { 'work:hole': 50 } }, work)).toMatchObject({
+    price: 50,
+    source: 'own',
+  });
+});
+
+it('původ ceny a zastarání po půl roce', () => {
+  const info = { date: '2026-01-01', source: 'A' };
+  const p = project({ materialPricesCzk: { 'cable:x': 9 }, priceInfo: { 'cable:x': info } });
+  expect(lineCost(p, cable).info).toEqual(info);
+  expect(lineCost(project(), cable).info).toBeNull();
+  expect(isPriceOld(info, '2026-06-30')).toBe(false);
+  expect(isPriceOld(info, '2026-07-01')).toBe(true);
+  expect(isPriceOld(null, '2030-01-01')).toBe(false);
 });

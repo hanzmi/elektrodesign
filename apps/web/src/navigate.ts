@@ -202,7 +202,7 @@ interface NavStore {
 }
 
 /** Ceny, které má soupis ukázat. */
-export const PRICE_FILTERS = ['all', 'missing', 'own'] as const;
+export const PRICE_FILTERS = ['all', 'missing', 'own', 'old'] as const;
 export type PriceFilter = (typeof PRICE_FILTERS)[number];
 interface BudgetNav {
   query: string;

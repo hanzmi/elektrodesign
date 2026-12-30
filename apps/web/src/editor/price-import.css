@@ -1,0 +1,68 @@
+.price-import-form,
+.price-import-filter,
+.price-import-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin: 14px 0;
+}
+.price-import fieldset.price-import-form {
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+  padding: 8px 12px 12px;
+}
+.price-import .price-import-form label,
+.price-import .price-import-filter label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.price-import-form select {
+  max-width: 230px;
+}
+.price-import td small {
+  display: block;
+}
+.price-import td input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+}
+.price-import .warn {
+  color: var(--ui-warning);
+}
+.price-picker {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin-top: 6px;
+}
+.price-picker button:not(.linklike) {
+  width: 100%;
+  text-align: left;
+}
+.budget td small.price-old {
+  color: var(--ui-warning);
+}
+.work-rate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin-top: 14px;
+}
+.work-rate label {
+  display: grid;
+  gap: 4px;
+}
+.work-rate p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+.budget .price-picker input {
+  width: 100%;
+}
+.budget p[data-testid='price-saved'] {
+  margin: 12px 0 0;
+}

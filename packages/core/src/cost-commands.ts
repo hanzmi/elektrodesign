@@ -49,6 +49,7 @@ export const updateCostSettings = defineCommand<Nullable<Omit<CostSettings, 'was
     materialVatPct: pct(100),
     workVatPct: pct(100),
     reservePct: pct(100),
+    workRateCzk: price.nullable().optional(),
   }),
 );
 
@@ -71,6 +72,8 @@ export const updateCostItem = defineCommand<{ key: string } & Nullable<CostItem>
   (draft, { key, ...changes }) => {
     if (key.startsWith('work:') && (changes.wastePct || changes.packQty))
       throw new CommandError('Práce nemá prořez ani balení.');
+    if (!key.startsWith('work:') && changes.minutes != null)
+      throw new CommandError('Pracnost mají jen řádky práce.');
     if (changes.offerId) {
       requireCompany(draft);
       const offer = draft.offers[changes.offerId];
@@ -89,7 +92,39 @@ export const updateCostItem = defineCommand<{ key: string } & Nullable<CostItem>
     wastePct: pct(100),
     packQty: packQty.nullable().optional(),
     offerId: id.nullable().optional(),
+    minutes: z.number().nonnegative().max(1e5).nullable().optional(),
   }),
+);
+
+const pricesInput = z.strictObject({
+  rows: z
+    .array(z.strictObject({ key, price: price.nullable() }))
+    .min(1)
+    .max(5000)
+    .refine((rows) => new Set(rows.map((r) => r.key)).size === rows.length, 'Položka je dvakrát'),
+  date: day,
+  source: z.string().trim().max(150),
+});
+/** Uloží vlastní ceny i s datem a zdrojem, celý ceník jedním krokem. Cena null se smaže. */
+export const setPrices = defineCommand<z.infer<typeof pricesInput>>(
+  'price.set',
+  (draft, data) => {
+    const parsed = pricesInput.safeParse(data);
+    if (!parsed.success)
+      throw new CommandError('Neplatný ceník: ' + parsed.error.issues[0]?.message);
+    const { rows, date, source } = parsed.data;
+    const prices = (draft.materialPricesCzk ??= {});
+    const info = (draft.priceInfo ??= {});
+    for (const { key, price } of rows)
+      if (price === null) {
+        delete prices[key];
+        delete info[key];
+      } else {
+        prices[key] = price;
+        info[key] = { date, source };
+      }
+  },
+  pricesInput,
 );
 
 const offerFields = {
