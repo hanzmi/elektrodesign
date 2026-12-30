@@ -81,20 +81,24 @@ test('model přístroje v racku a typ kabelu z katalogu; údaje zůstanou v soub
   await clickMm(page, 2000, 200);
   await pickProduct(page.getByTestId('device-product'), 'GEN-ZAS-IP44');
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
   await page.getByTestId('rack-create').click();
+  await page.getByTestId('rack-options').click();
   await pickProduct(page.getByTestId('rack-data-cable-pick'), 'CABLE-U-UTP-CAT6');
   await expect(page.getByTestId('rack-data-cable')).toHaveValue('U/UTP Cat6');
 
   await page.getByTestId('rack-add-kind').selectOption('switch');
   await page.getByTestId('rack-add-device').click();
-  await page.locator('[data-testid="rack-device"][data-kind="switch"]').click();
+  await page.locator('[data-testid="rack-device"][data-kind="switch"] text').click();
   const model = page.getByTestId('rack-device-model');
   await model.click();
   await row(page, 'USW-Pro-24-PoE').click();
   await expect(page.getByTestId('picker-effect')).toContainText('Označení, pozice a zapojení');
   await shot(page, 'rack');
   await page.getByTestId('picker-apply').click();
+  await page.getByTestId('rack-open-ports').click();
   await expect(page.getByLabel('Rychlost portu 25', { exact: true })).toHaveValue('10000');
+  await page.getByTestId('net-tab-rack').click();
   await pickProduct(model, 'USW-Pro-Max-24-PoE');
   await page.keyboard.press('Control+z');
 
@@ -115,7 +119,8 @@ test('model přístroje v racku a typ kabelu z katalogu; údaje zůstanou v soub
     .getByTestId('open-input')
     .setInputFiles({ name: 'vymena.edc', mimeType: 'application/zip', buffer });
   await openView(page, 'rack');
-  await page.locator('[data-testid="rack-device"][data-kind="switch"]').click();
+  await page.getByTestId('net-tab-rack').click();
+  await page.locator('[data-testid="rack-device"][data-kind="switch"] text').click();
   await model.click();
   // po otevření souboru okno ví, co je použité
   await expect(row(page, 'USW-Pro-24-PoE')).toHaveAttribute('aria-selected', 'true');

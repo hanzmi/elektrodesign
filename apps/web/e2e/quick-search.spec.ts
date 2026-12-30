@@ -168,7 +168,7 @@ test('oblíbené: připnout, seřadit, vydrží obnovení, nezvětší lištu a 
   await expect(page.getByTestId('pins').getByRole('listitem').first()).toContainText(
     'Navrhnout trasy',
   );
-  for (const name of ['Místnost', 'Otvor', 'Vybavení', 'Nastavení elektro', 'Rack a porty', 'KNX'])
+  for (const name of ['Místnost', 'Otvor', 'Vybavení', 'Nastavení elektro', 'Síť', 'KNX'])
     await page.getByRole('button', { name: `Připnout ${name}`, exact: true }).click();
   await shot(page, 'pripnout');
   // Escape nejdřív vrátí hledání, pak zavře okno

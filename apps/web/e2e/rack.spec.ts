@@ -42,6 +42,7 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
 
   // pohled Rack: založit rack nad prvkem DR, zvolit typy kabelů
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
   await page.getByTestId('rack-new-height').fill('18');
   await page.locator('.rack-new').getByLabel('Šířka (mm)').fill('600');
   await page.locator('.rack-new').getByLabel('Hloubka (mm)').fill('800');
@@ -52,19 +53,27 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await page.getByTestId('rack-height').fill('12');
   await page.getByTestId('rack-height').press('Enter');
   await expect(page.getByTestId('rack-card')).toContainText('DR1 · 12 U');
+  await page.getByTestId('rack-options').click();
   await page.getByTestId('rack-data-cable').fill('U/UTP Cat6');
   await page.getByTestId('rack-data-cable').press('Enter');
   await page.getByTestId('rack-coax-cable').fill('koax 75 Ω');
   await page.getByTestId('rack-coax-cable').press('Enter');
 
   // návrh: patch panel, rozbočovač TV a PoE switch; 3 datové porty a 1 koax
+  await page.getByTestId('net-tab-overview').click();
   await page.getByTestId('cabling-propose').click();
   await expect(page.getByTestId('cabling-changes')).toContainText('patch panel, 24 portů');
   await page.getByTestId('cabling-apply').click();
+  await page.getByTestId('net-tab-rack').click();
   await expect(page.getByTestId('rack-device')).toHaveCount(3);
   await expect(page.locator('[data-testid="rack-device"][data-kind="switch"]')).toHaveCount(1);
-  await expect(page.getByTestId('rack-port-row')).toHaveCount(4);
+  await page.getByTestId('net-tab-ports').click();
+  await expect(page.getByTestId('rack-port-row')).toHaveCount(3);
+  await page.getByTestId('map-device').selectOption({ index: 1 });
+  await expect(page.getByTestId('rack-port-row')).toHaveCount(1);
+  await page.getByTestId('map-device').selectOption({ index: 0 });
   await expect(page.getByTestId('rack-ports').first()).toContainText('zásuvka 2');
+  await page.getByTestId('net-tab-overview').click();
   // PoE: kamera bez příkonu a switch bez rozpočtu → nelze ověřit
   await expect(page.getByTestId('rack-poe-state')).toContainText('nelze ověřit');
   // opakovaný návrh nic nemění
@@ -72,19 +81,24 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await expect(page.getByTestId('cabling-nothing')).toBeVisible();
 
   // ruční přesun portu se zamkne
+  await page.getByTestId('net-tab-ports').click();
   await page.getByTestId('rack-port-select').first().selectOption('10');
   await expect(page.getByTestId('rack-port-row').filter({ hasText: 'ručně' })).toHaveCount(1);
 
-  await page.locator('[data-testid="rack-device"][data-kind="switch"]').click();
+  await page.getByTestId('net-tab-rack').click();
+  await page.locator('[data-testid="rack-device"][data-kind="switch"] text').click();
+  await page.getByTestId('rack-open-ports').click();
   await page.getByLabel('Konektor portu 8', { exact: true }).selectOption('SFP');
   await expect(page.getByLabel('PoE portu 8', { exact: true })).toBeDisabled();
   await page.getByLabel('Rychlost portu 8', { exact: true }).selectOption('10000');
   await page.getByLabel('PoE portu 7', { exact: true }).uncheck();
   await expect(page.getByLabel('PoE portu 6', { exact: true })).toBeChecked();
   await expect(page.getByLabel('Rychlost portu 8', { exact: true })).toHaveValue('10000');
+  await page.getByTestId('net-tab-rack').click();
   await page.getByTestId('rack-add-kind').selectOption('switch');
   await pickProduct(page.getByTestId('rack-model'), 'USW-Pro-Max-24-PoE');
-  await page.locator('[data-testid="rack-device"][data-kind="switch"]').last().click();
+  await page.locator('[data-testid="rack-device"][data-kind="switch"] text').last().click();
+  await page.getByTestId('rack-open-ports').click();
   await expect(page.getByLabel('Rychlost portu 25', { exact: true })).toHaveValue('10000');
   // tabulka kabelů: slaboproud s ID podle portu, společná trasa bez oddělení = nález
   await openView(page, 'circuits');
@@ -114,20 +128,25 @@ test('dva racky: konflikt 2,5Gb AP, propojení switchů, ruční přepojení a s
   await clickMm(page, 2500, 1500);
   await selectMode(page);
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
   await page.getByTestId('rack-create').first().click();
   await page.getByTestId('rack-create').first().click();
   const cards = page.getByTestId('rack-card');
   await expect(cards).toHaveCount(2);
+  await page.getByTestId('net-tab-links').click();
   await expect(page.getByTestId('network')).toHaveCount(0);
+  await page.getByTestId('net-tab-rack').click();
   for (const i of [0, 1]) {
     const card = cards.nth(i);
     await card.getByTestId('rack-add-kind').selectOption('switch');
     await pickProduct(card.getByTestId('rack-model'), 'USW-Pro-24-PoE');
   }
   // AP s portem 2,5 Gb/s na switchi s porty 1 Gb/s
+  await page.getByTestId('net-tab-overview').click();
   await page.getByTestId('cabling-propose').click();
   await page.getByTestId('cabling-apply').click();
-  const switches = page.locator('[data-testid="rack-device"][data-kind="switch"]');
+  await page.getByTestId('net-tab-links').click();
+
   const nodes = page.getByTestId('network-node');
   await expect(nodes).toHaveCount(2);
   await expect(page.getByTestId('network-diagram')).toContainText('bez spojení se zbytkem sítě');
@@ -153,12 +172,13 @@ test('dva racky: konflikt 2,5Gb AP, propojení switchů, ruční přepojení a s
   await expect(page.getByTestId('network-length')).toHaveValue('15');
 
   // AP je blíž druhému racku
-  await switches.last().click();
+  await nodes.filter({ hasText: 'DR2/' }).click();
   await expect(page.getByTestId('switch-ports')).toContainText('DR1/SW1 · port 26');
   await expect(page.getByTestId('switch-ports')).toContainText(
     'Prvek umí 2,5 Gb/s, port jen 1 Gb/s',
   );
   await expect(page.getByLabel('Konektor portu 25', { exact: true })).toBeDisabled();
+  await page.getByTestId('net-tab-links').click();
   if (process.env['ZZ_NET'])
     await page.getByTestId('network').screenshot({ path: process.env['ZZ_NET'] });
 
@@ -183,11 +203,12 @@ test('UniFi brána a záznamník s disky', async ({ page }) => {
   await pickItem(page, 'GEN-DR');
   await clickMm(page, 400, 300);
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
   await page.getByTestId('rack-create').click();
   const add = async (kind: string, model: string) => {
     await page.getByTestId('rack-add-kind').selectOption(kind);
     await pickProduct(page.getByTestId('rack-model'), model);
-    await page.locator(`[data-testid="rack-device"][data-kind="${kind}"]`).click();
+    await page.locator(`[data-testid="rack-device"][data-kind="${kind}"] text`).click();
   };
   await add('router', 'UDM-Pro');
   await expect(page.getByTestId('rack-device-depth')).toHaveValue('285,6');
@@ -197,11 +218,13 @@ test('UniFi brána a záznamník s disky', async ({ page }) => {
   await page.getByTestId('rack-device-drive-size').fill('8');
   await page.getByTestId('rack-device-drive-size').press('Enter');
   await expect(page.getByTestId('rack-device-drive-size')).toHaveValue('8');
+  await page.getByTestId('net-tab-links').click();
   await page.getByTestId('network-medium').selectOption('dac');
   await page.getByTestId('network-add').click();
   await expect(page.getByTestId('network-diagram')).toContainText('NVR1');
   await expect(page.getByTestId('network-state')).toHaveText('v pořádku');
 
+  await page.getByTestId('net-tab-rack').click();
   // kontrola racku: hloubka, teplo a UPS s dobou zálohy od výrobce
   const row = (key: string) => page.getByTestId(`rack-check-${key}`);
   await page.getByTestId('rack-depth').fill('300');
@@ -218,6 +241,7 @@ test('UniFi brána a záznamník s disky', async ({ page }) => {
   await expect(row('ups')).toContainText('Záloha aspoň 8 min');
 
   // dokumentace racků a výkres slaboproudu
+  await page.getByTestId('net-tab-docs').click();
   for (const [button, file] of [
     ['rack-docs-xlsx', 'Patch list.xlsx'],
     ['rack-docs-pdf', 'Dokumentace racků.pdf'],
@@ -245,6 +269,7 @@ test('VLAN a adresy s konfliktem', async ({ page }) => {
   await pickItem(page, 'GEN-KAM');
   await clickMm(page, 3000, 300);
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-vlan').click();
   await page.getByTestId('vlan-add').click();
   const type = async (id: string, value: string, n = 0) => {
     await page.getByTestId(id).nth(n).fill(value);
@@ -285,6 +310,7 @@ test('odhad pokrytí Wi-Fi podle materiálu a pásma', async ({ page }) => {
   await pickItem(page, 'U6-Pro');
   await clickMm(page, 2500, 1500);
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-wifi').click();
   await page.getByTestId('wifi-open').click();
   await expect(page.getByTestId('wifi-room')).toContainText('100 %');
   await expect(page.getByTestId('wifi-map')).toBeVisible();

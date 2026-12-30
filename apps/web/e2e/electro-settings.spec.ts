@@ -39,6 +39,8 @@ test('Nastavení elektro funguje i bez připojených prvků a sdílí hodnoty s 
   await cable.press('Enter');
   await expect(page.getByTestId('alarm-backup_h')).toBeVisible();
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
+  await page.getByTestId('rack-options').click();
   await expect(cable).toHaveValue('Cat 6A test');
   await openView(page, 'cables');
   await expect(led).toHaveValue('6');

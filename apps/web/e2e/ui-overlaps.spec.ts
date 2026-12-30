@@ -10,6 +10,7 @@ import {
   toggleProposal,
   useTool,
   openView,
+  openBudget,
 } from './helpers';
 
 /** Místnost 5 × 3 m se zásuvkami u horní stěny, svítidlem uprostřed, spínačem dole a kamerou. */
@@ -163,9 +164,12 @@ test('popisky výkresu, spodní lišta ani pole panelu se nepřekrývají', asyn
 test('rack: upozornění kabelu jsou jedna položka s vypsanými důvody', async ({ page }) => {
   await setup(page);
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
   await page.getByTestId('rack-create').click();
+  await page.getByTestId('net-tab-overview').click();
   await page.getByTestId('cabling-propose').click();
   await page.getByTestId('cabling-apply').click();
+  await page.getByTestId('net-tab-ports').click();
   const findings = page.getByTestId('rack-port-findings').first();
   await expect(findings.locator('summary')).toHaveText(/^⚠ \d upozornění$/);
   await expect(findings.locator('li').first()).toBeHidden();
@@ -207,12 +211,12 @@ test('telefon a zvětšení 200 %: panel nápovědy se vejde na šířku a záhl
     expect(help.x + help.width).toBeLessThanOrEqual(size.width);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('help-panel')).toHaveCount(0);
-    await AREAS['rozpocet']!(page);
-    const print = page.locator('dialog[open] .ui-window-slot button').first();
+    const budget = await openBudget(page);
+    const print = budget.getByRole('button', { name: 'Tisk / PDF', exact: true });
     await expect(print).toBeVisible();
     // text tlačítka zůstává na jednom řádku
     expect((await print.boundingBox())!.height).toBeLessThan(40);
-    await page.keyboard.press('Escape');
-    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await AREAS['vykres-elektro']!(page);
+    await expect(budget).toBeHidden();
   }
 });

@@ -144,7 +144,19 @@ interface CableFilter {
   open: string | null;
 }
 /** Výběr v racku a filtr slaboproudých prvků; vydrží přechod jinam a zpět. */
+export const NETWORK_TABS = [
+  'overview',
+  'links',
+  'rack',
+  'ports',
+  'endpoints',
+  'wifi',
+  'vlan',
+  'docs',
+] as const;
+export type NetworkTab = (typeof NETWORK_TABS)[number];
 interface RackNav {
+  tab: NetworkTab;
   device: Id | null;
   /** Port přístroje `device`, od 0. */
   port: number | null;
@@ -153,10 +165,10 @@ interface RackNav {
 }
 export const ENDPOINT_STATES = ['all', 'unlinked', 'issue'] as const;
 export type EndpointState = (typeof ENDPOINT_STATES)[number];
-const NO_RACK: RackNav = { device: null, port: null, query: '', state: 'all' };
 /** Oddíly v Obvodech, na které jde přejít jako na řádek (`data-entity`). */
 export const CABLE_TABLE = 'section:cables';
 export const CABLE_SIZING = 'section:sizing';
+const NO_RACK: RackNav = { tab: 'overview', device: null, port: null, query: '', state: 'all' };
 const ALL_CABLES: CableFilter = { circuit: null, path: null, open: null };
 
 interface NavStore {
@@ -222,12 +234,24 @@ export const useNavStore = create<NavStore>((set) => ({
 export const filterCables = (patch: Partial<CableFilter>) =>
   useNavStore.setState((s) => ({ cables: { ...s.cables, ...patch } }));
 
+export const showNetworkTab = (tab: NetworkTab) =>
+  useNavStore.setState((s) => ({ rack: { ...s.rack, tab } }));
+
+export const openRackPorts = (device: Id, port: number | null = null) =>
+  useNavStore.setState((s) => ({ rack: { ...s.rack, device, port, tab: 'ports' } }));
 export const filterEndpoints = (patch: Partial<Pick<RackNav, 'query' | 'state'>>) =>
   useNavStore.setState((s) => ({ rack: { ...s.rack, ...patch } }));
 
 /** Vybere přístroj v racku, případně i jeho port (od 0). */
 export const selectRack = (device: Id | null, port: number | null = null) =>
-  useNavStore.setState((s) => ({ rack: { ...s.rack, device, port } }));
+  useNavStore.setState((s) => ({
+    rack: {
+      ...s.rack,
+      device,
+      port,
+      tab: device ? (port === null ? 'rack' : 'ports') : s.rack.tab,
+    },
+  }));
 
 /** Místo v Rozpočtu: část, rozsah, položka nebo doklad. */
 export interface BudgetAt {
@@ -381,6 +405,7 @@ export function goTo(
     if (l?.switchDeviceId) selectRack(l.switchDeviceId, l.switchPort);
     else if (l) selectRack(l.rackDeviceId, l.rackPort);
     else if (s.project.rackDevices[target as Id]) selectRack(target as Id);
+    else if (s.project.racks[target as Id]) showNetworkTab('rack');
   }
   s.setMainView(view);
   if (every && useProjectStore.getState().mainView === view) {

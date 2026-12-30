@@ -11,6 +11,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { openRackPorts } from '../navigate';
 import { speedText } from '../bomView';
 import { useCatalog } from '../catalog';
 import { deviceCaption } from '../proposalText';
@@ -42,7 +43,13 @@ export function NetworkLinks() {
   const devices = nodes.map((n) => p.rackDevices[n.id]!);
   const [ends, setEnds] = useState<[string, string]>(['', '']);
   const [medium, setMedium] = useState<RackLinkMedium>('copper');
-  if (devices.length < 2) return null;
+  if (devices.length < 2)
+    return (
+      <section className="knx-line">
+        <p className="hint">{t('network.noLinks')}</p>
+        {nodes.length > 0 && <NetworkDiagram nodes={nodes} links={links} />}
+      </section>
+    );
 
   const busy = (id: Id, port: number, own?: Id) => {
     const link = rackLinkAt(p, id, port);
@@ -255,7 +262,7 @@ function NetworkDiagram({ nodes, links }: ReturnType<typeof networkDiagram>) {
         data-testid="network-diagram"
         width={width}
         height={height}
-        role="img"
+        role="group"
         aria-label={t('network.diagram')}
       >
         {links.map((l) => {
@@ -287,7 +294,21 @@ function NetworkDiagram({ nodes, links }: ReturnType<typeof networkDiagram>) {
           );
         })}
         {[...boxes.values()].map(({ n, lines, x, y, h }) => (
-          <g key={n.id} className="net-node" data-testid="network-node">
+          <g
+            key={n.id}
+            className="net-node"
+            data-testid="network-node"
+            role="button"
+            tabIndex={0}
+            aria-label={n.rack + '/' + n.label + ' · ' + t('network.openPorts')}
+            onClick={() => openRackPorts(n.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openRackPorts(n.id);
+              }
+            }}
+          >
             <rect x={x} y={y} width={BOX_W} height={h} rx={4} />
             <text x={x + 8} y={y + 19} className="net-title">
               {n.rack}/{n.label} · {t(`rack.kind.${n.kind}`)}
