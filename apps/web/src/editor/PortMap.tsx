@@ -285,7 +285,7 @@ export function PortMap() {
               {cable && (
                 <button
                   className="linklike"
-                  onClick={() => goTo('cables', end.deviceId + '#' + end.kind, { every: true })}
+                  onClick={() => goTo('circuits', end.deviceId + '#' + end.kind, { every: true })}
                 >
                   {cable.lengthMm != null ? metres(cable.lengthMm) : t('cable.status.noRoute')}
                 </button>
