@@ -2156,6 +2156,15 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
+    'site.contracts',
+    'Vést smlouvy, platební kalendář a vícepráce',
+    'Řízení → Smlouvy',
+    'Přijatá nabídka → Založit smlouvu',
+    { 'editor/Contracts.tsx': ['*'], 'editor/siteForm.tsx': ['*'] },
+    'contracts',
+    DIARY,
+  ),
+  a(
     'diary.stages',
     'Vést harmonogram: etapy, návaznosti, milníky, úkoly s podúkoly, rozpočet a dokumenty',
     'Řízení → Harmonogram',

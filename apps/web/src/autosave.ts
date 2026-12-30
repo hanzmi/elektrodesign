@@ -175,7 +175,7 @@ function storedAssets({ project, assets }: DocumentData) {
   const used = new Set(projectAssetIds(project));
   return Object.fromEntries(
     Object.entries(assets).filter(
-      ([key]) => !/^(invoices|diary|offers)\//.test(key) || used.has(key),
+      ([key]) => !/^(invoices|diary|offers|contracts)\//.test(key) || used.has(key),
     ),
   );
 }

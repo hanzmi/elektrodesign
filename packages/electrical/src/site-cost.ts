@@ -1,4 +1,13 @@
-import { type Id, type Project, SITE_COST_KINDS, diaryHours } from '@ed/core';
+import {
+  type Id,
+  type Project,
+  SITE_COST_KINDS,
+  type SiteStage,
+  contractPrice,
+  contractSummary,
+  diaryHours,
+  stageSummaries,
+} from '@ed/core';
 import { type ActualRow, actualCosts, invoiceNet } from './cost';
 import type { BomLine } from './project-bom';
 
@@ -52,6 +61,58 @@ export function costToFinish(p: Project, lines: readonly BomLine[]) {
     unassignedCents:
       unassignedCents + rows.filter((r) => !r.line).reduce((n, r) => n + r.billedCents, 0),
   };
+}
+
+export interface StageMoney {
+  /** null = mimo etapy. */
+  stage: SiteStage | null;
+  planCents: number | null;
+  contractedCents: number;
+  billedCents: number;
+  paidCents: number;
+}
+/**
+ * Plán, smlouvy, faktury a placení po etapách v základu projektu. Faktura patří k etapě smlouvy,
+ * jinak k jediné etapě, ve které ji uvádí deník. `unknown` = částky smluv bez sazby DPH.
+ */
+export function stageMoney(p: Project): { rows: StageMoney[]; unknown: number } {
+  const row = (stage: SiteStage | null): StageMoney => ({
+    stage,
+    planCents: stage?.budgetCents ?? null,
+    contractedCents: 0,
+    billedCents: 0,
+    paidCents: 0,
+  });
+  const rows = new Map<string | null, StageMoney>([[null, row(null)]]);
+  const homes = new Map<Id, string>();
+  for (const s of stageSummaries(p).stages) {
+    rows.set(s.stage.id, row(s.stage));
+    for (const bill of s.billIds) homes.set(bill, s.stage.id);
+  }
+  const at = (stageId: string | null | undefined) => rows.get(stageId ?? null) ?? rows.get(null)!;
+  let unknown = 0;
+  const known = (cents: number | null) => {
+    if (cents === null) unknown += 1;
+    return cents ?? 0;
+  };
+  for (const c of p.contracts ?? []) {
+    if (!c.signedOn) continue;
+    const own = at(c.stageId);
+    own.contractedCents += known(contractPrice(p, c, contractSummary(p, c, '').totalCents));
+    for (const x of c.payments) {
+      if (x.paidOn) own.paidCents += known(contractPrice(p, c, x.cents));
+      if (x.invoiceId && c.stageId) homes.set(x.invoiceId, c.stageId);
+    }
+  }
+  for (const i of p.invoices ?? []) {
+    const own = at(homes.get(i.id));
+    const { net } = invoiceNet(p, i);
+    own.billedCents += net;
+    own.paidCents += Math.round((i.paid * net) / i.amount);
+  }
+  const [none, ...stages] = [...rows.values()];
+  const empty = !none!.contractedCents && !none!.billedCents && !none!.paidCents;
+  return { rows: empty ? stages : [...stages, none!], unknown };
 }
 
 export interface MaterialRow {

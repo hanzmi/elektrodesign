@@ -1,4 +1,4 @@
-import { currentStage, stageSummaries, tenderOverview, upcoming } from '@ed/core';
+import { contractOverview, currentStage, stageSummaries, tenderOverview, upcoming } from '@ed/core';
 import { siteSpending } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
 import { type SiteTab, openArea } from '../navigate';
@@ -13,6 +13,8 @@ const WHERE = {
   inspection: 'inspections',
   tender: 'tenders',
   bid: 'tenders',
+  payment: 'contracts',
+  contract: 'contracts',
 } as const;
 
 /** Úvod řízení stavby: kde stavba je, co se blíží a rychlé přidání. */
@@ -31,6 +33,7 @@ export function SiteOverview({
   const stage = stageSummaries(p).stages.find((s) => s.stage.id === now?.id);
   const spent = siteSpending(p);
   const bids = tenderOverview(p);
+  const contracts = contractOverview(p);
   const next = upcoming(p, today());
   return (
     <>
@@ -68,6 +71,21 @@ export function SiteOverview({
               {bids.decided > 0 &&
                 ` · ${t('tender.accepted', { amount: money(bids.acceptedCents) })}`}
               {bids.unknown > 0 && ` · ${t('tender.unknown', { n: bids.unknown })}`}
+            </dd>
+          </div>
+        )}
+        {!!p.contracts?.length && (
+          <div>
+            <dt>{t('manage.tab.contracts')}</dt>
+            <dd data-testid="overview-contracts">
+              <button className="linklike" onClick={() => onOpen('contracts')}>
+                {t('contract.counts', { ...contracts })}
+              </button>
+              {contracts.signed > 0 &&
+                ` · ${t('contract.contracted', { amount: money(contracts.contractedCents) })}`}
+              {contracts.pending > 0 &&
+                ` · ${t('contract.pendingCount', { n: contracts.pending })}`}
+              {contracts.unknown > 0 && ` · ${t('contract.unknown', { n: contracts.unknown })}`}
             </dd>
           </div>
         )}

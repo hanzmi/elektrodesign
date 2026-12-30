@@ -195,6 +195,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('budget.actual', 'budget.actual', () => openArea({ kind: 'site', tab: 'costs' }), BOTH),
   f('site.manage', 'manage.title', () => openArea({ kind: 'site' }), BOTH),
   f('site.tenders', 'tender.title', () => openArea({ kind: 'site', tab: 'tenders' }), BOTH),
+  f('site.contracts', 'contract.title', () => openArea({ kind: 'site', tab: 'contracts' }), BOTH),
   f('site.diary', 'diary.window', () => openArea({ kind: 'site', tab: 'entries' }), BOTH),
   f('help.findings', 'findings.title', () => store().setFindingsOpen(true), BOTH),
   f('help.help', 'help.title', () => store().setHelpOpen(true), BOTH),

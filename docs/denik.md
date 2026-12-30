@@ -13,6 +13,20 @@ Stránka **Řízení** má části Přehled, Nabídky, Harmonogram, Rozpočet, V
 
 Model je v `packages/core/src/tenders.ts`.
 
+## Smlouvy a platby
+
+Část **Smlouvy** v Řízení. Smlouvu založíte z přijaté nabídky, nebo novou.
+
+- **Návrh a podpis:** bez data podpisu je smlouva jen návrh, do součtů a výhledu se nepočítá a nejde z ní platit.
+- **Platební kalendář:** záloha, dílčí platba, doplatek a pozastávka. Splatnost je datum, nebo konec etapy z Harmonogramu. Dokud etapa neskončí, platba po ní není po splatnosti.
+- **Zaplacení** se bere z přiřazené faktury. Bez faktury se zapíše den zaplacení; do celkových výdajů se taková platba nepočítá, dokud faktura nepřijde. Jedna faktura patří nejvýš k jedné platbě.
+- **Vícepráce a méněpráce** mají dopad na cenu i termín. Do ceny a termínu smlouvy se počítají jen schválené.
+- **Výdaje** ukazují plán, zasmluvněno, fakturováno a zaplaceno po etapách a výhled plateb po měsících.
+- Částky smlouvy jsou v jednom základu DPH. Chybí-li sazba, druhý základ se nedopočítá a aplikace řekne, co v součtu chybí.
+- Smlouvu s fakturovanou nebo zaplacenou platbou nejde smazat a přijetí nabídky, ke které smlouva je, nejde zrušit.
+
+Model je v `packages/core/src/contracts.ts`, součty po etapách v `packages/electrical/src/site-cost.ts`.
+
 ## Deník
 
 Pracovní evidence stavby v projektu. **Není to zákonný elektronický stavební deník.** Podmínky pro takový režim jsou v #57 a nikdo je zatím neověřil.

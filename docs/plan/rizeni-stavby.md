@@ -10,8 +10,8 @@ Nahrazuje dosavadní okno Stavební deník. Deník je jednou z částí, dosavad
 | Nabídky     | poptávky, oslovení dodavatelé, došlé nabídky, stav, porovnání, výběr               | 1. dodávka |
 | Harmonogram | etapy a úkoly na časové ose, návaznosti a milníky                                  | 2. dodávka |
 | Rozpočet    | soupis, ceny, plnění a faktury; výdaje a vlastní práce v části Výdaje              | hotovo     |
-| Smlouvy     | z přijaté nabídky smlouva, platební kalendář, vícepráce, pozastávka                | 3. dodávka |
-| Náklady     | plán × zasmluvněno × fakturováno × zaplaceno po etapách, výhled plateb po měsících | 3. dodávka |
+| Smlouvy     | z přijaté nabídky smlouva, platební kalendář, vícepráce, pozastávka                | hotovo     |
+| Náklady     | plán × zasmluvněno × fakturováno × zaplaceno po etapách, výhled plateb po měsících | hotovo     |
 | Kontakty    | adresář firem a osob společný pro nabídky, smlouvy a deník                         | 4. dodávka |
 | Vady        | vady a nedodělky mimo kontroly před zakrytím, předání, záruky a reklamace          | 4. dodávka |
 | Deník       | zápisy, fotografie, kontroly před zakrytím, štítky, PDF                            | hotovo     |
@@ -49,7 +49,20 @@ Model je v `packages/core/src/tenders.ts`, verze schématu 50.
 
 Úkoly jsou v `packages/core/src/site-tasks.ts`, výpočet termínů v `packages/core/src/site-schedule.ts`, verze schématu 51.
 
+## 3. dodávka: smlouvy a peníze
+
+- **Smlouva** vznikne z přijaté nabídky, nebo samostatně. Drží cenu, základ DPH, podpis, termín, předání, etapu, záruku a přílohu PDF. K poptávce je nejvýš jedna.
+- **Návrh:** smlouva bez data podpisu se do součtů nepočítá.
+- **Platební kalendář:** záloha, dílčí platba, doplatek a pozastávka, splatné k datu nebo po etapě. Zálohy a pozastávka jsou druhy platby, kdo je nepotřebuje, nepoužije je.
+- **Faktura** se přiřadí k platbě a zaplacení se bere z ní, aby se peníze nepočítaly dvakrát.
+- **Vícepráce a méněpráce** čekají, jsou schválené, nebo zamítnuté. Cenu a termín mění jen schválené.
+- **Peníze po etapách** a **výhled plateb** jsou v části Výdaje. Faktura patří k etapě smlouvy, jinak k jediné etapě, ve které ji uvádí deník.
+- **Přehled** připomene splatnost plateb a termín dokončení.
+- Smlouvy jsou soukromé údaje, MCP je čte a mění jen se zvláštním souhlasem.
+- Zatím chybí tisk dodatku nebo předávacího protokolu a výpočet pozastávky procentem.
+
+Model je v `packages/core/src/contracts.ts`, verze schématu 52.
+
 ## Otázky k dalším dodávkám
 
-1. Jsou ve smlouvách potřeba zálohy a pozastávka, nebo stačí platební kalendář?
-2. Bude modul používat jeden člověk, nebo více lidí na více zařízeních? Projekt je dnes jen v prohlížeči a sdílení je samostatný větší úkol.
+1. Bude modul používat jeden člověk, nebo více lidí na více zařízeních? Projekt je dnes jen v prohlížeči a sdílení je samostatný větší úkol.

@@ -58,7 +58,7 @@ const registry = new Map<string, CommandDefinition<never>>();
 
 const inputs = new Map<string, z.ZodType>();
 export function privateCommand(type: string) {
-  return /^(project\.(save|delete)(DiaryEntry|Invoice)|(site|tender)\..+)$/.test(type);
+  return /^(project\.(save|delete)(DiaryEntry|Invoice)|(site|tender|contract)\..+)$/.test(type);
 }
 export function editorCommands(search = '', includeSchemas = true) {
   return Array.from(inputs)
@@ -74,7 +74,7 @@ export function editorCommands(search = '', includeSchemas = true) {
 export function editorCommand(type: string, data: unknown, privateAccess = false): Command {
   const schema = inputs.get(type);
   if (privateCommand(type) && !privateAccess)
-    throw new CommandError('Deník, faktury a nabídky vyžadují zvláštní souhlas.');
+    throw new CommandError('Deník, faktury, nabídky a smlouvy vyžadují zvláštní souhlas.');
   if (!schema) throw new CommandError('Nepovolený příkaz ' + type);
   if (data && typeof data === 'object' && 'locked' in data && data.locked === false)
     throw new CommandError('Nepovolený příkaz – odemykání je jen v aplikaci.');

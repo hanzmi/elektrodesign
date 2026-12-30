@@ -12,6 +12,7 @@ import {
   createSeededIdGenerator,
   execute,
   saveBid,
+  saveContract,
   saveTender,
 } from '@ed/core';
 import { strToU8, zipSync } from 'fflate';
@@ -120,6 +121,36 @@ describe('.edc', () => {
     );
     const assets = { [assetId]: new Uint8Array([1]), 'offers/stara.pdf': new Uint8Array([2]) };
     const used = usedAssets(project, assets);
+    expect(Object.keys(used)).toEqual([assetId]);
+    const loaded = loadEdc(saveEdc(project, { savedAt, assets: used }));
+    expect(loaded.project).toEqual(project);
+    expect(loaded.assets).toEqual(used);
+  });
+
+  it('smlouva s přílohou projde souborem', () => {
+    const assetId = 'contracts/00000000-0000-4000-8000-000000000001.pdf';
+    const project = execute(
+      newProject().empty,
+      saveContract({
+        name: 'Okna',
+        supplier: 'A',
+        contact: '',
+        number: '',
+        signedOn: '2026-12-01',
+        dueOn: '',
+        doneOn: '',
+        stageId: null,
+        tenderId: null,
+        cents: 100,
+        vat: 'incl',
+        vatPct: null,
+        warranty: '',
+        note: '',
+        attachment: { assetId, name: 'smlouva.pdf' },
+      }),
+      { ids: createSeededIdGenerator(8), actor: 'user' },
+    ).state;
+    const used = usedAssets(project, { [assetId]: new Uint8Array([1]) });
     expect(Object.keys(used)).toEqual([assetId]);
     const loaded = loadEdc(saveEdc(project, { savedAt, assets: used }));
     expect(loaded.project).toEqual(project);
