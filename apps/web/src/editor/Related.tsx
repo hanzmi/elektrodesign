@@ -128,7 +128,8 @@ export function useTargetRow() {
       if (row) {
         row.dataset.shown = '';
         row.tabIndex = -1;
-        row.scrollIntoView({ block: 'center' });
+        // nadpis oddílu nahoru, ať je pod ním vidět obsah
+        row.scrollIntoView({ block: row.tagName === 'HEADER' ? 'start' : 'center' });
         if (!inSideSheet()) row.focus({ preventScroll: true });
       } else if (performance.now() < until) frame = requestAnimationFrame(look);
     };

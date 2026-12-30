@@ -7,6 +7,10 @@ test('Nastavení elektro funguje i bez připojených prvků a sdílí hodnoty s 
   await newProject(page);
   await openView(page, 'cables');
   await expect(page.getByTestId('view-cables')).toHaveText('Nastavení');
+  // Nastavení je poslední záložka a tabulky v něm nejsou
+  await expect(page.locator('.ribbon-views button').last()).toHaveText('Nastavení');
+  await expect(page.getByTestId('cables-export')).toHaveCount(0);
+  await expect(page.getByTestId('sizing')).toHaveCount(0);
   await expect(page.getByTestId('auto-route-open')).toHaveCount(0);
   await expect(page.getByTestId('view-draw-route')).toHaveCount(0);
   await expect(page.locator('.ribbon-body')).toHaveCount(0);

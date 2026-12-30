@@ -9,7 +9,7 @@ import {
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { filterCables, goTo, showCircuitInPlan } from '../navigate';
+import { CABLE_TABLE, filterCables, goTo, showCircuitInPlan } from '../navigate';
 import { type PanelSub, useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { SelectField } from './fields';
@@ -182,7 +182,7 @@ export function PanelLinks({
                 data-testid="pd-circuit-cables"
                 reason={r.cableTypes.length || r.lengthMm ? undefined : t('circuitsView.noCables')}
                 onClick={() => {
-                  goTo('cables', null, { every: true });
+                  goTo('circuits', CABLE_TABLE, { every: true });
                   filterCables({ circuit: r.circuit });
                 }}
               >

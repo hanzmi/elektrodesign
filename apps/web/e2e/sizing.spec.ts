@@ -24,14 +24,17 @@ test('dimenzování: výchozí tabulky, chybějící údaje projektu, vlastní p
     .setInputFiles({ name: 'dum.edc', mimeType: 'application/zip', buffer: house() });
   // otevření projektu přepne pohled na výkres, proto počkat
   await expect(page.getByLabel('Název projektu')).not.toHaveValue('Nový projekt');
-  await openView(page, 'cables');
+  await openView(page, 'circuits');
   const rows = page.getByTestId('sizing-row');
   await expect(rows.first()).toBeVisible();
   await expect(page.locator('[data-testid=sizing-row][data-load=ok]')).toHaveCount(0);
   await expect(page.getByTestId('sizing-table')).toContainText('nelze posoudit');
   await expect(page.getByTestId('sizing-table')).toContainText('příkon');
   await expect(page.getByTestId('sizing-table')).not.toContainText('dovolený proud v tabulce');
+  if (process.env['ZZ_SHOT'])
+    await page.getByTestId('sizing').screenshot({ path: process.env['ZZ_SHOT'] });
 
+  await openView(page, 'cables');
   await page.getByTestId('sizing-settings').click();
   const fill = async (id: string, value: string) => {
     await page.getByTestId(id).fill(value);
@@ -41,13 +44,14 @@ test('dimenzování: výchozí tabulky, chybějící údaje projektu, vlastní p
   await expect(page.getByTestId('sizing-max-drop-lighting')).toHaveValue('3');
   await expect(page.getByTestId('sizing-method-wallChase')).toHaveValue('C');
   await expect(page.getByTestId('sizing-ampacity')).toHaveValue(/B2; Cu; PVC; 2; 2,5; 23/);
-  if (process.env['ZZ_SHOT'])
-    await page.getByTestId('sizing').screenshot({ path: process.env['ZZ_SHOT'] });
   // s účiníkem a počtem souběžných obvodů výchozí tabulky stačí
   await fill('sizing-cos', '1');
   await fill('sizing-off-route', '1');
   await page.getByTestId('sizing-unknown-load').selectOption('breaker');
+  await openView(page, 'circuits');
   await expect(page.locator('[data-testid=sizing-row][data-load=ok]').first()).toBeVisible();
+  await openView(page, 'cables');
+  await page.getByTestId('sizing-settings').click();
   // smyšlené hodnoty pro test
   await fill('sizing-max-drop', '0,01');
   await fill('sizing-max-drop-lighting', '0,01');
@@ -65,6 +69,7 @@ test('dimenzování: výchozí tabulky, chybějící údaje projektu, vlastní p
   await page.getByTestId('sizing-grouping').fill('50; 0,9');
   await page.getByTestId('sizing-grouping-save').click();
 
+  await openView(page, 'circuits');
   const over = page.locator('[data-testid=sizing-row][data-drop=over]').first();
   await expect(over).toContainText('překročeno');
   await over.getByText('Zobrazit').click();
@@ -73,6 +78,8 @@ test('dimenzování: výchozí tabulky, chybějící údaje projektu, vlastní p
   await page.getByTestId('findings-toggle').click();
   await expect(page.locator('[data-code=voltageDropOver]').first()).toBeAttached();
 
+  await openView(page, 'cables');
+  await page.getByTestId('sizing-settings').click();
   await page.getByTestId('sizing-reset').click();
   await expect(page.getByTestId('sizing-method-wallChase')).toHaveValue('C');
   await expect(page.getByTestId('sizing-ampacity')).toHaveValue(/B2; Cu; PVC; 2; 2,5; 23/);

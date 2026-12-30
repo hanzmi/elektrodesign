@@ -87,7 +87,7 @@ test('datový rozvaděč a kabeláž do hvězdy (v2 S2)', async ({ page }) => {
   await page.locator('[data-testid="rack-device"][data-kind="switch"]').last().click();
   await expect(page.getByLabel('Rychlost portu 25', { exact: true })).toHaveValue('10000');
   // tabulka kabelů: slaboproud s ID podle portu, společná trasa bez oddělení = nález
-  await openView(page, 'cables');
+  await openView(page, 'circuits');
   await expect(page.getByTestId('cable-row')).toHaveCount(4);
   await expect(page.getByTestId('cables-table')).toContainText('DR1/P1.');
   await expect(page.getByTestId('cables-table')).toContainText('U/UTP Cat6');

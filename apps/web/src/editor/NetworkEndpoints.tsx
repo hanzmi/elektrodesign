@@ -257,7 +257,7 @@ export function NetworkEndpoints() {
                             data-testid="endpoint-cable"
                             title={t('related.cables')}
                             onClick={() =>
-                              goTo('cables', `${r.deviceId}#${r.kind}`, { every: true })
+                              goTo('circuits', `${r.deviceId}#${r.kind}`, { every: true })
                             }
                           >
                             {c.lengthMm != null ? metres(c.lengthMm) : t('cable.status.noRoute')}

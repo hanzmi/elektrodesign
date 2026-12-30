@@ -43,7 +43,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await setup(page);
 
     // bez tras: tabulka kabelů hlásí chybějící trasu
-    await openView(page, 'cables');
+    await openView(page, 'circuits');
     await expect(page.getByTestId('cable-row')).toHaveCount(2);
     await expect(page.getByTestId('cable-length').first()).toHaveText('—');
     await expect(page.getByTestId('cables-table')).toContainText('Kabel nemá trasu');
@@ -68,7 +68,8 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await page.getByTestId('reserve-panel').press('Enter');
     await expect(page.getByTestId('reserve-box')).toHaveValue('300');
     await expect(page.getByTestId('reserve-panel')).toHaveValue('1000');
-    await expect(page.getByTestId('cables-view')).not.toContainText('Rezervy nejsou zadané');
+    await openView(page, 'circuits');
+    await expect(page.getByTestId('circuits-view')).not.toContainText('Rezervy v krabici');
     await expect(page.getByTestId('cable-length').first()).not.toHaveText('—');
     await expect(page.getByTestId('cables-table')).toContainText('drážka ve zdi');
     await expect(page.getByTestId('cables-table')).not.toContainText('Kabel nemá trasu');
@@ -96,7 +97,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     await page.getByTestId('route-capacity').fill('1');
     await page.getByTestId('route-capacity').press('Enter');
     await expect(page.getByTestId('route-used')).toHaveClass(/error/);
-    await openView(page, 'cables');
+    await openView(page, 'circuits');
     await expect(page.getByTestId('cables-table')).toContainText('Trasa je přeplněná');
     await openView(page, 'plan');
 
@@ -200,7 +201,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
     if (process.env['ZZ_SHOT3']) await page.screenshot({ path: process.env['ZZ_SHOT3'] });
 
     // tabulka kabelů ukazuje trasy po cestě
-    await openView(page, 'cables');
+    await openView(page, 'circuits');
     await expect(page.getByTestId('cables-table')).toContainText('T2');
     await openView(page, 'plan');
 
@@ -214,7 +215,7 @@ test.describe('kabelové trasy a kabely (M4)', () => {
 
 test('chybějící trasu lze začít kreslit přímo z kabelové tabulky', async ({ page }) => {
   await setup(page);
-  await openView(page, 'cables');
+  await openView(page, 'circuits');
   await expect(page.getByTestId('catalog-panel')).not.toBeVisible();
   await page.getByRole('button', { name: 'Nakreslit trasu' }).first().click();
   await expect(page.getByTestId('route-tool-height')).toBeVisible();
