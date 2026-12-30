@@ -436,7 +436,8 @@ export interface ApplyRouteNetPayload {
   /** Dřívější automatické úseky, které návrh nahrazuje. */
   removeEdges: Id[];
   nodes: { id: Id; floorId: Id; x: number; y: number; zMm: number }[];
-  routes: { id: Id }[];
+  /** Obor trasy; bez něj silnoproud, do kterého slaboproud nesmí. */
+  routes: { id: Id; discipline?: 'electrical' | 'lowVoltage' | 'all' }[];
   edges: {
     id: Id;
     routeId: Id;
@@ -469,8 +470,7 @@ export const applyRouteNet = defineCommand<ApplyRouteNetPayload>('route.applyNet
       id: r.id,
       ...auto,
       label: nextRouteLabel(d as Project, 'T'),
-      // podlahová síť silnoproudu: slaboproud do ní automatika nepouští
-      discipline: 'electrical',
+      discipline: r.discipline ?? 'electrical',
       lvSeparation: null,
     };
   for (const e of p.edges) {

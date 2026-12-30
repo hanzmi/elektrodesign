@@ -16,6 +16,8 @@
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.
 
+**Automatický návrh vede i ethernetové kabely.** Elektro → Automatický návrh propojí datové a televizní zásuvky do racku, doplní do něj chybějící patch panely, najde kabelům trasu a spočítá délky. Ve výkresu musí být datový rozvaděč založený v pohledu Rack. Ruční propojení a zamčené prvky zůstávají. Vedou-li datové a silové kabely společnou trasou bez zadaného oddělení, návrh na to upozorní. Kabely EZS zatím nevede.
+
 Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](ux/UX-B4.md).
 
 **Automatický návrh doplní i jištění.** V návrhu zapojení, v návrhu tras i v Elektro → Nastavení je část Jištění. Jednou potvrdíte výchozí jističe pro zásuvky, světla, žaluzie a spotřebiče a návrh k obvodům doplní jističe, proudové chrániče a přepěťovou ochranu. Předvyplněné hodnoty jsou časté hodnoty z bytů, ne údaje z normy, a bez potvrzení se nepoužijí. Jistič, který by nestačil spotřebičům nebo byl větší, než unese kabel, zůstane prázdný s vysvětlením. Ruční, zamčené a importované přístroje návrh nemění.

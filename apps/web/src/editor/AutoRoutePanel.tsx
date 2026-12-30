@@ -16,6 +16,7 @@ import {
   removableConnections,
   isAutoRouted,
   isKnxDevice,
+  isRackRouted,
   panelFeeder,
   autoRouteSettings,
   manualSocketCircuits,
@@ -142,6 +143,7 @@ export function AutoRoutePanel() {
     (id) =>
       isKnxDevice(opts.itemOf(p.devices[id]!.catalogCode)) ||
       isAutoRouted(p, opts, id) ||
+      isRackRouted(p, opts, id) ||
       panelFeeder(p, id) !== null,
   );
   const hasOutlets = covered.length > 0;
@@ -500,7 +502,7 @@ export function AutoRoutePanel() {
                 );
                 if (
                   settings.linkLayer === 'power' &&
-                  routes.circuits.some((c) => 'lineId' in c.circuit)
+                  routes.circuits.some((c) => 'lineId' in c.circuit || 'rackId' in c.circuit)
                 )
                   updateSettings({ linkLayer: 'all' });
               }}

@@ -51,7 +51,8 @@ neukládá, `routeAll` napojí kabel na nejbližší koridor kolmo a nikdy skrz 
 
 ## Omezení
 
-- Sběrnicové kabely KNX, okenní kontakty a slaboproud návrh nevede.
+- Kabely EZS návrh nevede. Datové a koaxiální vede k racku, nezapojené zásuvky do něj sám propojí
+  (`proposeCabling`); bez racku ve výkresu nebo bez vybraného typu kabelu na to upozorní.
 - Vedení stropem neúčtuje sestup pod nadpraží dveří (délka kabelu je bez něj).
 - Model nemá potrubí podlahového vytápění ani ostatních instalací. Nahrazují ho zakázané oblasti.
 - Bez skladby podlahy se vypíše upozornění; hloubka vedení se bere 0.

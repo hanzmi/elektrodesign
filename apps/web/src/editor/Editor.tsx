@@ -330,7 +330,12 @@ export function Editor(props: {
             circuitRoutes.routes.circuits.flatMap((c) =>
               c.cables
                 .filter((x) => x.edgeIds.length)
-                .map((x) => (x.kind === 'bus' ? 'bus:' + x.deviceId : x.deviceId)),
+                .map((x) =>
+                  // silová linka téhož prvku se kvůli jeho datovému kabelu neskrývá
+                  x.kind === 'power' || x.kind === 'signal'
+                    ? x.deviceId
+                    : x.kind + ':' + x.deviceId,
+                ),
             ),
           )
         : undefined,

@@ -1,13 +1,16 @@
 import { type Id, type PathPoint, type Project, effectiveRouteNodes } from '@ed/core';
 import { type Vec2, distance, floorWallCrossings, segmentIntersection } from '@ed/geometry';
 import { terminalLabel, cableTerminal } from '../connections';
-import { type RoutedCircuit, isAutoRouted, routedCircuits } from './auto-route';
+import { type RoutedCircuit, isAutoRouted, rackCircuit, routedCircuits } from './auto-route';
 import { type RoutedCable, type RoutingOptions, routeAll } from './route';
 
 /** Přehled tras a materiálu navržených obvodů (čistá funkce modelu, platí i po ručních úpravách). */
 export interface CircuitRoute {
   label: string;
-  circuit: RoutedCircuit | { key: string; label: string; lineId: Id; outlets: Id[] };
+  circuit:
+    | RoutedCircuit
+    | { key: string; label: string; lineId: Id; outlets: Id[] }
+    | { key: string; label: string; rackId: Id; outlets: Id[] };
   cables: RoutedCable[];
   /** Geometrická délka tras obvodu v půdorysu (společný úsek jednou), mm. */
   routeMm: number;
@@ -159,13 +162,22 @@ export function circuitRoutes(
         outlets,
       });
   }
+  const toRack = (x: RoutedCable, deviceId: Id | undefined) =>
+    (x.kind === 'data' || x.kind === 'coax') && x.toDeviceId === deviceId;
+  for (const rack of Object.values(p.racks)) {
+    const outlets = cables.filter((c) => toRack(c, rack.deviceId)).map((c) => c.deviceId);
+    if (outlets.length)
+      groups.push({ ...rackCircuit(rack), rackId: rack.id, outlets: [...new Set(outlets)] });
+  }
   const circuits = groups.map((circuit): CircuitRoute => {
     const own =
       'lineId' in circuit
         ? cables.filter((x) => x.kind === 'bus' && x.lineId === circuit.lineId)
-        : cables.filter(
-            (x) => (x.kind === 'power' || x.kind === 'signal') && circuit.devices.has(x.deviceId),
-          );
+        : 'rackId' in circuit
+          ? cables.filter((x) => toRack(x, p.racks[circuit.rackId]?.deviceId))
+          : cables.filter(
+              (x) => (x.kind === 'power' || x.kind === 'signal') && circuit.devices.has(x.deviceId),
+            );
     const row: CircuitRoute = {
       label: circuit.label,
       circuit,
@@ -192,8 +204,7 @@ export function circuitRoutes(
       row.cableMm += x.lengthMm;
       row.reserveMm += x.reserveMm;
       row.verticalMm += verticalMm(p, x.points);
-      if (x.kind === 'bus' || x.kind === 'signal' || isAutoRouted(p, opts, x.deviceId))
-        row.dropMm += dropMm(x.points);
+      if (x.kind !== 'power' || isAutoRouted(p, opts, x.deviceId)) row.dropMm += dropMm(x.points);
       // u průběžného obvodu je prvek i na druhém konci
       if (!x.toPanel && (x.kind === 'bus' || isAutoRouted(p, opts, x.toDeviceId)))
         row.dropMm += dropMm([...x.points].reverse());
