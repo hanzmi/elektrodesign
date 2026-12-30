@@ -371,6 +371,26 @@ describe('soukromá data a konec relace', () => {
     await expect(call('read_project_section', { section: 'tenders' }, true)).rejects.toThrow(
       'Nedostupná',
     );
+    const contract = {
+      name: 'Okna',
+      supplier: 'A',
+      contact: '',
+      number: '',
+      signedOn: '',
+      dueOn: '',
+      doneOn: '',
+      stageId: null,
+      tenderId: null,
+      cents: 100,
+      vat: 'incl',
+      vatPct: null,
+      warranty: '',
+      note: '',
+    };
+    await expect(edit([command('contract.save', contract)])).rejects.toThrow('souhlas');
+    await expect(call('read_project_section', { section: 'contracts' }, true)).rejects.toThrow(
+      'Nedostupná',
+    );
     session.allowRecords(false);
     await expect(read(true)).rejects.toThrow('Povol přístup');
     await expect(call('undo_proposal', { proposalId }, true)).rejects.toThrow('souhlas pro deník');

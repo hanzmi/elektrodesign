@@ -1,6 +1,7 @@
 import {
   type Bid,
   type BidInput,
+  type Id,
   EDITABLE_BID_STATES,
   type Tender,
   type TenderInput,
@@ -13,10 +14,9 @@ import {
   saveTender,
   tenderSummary,
 } from '@ed/core';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadBytes } from '../file';
-import { readPdfFile } from '../pdfFile';
 import { useProjectStore } from '../store';
 import { Action, Switcher } from '../ui/controls';
 import { FilterBar, matches } from '../ui/filter';
@@ -24,6 +24,7 @@ import { attempt } from './attempt';
 import { today } from './DiaryForm';
 import { Choice, Num, Text } from './diaryRows';
 import { money } from './InvoiceBudget';
+import { Area, FormEnd, type FormProps, useForm, usePdf } from './siteForm';
 import { shortDay } from './siteText';
 
 const FILTERS = ['all', 'open', 'decided'] as const;
@@ -32,7 +33,14 @@ type Editing =
 const now = () => new Date().toISOString();
 
 /** Poptávky, oslovení dodavatelé a stav jejich nabídek. */
-export function Tenders({ onDirty }: { onDirty: (dirty: boolean) => void }) {
+export function Tenders({
+  onDirty,
+  onContract,
+}: {
+  onDirty: (dirty: boolean) => void;
+  /** Otevře smlouvy; s poptávkou rovnou založí novou. */
+  onContract: (tenderId: Id | null) => void;
+}) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -106,7 +114,7 @@ export function Tenders({ onDirty }: { onDirty: (dirty: boolean) => void }) {
       {error && <p role="alert">{error}</p>}
       {all.length > 0 && !shown.length && <p>{t('tender.noMatch')}</p>}
       {shown.map((s) => (
-        <TenderCard key={s.tender.id} summary={s} run={run} edit={edit} />
+        <TenderCard key={s.tender.id} summary={s} run={run} edit={edit} onContract={onContract} />
       ))}
     </>
   );
@@ -116,7 +124,9 @@ function TenderCard({
   summary: s,
   run,
   edit,
+  onContract,
 }: {
+  onContract: (tenderId: Id | null) => void;
   summary: TenderSummary;
   run: (command: Parameters<typeof attempt>[0]) => void;
   edit: (next: Editing) => void;
@@ -126,6 +136,7 @@ function TenderCard({
   const assets = useProjectStore((x) => x.assets);
   const x = s.tender;
   const stage = p.siteStages?.find((v) => v.id === x.stageId);
+  const contracted = p.contracts?.some((c) => c.tenderId === x.id);
   const facts = [
     stage && `${t('tender.stage')}: ${stage.name}`,
     x.due && `${t('tender.due')} ${shortDay(x.due)}`,
@@ -140,6 +151,11 @@ function TenderCard({
           </span>
         </strong>
         <div>
+          {s.accepted && (
+            <Action small onClick={() => onContract(contracted ? null : x.id)}>
+              {t(contracted ? 'contract.open' : 'contract.fromBid')}
+            </Action>
+          )}{' '}
           <Action small onClick={() => edit({ kind: 'bid', tender: x, bid: null })}>
             {t('bid.add')}
           </Action>{' '}
@@ -302,46 +318,6 @@ function TenderCard({
   );
 }
 
-interface FormProps {
-  onDirty: (dirty: boolean) => void;
-  onBack: (dirty: boolean) => void;
-  onDone: () => void;
-}
-/** Rozepsaný formulář: hodnoty, důvod odmítnutí a hlášení, že je co ztratit. */
-function useForm<T extends object>(initial: T, onDirty: (dirty: boolean) => void) {
-  const [v, setV] = useState(initial);
-  const [dirty, setDirty] = useState(false);
-  const [error, setError] = useState('');
-  const set = (c: Partial<T>) => {
-    setV((old) => ({ ...old, ...c }));
-    setDirty(true);
-    onDirty(true);
-  };
-  return { v, set, dirty, error, setError };
-}
-
-function Area({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <label>
-      {label}
-      <textarea
-        rows={3}
-        maxLength={4000}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </label>
-  );
-}
-
 function TenderForm({
   value,
   onDirty,
@@ -386,15 +362,7 @@ function TenderForm({
       </div>
       <Area label={t('tender.scope')} value={v.scope} onChange={(scope) => set({ scope })} />
       <Area label={t('tender.noteLabel')} value={v.note} onChange={(note) => set({ note })} />
-      {error && <p role="alert">{error}</p>}
-      <div className="diary-save">
-        <button type="submit" className="primary">
-          {t('tender.save')}
-        </button>
-        <button type="button" onClick={() => onBack(dirty)}>
-          {t('inspection.back')}
-        </button>
-      </div>
+      <FormEnd save={t('tender.save')} error={error} onBack={() => onBack(dirty)} />
     </form>
   );
 }
@@ -429,20 +397,17 @@ function BidForm({
 }: FormProps & { tender: Tender; bid: Bid | null }) {
   const { t } = useTranslation();
   const company = useProjectStore((s) => isCompany(s.project));
-  const addAsset = useProjectStore((s) => s.addAsset);
   const { v, set, dirty, error, setError } = useForm<BidInput>(
     bid ? inputOf(bid) : blankBid(company),
     onDirty,
   );
-  const [reading, setReading] = useState(false);
-  const pending = useRef<Uint8Array | null>(null);
+  const pdf = usePdf('offers', v.attachment, (attachment) => set({ attachment }), setError);
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (reading) return;
-        // soubor musí být v projektu dřív než odkaz na něj, jinak by ho automatické uložení minulo
-        if (v.attachment && pending.current) addAsset(v.attachment.assetId, pending.current);
+        if (pdf.reading) return;
+        pdf.store();
         const problem = attempt(saveBid({ tenderId: tender.id, bid: v, at: now() }));
         if (problem) setError(problem);
         else onDone();
@@ -520,57 +485,8 @@ function BidForm({
         onChange={(excluded) => set({ excluded })}
       />
       <Area label={t('bid.note')} value={v.note} onChange={(note) => set({ note })} />
-      <label>
-        {t('bid.file')}
-        <input
-          type="file"
-          accept="application/pdf,.pdf,image/jpeg,.jpg,.jpeg,image/png,.png"
-          disabled={reading}
-          onChange={async (e) => {
-            const file = e.currentTarget.files?.[0];
-            if (!file) return;
-            e.currentTarget.value = '';
-            setError('');
-            setReading(true);
-            try {
-              const read = await readPdfFile(file);
-              if (typeof read === 'string') return setError(t(`invoice.${read}`));
-              pending.current = read.bytes;
-              set({
-                attachment: { name: read.name, assetId: `offers/${crypto.randomUUID()}.pdf` },
-              });
-            } catch {
-              setError(t('invoice.badPdf'));
-            } finally {
-              setReading(false);
-            }
-          }}
-        />
-      </label>
-      {reading && <p role="status">{t('bid.reading')}</p>}
-      {v.attachment && (
-        <p>
-          {v.attachment.name}{' '}
-          <button
-            type="button"
-            onClick={() => {
-              pending.current = null;
-              set({ attachment: undefined });
-            }}
-          >
-            {t('invoice.detach')}
-          </button>
-        </p>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <div className="diary-save">
-        <button type="submit" className="primary" disabled={reading}>
-          {t('bid.save')}
-        </button>
-        <button type="button" onClick={() => onBack(dirty)}>
-          {t('inspection.back')}
-        </button>
-      </div>
+      {pdf.field(t('bid.file'))}
+      <FormEnd save={t('bid.save')} error={error} busy={pdf.reading} onBack={() => onBack(dirty)} />
     </form>
   );
 }

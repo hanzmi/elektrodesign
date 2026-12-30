@@ -269,6 +269,7 @@ export interface BudgetAt {
 export const SITE_TABS = [
   'overview',
   'tenders',
+  'contracts',
   'stages',
   'budget',
   'costs',

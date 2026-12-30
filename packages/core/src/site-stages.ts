@@ -4,6 +4,7 @@ import type { Id } from './ids';
 import type { Project } from './model';
 import { stageOrder } from './site-schedule';
 import { leafTasks, normalizeTasks, taskSchema } from './site-tasks';
+import { contractDates } from './contracts';
 import { tenderDates } from './tenders';
 import { type DiaryEntry, diaryHours, siteDocSchema } from './site';
 
@@ -74,6 +75,12 @@ export const saveStages = defineCommand<{ stages: SiteStage[] }>(
       throw new CommandError('Etapa má denní zápisy, nejdřív je převeďte jinam');
     if (draft.tenders?.some((x) => x.stageId && !ids.has(x.stageId)))
       throw new CommandError('Etapa má poptávky, nejdřív je převeďte jinam');
+    if (
+      draft.contracts?.some((c) =>
+        [c.stageId, ...c.payments.map((x) => x.afterStageId)].some((s) => s && !ids.has(s)),
+      )
+    )
+      throw new CommandError('Etapa má smlouvy nebo platby, nejdřív je převeďte jinam');
     draft.siteStages = next;
   },
   z.strictObject({ stages: listSchema }),
@@ -116,7 +123,7 @@ export function stageSummaries(p: Project): { stages: StageSummary[]; sharedBill
 }
 
 export interface Upcoming {
-  kind: 'task' | 'inspection' | 'document' | 'tender' | 'bid';
+  kind: 'task' | 'inspection' | 'document' | 'tender' | 'bid' | 'payment' | 'contract';
   id: string;
   name: string;
   date: string;
@@ -144,6 +151,7 @@ export function upcoming(p: Project, today: string): Upcoming[] {
       .filter((d) => d.until && d.until <= limit)
       .map((d) => ({ kind: 'document' as const, id: d.id, name: d.name, date: d.until! })),
     ...tenderDates(p, today),
+    ...contractDates(p, today),
   ]
     .map((x) => ({ ...x, late: x.date < today }))
     .sort((a, b) => a.date.localeCompare(b.date));

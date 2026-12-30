@@ -39,6 +39,7 @@ import {
   openArea,
   useNavStore,
 } from '../navigate';
+import { Contracts } from './Contracts';
 import { Tenders } from './Tenders';
 import { EntryLinks } from './EntryLinks';
 
@@ -265,7 +266,7 @@ function Diary({
   /** Kde je otevřený rozpočet; nové číslo ho otevře znovu. */
   const [budget, setBudget] = useState({ n: visit, at: at.kind === 'budget' ? at : WHOLE });
   /** Části s penězi: zápis deníku ani karta stavby k nim nepatří. */
-  const money = tab === 'tenders' || tab === 'budget' || tab === 'costs';
+  const money = ['tenders', 'contracts', 'budget', 'costs'].includes(tab);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const next = tabOf(at);
@@ -278,6 +279,8 @@ function Diary({
   const [place, setPlace] = useState<SitePlace>(from ?? {});
   const [problem, setProblem] = useState('');
   const [newTask, setNewTask] = useState(false);
+  /** Poptávka, ze které se zakládá smlouva. */
+  const [contractFrom, setContractFrom] = useState<Id | null>(null);
   /** Zápis, který zůstal rozepsaný, když se stránka zavřela. */
   const [saved, setSaved] = useState<DiaryDraft | null>(null);
   const projectId = project.id;
@@ -360,6 +363,7 @@ function Diary({
               if (dirty && !window.confirm(t('tender.leave'))) return;
               setDirty(false);
               setNewTask(false);
+              setContractFrom(null);
               setTab(k);
             }}
           />
@@ -420,7 +424,22 @@ function Diary({
               onOpen={setTab}
             />
           )}
-          {tab === 'tenders' && <Tenders onDirty={setDirty} />}
+          {tab === 'tenders' && (
+            <Tenders
+              onDirty={setDirty}
+              onContract={(tenderId) => {
+                setContractFrom(tenderId);
+                setTab('contracts');
+              }}
+            />
+          )}
+          {tab === 'contracts' && (
+            <Contracts
+              onDirty={setDirty}
+              from={contractFrom}
+              onStarted={() => setContractFrom(null)}
+            />
+          )}
           {tab === 'photos' && (
             <DiaryPhotos
               place={place}

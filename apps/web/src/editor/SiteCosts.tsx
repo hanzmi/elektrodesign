@@ -16,6 +16,7 @@ import { today } from './DiaryForm';
 import { attempt } from './attempt';
 import { money } from './InvoiceBudget';
 import { Choice, Num, Text } from './diaryRows';
+import { PaymentOutlook, StageMoneyTable } from './SiteMoney';
 import { useCableTable } from './routing';
 import { Action } from '../ui/controls';
 import './diary.css';
@@ -86,6 +87,8 @@ export function SiteCosts({ onDirty }: { onDirty: (dirty: boolean) => void }) {
   return (
     <section className="site-costs" data-mcp-private="">
       <Spending />
+      <StageMoneyTable />
+      <PaymentOutlook />
       <h3>{t('siteCost.own')}</h3>
       <div className="diary-line">
         <Num

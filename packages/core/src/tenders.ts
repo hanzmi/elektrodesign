@@ -202,6 +202,8 @@ export const decideTender = defineCommand<{ tenderId: Id; bidId: Id | null; at: 
     };
     if (bidId === null) {
       if (!current) throw new CommandError('Poptávka nemá přijatou nabídku');
+      if (draft.contracts?.some((c) => c.tenderId === tenderId))
+        throw new CommandError('K nabídce je smlouva. Nejdřív ji smažte v části Smlouvy.');
       const decidedAt = current.log.at(-1)!.at;
       for (const b of tender.bids) {
         const before = b.log.at(-2);

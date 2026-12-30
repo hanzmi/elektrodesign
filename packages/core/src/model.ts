@@ -1,4 +1,5 @@
 import type { Inspection } from './inspections';
+import type { Contract } from './contracts';
 import type { Tender } from './tenders';
 import type { DiaryEntry, Site } from './site';
 import type { SiteCosts } from './site-costs';
@@ -16,7 +17,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 51;
+export const SCHEMA_VERSION = 52;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1526,6 +1527,8 @@ export interface Project {
   siteStages?: SiteStage[];
   /** Poptávky a došlé nabídky. */
   tenders?: Tender[];
+  /** Smlouvy s platebním kalendářem a změnami. */
+  contracts?: Contract[];
   invoices?: Invoice[];
   materialPricesCzk?: Record<string, number>;
   equipment: Record<Id, Equipment>;

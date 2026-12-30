@@ -5191,13 +5191,15 @@
     "addTask": "+ Úkol",
     "stage": "Aktuální etapa",
     "next": "Co se blíží",
-    "nothing": "Žádný úkol, kontrola, nabídka ani končící záruka s termínem.",
+    "nothing": "Žádný úkol, kontrola, nabídka, platba ani končící záruka s termínem.",
     "kind": {
       "task": "Úkol",
       "inspection": "Kontrola",
       "document": "Končí platnost",
       "tender": "Nabídky mají dorazit",
-      "bid": "Končí platnost nabídky"
+      "bid": "Končí platnost nabídky",
+      "payment": "Splatnost platby",
+      "contract": "Termín dokončení"
     },
     "late": "po termínu",
     "open": "Otevřít",
@@ -5989,7 +5991,8 @@
       "site": {
         "diary": "realizace zápis fotografie kontroly etapy úkoly štítky",
         "manage": "realizace řízení projektu přehled stavby harmonogram časová osa milníky úkoly podúkoly",
-        "tenders": "poptávky dodavatelé cenové nabídky cena výběr"
+        "tenders": "poptávky dodavatelé cenové nabídky cena výběr",
+        "contracts": "dohoda objednávka platební kalendář vícepráce méněpráce záloha pozastávka splatnost platby"
       },
       "help": {
         "findings": "nálezy chyby upozornění",
@@ -6308,6 +6311,14 @@
         "saveBid": "Uložit nabídku dodavatele",
         "removeBid": "Smazat nabídku dodavatele",
         "decide": "Rozhodnout o nabídce"
+      },
+      "contract": {
+        "save": "Uložit smlouvu",
+        "remove": "Smazat smlouvu",
+        "saveChange": "Uložit změnu smlouvy",
+        "removeChange": "Smazat změnu smlouvy",
+        "savePayment": "Uložit platbu smlouvy",
+        "removePayment": "Smazat platbu smlouvy"
       }
     }
   },
@@ -6425,6 +6436,7 @@
     "tab": {
       "overview": "Přehled",
       "tenders": "Nabídky",
+      "contracts": "Smlouvy",
       "stages": "Harmonogram",
       "budget": "Rozpočet",
       "costs": "Výdaje",
@@ -6519,6 +6531,145 @@
     "history": "Historie",
     "file": "Nabídka v PDF, JPG nebo PNG (do 10 MB)",
     "reading": "Čtu soubor…"
+  },
+  "contract": {
+    "title": "Smlouvy a platby",
+    "intro": "Smlouvu založte z přijaté nabídky, nebo novou. K ní patří platební kalendář a vícepráce.",
+    "none": "Zatím žádná smlouva.",
+    "add": "+ Smlouva",
+    "new": "Nová smlouva",
+    "edit": "Upravit smlouvu",
+    "save": "Uložit smlouvu",
+    "remove": "Smazat smlouvu",
+    "removeAsk": "Smazat smlouvu {{name}} i s kalendářem a změnami?",
+    "open": "Otevřít smlouvy",
+    "fromBid": "Založit smlouvu",
+    "waiting": "Přijaté nabídky bez smlouvy",
+    "search": "Hledat smlouvu, dodavatele nebo platbu",
+    "searchHint": "Název, dodavatel, číslo nebo platba",
+    "filters": {
+      "all": "Vše",
+      "draft": "Návrhy",
+      "active": "Podepsané",
+      "done": "Předané"
+    },
+    "state": {
+      "draft": "návrh, do součtů se nepočítá",
+      "active": "podepsaná",
+      "done": "předáno"
+    },
+    "name": "Předmět smlouvy",
+    "number": "Číslo smlouvy",
+    "price": "Sjednaná cena (Kč)",
+    "signedOn": "Podepsáno dne",
+    "dueOn": "Termín dokončení",
+    "doneOn": "Předáno dne",
+    "signedHint": "Bez data podpisu je smlouva jen návrh. Do součtů a výhledu plateb se nepočítá.",
+    "noPrice": "Zadejte cenu smlouvy.",
+    "file": "Smlouva v PDF, JPG nebo PNG (do 10 MB)",
+    "total": "Cena celkem {{vat}}",
+    "ofChanges": "Z toho schválené změny",
+    "paid": "Zaplaceno",
+    "left": "Zbývá zaplatit",
+    "held": "Pozastávka",
+    "lateWork": "Termín dokončení už minul a dílo není předané.",
+    "unknownPaid": "Bez sazby DPH nejde započítat zaplacené faktury: {{n}}",
+    "pending": "Změny k rozhodnutí: {{n}}, dopad {{amount}}",
+    "toPlan": "V platebním kalendáři chybí {{amount}}.",
+    "overPlan": "Platební kalendář přesahuje cenu o {{amount}}.",
+    "payments": "Platební kalendář",
+    "payment": "Platba",
+    "addPayment": "+ Platba",
+    "newPayment": "Nová platba: {{name}}",
+    "editPayment": "Upravit platbu: {{name}}",
+    "savePayment": "Uložit platbu",
+    "kindLabel": "Druh platby",
+    "kind": {
+      "deposit": "Záloha",
+      "part": "Dílčí platba",
+      "final": "Doplatek",
+      "retention": "Pozastávka"
+    },
+    "paymentName": "Název platby",
+    "amount": "Částka {{vat}} (Kč)",
+    "amountIn": "Částka {{vat}}",
+    "noAmount": "Zadejte částku platby.",
+    "when": "Kdy se platí",
+    "byDate": "K datu",
+    "afterStage": "Po etapě {{name}}",
+    "due": "Splatnost",
+    "late": "po splatnosti",
+    "bill": "Faktura",
+    "noBill": "Bez faktury",
+    "billInfo": "Faktura {{number}}: zaplaceno {{paid}} z {{amount}}",
+    "billHint": "Platba bez faktury se do celkových výdajů nepočítá. Až faktura přijde, přiřaďte ji sem.",
+    "paidOn": "Zaplaceno dne",
+    "pay": "Zaplaceno dnes",
+    "unpay": "Zrušit zaplacení",
+    "notSigned": "Nejdřív doplňte datum podpisu smlouvy.",
+    "settledReason": "Platba je fakturovaná nebo zaplacená. Nejdřív to u ní zrušte.",
+    "paymentState": {
+      "planned": "plánovaná",
+      "billed": "fakturovaná",
+      "paid": "zaplacená"
+    },
+    "removePaymentAsk": "Smazat platbu {{name}}?",
+    "changes": "Vícepráce a méněpráce",
+    "change": "Změna",
+    "addChange": "+ Vícepráce",
+    "newChange": "Nová změna smlouvy: {{name}}",
+    "editChange": "Upravit změnu smlouvy: {{name}}",
+    "saveChange": "Uložit změnu",
+    "changeName": "Co se mění",
+    "signLabel": "Druh změny",
+    "sign": {
+      "more": "Vícepráce",
+      "less": "Méněpráce"
+    },
+    "impact": "Dopad na cenu {{vat}}",
+    "shiftLabel": "Termín",
+    "shift": {
+      "later": "Prodlouží se",
+      "sooner": "Zkrátí se"
+    },
+    "daysLabel": "O kolik dní",
+    "days": "Posun termínu (dny)",
+    "changeDate": "Datum dohody",
+    "changeState": {
+      "pending": "čeká na schválení",
+      "approved": "schválená",
+      "rejected": "zamítnutá"
+    },
+    "approve": "Schválit",
+    "reject": "Zamítnout",
+    "removeChangeAsk": "Smazat změnu {{name}}?",
+    "counts": "podepsané {{signed}}, návrhy {{drafts}}",
+    "contracted": "zasmluvněno {{amount}}",
+    "pendingCount": "změny k rozhodnutí: {{n}}",
+    "unknown": "bez sazby DPH, v součtu chybí: {{n}}"
+  },
+  "siteMoney": {
+    "stages": "Peníze po etapách",
+    "plan": "Plán",
+    "contracted": "Zasmluvněno",
+    "billed": "Fakturováno",
+    "paid": "Zaplaceno",
+    "total": "Celkem",
+    "over": "nad plán o {{amount}}",
+    "basis": {
+      "gross": "S DPH. Plán je rozpočet etapy z Harmonogramu. Výdaje bez faktury tu nejsou.",
+      "net": "Bez DPH. Plán je rozpočet etapy z Harmonogramu. Výdaje bez faktury tu nejsou."
+    },
+    "unknown": "Částky smluv bez sazby DPH, které v součtu chybí: {{n}}",
+    "outlook": "Výhled plateb",
+    "when": {
+      "late": "Po splatnosti",
+      "undated": "Bez termínu"
+    },
+    "nothing": "Podle podepsaných smluv nezbývá nic zaplatit.",
+    "outlookNote": "S DPH, podle platebních kalendářů podepsaných smluv.",
+    "otherBills": "Nezaplacené faktury mimo smlouvy: {{amount}}",
+    "unplanned": "Smlouvy, které nemají v kalendáři celou cenu: {{n}}"
   },
   "timeline": {
     "title": "Časová osa",

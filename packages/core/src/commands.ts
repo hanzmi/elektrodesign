@@ -215,6 +215,8 @@ export const deleteInvoice = defineCommand<{ id: Id }>('project.deleteInvoice', 
     if (entry.invoiceIds.includes(id)) entry.invoiceIds = entry.invoiceIds.filter((v) => v !== id);
     for (const g of entry.goods ?? []) if (g.invoiceId === id) delete g.invoiceId;
   }
+  for (const contract of draft.contracts ?? [])
+    for (const x of contract.payments) if (x.invoiceId === id) x.invoiceId = null;
   // výdaj z faktury je jen rozdělení její částky; bez ní by se tvářil jako hotovost
   if (draft.siteCosts?.items.some((c) => c.invoiceId === id))
     draft.siteCosts.items = draft.siteCosts.items.filter((c) => c.invoiceId !== id);

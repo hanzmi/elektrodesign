@@ -8,13 +8,22 @@ import {
   deleteInvoice,
   execute,
   removeSiteCost,
+  saveContract,
+  saveContractPayment,
   saveDiaryEntry,
   saveSiteCost,
+  saveStages,
   setOwnRate,
 } from '@ed/core';
 import { expect, it } from 'vitest';
 import type { BomLine } from './project-bom';
-import { costToFinish, invoiceDeliveries, materialBalance, siteSpending } from './site-cost';
+import {
+  costToFinish,
+  invoiceDeliveries,
+  materialBalance,
+  siteSpending,
+  stageMoney,
+} from './site-cost';
 
 const ids = createSeededIdGenerator(3);
 const user = { ids, actor: 'user' as const };
@@ -157,5 +166,69 @@ it('materiál: nákup, spotřeba, zůstatek, opakovaný řádek a neúplné mno�
   expect(invoiceDeliveries(p, bill, lines).map((g) => [g.itemKey, g.unit, g.qty])).toEqual([
     ['cable:a', 'm', null],
     ['cable:b', 'm', null],
+  ]);
+});
+
+it('peníze po etapách: faktura patří k etapě smlouvy a počítá se jednou', () => {
+  const stage = (id: string, budgetCents: number | null) => ({
+    id,
+    name: id,
+    state: 'todo' as const,
+    from: '',
+    to: '',
+    budgetCents,
+    note: '',
+    tasks: [],
+    docs: [],
+  });
+  const contract = {
+    name: 'Střecha',
+    supplier: 'S',
+    contact: '',
+    number: '',
+    signedOn: '2026-12-01',
+    dueOn: '',
+    doneOn: '',
+    stageId: 'roof',
+    tenderId: null,
+    cents: 500_000,
+    vat: 'incl' as const,
+    vatPct: null,
+    warranty: '',
+    note: '',
+  };
+  const payment = {
+    name: 'Záloha',
+    kind: 'deposit' as const,
+    cents: 50_000,
+    due: '',
+    afterStageId: null,
+    invoiceId: null,
+    paidOn: '2026-12-02',
+    note: '',
+  };
+  const other = { ...invoice(), id: ids.next(), number: '2', amount: 10_000, paid: 10_000 };
+  delete other.allocations;
+  let p: Project = {
+    ...base(),
+    invoices: [invoice(), other],
+  };
+  const run = (command: Parameters<typeof execute>[1]) => (p = execute(p, command, user).state);
+  run(saveStages({ stages: [stage('roof', 400_000), stage('floor', null)] }));
+  run(saveContract(contract));
+  run(saveContract({ ...contract, name: 'Návrh', signedOn: '' }));
+  const contractId = p.contracts![0]!.id;
+  run(saveContractPayment({ contractId, payment }));
+  run(saveContractPayment({ contractId, payment: { ...payment, paidOn: '', invoiceId: bill } }));
+  // deník uvádí fakturu v jiné etapě, přednost má smlouva
+  run(saveDiaryEntry({ ...entry({ invoiceIds: [bill] }), stageId: 'floor' }));
+  const { rows, unknown } = stageMoney(p);
+  expect(unknown).toBe(0);
+  expect(
+    rows.map((r) => [r.stage?.id, r.planCents, r.contractedCents, r.billedCents, r.paidCents]),
+  ).toEqual([
+    ['roof', 400_000, 500_000, 100_000, 90_000],
+    ['floor', null, 0, 0, 0],
+    [undefined, null, 0, 10_000, 10_000],
   ]);
 });
