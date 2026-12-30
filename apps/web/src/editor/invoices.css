@@ -240,21 +240,8 @@ dialog.invoice-picker {
   color: var(--ui-on-accent);
   background: var(--ui-accent);
 }
-.budget-mode,
-.budget-mode [role='group'] {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
 .budget-mode {
-  gap: 14px;
   margin-top: 14px;
-}
-.budget:is(dialog, div) .budget-mode button[aria-pressed='true'] {
-  color: var(--ui-on-accent);
-  background: var(--ui-accent);
-  border-color: var(--ui-accent);
 }
 
 .cost-status {

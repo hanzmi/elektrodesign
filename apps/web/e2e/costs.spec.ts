@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drawPolyline, newProject, openBudget, sitePage, leaveHome } from './helpers';
+import { drawPolyline, leaveHome, newProject, openBudget, ribbonTab, sitePage } from './helpers';
 
 test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', async ({ page }) => {
   await newProject(page);
@@ -28,10 +28,15 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
     await field.press('Enter');
   };
   // svépomoc je výchozí: ceny s DPH, žádné nabídky ani prodej
-  await expect(d.getByRole('button', { name: 'Svépomocí' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  const builder = async (mode: 'selfBuild' | 'company', was: 'selfBuild' | 'company') => {
+    await ribbonTab(page, 'Nastavení');
+    await expect(page.getByTestId(`builder-${was}`)).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId(`builder-${mode}`).click();
+    await expect(page.getByTestId(`builder-${mode}`)).toHaveAttribute('aria-pressed', 'true');
+    await shot('builder');
+    await openBudget(page);
+  };
+  await expect(d.getByRole('button', { name: 'Svépomocí' })).toHaveCount(0);
   await expect(d.locator('.budget-mode')).toContainText('včetně DPH');
   await expect(d.getByRole('button', { name: 'Nabídky k položkám', exact: true })).toHaveCount(0);
   await tab('Náklady');
@@ -45,7 +50,7 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   await expect(d.getByLabel('Částka (Kč)')).toBeVisible();
   await expect(d.getByLabel('Základ bez DPH')).toHaveCount(0);
   await d.getByText('Zrušit').click();
-  await tab('Firma');
+  await builder('company', 'selfBuild');
   await expect(d.locator('.budget-mode')).toContainText('bez DPH');
   // zásuvka 2 ks v první řádce výkazu
   await tab('Nabídky k položkám');
@@ -139,7 +144,7 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   ).toHaveValue('delivered');
   // zpět na svépomoc: faktura se porovná celou částkou s DPH
   page.once('dialog', (dialog) => dialog.accept());
-  await tab('Svépomocí');
+  await builder('selfBuild', 'company');
   await expect(d.getByRole('button', { name: 'Nabídky k položkám', exact: true })).toHaveCount(0);
   await expect(d.getByTestId('procurement-summary')).toContainText('242,00');
 });

@@ -1,4 +1,4 @@
-import type { Id, Project } from '@ed/core';
+import { type Id, type Project, isCompany, updateCostSettings } from '@ed/core';
 import { type ReactNode, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { MODULES, setDisabled, useModules } from './professions';
 import { useTranslation } from 'react-i18next';
@@ -95,6 +95,7 @@ export function HomePage(props: {
             />
           </Item>
           <ModuleSettings />
+          <BuilderSetting />
           <Item id="layout">
             <Action onClick={useLayoutStore.getState().reset}>{t('layout.reset')}</Action>
           </Item>
@@ -142,6 +143,35 @@ function ModuleSettings() {
     </li>
   );
 }
+
+/** Kdo staví: podle toho Rozpočet a Výdaje počítají s DPH nebo bez něj. Platí pro otevřenou stavbu. */
+function BuilderSetting() {
+  const { t } = useTranslation();
+  const project = useProjectStore((s) => s.project);
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const current = isCompany(project) ? 'company' : 'selfBuild';
+  return (
+    <Item id="builder">
+      <Switcher
+        label={t('home.item.builder.title')}
+        value={current}
+        testId="builder-"
+        options={(['selfBuild', 'company'] as const).map(
+          (mode) => [mode, t(`budget.mode_${mode}`)] as const,
+        )}
+        onChange={(mode) => {
+          if (mode === current) return;
+          const priced =
+            Object.keys(project.materialPricesCzk ?? {}).length > 0 ||
+            project.catalogItems.length > 0;
+          if (!priced || window.confirm(t(`budget.modeConfirm.${mode}`)))
+            dispatch(updateCostSettings({ mode }));
+        }}
+      />
+    </Item>
+  );
+}
+
 function McpStatus() {
   const { t } = useTranslation();
   const status = useProjectStore((s) => s.mcpStatus);

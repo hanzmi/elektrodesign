@@ -12,7 +12,7 @@
 
 **Řízení stavby nahradilo okno deníku.** Tlačítko Řízení nově otevře stránku s přehledem stavby. Přibyl Harmonogram: etapy na časové ose, návaznosti, milníky a úkoly s podúkoly. Přibyla část Nabídky: poptávky, oslovení dodavatelé, stav a cena došlých nabídek, jejich porovnání a výběr dodavatele. Deník, fotky, kontroly i náklady zůstávají ve vlastních částech a data se nemění. Projekt uložený touto verzí starší verze aplikace neotevře.
 
-**Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů.
+**Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.
 

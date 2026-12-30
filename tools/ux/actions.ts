@@ -1970,6 +1970,15 @@ export const actions: Action[] = [
     BUDGET,
   ),
   a(
+    'budget.mode',
+    'Přepnout Svépomocí a Firma',
+    'Domů → Nastavení → Kdo staví',
+    'Celkový soupis → Svépomocí / Firma',
+    { 'HomePage.tsx': ['home.item.builder.title'] },
+    'costs',
+    BUDGET,
+  ),
+  a(
     'budget.excel',
     'Stáhnout rozpočet XLSX',
     'Řízení → Rozpočet → Stáhnout Excel',

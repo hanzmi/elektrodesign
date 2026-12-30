@@ -5397,6 +5397,10 @@
         "title": "Rozsah aplikace",
         "text": "Jednoduchý režim zobrazí základní nástroje zapnutých modulů. Projekt se nemění."
       },
+      "builder": {
+        "title": "Kdo staví",
+        "text": "Platí pro otevřenou stavbu. Svépomocí počítá ceny včetně DPH. Firma je počítá bez DPH a v Rozpočtu přidá nabídky k položkám, přirážky a prodejní ceny."
+      },
       "mcp": {
         "title": "Připojení MCP",
         "text": "Asistent čte projekt a posílá návrhy, které schvalujete. Oprávnění nastavíte ve správě."
