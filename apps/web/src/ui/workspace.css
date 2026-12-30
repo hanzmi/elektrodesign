@@ -198,6 +198,19 @@
   }
 }
 
+/* malé okno nebo velké zvětšení: lišty by výkres vytlačily, proto se posouvá celá stránka */
+@media (max-width: 899px) and (max-height: 520px) {
+  .app {
+    overflow-y: auto;
+  }
+  .app > * {
+    flex-shrink: 0;
+  }
+  .workspace {
+    flex-basis: 340px;
+  }
+}
+
 .floor-nav,
 .plan-tools-host {
   display: flex;

@@ -201,6 +201,12 @@
 .port-grid small {
   font-size: 10px;
 }
+@media (max-width: 760px) {
+  .network-bar .ui-switch {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
+}
 @media (max-width: 600px) {
   .network-page {
     padding: 8px;

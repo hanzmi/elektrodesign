@@ -385,7 +385,7 @@
   }
   .app .titlebar .project-name {
     flex: none;
-    height: 23px;
+    height: 24px;
     padding: 1px 5px;
   }
   .app .titlebar .save-label {

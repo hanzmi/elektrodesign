@@ -2109,6 +2109,19 @@ button.linklike.ctl {
   min-height: 0;
   overflow: auto;
 }
+/* rozbalené volby se posouvají i s nálezy, jinak by jejich tlačítka skončila pod oknem */
+.findings-panel:has(> details[open]) {
+  overflow: auto;
+}
+.findings-panel:has(> details[open]) > * {
+  flex: none;
+}
+.findings-panel:has(> details[open]) > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--colorNeutralBackground1, #fff);
+}
 .app .findings-panel button.finding {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -4080,9 +4093,7 @@ dialog.buildings.setup {
 }
 
 .findings-panel > details {
-  max-height: 60%;
-  overflow: auto;
-  flex: 0 0 auto;
+  flex: none;
   border-bottom: 1px solid var(--ui-line);
 }
 .findings-panel summary {
