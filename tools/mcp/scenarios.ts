@@ -688,6 +688,7 @@ export const scenarios: Scenario[] = [
       'siteLabels.ts',
       'editor/SiteStages.tsx',
       'editor/Timeline.tsx',
+      'editor/TaskTree.tsx',
       'editor/Tenders.tsx',
       'pdfFile.ts',
       'editor/SiteDocs.tsx',

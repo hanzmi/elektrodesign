@@ -11,9 +11,10 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ids, useProjectStore } from '../store';
 import { attempt } from './attempt';
+import { type ActiveTask, TaskTree } from './TaskTree';
 import { Timeline } from './Timeline';
 import { SiteDocs } from './SiteDocs';
-import { Check, Choice, Num, Rows, Text } from './diaryRows';
+import { Choice, Num, Rows, Text } from './diaryRows';
 import { money } from './InvoiceBudget';
 import { Action } from '../ui/controls';
 
@@ -31,9 +32,8 @@ const blank = (name: string): SiteStage => ({
 const shortDay = (d: string) => new Date(d + 'T12:00').toLocaleDateString('cs-CZ');
 
 type After = NonNullable<SiteStage['after']>[number];
-const blankTask = () => ({ text: '', due: '', done: false });
 
-/** Průvodce stavbou: etapy, jejich úkoly, dokumenty a postup. S `newTask` rovnou přidá úkol do aktuální etapy. */
+/** Průvodce stavbou: etapy, jejich úkoly, dokumenty a postup. S `newTask` rovnou nabídne nový úkol v aktuální etapě. */
 export function SiteStages({
   newTask,
   onDirty,
@@ -43,10 +43,32 @@ export function SiteStages({
 }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
-  const [editing, edit] = useState<SiteStage | null>(() => {
+  const [editing, setEditing] = useState<SiteStage | null>(null);
+  /** Úkol s otevřenými podrobnostmi, nebo místo, kam se píše nový. */
+  const [active, setActive] = useState<ActiveTask | null>(() => {
     const now = newTask ? currentStage(p) : null;
-    return now && { ...now, tasks: [...now.tasks, { ...blankTask(), id: ids.next() }] };
+    return now && { stageId: now.id, taskId: null, add: true };
   });
+  const [draft, setDraft] = useState(false);
+  const mark = (on: boolean) => {
+    setDraft(on);
+    onDirty(on);
+  };
+  /** Rozepsaný úkol se bez dotazu nezahodí. */
+  const leave = () => {
+    if (draft && !window.confirm(t('task.leave'))) return false;
+    mark(false);
+    return true;
+  };
+  const activate = (next: ActiveTask | null, saved = false) => {
+    if (saved) mark(false);
+    if (saved || leave()) setActive(next);
+  };
+  const edit = (s: SiteStage | null) => {
+    if (!leave()) return;
+    setActive(null);
+    setEditing(s);
+  };
   const [error, setError] = useState('');
   const list = p.siteStages ?? [];
   const { stages, sharedBillIds } = stageSummaries(p);
@@ -75,13 +97,13 @@ export function SiteStages({
         onSave={(s) => {
           if (!change(s)) return;
           onDirty(false);
-          edit(null);
+          setEditing(null);
         }}
         onDirty={onDirty}
         onBack={() => {
           setError('');
           onDirty(false);
-          edit(null);
+          setEditing(null);
         }}
       />
     );
@@ -102,6 +124,7 @@ export function SiteStages({
       <Timeline
         stages={list}
         onEdit={edit}
+        onTask={(stageId, taskId) => activate({ stageId, taskId, add: false })}
         onShift={(command) => setError(attempt(command) ?? '')}
       />
       {stages.map((s, at) => (
@@ -151,23 +174,13 @@ export function SiteStages({
               .join(' · ')}
           </small>
           {s.stage.note && <p style={{ whiteSpace: 'pre-wrap' }}>{s.stage.note}</p>}
-          {s.stage.tasks.map((x) => (
-            <Check
-              key={x.id}
-              label={
-                (x.milestone ? `${t('timeline.milestone')}: ` : '') +
-                x.text +
-                (x.due ? ` · ${shortDay(x.due)}` : '')
-              }
-              checked={x.done}
-              onChange={(done) =>
-                change({
-                  ...s.stage,
-                  tasks: s.stage.tasks.map((y) => (y.id === x.id ? { ...y, done } : y)),
-                })
-              }
-            />
-          ))}
+          <TaskTree
+            stage={s.stage}
+            active={active?.stageId === s.stage.id ? active : null}
+            onActivate={activate}
+            onDirty={mark}
+            onChange={(tasks) => change({ ...s.stage, tasks })}
+          />
           {s.stage.docs.map((d) => (
             <div key={d.id}>
               {d.name}
@@ -244,40 +257,6 @@ function StageForm({
           onChange={(n) => set({ budgetCents: n === null ? null : Math.round(n * 100) })}
         />
       </div>
-      <Rows<SiteStage['tasks'][number]>
-        label={t('stage.taskList')}
-        add={t('stage.addTask')}
-        items={v.tasks}
-        blank={blankTask}
-        onChange={(tasks) => set({ tasks })}
-      >
-        {(x, change) => (
-          <>
-            <Text
-              label={t('stage.task')}
-              required
-              value={x.text}
-              onChange={(text) => change({ text })}
-            />
-            <Text
-              label={t('stage.due')}
-              type="date"
-              value={x.due}
-              onChange={(due) => change({ due })}
-            />
-            <Check
-              label={t('stage.taskDone')}
-              checked={x.done}
-              onChange={(done) => change({ done })}
-            />
-            <Check
-              label={t('timeline.milestone')}
-              checked={!!x.milestone}
-              onChange={(milestone) => change({ milestone })}
-            />
-          </>
-        )}
-      </Rows>
       {others.length > 0 && (
         <Rows<After>
           label={t('stage.after')}

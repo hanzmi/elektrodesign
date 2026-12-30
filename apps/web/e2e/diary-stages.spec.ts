@@ -22,9 +22,11 @@ test('etapy, úkol a záruka se ukážou v přehledu, zápis patří k etapě', 
   await d.getByRole('tab', { name: 'Přehled' }).click();
   await expect(d.getByTestId('overview-stage')).toContainText('Základy');
   await d.getByRole('button', { name: '+ Úkol' }).click();
-  await d.getByRole('textbox', { name: 'Úkol', exact: true }).fill('Objednat beton');
+  await d.getByRole('textbox', { name: 'Nový úkol' }).fill('Objednat beton');
+  await page.keyboard.press('Enter');
+  await d.getByRole('button', { name: 'Objednat beton', exact: false }).first().click();
   await d.getByLabel('Termín').fill('2099-05-01');
-  await d.getByRole('button', { name: 'Uložit etapu' }).click();
+  await d.getByRole('button', { name: 'Uložit úkol' }).click();
   await d.getByRole('tab', { name: 'Přehled' }).click();
   const next = d.getByTestId('overview-next').locator('li');
   await expect(next).toHaveText([/Záruka hydroizolace · po termínu/, /Úkol: Objednat beton/]);

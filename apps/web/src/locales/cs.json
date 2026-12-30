@@ -5095,11 +5095,6 @@
     "from": "Začátek",
     "to": "Konec",
     "budget": "Rozpočet etapy (Kč)",
-    "taskList": "Úkoly",
-    "addTask": "+ Úkol etapy",
-    "task": "Úkol",
-    "due": "Termín",
-    "taskDone": "Splněno",
     "note": "Poznámka k etapě",
     "save": "Uložit etapu",
     "tasks": "úkoly {{done}} z {{total}}",
@@ -5865,7 +5860,7 @@
       },
       "site": {
         "diary": "realizace zápis fotografie kontroly etapy úkoly štítky",
-        "manage": "realizace řízení projektu přehled stavby harmonogram časová osa milníky",
+        "manage": "realizace řízení projektu přehled stavby harmonogram časová osa milníky úkoly podúkoly",
         "tenders": "poptávky dodavatelé cenové nabídky výběr"
       },
       "help": {
@@ -6412,6 +6407,50 @@
     "move_other": "{{name}} o {{count}} dní",
     "shift": "Posunout navazující etapy",
     "fixed": "Probíhající a hotové etapy se neposouvají, jejich data upravte ručně.",
-    "legend": "Klepnutím na pruh etapu upravíte. Kosočtverec je milník, šipka návaznost."
+    "legend": "Klepnutím na pruh etapu nebo úkol upravíte, trojúhelníkem u názvu rozbalíte úkoly. Kosočtverec je milník, šipka mezi pruhy návaznost."
+  },
+  "task": {
+    "list": "Úkoly etapy {{name}}",
+    "add": "+ Úkol etapy",
+    "addSub": "+ Podúkol",
+    "addSubTo": "Přidat podúkol k úkolu {{name}}",
+    "newName": "Nový úkol",
+    "newSub": "Nový podúkol: {{name}}",
+    "create": "Přidat",
+    "close": "Zavřít",
+    "toggle": "Podúkoly: {{name}}",
+    "doneOf": "Splněno: {{name}}",
+    "name": "Název úkolu",
+    "who": "Kdo",
+    "from": "Začátek",
+    "due": "Termín",
+    "progress": "Postup (%)",
+    "priority": "Priorita",
+    "noPriority": "bez priority",
+    "priorities": {
+      "urgent": "naléhavá",
+      "important": "důležitá",
+      "medium": "střední",
+      "low": "nízká"
+    },
+    "computed": "Termíny a postup se počítají z podúkolů.",
+    "save": "Uložit úkol",
+    "leave": "Zahodit rozepsaný úkol?",
+    "move": "Místo ve struktuře",
+    "moves": {
+      "in": "→ Odsadit",
+      "out": "← Předsadit",
+      "up": "↑ Výš",
+      "down": "↓ Níž"
+    },
+    "moveHint": "Také Alt+Shift+šipka na řádku úkolu",
+    "removeAsk": "Odebrat úkol {{name}}?",
+    "removeBranchAsk": "Odebrat úkol {{name}} i s podúkoly ({{n}})?",
+    "blocked": {
+      "in": "Nad úkolem není úkol, pod který by šel odsadit.",
+      "out": "Úkol už je na nejvyšší úrovni.",
+      "up": "Úkol je na své úrovni první.",
+      "down": "Úkol je na své úrovni poslední."
+    }
   }
 }

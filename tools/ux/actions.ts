@@ -2108,10 +2108,15 @@ export const actions: Action[] = [
   ),
   a(
     'diary.stages',
-    'Vést harmonogram: etapy, návaznosti, milníky, úkoly, rozpočet a dokumenty',
+    'Vést harmonogram: etapy, návaznosti, milníky, úkoly s podúkoly, rozpočet a dokumenty',
     'Řízení → Harmonogram',
     '',
-    { 'editor/SiteStages.tsx': ['*'], 'editor/Timeline.tsx': ['*'], 'editor/SiteDocs.tsx': ['*'] },
+    {
+      'editor/SiteStages.tsx': ['*'],
+      'editor/Timeline.tsx': ['*'],
+      'editor/TaskTree.tsx': ['*'],
+      'editor/SiteDocs.tsx': ['*'],
+    },
     'diary',
     DIARY,
   ),

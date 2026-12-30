@@ -53,6 +53,8 @@ Výpočet je v `packages/electrical/src/site-cost.ts`, příkazy v `packages/cor
 - **Etapy** od přípravy po kolaudaci jsou jen návrh, jde je přejmenovat, přeřadit i odebrat. Etapu, ke které patří zápis, odebrat nejde.
 - U etapy jsou úkoly, rozpočet, dokumenty s platností, počet zápisů a fotek, vlastní hodiny a faktury. Faktura u zápisů více etap se nepočítá do žádné a vypíše se zvlášť.
 
+- **Úkoly** jdou skládat do podúkolů v libovolné hloubce. Enter zapíše úkol a nabídne další. Úroveň a pořadí mění tlačítka v podrobnostech úkolu nebo Alt+Shift+šipka na jeho řádku.
+- **Nadřazený úkol** přebírá termíny a postup z podúkolů. Jeho splnění označí i všechny podúkoly.
 - **Časová osa** ukáže etapy s termínem, dnešek, milníky a návaznosti. Klepnutí na pruh otevře úpravu etapy.
 - **Navazuje na** určí, po které etapě a s jakým odstupem má etapa začít. Začíná-li dřív, osa to napíše. Termíny změní až tlačítko **Posunout navazující etapy**: posune jen plánované etapy, na později a i s jejich nesplněnými úkoly.
 - Dny jsou kalendářní, víkendy a svátky se nepřeskakují.

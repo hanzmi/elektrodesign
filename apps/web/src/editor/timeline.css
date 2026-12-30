@@ -180,3 +180,136 @@
 .ribbon.only-favorites:not(:has([data-testid='favorites'])) {
   display: none;
 }
+
+/* Struktura úkolů: v seznamu i na časové ose */
+.app .site-diary .tree-toggle {
+  flex: none;
+  width: 26px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.task-tree {
+  margin: 8px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: calc(var(--depth) * var(--indent, 24px));
+  border-bottom: 1px solid var(--ui-line-soft);
+}
+.app .site-diary .task-row > input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.app .site-diary .task-name {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.app .site-diary .task-name:hover {
+  background: var(--ui-surface-soft);
+}
+.task-name b {
+  font-weight: 500;
+}
+li[data-parent] > .task-row b {
+  font-weight: 700;
+}
+li[data-done] > .task-row b {
+  text-decoration: line-through;
+}
+.task-new {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.task-new input {
+  flex: 1;
+  min-width: 0;
+  margin-left: 26px;
+}
+.task-form {
+  margin: 0 0 10px calc(var(--depth) * var(--indent, 24px) + 26px);
+  padding: 4px 12px 12px;
+  border-left: 3px solid #0a9a94;
+  background: var(--ui-surface-soft);
+}
+.task-form .diary-line {
+  border: 0;
+}
+.task-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0;
+}
+.timeline-names > div {
+  padding-left: calc(4px + var(--depth, 0) * 12px);
+}
+.timeline-names > div[data-task] {
+  font-size: 12px;
+}
+.app .site-diary button.timeline-bar[data-kind='task'] {
+  top: 13px;
+  height: 18px;
+  overflow: hidden;
+  background: #fff;
+}
+.timeline-bar[data-kind='task'] i,
+.timeline-bar[data-kind='summary'] i {
+  display: block;
+  height: 100%;
+  background: #7fa3b8;
+}
+.app .site-diary button.timeline-bar[data-kind='summary'] {
+  top: 17px;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 0;
+  background: #dbe5ec;
+}
+.timeline-bar[data-kind='summary'] i {
+  background: #48677b;
+}
+.app .site-diary button.timeline-bar[data-kind][data-state='late'] {
+  border-color: #a13408;
+}
+.timeline-bar[data-kind][data-state='late'] i {
+  background: #d9753f;
+}
+.timeline-bar[data-kind][data-state='done'] i {
+  background: #5fae84;
+}
+.app .site-diary button.timeline-bar[data-kind='milestone'] {
+  top: 15px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 0;
+  outline: 1px solid #4a2b80;
+  background: #6b4fa0;
+  transform: rotate(45deg);
+}
+@media (max-width: 600px) {
+  .task-tree {
+    --indent: 14px;
+  }
+}

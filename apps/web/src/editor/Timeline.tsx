@@ -7,7 +7,7 @@ import {
   scheduleConflicts,
   timeline,
 } from '@ed/core';
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Action, Notice, Switcher } from '../ui/controls';
 import { today } from './DiaryForm';
@@ -23,16 +23,26 @@ const HEAD = 36;
 export function Timeline({
   stages,
   onEdit,
+  onTask,
   onShift,
 }: {
   stages: readonly SiteStage[];
   onEdit: (s: SiteStage) => void;
+  onTask: (stageId: string, taskId: string) => void;
   onShift: (command: ReturnType<typeof rescheduleStages>) => void;
 }) {
   const { t } = useTranslation();
   const now = today();
   const data = timeline(stages, now);
   const [picked, pick] = useState<keyof typeof SCALES | null>(null);
+  /** Rozbalené etapy a sbalené nadřazené úkoly. */
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (id: string) =>
+    setToggled((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   if (!data) return stages.length ? <p>{t('timeline.empty')}</p> : null;
   const zoom = picked ?? (daysBetween(data.start, data.end) > 90 ? 'months' : 'weeks');
   const px = SCALES[zoom];
@@ -50,18 +60,26 @@ export function Timeline({
   const name = (id: string) => stages.find((s) => s.id === id)?.name ?? '';
   const conflicts = scheduleConflicts(stages);
   const { moves } = planShift(stages);
-  const span = (s: SiteStage) => {
+  const span = (s: { from?: string | undefined; to: string }) => {
     const from = s.from || s.to,
-      to = s.to || s.from;
+      to = s.to || from;
     return from ? { left: x(from), width: (daysBetween(from, to) + 1) * px } : null;
   };
-  const height = HEAD + data.rows.length * ROW;
-  const arrows = data.rows.flatMap(({ stage }, row) =>
+  const lines = data.rows.flatMap((r) => [
+    { ...r, task: null },
+    ...(toggled.has(r.stage.id) ? r.tasks : [])
+      .filter((x) => !x.path.some((id) => toggled.has(id)))
+      .map((x) => ({ ...r, task: x })),
+  ]);
+  const height = HEAD + lines.length * ROW;
+  const lineOf = (id: string) => lines.findIndex((l) => !l.task && l.stage.id === id);
+  const arrows = data.rows.flatMap(({ stage }) =>
     (stage.after ?? []).flatMap((a) => {
-      const from = data.rows.findIndex((r) => r.stage.id === a.id);
-      const before = data.rows[from] && span(data.rows[from].stage);
+      const row = lineOf(stage.id);
+      const from = lineOf(a.id);
+      const before = lines[from] && span(lines[from].stage);
       const own = span(stage);
-      if (!before || !own || !data.rows[from]!.stage.to || !stage.from) return [];
+      if (!before || !own || !lines[from]!.stage.to || !stage.from) return [];
       const x1 = before.left + before.width,
         y1 = HEAD + from * ROW + ROW / 2,
         x2 = own.left,
@@ -120,11 +138,33 @@ export function Timeline({
       <div className="timeline-scroll" tabIndex={0} role="group" aria-label={t('timeline.title')}>
         <div className="timeline-names">
           <div style={{ height: HEAD }} />
-          {data.rows.map(({ stage }) => (
-            <div key={stage.id} style={{ height: ROW }}>
-              <span title={stage.name}>{stage.name}</span>
-            </div>
-          ))}
+          {lines.map(({ stage, tasks, task }) => {
+            const id = task ? task.task.id : stage.id;
+            const label = task ? task.task.text : stage.name;
+            const open = toggled.has(id) !== !!task;
+            return (
+              <div
+                key={id}
+                data-task={task ? '' : undefined}
+                style={{ height: ROW, '--depth': task ? task.depth + 1 : 0 } as CSSProperties}
+              >
+                {(task ? task.parent : tasks.length > 0) ? (
+                  <button
+                    type="button"
+                    className="tree-toggle"
+                    aria-expanded={open}
+                    aria-label={t('task.toggle', { name: label })}
+                    onClick={() => toggle(id)}
+                  >
+                    {open ? '▾' : '▸'}
+                  </button>
+                ) : (
+                  <i className="tree-toggle" />
+                )}
+                <span title={label}>{label}</span>
+              </div>
+            );
+          })}
         </div>
         <div className="timeline-plot" style={{ width: days * px, height }}>
           {months.map((m) => (
@@ -153,7 +193,41 @@ export function Timeline({
               </g>
             ))}
           </svg>
-          {data.rows.map(({ stage: s, late, milestones }, row) => {
+          {lines.map(({ stage: s, late, milestones, task: line }, row) => {
+            const top = { top: HEAD + row * ROW, height: ROW };
+            if (line) {
+              const { task: job, progress, parent } = line;
+              const point = !!job.milestone && !parent;
+              const text = [
+                `${line.number} ${job.text}`,
+                `${job.from ? `${shortDay(job.from)} – ` : ''}${job.due ? shortDay(job.due) : '…'}`,
+                `${progress} %`,
+                job.who,
+                line.late && t('overview.late'),
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              return (
+                <div key={job.id} className="timeline-row" style={top}>
+                  <button
+                    type="button"
+                    className="timeline-bar"
+                    data-kind={point ? 'milestone' : parent ? 'summary' : 'task'}
+                    data-state={line.late ? 'late' : job.done ? 'done' : 'todo'}
+                    aria-label={text}
+                    title={text}
+                    style={
+                      point
+                        ? { left: x(job.due || job.from!) + px / 2 - 7 }
+                        : span({ from: job.from, to: job.due })!
+                    }
+                    onClick={() => onTask(s.id, job.id)}
+                  >
+                    {!point && <i style={{ width: `${progress}%` }} />}
+                  </button>
+                </div>
+              );
+            }
             const bar = span(s);
             const text = [
               s.name,
@@ -167,11 +241,7 @@ export function Timeline({
               .filter(Boolean)
               .join(' · ');
             return (
-              <div
-                key={s.id}
-                className="timeline-row"
-                style={{ top: HEAD + row * ROW, height: ROW }}
-              >
+              <div key={s.id} className="timeline-row" style={top}>
                 {bar && (
                   <button
                     type="button"
@@ -183,7 +253,7 @@ export function Timeline({
                     onClick={() => onEdit(s)}
                   />
                 )}
-                {milestones.map((m) => {
+                {(toggled.has(s.id) ? [] : milestones).map((m) => {
                   const label = `${t('timeline.milestone')}: ${m.text} · ${shortDay(m.due)}`;
                   return (
                     <span

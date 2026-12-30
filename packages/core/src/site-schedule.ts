@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import type { SiteStage } from './site-stages';
+import { type SiteTask, type TaskRow, normalizeTasks, taskRows } from './site-tasks';
 
 /** Harmonogram: návaznosti etap, rozpory a posun. Dny jsou včetně prvního i posledního. */
 
@@ -54,11 +55,19 @@ export function scheduleConflicts(stages: readonly SiteStage[]): ScheduleConflic
   return stages.flatMap((s) => conflictsOf(s, byId));
 }
 
+const shiftTask = (x: SiteTask, days: number): SiteTask =>
+  x.done
+    ? x
+    : {
+        ...x,
+        ...(x.from && { from: addDays(x.from, days) }),
+        due: x.due && addDays(x.due, days),
+      };
 const shifted = (s: SiteStage, days: number): SiteStage => ({
   ...s,
   from: addDays(s.from, days),
   to: s.to && addDays(s.to, days),
-  tasks: s.tasks.map((x) => (x.due && !x.done ? { ...x, due: addDays(x.due, days) } : x)),
+  tasks: normalizeTasks(s.tasks.map((x) => shiftTask(x, days))) ?? s.tasks,
 });
 
 /**
@@ -101,7 +110,9 @@ export interface TimelineRow {
   stage: SiteStage;
   /** Konec prošel a etapa není hotová. */
   late: boolean;
-  milestones: SiteStage['tasks'];
+  milestones: SiteTask[];
+  /** Úkoly s datem ve struktuře etapy. */
+  tasks: (TaskRow & { late: boolean })[];
 }
 /** Rozsah časové osy a její řádky; null = žádná etapa ani milník nemá datum. */
 export function timeline(
@@ -112,10 +123,17 @@ export function timeline(
     stage,
     late: stage.state !== 'done' && !!stage.to && stage.to < today,
     milestones: stage.tasks.filter((x) => x.milestone && x.due),
+    tasks: taskRows(stage.tasks)
+      .filter((r) => r.task.from || r.task.due)
+      .map((r) => ({ ...r, late: !r.task.done && !!r.task.due && r.task.due < today })),
   }));
   const days = rows
-    .flatMap((r) => [r.stage.from, r.stage.to, ...r.milestones.map((m) => m.due)])
-    .filter(Boolean)
+    .flatMap((r) => [
+      r.stage.from,
+      r.stage.to,
+      ...r.tasks.flatMap(({ task }) => [task.from, task.due]),
+    ])
+    .filter((d): d is string => !!d)
     .sort();
   return days.length ? { start: days[0]!, end: days.at(-1)!, rows } : null;
 }

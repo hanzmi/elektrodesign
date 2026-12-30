@@ -3,6 +3,7 @@ import { CommandError, defineCommand } from './command';
 import type { Id } from './ids';
 import type { Project } from './model';
 import { stageOrder } from './site-schedule';
+import { leafTasks, normalizeTasks, taskSchema } from './site-tasks';
 import { tenderDates } from './tenders';
 import { type DiaryEntry, diaryHours, siteDocSchema } from './site';
 
@@ -32,18 +33,7 @@ export const stageSchema = z.strictObject({
   /** Rozpočet etapy v haléřích; null = nezadaný. */
   budgetCents: z.int().nonnegative().max(1e12).nullable(),
   note: z.string().trim().max(4000),
-  tasks: z
-    .array(
-      z.strictObject({
-        id: key,
-        text: line.min(1),
-        due: day,
-        done: z.boolean(),
-        /** Důležitý termín, ukáže se na časové ose. */
-        milestone: z.boolean().optional(),
-      }),
-    )
-    .max(500),
+  tasks: z.array(taskSchema).max(500),
   docs: z.array(siteDocSchema).max(200),
   /** Etapy, po kterých může začít, a kolik dní odstupu mezi nimi má být. */
   after: z
@@ -65,18 +55,13 @@ export const saveStages = defineCommand<{ stages: SiteStage[] }>(
     // s odebranou etapou zanikne i návaznost na ni
     const next = parsed.data.map(({ after, ...s }) => {
       const kept = after?.filter((a) => ids.has(a.id) || !old.has(a.id));
-      return kept?.length ? { ...s, after: kept } : s;
+      const tasks = normalizeTasks(s.tasks);
+      if (!tasks) throw new CommandError('Neplatná struktura nebo termíny úkolů');
+      return { ...s, tasks, ...(kept?.length && { after: kept }) };
     });
-    if (
-      ids.size !== next.length ||
-      next.some(
-        (s) =>
-          (s.from && s.to && s.from > s.to) ||
-          new Set(s.tasks.map((x) => x.id)).size !== s.tasks.length,
-      )
-    )
+    if (ids.size !== next.length || next.some((s) => s.from && s.to && s.from > s.to))
       throw new CommandError('Neplatná etapa');
-    for (const s of next as SiteStage[]) {
+    for (const s of next) {
       const links = s.after?.map((a) => a.id) ?? [];
       if (links.some((id) => !ids.has(id))) throw new CommandError('Neznámá předchozí etapa');
       if (new Set(links).size !== links.length)
@@ -118,8 +103,8 @@ export function stageSummaries(p: Project): { stages: StageSummary[]; sharedBill
       const own: DiaryEntry[] = entries.filter((e) => e.stageId === stage.id);
       return {
         stage,
-        done: stage.tasks.filter((x) => x.done).length,
-        total: stage.tasks.length,
+        done: leafTasks(stage.tasks).filter((x) => x.done).length,
+        total: leafTasks(stage.tasks).length,
         entries: own.length,
         photos: own.reduce((n, e) => n + e.photos.length, 0),
         ownHours: diaryHours(own).own,
@@ -146,7 +131,10 @@ export function upcoming(p: Project, today: string): Upcoming[] {
   return [
     ...(p.siteStages ?? []).flatMap((s) =>
       s.tasks
-        .filter((x) => x.due && !x.done)
+        // termín nadřazeného úkolu je jen součet podúkolů, připomenou se ty
+        .filter(
+          (x) => x.due && !x.done && !s.tasks.some((y) => y.parentId === x.id && (y.due || y.from)),
+        )
         .map((x) => ({ kind: 'task' as const, id: x.id, name: x.text, date: x.due })),
     ),
     ...(p.inspections ?? [])
