@@ -212,14 +212,14 @@ export const runFunction = (id: string) => functionById.get(id)!.run();
 
 export function availableFunction(x: AppFunction, disabled: ModuleId[]) {
   if (x.area === 'home' || x.area === 'help') return true;
-  // výdaje jsou v Řízení i se samotným Rozpočtem
-  if (x.id === 'budget.actual') return !disabled.includes('budget') || !disabled.includes('site');
   if (x.id === 'plan.services' || x.id === 'plan.service')
     return (
       !disabled.includes('water') ||
       !disabled.includes('ventilation') ||
       !disabled.includes('heating')
     );
+  // Rozpočet je část Řízení, slaboproud a rozvaděče patří k Elektro
+  if (x.area === 'budget') return !disabled.includes('site');
   return !disabled.includes(x.area === 'network' || x.area === 'panels' ? 'wiring' : x.area);
 }
 

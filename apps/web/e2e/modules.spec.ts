@@ -1,5 +1,4 @@
 import { expect, test } from '@playwright/test';
-import { sitePage } from './helpers';
 import { openHouse } from './areas';
 
 test('profese předvolí správné médium a zařízení', async ({ page }) => {
@@ -44,14 +43,9 @@ for (const simple of [false, true])
     };
     await settings();
     await id('module-wiring').uncheck();
-    await id('module-budget').uncheck();
-    // samotný Rozpočet nechá v Řízení jen peníze
-    await id('module-budget').check();
+    // Rozpočet je část Řízení, vlastní volbu nemá
+    await expect(id('module-budget')).toHaveCount(0);
     await id('module-site').uncheck();
-    await id('area-site').click();
-    await expect(sitePage(page).getByRole('tab')).toHaveText(['Rozpočet', 'Výdaje']);
-    await settings();
-    await id('module-budget').uncheck();
     if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] + '-modules.png' });
     await page.reload();
     await expect(id('area-home')).toBeVisible();

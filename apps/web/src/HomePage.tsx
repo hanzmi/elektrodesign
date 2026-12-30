@@ -267,7 +267,7 @@ function Exports({ onSave }: { onSave: () => void }) {
   const table = useCableTable();
   const cables = table.rows.length;
   const assets = useProjectStore((s) => s.assets);
-  const budgetOn = useEnabled('budget');
+  const siteOn = useEnabled('site');
   const wanted = useNavStore((s) => s.budget.scope);
   const rooms = roomLabels(project, t);
   // smazaná místnost se vrátí na celou stavbu
@@ -429,7 +429,7 @@ function Exports({ onSave }: { onSave: () => void }) {
           >
             {t('home.download', { format: 'XLSX' })}
           </Action>
-          {budgetOn && (
+          {siteOn && (
             <Action
               onClick={() => openArea({ kind: 'budget', tab: 'summary', scope: budget.scope })}
             >

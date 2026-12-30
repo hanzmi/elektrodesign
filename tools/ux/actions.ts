@@ -1541,9 +1541,9 @@ export const actions: Action[] = [
   a(
     'light.dc',
     'Prohlédnout zatížení zdrojů 12/24 V',
-    'Elektro → bilance zdrojů, Elektro → Rozvaděče → pod čelním pohledem, Stavba → vybraný zdroj nebo rozvaděč → pravý panel',
+    'Elektro → Rozvaděče → pod čelním pohledem, Stavba → vybraný zdroj nebo rozvaděč → pravý panel',
     'Elektro → bilance zdrojů → Rozvaděč',
-    { 'editor/DcBars.tsx': ['*'] },
+    {},
     'led',
     LIGHT,
     { ...FULL, when: 'Projekt má LED nebo zdroj malého napětí.' },

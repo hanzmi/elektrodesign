@@ -18,7 +18,7 @@ Nahrazuje dosavadní okno Stavební deník. Deník je jednou z částí, dosavad
 
 Řízení je běžná stránka vedle ostatních oblastí. Rozepsaný formulář na ní počká, i když uživatel odejde do výkresu. Oknem zůstávají jen záznamy ke stěně nebo místnosti, rozpočet místnosti nebo prvku otevřený z výkresu a zápis otevřený z tohoto okna.
 
-Rozpočet je část Řízení, ne samostatná oblast. Vypnutý modul Řízení nechá v Řízení jen Rozpočet a Výdaje, vypnutý modul Rozpočet skryje jen část Rozpočet.
+Rozpočet je část Řízení, ne samostatná oblast. Vlastní volbu v Aktivních modulech nemá, zapíná a vypíná se s Řízením.
 
 Po každé dodávce je modul použitelný. Pořadí lze změnit.
 

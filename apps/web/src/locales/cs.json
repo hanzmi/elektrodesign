@@ -1264,7 +1264,6 @@
     "undoLabelRaster": "Import půdorysu z obrázku"
   },
   "dc": {
-    "title": "Zdroje 12/24 V",
     "parallel": "Paralelní provoz (výrobce ho dovoluje)",
     "parallelWith": "Propojeno s {{labels}}, společný výkon {{w}} W.",
     "parallelAlone": "V rozvaděči není další zdroj se stejným napětím a zapnutým paralelním provozem.",
@@ -1274,7 +1273,6 @@
     "volts": "{{v}} V",
     "watts": "{{need}} / {{have}} W",
     "bar": "{{v}} V: pásky potřebují {{need}} W, zdroje dávají {{have}} W",
-    "panel": "Rozvaděč {{label}}",
     "missing": "chybí zdroj {{v}} V",
     "shortBy": "chybí {{w}} W",
     "free": "volných {{w}} W",
@@ -5248,8 +5246,7 @@
     "off": "Modul je vypnutý. Zapněte ho v Domů → Nastavení."
   },
   "professionHint": {
-    "budget": "Soupis, nákup a faktury v části Řízení",
-    "site": "Nabídky, harmonogram, stavební deník, výdaje a kontroly",
+    "site": "Nabídky, harmonogram, rozpočet, stavební deník, výdaje a kontroly",
     "plan": "ASŘ · Půdorys, stěny, otvory, místnosti a vybavení",
     "wiring": "ZSE · Silnoproud, slaboproud, osvětlení, KNX, síť a zabezpečení",
     "water": "ZTI · Vodovod, kanalizace a závlaha",
@@ -5268,7 +5265,6 @@
     "ventilation": "Větrání",
     "panels": "Rozvaděče",
     "network": "Síť",
-    "budget": "Rozpočet",
     "site": "Řízení"
   },
   "home": {

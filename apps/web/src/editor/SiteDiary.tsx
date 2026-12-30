@@ -62,12 +62,10 @@ export function SiteDiary({
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const current = useProjectStore((s) => s.mainView === 'site' && !s.home);
-  const budget = useEnabled('budget');
   const found = place && siteRecords(project, place);
   const [open, setOpen] = useState(false);
   const site = useEnabled('site');
-  // stránka Řízení je i pro samotný Rozpočet
-  if (!site && (place || !budget)) return null;
+  if (!site) return null;
   return (
     <>
       <button
@@ -124,12 +122,8 @@ export function SitePage({ hidden }: { hidden: boolean }) {
   const form = useDraft();
   // rozepsaný zápis se ukládá průběžně, karta stavby ani ostatní formuláře ne
   const [tab, setTab] = useState<SiteTab>((open && tabOf(open.at)) ?? 'overview');
-  const budget = useEnabled('budget');
-  const site = useEnabled('site');
-  const tabs = SITE_TABS.filter((k) => (k === 'budget' ? budget : site || k === 'costs'));
-  const shown = tabs.includes(tab) ? tab : tabs[0]!;
   // rozpočet smí ovládat i klient MCP, zbytek stránky ne
-  const secret = shown !== 'budget' || !!form.editing;
+  const secret = tab !== 'budget' || !!form.editing;
   const unsaved = form.dirty || form.editing === 'site';
   useEffect(() => {
     if (!unsaved) return;
@@ -163,9 +157,9 @@ export function SitePage({ hidden }: { hidden: boolean }) {
           place={undefined}
           at={open.at}
           visit={open.n}
-          tab={shown}
+          tab={tab}
           setTab={setTab}
-          tabs={tabs}
+          tabs={SITE_TABS}
           hidden={hidden}
           {...form}
         />
