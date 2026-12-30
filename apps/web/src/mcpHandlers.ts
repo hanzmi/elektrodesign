@@ -88,6 +88,7 @@ import {
   buildingSection,
   masonryPlan,
   masonryQuantities,
+  ringTotals,
   masonryView,
   rowBalance,
 } from '@ed/geometry';
@@ -992,8 +993,10 @@ const handlers: Handlers = {
     return { ...page(loss.rooms, { offset, limit }), issues: loss.issues };
   },
   masonry_order(p, _item, { cuts }) {
-    const { orders, issues } = masonryQuantities(p);
+    const { orders, issues, rings } = masonryQuantities(p);
     return {
+      rings,
+      ringTotals: ringTotals(rings),
       orders: orders.map(({ shared, ...order }) => ({ ...order, ...(cuts ? { shared } : {}) })),
       issues,
     };

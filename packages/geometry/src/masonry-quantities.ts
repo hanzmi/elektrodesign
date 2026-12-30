@@ -9,6 +9,8 @@ import {
   cutEnds,
   masonryAux,
   masonryOrder,
+  ringBarLength,
+  ringStirrups,
 } from './masonry-order';
 import { roomFloors } from './resolve';
 
@@ -38,7 +40,25 @@ export interface MasonryIssue {
   message?: string;
 }
 
+interface RingRun {
+  key: string;
+  wallId: Id;
+  floorId: Id;
+  start: Id;
+  end: Id;
+  bottomMm: number;
+  heightMm: number;
+  depthMm: number;
+  lengthM: number;
+  corners: number;
+  concreteM3: number | null;
+  formworkM2: number;
+  barsM: number | null;
+  stirrups: number | null;
+  stirrupsM: number | null;
+}
 export interface MasonryQuantities {
+  rings: (RingRun & { cornerPieces: number | null; cornerM: number | null })[];
   quantities: MasonryQuantity[];
   /** Objednávka po druzích tvárnic. */
   orders: MasonryOrder[];
@@ -66,6 +86,7 @@ function calculate(p: Project): MasonryQuantities {
   const quantities: MasonryQuantity[] = [];
   const issues: MasonryIssue[] = [];
   const uses = new Map<string, BlockUse>();
+  const runs: RingRun[] = [];
   const seen = new Set<Id>();
   const floors = new Map<Id, ReturnType<typeof roomFloors>>();
   for (const wall of Object.values(p.walls)) {
@@ -112,7 +133,30 @@ function calculate(p: Project): MasonryQuantities {
           use.aux.push({ item, size, qty });
           add({ material: { group: 'masonryAux', item, size }, wallId: wall.id, qty });
         };
-        for (const a of masonryAux(plan, draft, spec)) aux(a.item, a.size, a.qty);
+        const needs = masonryAux(plan, draft, spec);
+        for (const a of needs) aux(a.item, a.size, a.qty);
+        if (plan.ring) {
+          const r = plan.ring;
+          const stirrups = spec.stirrupStepMm ? ringStirrups(r.w, spec.stirrupStepMm) : null;
+          runs.push({
+            key,
+            wallId: wall.id,
+            floorId: wall.floorId,
+            start: view.wall.startNode,
+            end: view.wall.endNode,
+            bottomMm: r.y,
+            heightMm: r.h,
+            depthMm: depth,
+            lengthM: r.w / 1000,
+            corners: 0,
+            concreteM3: needs.find((x) => x.item === 'concrete')?.qty ?? null,
+            formworkM2: spec.uProfileMm ? 0 : (r.w * r.h * (2 - (spec.ringFaces ?? 0))) / 1e6,
+            barsM: ringBarLength(r.w, spec),
+            stirrups,
+            stirrupsM:
+              stirrups && spec.stirrupLengthMm ? (stirrups * spec.stirrupLengthMm) / 1000 : null,
+          });
+        }
         for (const piece of plan.pieces) {
           const { id } = partAt(piece.x + piece.w / 2).wall;
           const sum = blocks.get(id) ?? { qty: 0, cuts: 0 };
@@ -203,6 +247,52 @@ function calculate(p: Project): MasonryQuantities {
       }
     }
   }
+  // Stejný uzel ve stejné výšce tvoří nejvýš jeden roh. Průběžné stěny jsou již spojené.
+  const nodes = new Map<string, { id: Id; list: RingRun[] }>();
+  for (const run of runs)
+    for (const id of [run.start, run.end]) {
+      const key = run.floorId + '/' + id + '/' + Math.round(run.bottomMm);
+      const node = nodes.get(key) ?? { id, list: [] as RingRun[] };
+      node.list.push(run);
+      nodes.set(key, node);
+    }
+  for (const { id, list } of nodes.values()) {
+    if (list.length !== 2) continue;
+    const origin = p.wallNodes[id]!;
+    const vector = (r: RingRun) => {
+      const q = p.wallNodes[r.start === id ? r.end : r.start]!;
+      return { x: q.x - origin.x, y: q.y - origin.y };
+    };
+    const a = vector(list[0]!),
+      b = vector(list[1]!);
+    if (Math.abs(a.x * b.y - a.y * b.x) < 1e-6) continue;
+    list.sort((a, b) => b.depthMm - a.depthMm || a.key.localeCompare(b.key, 'cs'))[0]!.corners++;
+  }
+  const rings = runs.map((run) => {
+    const s = p.masonrySpecs?.[run.key] ?? {};
+    const cornerPieces = !run.corners
+      ? 0
+      : s.cornerBars === undefined
+        ? null
+        : s.cornerBars * run.corners;
+    const cornerM =
+      cornerPieces === 0
+        ? 0
+        : cornerPieces && s.cornerLengthMm
+          ? (cornerPieces * s.cornerLengthMm) / 1000
+          : null;
+    if (cornerM && s.cornerDiameterMm) {
+      const item = 'rebar',
+        size = s.cornerDiameterMm;
+      uses.get(run.key)!.aux.push({ item, size, qty: cornerM });
+      quantities.push({
+        material: { group: 'masonryAux', item, size },
+        wallId: run.wallId,
+        qty: cornerM,
+      });
+    }
+    return { ...run, cornerPieces, cornerM };
+  });
   const orders = [...uses].map(([key, use]) => masonryOrder(use, p.masonrySpecs?.[key] ?? {}));
   for (const order of orders) {
     if (!order.spec.shareCuts) continue;
@@ -216,5 +306,28 @@ function calculate(p: Project): MasonryQuantities {
       if (q.material.group === 'masonry' && blockKey(q.material) === order.key)
         q.qty += (opened.get(q.wallId) ?? 0) - (q.cuts ?? 0);
   }
-  return { quantities, orders, issues };
+  return { quantities, orders, issues, rings };
+}
+
+/** Neúplné výměry se nesčítají do zdánlivě kompletní objednávky. */
+export function ringTotals(rows: MasonryQuantities['rings']) {
+  const sum = (
+    field: 'cornerM' | 'cornerPieces' | 'barsM' | 'stirrups' | 'stirrupsM' | 'concreteM3',
+  ) => (rows.some((r) => r[field] === null) ? null : rows.reduce((n, r) => n + r[field]!, 0));
+  const cornerM = sum('cornerM'),
+    barsM = sum('barsM'),
+    stirrupsM = sum('stirrupsM');
+  return {
+    lengthM: rows.reduce((n, r) => n + r.lengthM, 0),
+    corners: rows.reduce((n, r) => n + r.corners, 0),
+    formworkM2: rows.reduce((n, r) => n + r.formworkM2, 0),
+    concreteM3: sum('concreteM3'),
+    cornerPieces: sum('cornerPieces'),
+    stirrups: sum('stirrups'),
+    cornerM,
+    barsM,
+    stirrupsM,
+    steelM:
+      cornerM === null || barsM === null || stirrupsM === null ? null : cornerM + barsM + stirrupsM,
+  };
 }

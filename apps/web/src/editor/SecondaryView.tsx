@@ -5,6 +5,7 @@ import { type MainView, useProjectStore } from '../store';
 import { ViewBoundary } from './LazyPart';
 
 const views = {
+  ring: lazy(() => import('./RingReport').then((m) => ({ default: m.RingReport }))),
   topology: lazy(() => import('./Topology').then((m) => ({ default: m.Topology }))),
   circuits: lazy(() => import('./CircuitsView').then((m) => ({ default: m.CircuitsView }))),
   knx: lazy(() => import('./KnxView').then((m) => ({ default: m.KnxView }))),
@@ -48,3 +49,4 @@ export const CablesView = () => <SecondaryView view="cables" />;
 export const PanelView = () => <SecondaryView view="panel" />;
 export const RackView = () => <SecondaryView view="rack" />;
 export const AlarmView = () => <SecondaryView view="alarm" />;
+export const RingView = () => <SecondaryView view="ring" />;

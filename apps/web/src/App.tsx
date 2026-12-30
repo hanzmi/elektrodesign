@@ -82,6 +82,7 @@ import {
   KnxView,
   PanelView,
   RackView,
+  RingView,
   Topology,
 } from './editor/SecondaryView';
 import { FindingsPanel } from './editor/FindingsPanel';
@@ -718,6 +719,7 @@ export function App() {
             {!home && mainView === 'knx' && <KnxView />}
             {!home && mainView === 'cables' && <CablesView />}
             {!home && mainView === 'panel' && <PanelView />}
+            {!home && mainView === 'ring' && <RingView />}
             {!home && mainView === 'rack' && <RackView />}
             {!home && mainView === 'alarm' && <AlarmView />}
             <SitePage key={`site-${session}`} hidden={!!home || mainView !== 'site'} />
