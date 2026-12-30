@@ -1730,6 +1730,17 @@
     "pick": "Vybrat předchozí prvek v půdorysu",
     "picking": "Klepni na prvek v půdorysu…",
     "notPowered": "Prvek nemá silové připojení ani kontakt pro vstup. Sběrnice KNX se zapojuje v pohledu KNX.",
+    "lv": {
+      "connected": "Připojeno do racku: {{target}}, port {{port}}",
+      "open": "Není připojeno do racku.",
+      "data": "Datový port {{n}}",
+      "coax": "Televizní port {{n}}",
+      "none": "nepřipojeno",
+      "empty": {
+        "data": "V racku není patch panel. Doplní ho Automatický návrh, nebo ho přidejte v pohledu Rack.",
+        "coax": "V racku není rozbočovač TV. Doplní ho Automatický návrh, nebo ho přidejte v pohledu Rack."
+      }
+    },
     "controls": "Ovládá",
     "none": "nic",
     "controlledBy": "Ovládáno z",

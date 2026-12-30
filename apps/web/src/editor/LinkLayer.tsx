@@ -29,6 +29,8 @@ const HIGHLIGHT = '#175cd3';
 const BUS = '#099250';
 /** Vodiče bezpotenciálových kontaktů na binární vstup. */
 const SIGNAL = '#4e5ba6';
+/** Datové a televizní kabely do racku. */
+const DATA = '#c11574';
 /** Navržená (ještě nepřijatá) čára z návrhu zapojení (M3b). */
 const PREVIEW = '#7a5af8';
 const STATUS: Record<LinkStatus, string> = {
@@ -278,6 +280,42 @@ export const LinkLayer = memo(function LinkLayer(props: {
         ),
       );
     }
+  // datové a televizní kabely: ve vrstvě Vše, u vybraného prvku vždy
+  if (props.cables) {
+    const drawn = new Set<string>();
+    for (const c of props.cables.values()) {
+      if (c.kind !== 'data' && c.kind !== 'coax') continue;
+      const isHot = selectedId === c.deviceId || isSelCable(c.deviceId, c.kind);
+      // kabely dvojzásuvky vedou souběžně, stačí jedna čára
+      const key = c.kind + ':' + c.deviceId;
+      if (
+        drawn.has(key) ||
+        (layer !== 'all' && !isHot) ||
+        props.hidden?.has(c.deviceId) ||
+        props.drawnElsewhere?.has(key)
+      )
+        continue;
+      drawn.add(key);
+      const a = centerOf(c.deviceId);
+      const b = centerOf(c.toDeviceId);
+      const runs = cablePoints(c) ?? (a && b ? [[a.x, a.y, b.x, b.y]] : []);
+      runs.forEach((pts, i) =>
+        lines.push(
+          <Line
+            key={`${key}-${i}`}
+            points={pts}
+            stroke={isHot ? HIGHLIGHT : (props.colorOf?.(c) ?? DATA)}
+            strokeWidth={isHot ? w * 1.8 : w}
+            {...(c.status === 'route' || c.status === 'frozen' ? {} : { dash: [w * 2, w * 2] })}
+            opacity={dim && !isHot ? 0.3 : 0.9}
+            lineJoin="round"
+            {...pick(c.deviceId, c.kind)}
+            data-testid="data-line"
+          />,
+        ),
+      );
+    }
+  }
   if (showControl || showPower)
     for (const l of Object.values(p.controlLinks)) {
       if (

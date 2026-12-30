@@ -1126,7 +1126,11 @@ export const actions: Action[] = [
     'Připojit prvek k obvodu',
     'Stavba → výběr → pravý panel prvku → Připojit k…, lišta u výběru',
     'Výkres → výběr → pravý panel prvku → Připojit k…, lišta u výběru',
-    { 'editor/DeviceProperties.tsx': ['device-connect'], 'editor/ConnectPopover.tsx': ['*'] },
+    {
+      'editor/DeviceProperties.tsx': ['device-connect'],
+      'editor/ConnectPopover.tsx': ['*'],
+      'editor/LvConnect.tsx': ['*'],
+    },
     'links devices switch-wiring',
     WIRING,
     { key: 'Esc zavře okno' },

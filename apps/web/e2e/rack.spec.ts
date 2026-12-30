@@ -337,6 +337,18 @@ test('automatický návrh tras propojí datové zásuvky do racku a spočítá d
   await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
   if (process.env['SHOT'])
     await page.screenshot({ path: `${process.env['SHOT']}/datove-hotovo.png` });
+  // Připojit k… u datové zásuvky ukáže port v racku a kabel je ve výkresu vidět
+  await page.getByTestId('auto-route-open').click();
+  await selectMode(page);
+  await clickMm(page, 4000, 200);
+  await page.getByTestId('device-connect').click();
+  await expect(page.getByTestId('lv-connect-state').first()).toContainText('DR1 · P1, port 01');
+  await page.getByTestId('lv-connect-port').first().selectOption({ label: 'P1.07' });
+  await expect(page.getByTestId('lv-connect-state').first()).toContainText('port 07');
+  if (process.env['SHOT'])
+    await page.screenshot({ path: `${process.env['SHOT']}/datove-pripojit.png` });
+  await page.getByRole('button', { name: 'Zpět', exact: true }).click();
+  await expect(page.getByTestId('lv-connect-state').first()).toContainText('port 01');
   // propojení i trasy zmizí jedním krokem zpět
   await page.getByRole('button', { name: 'Zpět', exact: true }).click();
   await expect(page.getByTestId('plan-stats')).not.toContainText(/Trasy: [1-9]/);

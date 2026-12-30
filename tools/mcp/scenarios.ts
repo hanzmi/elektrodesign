@@ -516,6 +516,7 @@ export const scenarios: Scenario[] = [
       'editor/RackSettings.tsx',
       'editor/RackFront.tsx',
       'editor/RackPorts.tsx',
+      'editor/LvConnect.tsx',
       'editor/NetworkEndpoints.tsx',
       'editor/NetworkLinks.tsx',
       'editor/RackCheck.tsx',

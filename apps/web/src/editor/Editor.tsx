@@ -347,7 +347,7 @@ export function Editor(props: {
     const shown = cables.list.filter((c) =>
       c.kind === 'power' || c.kind === 'signal'
         ? layer === 'power' || layer === 'all'
-        : layer === 'knx' || layer === 'all',
+        : layer === 'all' || (layer === 'knx' && c.kind === 'bus'),
     );
     return cableColors(project, shown, settings.cableColors);
   }, [project, cables, settings.linkLayer, settings.cableColors]);
