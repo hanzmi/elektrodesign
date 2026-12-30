@@ -244,6 +244,19 @@ async function write(
   return result;
 }
 
+let asked = false;
+/** Bez trvalého úložiště smí prohlížeč při nedostatku místa uložené stavby i fotky smazat. */
+export async function keepStorage(): Promise<void> {
+  // Firefox se ptá uživatele, proto nejvýš jednou za otevření aplikace
+  if (asked) return;
+  asked = true;
+  try {
+    if (!(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch {
+    /* Prohlížeč to neumí nebo zakazuje; ukládání funguje dál. */
+  }
+}
+
 // Serializace zápisů i při doběhu automatického ukládání během přepnutí.
 let pending = Promise.resolve();
 export function saveDocument(

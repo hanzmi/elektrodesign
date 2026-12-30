@@ -175,8 +175,6 @@ export function DiaryForm({
     if (problem) return setError(/kontrol/.test(problem) ? problem : t('diary.invalid'));
     for (const key of v.photos) if (pending[key]) addAsset(key, pending[key]);
     void clearDraft(project.id);
-    // bez trvalého úložiště smí prohlížeč při nedostatku místa projekt i fotky smazat
-    if (v.photos.length) void navigator.storage?.persist?.().catch(() => false);
     done();
   }
   async function addPhotos(files: File[]) {
