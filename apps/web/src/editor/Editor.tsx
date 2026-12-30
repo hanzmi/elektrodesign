@@ -5,6 +5,7 @@ import { updateDevice } from '@ed/geometry';
 import { ZoomFitRegular, ZoomInRegular, ZoomOutRegular } from '@fluentui/react-icons';
 import { createPortal } from 'react-dom';
 import { disciplineOf } from '@ed/lowvoltage';
+import { realSizeMm, symbolScaleRange, symbolSizeMm } from './symbol-size';
 import { deviceBoxes, labelRows, roomLabelAt } from './label-layout';
 import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
@@ -146,7 +147,6 @@ import {
   symbolCenter,
   AssemblyFrame,
   DeviceShape,
-  SYMBOL_MM,
   floorDeviceViews,
   frameSlots,
 } from './DeviceLayer';
@@ -560,9 +560,11 @@ export function Editor(props: {
   /** Dosah přichycení prvku ke stěně: aspoň 400 mm, při oddálení víc. */
   const deviceTolMm = Math.max(400, 3 * tolMm);
 
+  /** Přiblížení pro velikost značek; mimo rozsah, kde se mění, zůstává stejné. */
+  const symbolMmPerPx = symbolScaleRange(mmPerPx(drawn));
   const allViews = useMemo(
-    () => (floorId ? floorDeviceViews(project, floorId, byCode) : []),
-    [project, floorId, byCode],
+    () => (floorId ? floorDeviceViews(project, floorId, byCode, symbolMmPerPx) : []),
+    [project, floorId, byCode, symbolMmPerPx],
   );
   /** Prvky skupin skrytých v Zobrazení; vybraný prvek zůstává vidět (nález, výběr v rozvaděči). */
   const hiddenIds = useMemo(() => {
@@ -663,7 +665,8 @@ export function Editor(props: {
     const at = resolvePlacement(project, placement);
     if (!at) return null;
     const slots = frameSlots(allViews, placement.wallId, at.rotationDeg);
-    const hit = findFrameJoin(slots, at, SYMBOL_MM * 1.25, exclude);
+    const reach = 1.25 * symbolSizeMm(symbolMmPerPx, realSizeMm(item, null));
+    const hit = findFrameJoin(slots, at, reach, exclude);
     if (!hit) return null;
     const asm = project.assemblies[hit.targetId];
     const memberIds = asm ? asm.members.filter((m) => m !== exclude) : [hit.targetId];
@@ -797,7 +800,7 @@ export function Editor(props: {
         // plný rámeček: náhled samostatného prvku, chybu ukáže až vložení
       }
     }
-    const views = floorDeviceViews(pv, floorId, byCode);
+    const views = floorDeviceViews(pv, floorId, byCode, symbolMmPerPx);
     const g = views.find((v) => v.device.id === GHOST_ID);
     const frameId = g?.frame?.assembly.id;
     if (!g) return null;
@@ -934,7 +937,7 @@ export function Editor(props: {
     for (const v of deviceViews) if (v.frame) seen.set(v.frame.assembly.id, v);
     return [...seen.values()].flatMap((v) => {
       const base = resolvePlacement(project, v.frame!.assembly.placement);
-      return base ? [{ assembly: v.frame!.assembly, base }] : [];
+      return base ? [{ assembly: v.frame!.assembly, base, size: v.size }] : [];
     });
   }, [deviceViews, project]);
 
@@ -1840,8 +1843,8 @@ export function Editor(props: {
   const px = usePx(mmPerPx(drawn)); // velikost v mm pro n pixelů
   // vrstvy s nejmenší velikostí v mm: od určitého přiblížení se nemění a nepřekreslují
   const routePx = usePx(mmPerPx(drawn, 5));
-  const linkPx = usePx(mmPerPx(drawn, 6));
-  const devicePx = usePx(mmPerPx(drawn, 8));
+  const linkPx = usePx(mmPerPx(drawn, 2.3));
+  const devicePx = usePx(mmPerPx(drawn, 2.3));
   // značky a popisky prvků, kterým se vyhnou názvy místností a hodnoty kót
   const takenBoxes = useMemo(
     () => deviceBoxes(deviceViews, planLabels, devicePx, settings.showDeviceLabels),
@@ -2661,11 +2664,12 @@ export function Editor(props: {
             {/* prvky (M2): značky na líci stěny, u okna, v rámečku nebo volně */}
             <Group listening={picks('device')}>
               {floorId &&
-                floorAssemblies.map(({ assembly: a, base }) => (
+                floorAssemblies.map(({ assembly: a, base, size }) => (
                   <AssemblyFrame
                     key={a.id}
                     assembly={a}
                     base={base}
+                    size={size}
                     muted={a.members.length > 0 && a.members.every((m) => mutedIds.has(m))}
                     selected={selection?.kind === 'assembly' && selection.id === a.id}
                     draggable={picks('assembly') && !a.locked}
@@ -2874,6 +2878,7 @@ export function Editor(props: {
                   <AssemblyFrame
                     assembly={a}
                     base={base}
+                    size={ghost[0]!.size}
                     selected={false}
                     draggable={false}
                     px={px}

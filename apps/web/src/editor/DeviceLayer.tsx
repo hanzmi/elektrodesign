@@ -6,10 +6,9 @@ import { memo } from 'react';
 import { Group, Text } from 'react-konva';
 import { Rect } from './planShapes';
 import { labelRows } from './label-layout';
+import { LABEL_MM, realSizeMm, symbolSizeMm } from './symbol-size';
 import { CzechSymbol, isRecessed, symbolDepthMm, symbolOf } from './symbols';
 
-/** Velikost značky v mm (značky se kreslí v měřítku půdorysu). */
-export const SYMBOL_MM = 240;
 const INK = '#1d2939';
 const PENDING = '#dc6803';
 const SELECTED = '#175cd3';
@@ -21,12 +20,14 @@ const INVALID = '#d92d20';
  */
 export function DeviceSymbol(props: {
   item: CatalogItem | null;
+  /** Velikost značky v mm. */
+  size: number;
   rotationDeg: number;
   centered: boolean;
   color: string;
   strokeWidth: number;
 }) {
-  const S = SYMBOL_MM;
+  const S = props.size;
   const c = props.centered ? 0 : S * 0.45;
   const stroke = { stroke: props.color, strokeWidth: props.strokeWidth, listening: false };
   const czech = symbolOf(props.item);
@@ -52,6 +53,8 @@ export interface DeviceView {
   pose: Pose;
   heightMm: number | null;
   item: CatalogItem | null;
+  /** Velikost značky v mm při platném přiblížení. */
+  size: number;
   /** Člen rámečku: rámeček, pořadí, směr rostoucího pořadí. */
   frame: { assembly: Assembly; index: number; axis: Point } | null;
 }
@@ -61,8 +64,7 @@ export interface DeviceView {
  * hloubky značky); u svislého rámečku vedle, protože tam pokračují značky.
  */
 export function labelAnchor(view: DeviceView): Point {
-  const { pose, item } = view;
-  const S = SYMBOL_MM;
+  const { pose, item, size: S } = view;
   const rad = (pose.rotationDeg * Math.PI) / 180;
   const side = view.frame?.assembly.orientation === 'vertical' ? alongOf(pose.rotationDeg) : null;
   const sym = symbolOf(item);
@@ -79,21 +81,23 @@ export function symbolCenter(view: DeviceView): Point {
   if (pose.wallId === null) return { x: pose.x, y: pose.y };
   const rad = (pose.rotationDeg * Math.PI) / 180;
   // vestavěná značka (rozvaděč pod omítku) má střed ve stěně
-  const k = isRecessed(symbolOf(view.item)) ? -SYMBOL_MM * 0.23 : SYMBOL_MM * 0.45;
+  const k = isRecessed(symbolOf(view.item)) ? -view.size * 0.23 : view.size * 0.45;
   return { x: pose.x + Math.cos(rad) * k, y: pose.y + Math.sin(rad) * k };
 }
 
 /** Rozestup značek v rámečku na výkrese: skutečná rozteč, aspoň šířka značky. */
-const displayPitch = (a: Assembly) => Math.max(a.pitchMm, SYMBOL_MM);
+const displayPitch = (a: Assembly, size: number) => Math.max(a.pitchMm, size);
 
 /**
  * Prvky podlaží s dopočtenou polohou. Členové vodorovného rámečku se kreslí vedle sebe podél
- * stěny, svislého nad sebou směrem do místnosti (první nejblíž stěně).
+ * stěny, svislého nad sebou směrem do místnosti (první nejblíž stěně). Velikost značek a jejich
+ * rozestup v rámečku závisí na přiblížení (`mmPerPx`).
  */
 export function floorDeviceViews(
   project: Project,
   floorId: Id,
   byCode: Map<string, CatalogItem>,
+  mmPerPx: number,
 ): DeviceView[] {
   return Object.values(project.devices)
     .filter((d) => d.floorId === floorId)
@@ -103,17 +107,20 @@ export function floorDeviceViews(
       const item = byCode.get(device.catalogCode) ?? null;
       const pl = device.placement;
       const a = pl.kind === 'assembly' ? project.assemblies[pl.assemblyId] : undefined;
-      if (!a) return [{ device, pose: r.pose, heightMm: r.heightMm, item, frame: null }];
+      const size = symbolSizeMm(mmPerPx, realSizeMm(item, a?.pitchMm ?? null));
+      if (!a) return [{ device, pose: r.pose, heightMm: r.heightMm, item, size, frame: null }];
       const base = resolvePlacement(project, a.placement)!;
       const index = a.members.indexOf(device.id);
       const rad = (base.rotationDeg * Math.PI) / 180;
       const facing = { x: Math.cos(rad), y: Math.sin(rad) };
       const along = alongOf(base.rotationDeg);
-      const dp = displayPitch(a);
+      const dp = displayPitch(a, size);
       const axis = a.orientation === 'horizontal' ? along : facing;
       const k = a.orientation === 'horizontal' ? index - (a.members.length - 1) / 2 : index;
       const pose = { ...base, x: base.x + axis.x * k * dp, y: base.y + axis.y * k * dp };
-      return [{ device, pose, heightMm: r.heightMm, item, frame: { assembly: a, index, axis } }];
+      return [
+        { device, pose, heightMm: r.heightMm, item, size, frame: { assembly: a, index, axis } },
+      ];
     });
 }
 
@@ -149,6 +156,8 @@ export const MUTED_OPACITY = 0.25;
 export function AssemblyFrame(props: {
   assembly: Assembly;
   base: Pose;
+  /** Velikost značek členů v mm. */
+  size: number;
   selected: boolean;
   draggable: boolean;
   px: (n: number) => number;
@@ -162,10 +171,10 @@ export function AssemblyFrame(props: {
   muted?: boolean;
 }) {
   const { assembly: a, base } = props;
-  const S = SYMBOL_MM;
+  const S = props.size;
   const pad = S * 0.18;
   const n = a.members.length;
-  const dp = displayPitch(a);
+  const dp = displayPitch(a, S);
   // lokální rámec skupiny: +x do místnosti, +y = −(zleva doprava)
   const horizontal = a.orientation === 'horizontal';
   const halfAlong = horizontal ? ((n - 1) / 2) * dp + S / 2 : S / 2;
@@ -205,7 +214,7 @@ export function AssemblyFrame(props: {
           height={2 * (halfAlong + pad)}
           cornerRadius={pad}
           stroke={color}
-          strokeWidth={Math.max(props.px(1.5), 12)}
+          strokeWidth={Math.max(props.px(1.5), S * 0.05)}
           dash={[pad * 0.6, pad * 0.4]}
           fill={props.selected ? 'rgba(23,92,211,0.06)' : 'rgba(255,255,255,0.01)'}
         />
@@ -216,7 +225,7 @@ export function AssemblyFrame(props: {
         width={S * 3}
         align="center"
         text={props.label}
-        fontSize={Math.max(props.px(11), 90)}
+        fontSize={Math.max(props.px(11), LABEL_MM)}
         fill={color}
         listening={false}
       />
@@ -245,7 +254,7 @@ export const DeviceShape = memo(function DeviceShape(props: {
   /** Prvek jiné profese než ve filtru (v2 S1 Q61): ztlumený, nejde vybrat ani přesunout. */
   muted?: boolean;
 }) {
-  const { device, pose, item } = props.view;
+  const { device, pose, item, size: S } = props.view;
   const centered = pose.wallId === null;
   const color = props.invalid
     ? INVALID
@@ -254,7 +263,6 @@ export const DeviceShape = memo(function DeviceShape(props: {
       : device.review === 'pending'
         ? PENDING
         : INK;
-  const S = SYMBOL_MM;
   const rows = labelRows(props.view, props.px);
   const recessed = !centered && isRecessed(symbolOf(item));
   return (
@@ -292,10 +300,11 @@ export const DeviceShape = memo(function DeviceShape(props: {
         />
         <DeviceSymbol
           item={item}
+          size={S}
           rotationDeg={pose.rotationDeg}
           centered={centered}
           color={color}
-          strokeWidth={Math.max(props.px(1.5), 15)}
+          strokeWidth={Math.max(props.px(1.5), S / 16)}
         />
       </Group>
       {props.showLabel && props.heightText && (

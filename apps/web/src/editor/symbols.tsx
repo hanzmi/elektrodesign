@@ -8,7 +8,7 @@ export function CzechSymbol(props: {
   id: SymbolId;
   /** Natočení prvku v půdorysu – texty ve značce se natočí zpět, aby byly čitelné. */
   rotationDeg: number;
-  /** Velikost značky v mm (SYMBOL_MM). */
+  /** Velikost značky v mm (viz symbol-size.ts). */
   size: number;
   centered: boolean;
   color: string;
