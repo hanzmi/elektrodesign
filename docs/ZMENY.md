@@ -16,7 +16,7 @@
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.
 
-**Automatický návrh vede i ethernetové kabely.** Elektro → Automatický návrh propojí datové a televizní zásuvky do racku, doplní do něj chybějící patch panely, najde kabelům trasu a spočítá délky. Ve výkresu musí být datový rozvaděč založený v pohledu Rack. Ruční propojení a zamčené prvky zůstávají. Vedou-li datové a silové kabely společnou trasou bez zadaného oddělení, návrh na to upozorní. Kabely EZS zatím nevede. Datové a televizní kabely jsou nově vidět ve výkresu (Zobrazení → Vedení → Vše, u vybrané zásuvky vždy) a „Připojit k…“ u datové zásuvky ukáže port v racku a dovolí ho změnit.
+**Automatický návrh vede i ethernetové kabely.** Elektro → Automatický návrh propojí datové a televizní zásuvky do racku, doplní do něj chybějící patch panely, najde kabelům trasu a spočítá délky. Ve výkresu musí být datový rozvaděč založený v Elektro → Síť → Rack. Ruční propojení a zamčené prvky zůstávají. Vedou-li datové a silové kabely společnou trasou bez zadaného oddělení, návrh na to upozorní. Kabely EZS zatím nevede. Datové a televizní kabely jsou nově vidět ve výkresu (Zobrazení → Vedení → Vše, u vybrané zásuvky vždy) a „Připojit k…“ u datové zásuvky ukáže port v racku a dovolí ho změnit.
 
 Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](ux/UX-B4.md).
 

@@ -2,7 +2,7 @@ import type { Id } from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import { linkPort, lvPorts, unlinkPort } from '@ed/lowvoltage';
 import { useTranslation } from 'react-i18next';
-import { selectRack } from '../navigate';
+import { selectRack, showNetworkTab } from '../navigate';
 import { useProjectStore } from '../store';
 
 const two = (n: number) => String(n + 1).padStart(2, '0');
@@ -26,7 +26,8 @@ export function LvConnect({ deviceId, item }: { deviceId: Id; item: CatalogItem 
     .sort((a, b) => a.name.localeCompare(b.name, 'cs', { numeric: true }));
   const openRack = () => {
     const own = links.find((l) => l.deviceId === deviceId);
-    selectRack(own?.rackDeviceId ?? null, own?.rackPort ?? null);
+    if (own) selectRack(own.rackDeviceId, own.rackPort);
+    else showNetworkTab('rack');
     setConnectFor(null);
     setMainView('rack');
   };

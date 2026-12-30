@@ -569,7 +569,7 @@
     "error": "Půdorys se nepodařilo vytvořit. Zkontrolujte rozměry.",
     "wizard": "Začít s průvodcem",
     "full": "Všechny nástroje",
-    "fullHint": "V části Elektro zpřístupní obvody, rozvaděče, KNX, rack a EZS. Projekt se nemění, zpět přepnete v Domů → Nastavení.",
+    "fullHint": "V části Elektro zpřístupní obvody, rozvaděče, KNX, síť a EZS. Projekt se nemění, zpět přepnete v Domů → Nastavení.",
     "basic": "Jednoduchý režim",
     "select": "Výběr",
     "next": "Co dál?",
@@ -1036,6 +1036,8 @@
     "description": "Co je špatně?",
     "placeholder": "Popište, co jste dělali, co se stalo a co jste čekali…",
     "selectHint": "Táhnutím vyberte oblast okna · klik = celé okno · Esc zruší",
+    "publicWarning": "Hlášení je veřejné. Popis, název podlaží, počty prvků, adresu stránky a údaje o prohlížeči uvidí na GitHubu kdokoli.",
+    "attach": "Přiložit a zveřejnit snímek. Může být vidět půdorys, adresa nebo jiné soukromé údaje.",
     "send": "Odeslat",
     "cancel": "Zrušit",
     "close": "Zavřít",
@@ -1737,8 +1739,8 @@
       "coax": "Televizní port {{n}}",
       "none": "nepřipojeno",
       "empty": {
-        "data": "V racku není patch panel. Doplní ho Automatický návrh, nebo ho přidejte v pohledu Rack.",
-        "coax": "V racku není rozbočovač TV. Doplní ho Automatický návrh, nebo ho přidejte v pohledu Rack."
+        "data": "V racku není patch panel. Doplní ho Automatický návrh, nebo ho přidejte v Elektro → Síť → Rack.",
+        "coax": "V racku není rozbočovač TV. Doplní ho Automatický návrh, nebo ho přidejte v Elektro → Síť → Rack."
       }
     },
     "controls": "Ovládá",
@@ -2071,7 +2073,7 @@
       "routes": "Elektro → Automatický návrh",
       "panel": "Lišta → Rozvaděč",
       "schemas": "Domů → Schémata rozvaděčů, Dokumentace rozvaděčů",
-      "rack": "Lišta → Rack",
+      "rack": "Elektro → Síť → Rack",
       "bom": "Titulek → Celkový soupis",
       "diary": "Titulek → Stavební deník"
     }
@@ -2489,7 +2491,7 @@
     "knx": "KNX",
     "cables": "Nastavení elektro",
     "panel": "Rozvaděč",
-    "rack": "Rack a porty",
+    "rack": "Síť",
     "alarm": "EZS",
     "site": "Řízení stavby"
   },
@@ -3832,6 +3834,8 @@
       "demand": "Odběr",
       "budget": "Rozpočet",
       "unknown": "nelze ověřit – doplňte příkon prvků a rozpočet switche",
+      "needDemand": "nelze ověřit – doplňte příkon PoE prvků",
+      "needBudget": "nelze ověřit – doplňte rozpočet PoE switche",
       "over": "rozpočet překročen",
       "ok": "v rozpočtu",
       "budgetW": "PoE rozpočet (W)",
@@ -4103,6 +4107,51 @@
     "hint": "Tiskněte v měřítku 100 %. Každý kabel má dva štítky, jeden na každý konec."
   },
   "network": {
+    "tabs": {
+      "overview": "Přehled",
+      "links": "Topologie",
+      "rack": "Rack",
+      "ports": "Porty",
+      "endpoints": "Zařízení",
+      "wifi": "Wi-Fi",
+      "vlan": "IP a VLAN",
+      "docs": "Dokumentace"
+    },
+    "unlinked": "Bez kabelu",
+    "issues": "Porty s nálezem",
+    "free": "Volné porty",
+    "capacity": "Volné místo v racku",
+    "startRack": "Nastavit rack",
+    "openPorts": "Zobrazit porty",
+    "noPorts": "Do racku přidejte patch panel, switch nebo jiné zařízení s porty.",
+    "noEnds": "Do půdorysu vložte datovou zásuvku, kameru, přístupový bod nebo TV zásuvku.",
+    "noWifi": "Pro výpočet pokrytí vložte do půdorysu přístupový bod Wi-Fi.",
+    "noLinks": "Pro propojení přidejte do racku alespoň dva aktivní přístroje, například router a switch.",
+    "drag": "Tažením za název přesuňte přístroj na volnou pozici. Kliknutím na port otevřete jeho zapojení.",
+    "map": {
+      "panel": "Patch panel",
+      "active": "Aktivní přístroj",
+      "select": "Vyberte port pro zobrazení zapojení. Zapojený port panelu můžete přetáhnout na volný port switche.",
+      "patch": "Přepojit",
+      "connect": "Připojit ke switchi",
+      "unpatch": "Odpojit od switche",
+      "choose": "Vyberte volný port switche pro {{from}}.",
+      "cancel": "Zrušit",
+      "free": "Volný",
+      "used": "Obsazený",
+      "device": "Připojit prvek",
+      "bulk": "Hromadná úprava portů",
+      "from": "Od portu",
+      "to": "Do portu",
+      "keep": "Beze změny",
+      "on": "Zapnout",
+      "off": "Vypnout",
+      "apply": "Použít na porty",
+      "skip": "Při změně PoE se vynechají optické porty.",
+      "details": "Nastavení portu",
+      "unavailable": "Port nelze použít",
+      "chooseSwitch": "V tomto racku chybí switch s porty."
+    },
     "title": "Propojení přístrojů",
     "hint": "Router a switche mezi sebou, i mezi racky. Optika a DAC potřebují SFP na obou koncích.",
     "from": "Z přístroje",
@@ -4327,12 +4376,12 @@
       "maxOutletsMissing": "Největší počet vývodů na obvod ({{kind}}) není zadaný, nové obvody ho neomezují. Nastavíte ho po vypnutí návrhu tras.",
       "panelCeilingEntry": "Rozvaděč má nastavený přívod stropem. Kabely vedené podlahou k němu návrh přivede podlahou.",
       "drawnCables": "Ručně nakreslené kabely vedou dál svou cestou, mimo koridory: {{count}}.",
-      "noRack": "Datové a televizní porty bez kabelu: {{ports}}. Chybí rack: vložte do výkresu datový rozvaděč a založte ho v pohledu Rack.",
-      "noRackForFloor": "Podlaží {{floor}} neobsluhuje žádný rack. Přiřaďte ho v pohledu Rack.",
+      "noRack": "Datové a televizní porty bez kabelu: {{ports}}. Chybí rack: vložte do výkresu datový rozvaděč a založte ho v Elektro → Síť → Rack.",
+      "noRackForFloor": "Podlaží {{floor}} neobsluhuje žádný rack. Přiřaďte ho v Elektro → Síť → Rack.",
       "rackFull": "Rack {{rack}} je plný, část datových portů zůstala bez kabelu.",
-      "dataCableTypeMissing": "Není zvolený typ datového kabelu. Vyberete ho v pohledu Rack.",
-      "coaxCableTypeMissing": "Není zvolený typ koaxiálního kabelu. Vyberete ho v pohledu Rack.",
-      "portsUnlinked": "Datové a televizní porty bez propojení do racku nemají kabel: {{count}}. Propojí je Navrhnout zapojení nebo Rack → Navrhnout kabeláž.",
+      "dataCableTypeMissing": "Není zvolený typ datového kabelu. Vyberete ho v Elektro → Síť → Rack.",
+      "coaxCableTypeMissing": "Není zvolený typ koaxiálního kabelu. Vyberete ho v Elektro → Síť → Rack.",
+      "portsUnlinked": "Datové a televizní porty bez propojení do racku nemají kabel: {{count}}. Propojí je Navrhnout zapojení nebo Síť → Navrhnout kabeláž.",
       "separationMissing": "Datové a televizní kabely ve společné trase s jinými kabely: {{count}}. Zadejte u trasy oddělení slaboproudu."
     },
     "heightUnknown": "Některý prvek nebo rozvaděč nemá zadanou výšku: jeho svislý úsek v délce chybí.",
@@ -5276,7 +5325,7 @@
     "home": "Domů",
     "plan": "Stavba",
     "wiring": "Elektro",
-    "rack": "Rack",
+    "rack": "Síť",
     "cables": "Nastavení",
     "water": "Voda a odpady",
     "heating": "Vytápění",
@@ -5896,7 +5945,7 @@
         "export": "schéma dokumentace rozvaděče štítky"
       },
       "network": {
-        "rack": "slaboproud datový rozvaděč switch patch panel PoE VLAN Wi-Fi zásuvky",
+        "rack": "rack ethernet slaboproud datový rozvaděč switch patch panel PoE VLAN Wi-Fi zásuvky",
         "alarm": "zabezpečení alarm zóny čidla"
       },
       "budget": {

@@ -1738,7 +1738,7 @@ export const actions: Action[] = [
   a(
     'rack.setup',
     'Založit rack a nastavit kabely',
-    'Elektro → Rack a porty → Založit rack, Slaboproud – nastavení',
+    'Elektro → Síť → Rack → Založit rack, Slaboproud – nastavení',
     'Rack → Založit rack, Slaboproud – nastavení',
     {
       'editor/RackSettings.tsx': ['*'],
@@ -1758,7 +1758,7 @@ export const actions: Action[] = [
   a(
     'rack.device',
     'Osadit a upravit přístroj v racku',
-    'Elektro → Rack a porty → Přidat do racku, přístroj → vlastnosti',
+    'Elektro → Síť → Rack → Přidat do racku, přístroj → vlastnosti',
     'Rack → Přidat do racku, přístroj → vlastnosti',
     { 'editor/RackView.tsx': ['*'] },
     'rack',
@@ -1768,9 +1768,10 @@ export const actions: Action[] = [
   a(
     'rack.port',
     'Nastavit konektor, rychlost a PoE portu',
-    'Elektro → Rack a porty → switch → tabulka portů',
+    'Elektro → Síť → Porty → switch → tabulka portů',
     'Rack → switch → tabulka portů',
     {
+      'editor/PortMap.tsx': ['*'],
       'editor/RackPorts.tsx': [
         'rack.connectorOf',
         'rack.poeOf',
@@ -1786,7 +1787,7 @@ export const actions: Action[] = [
   a(
     'rack.link',
     'Přepojit nebo odpojit port',
-    'Elektro → Rack a porty → tabulka portů → port, Odpojit',
+    'Elektro → Síť → Porty → tabulka portů → port, Odpojit',
     'Rack → tabulka portů → port, Odpojit',
     { 'editor/RackPorts.tsx': ['rack-port-select', 'rack-port-unlink'] },
     'rack',
@@ -1796,7 +1797,7 @@ export const actions: Action[] = [
   a(
     'rack.path',
     'Dohledat cestu od zásuvky k portu a zpět',
-    'Elektro → Rack a porty → Zásuvky a prvky, tabulka portů, čelní pohled',
+    'Elektro → Síť → Zařízení, tabulka portů, čelní pohled',
     '',
     {
       'editor/NetworkEndpoints.tsx': ['*'],
@@ -1810,7 +1811,7 @@ export const actions: Action[] = [
   a(
     'rack.uplink',
     'Propojit router a switche, zobrazit schéma sítě',
-    'Elektro → Rack a porty → Propojení přístrojů → porty, druh kabelu',
+    'Elektro → Síť → Topologie → Propojení přístrojů → porty, druh kabelu',
     '',
     { 'editor/NetworkLinks.tsx': ['*'] },
     'rack',
@@ -1820,7 +1821,7 @@ export const actions: Action[] = [
   a(
     'rack.wifi',
     'Odhadnout pokrytí Wi-Fi',
-    'Elektro → Rack a porty → Pokrytí Wi-Fi',
+    'Elektro → Síť → Wi-Fi',
     '',
     { 'editor/WifiCoverage.tsx': ['*'] },
     'rack',
@@ -1850,7 +1851,7 @@ export const actions: Action[] = [
   a(
     'rack.vlan',
     'Evidovat VLAN, podsítě a adresy',
-    'Elektro → Rack a porty → VLAN a adresy',
+    'Elektro → Síť → IP a VLAN',
     '',
     { 'editor/VlanPlan.tsx': ['*'] },
     'rack',
@@ -1860,7 +1861,7 @@ export const actions: Action[] = [
   a(
     'rack.check',
     'Zkontrolovat rack a stáhnout patch list a štítky',
-    'Elektro → Rack a porty → Kontrola racku, Dokumentace racků',
+    'Elektro → Síť → Rack → Kontrola racku, Dokumentace',
     '',
     { 'editor/RackCheck.tsx': ['*'] },
     'rack',
@@ -1870,7 +1871,7 @@ export const actions: Action[] = [
   a(
     'rack.cabling',
     'Navrhnout kabeláž',
-    'Elektro → Rack a porty → Navrhnout kabeláž',
+    'Elektro → Síť → Přehled → Navrhnout kabeláž',
     'Rack → Navrhnout kabeláž',
     { 'editor/RackView.tsx': ['cabling-propose', 'cabling-apply', 'cabling.cancel'] },
     'rack',

@@ -4,8 +4,7 @@ import { newProject } from './helpers';
 test.describe('hlášení chyby', () => {
   test('vyfotí okno, výběr oblasti, popisek a odeslání založí issue', async ({ page }) => {
     await newProject(page);
-    let sent: { description: string; image: string; context: Record<string, unknown> } | null =
-      null;
+    let sent: Record<string, unknown> | null = null;
     await page.route('**/api/bug-report', async (route) => {
       sent = route.request().postDataJSON();
       await route.fulfill({
@@ -37,6 +36,7 @@ test.describe('hlášení chyby', () => {
 
     await expect(page.getByTestId('bug-send')).toBeDisabled();
     await page.getByTestId('bug-text').fill('Stěna se nedá posunout');
+    await page.getByTestId('bug-attach').check();
     await page.getByTestId('bug-send').click();
 
     await expect(dialog.getByRole('status')).toContainText('issue #7');
@@ -45,8 +45,41 @@ test.describe('hlášení chyby', () => {
       'https://github.com/owner/repo/issues/7',
     );
     expect(sent!.description).toBe('Stěna se nedá posunout');
+    expect(sent!.publicImage).toBe(true);
     expect(sent!.image).toMatch(/^[A-Za-z0-9+/]+=*$/);
     expect(sent!.context).toMatchObject({ view: 'plan', tool: 'select' });
+  });
+
+  test('varuje, že je hlášení veřejné, a bez zaškrtnutí snímek neodešle', async ({ page }) => {
+    await newProject(page);
+    const sent: Record<string, unknown>[] = [];
+    await page.route('**/api/bug-report', async (route) => {
+      sent.push(route.request().postDataJSON());
+      await route.fulfill({
+        status: 201,
+        json: { number: 8, url: 'https://github.com/owner/repo/issues/8' },
+      });
+    });
+    const open = async () => {
+      await page.getByTestId('bug-report').click();
+      await page.getByTestId('bug-select').click({ position: { x: 300, y: 300 } });
+    };
+
+    // zaškrtnutí se po zavření nepamatuje
+    await open();
+    await expect(page.getByTestId('bug-public')).toContainText('Hlášení je veřejné');
+    await expect(page.getByTestId('bug-attach')).not.toBeChecked();
+    await page.getByTestId('bug-attach').check();
+    await page.getByRole('button', { name: 'Zrušit' }).click();
+
+    await open();
+    await expect(page.getByTestId('bug-attach')).not.toBeChecked();
+    await page.getByTestId('bug-text').fill('Něco');
+    await page.getByTestId('bug-send').click();
+    await expect(page.getByTestId('bug-dialog').getByRole('status')).toContainText('issue #8');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).not.toHaveProperty('image');
+    expect(sent[0]).not.toHaveProperty('publicImage');
   });
 
   test('Esc výběr zruší, chyba odeslání se ukáže a jde zkusit znovu', async ({ page }) => {

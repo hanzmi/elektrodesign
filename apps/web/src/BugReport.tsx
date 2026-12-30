@@ -1,5 +1,6 @@
 import {
   Button,
+  Checkbox,
   Dialog,
   DialogActions,
   DialogBody,
@@ -17,6 +18,7 @@ import { toCanvas } from 'html-to-image';
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from './store';
+import { Notice } from './ui/controls';
 
 /** Prvky s touto třídou se do snímku nedostanou (tlačítko hlášení, překryv výběru). */
 const IGNORE = 'bug-report-ignore';
@@ -59,12 +61,14 @@ function crop(shot: HTMLCanvasElement, r: Rect): string {
 
 /**
  * Hlášení chyby: tlačítko v liště vyfotí okno, uživatel tažením vybere oblast, napíše popisek
- * a odešle – Worker z toho založí GitHub issue (obrázek + popisek + kontext aplikace).
+ * a odešle – Worker z toho založí veřejné GitHub issue (popisek + kontext aplikace). Snímek může
+ * ukazovat půdorys domu, proto se přiloží jen po zaškrtnutí souhlasu.
  */
 export function BugReport() {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [text, setText] = useState('');
+  const [attach, setAttach] = useState(false);
 
   const start = async () => {
     setPhase({ kind: 'capturing' });
@@ -84,6 +88,7 @@ export function BugReport() {
   const close = () => {
     setPhase({ kind: 'idle' });
     setText('');
+    setAttach(false);
   };
 
   /** Srozumitelný důvod, proč se hlášení neodeslalo. */
@@ -105,7 +110,10 @@ export function BugReport() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           description: text.trim(),
-          image: image.replace(/^data:image\/png;base64,/, ''),
+          ...(attach && {
+            image: image.replace(/^data:image\/png;base64,/, ''),
+            publicImage: true,
+          }),
           context: {
             url: location.href,
             userAgent: navigator.userAgent,
@@ -133,6 +141,7 @@ export function BugReport() {
       }
       setPhase({ kind: 'done', url: data.url, number: data.number ?? 0 });
       setText('');
+      setAttach(false);
     } catch {
       setPhase({ kind: 'error', image, message: t('bug.offline') });
     }
@@ -191,6 +200,16 @@ export function BugReport() {
                       autoFocus
                     />
                   </Field>
+                  <Notice kind="warning" data-testid="bug-public">
+                    {t('bug.publicWarning')}
+                  </Notice>
+                  <Checkbox
+                    checked={attach}
+                    onChange={(_, d) => setAttach(d.checked === true)}
+                    disabled={phase.kind === 'sending'}
+                    label={t('bug.attach')}
+                    data-testid="bug-attach"
+                  />
                   {phase.kind === 'error' && (
                     <p role="alert" className="error">
                       {phase.message}{' '}

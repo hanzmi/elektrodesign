@@ -53,7 +53,7 @@ export function WifiCoverage() {
   const hasAp = Object.values(p.devices).some(
     (d) => byCode.get(d.catalogCode)?.category === 'wifiAp',
   );
-  if (!hasAp) return null;
+  if (!hasAp) return <p className="hint">{t('network.noWifi')}</p>;
 
   const material = (
     label: string,
