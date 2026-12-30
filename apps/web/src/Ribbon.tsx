@@ -67,7 +67,6 @@ import { CATALOG_GROUPS, catalogGroupOf } from './catalog-groups';
 import { HOME_VIEWS, type MainView, type Tool, useProjectStore } from './store';
 import { BuildingPreview } from './editor/BuildingPreview';
 import { Lighting } from './editor/LightingButton';
-import { RoomBudget } from './editor/RoomBudgetButton';
 import { SiteDiary } from './editor/SiteDiary';
 import { LazyPart } from './editor/LazyPart';
 import { useLayoutStore } from './layout';
@@ -501,6 +500,8 @@ export function Ribbon(props: {
       )[0]?.id ?? null,
   );
   const { disabled, active: profession } = useModules();
+  /** Stránka Řízení je i pro samotný Rozpočet. */
+  const siteOn = !disabled.includes('site') || !disabled.includes('budget');
   const available = PROFESSIONS.filter((a) => !disabled.includes(a));
 
   const dialog = useNavStore((s) => s.dialog);
@@ -511,10 +512,10 @@ export function Ribbon(props: {
     const s = useProjectStore.getState();
     const fallback = PROFESSIONS.find((a) => !disabled.includes(a));
     if (!fallback) {
-      if (!home && (mainView !== 'site' || disabled.includes('site'))) s.setHome('settings');
+      if (!home && (mainView !== 'site' || !siteOn)) s.setHome('settings');
       return;
     }
-    if (mainView !== 'plan' && disabled.includes(mainView === 'site' ? 'site' : 'wiring')) {
+    if (mainView !== 'plan' && (mainView === 'site' ? !siteOn : disabled.includes('wiring'))) {
       useProjectStore.setState({ mainView: 'plan', pick: null });
     }
     if (disabled.includes(profession) || (target && disabled.includes(target))) {
@@ -523,7 +524,7 @@ export function Ribbon(props: {
       s.updateSettings({ ...professionDefaults(next, s.settings), routeTargetId: null });
       setProfession(next);
     }
-  }, [disabled, profession, home, mainView, tool, target]);
+  }, [disabled, siteOn, profession, home, mainView, tool, target]);
   // Klávesy, katalog i změna média v možnostech trasy přepnou na příslušnou profesi.
   useEffect(() => {
     if (!target || disabled.includes(target)) return;
@@ -700,8 +701,7 @@ export function Ribbon(props: {
               {t(`area.${a}`)}
             </button>
           ))}
-          {!disabled.includes('budget') && <RoomBudget area disabled={props.disabled} />}
-          {!disabled.includes('site') && <SiteDiary disabled={props.disabled} />}
+          {siteOn && <SiteDiary disabled={props.disabled} />}
         </nav>,
       )}
       <div

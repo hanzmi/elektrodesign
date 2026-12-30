@@ -36,11 +36,11 @@
   padding: 5px;
   box-sizing: border-box;
 }
-dialog.budget .invoices button {
+.budget:is(dialog, div) .invoices button {
   margin: 3px;
   padding: 7px 10px;
 }
-dialog.budget .invoices .add-invoice {
+.budget:is(dialog, div) .invoices .add-invoice {
   color: var(--ui-on-accent);
   background: var(--ui-accent);
 }
@@ -48,7 +48,7 @@ dialog.budget .invoices .add-invoice {
   overflow-wrap: anywhere;
   max-width: 180px;
 }
-dialog.budget .invoices td:last-child {
+.budget:is(dialog, div) .invoices td:last-child {
   white-space: normal;
   min-width: 170px;
 }
@@ -59,7 +59,7 @@ dialog.budget .invoices td:last-child {
   margin: 10px 0;
   overflow-wrap: anywhere;
 }
-dialog.budget .invoice-hints button {
+.budget:is(dialog, div) .invoice-hints button {
   white-space: normal;
   max-width: 100%;
 }
@@ -176,7 +176,7 @@ dialog.invoice-picker {
 .bill-split span {
   overflow-wrap: anywhere;
 }
-dialog.budget .bill-split button {
+.budget:is(dialog, div) .bill-split button {
   white-space: normal;
   max-width: 100%;
 }
@@ -231,12 +231,12 @@ dialog.budget .bill-split button {
 .costing td.best {
   background: #e5f5f2;
 }
-dialog.budget .costing td button {
+.budget:is(dialog, div) .costing td button {
   margin: 3px;
   padding: 5px 9px;
 }
-dialog.budget .costing button[aria-pressed='true'],
-dialog.budget .costing .add-invoice {
+.budget:is(dialog, div) .costing button[aria-pressed='true'],
+.budget:is(dialog, div) .costing .add-invoice {
   color: var(--ui-on-accent);
   background: var(--ui-accent);
 }
@@ -251,7 +251,7 @@ dialog.budget .costing .add-invoice {
   gap: 14px;
   margin-top: 14px;
 }
-dialog.budget .budget-mode button[aria-pressed='true'] {
+.budget:is(dialog, div) .budget-mode button[aria-pressed='true'] {
   color: var(--ui-on-accent);
   background: var(--ui-accent);
   border-color: var(--ui-accent);
@@ -295,9 +295,9 @@ dialog.budget .budget-mode button[aria-pressed='true'] {
   border: 1px solid #879ead;
   border-radius: 5px;
 }
-dialog.budget .status-row input:not([type='color']) {
+.budget:is(dialog, div) .status-row input:not([type='color']) {
   width: 240px;
 }
-dialog.budget .status-row input[type='color'] {
+.budget:is(dialog, div) .status-row input[type='color'] {
   width: 40px;
 }

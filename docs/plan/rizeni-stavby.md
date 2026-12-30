@@ -9,13 +9,16 @@ Nahrazuje dosavadní okno Stavební deník. Deník je jednou z částí, dosavad
 | Přehled     | aktuální etapa, výdaje, nabídky k rozhodnutí, co se blíží                          | 1. dodávka |
 | Nabídky     | poptávky, oslovení dodavatelé, došlé nabídky, stav, porovnání, výběr               | 1. dodávka |
 | Harmonogram | etapy a úkoly na časové ose, návaznosti a milníky                                  | 2. dodávka |
+| Rozpočet    | soupis, ceny, plnění a faktury; výdaje a vlastní práce v části Výdaje              | hotovo     |
 | Smlouvy     | z přijaté nabídky smlouva, platební kalendář, vícepráce, pozastávka                | 3. dodávka |
 | Náklady     | plán × zasmluvněno × fakturováno × zaplaceno po etapách, výhled plateb po měsících | 3. dodávka |
 | Kontakty    | adresář firem a osob společný pro nabídky, smlouvy a deník                         | 4. dodávka |
 | Vady        | vady a nedodělky mimo kontroly před zakrytím, předání, záruky a reklamace          | 4. dodávka |
 | Deník       | zápisy, fotografie, kontroly před zakrytím, štítky, PDF                            | hotovo     |
 
-Řízení je běžná stránka vedle ostatních oblastí. Rozepsaný formulář na ní počká, i když uživatel odejde do výkresu. Oknem zůstávají jen záznamy ke stěně nebo místnosti a zápis otevřený z dokladu v Rozpočtu.
+Řízení je běžná stránka vedle ostatních oblastí. Rozepsaný formulář na ní počká, i když uživatel odejde do výkresu. Oknem zůstávají jen záznamy ke stěně nebo místnosti, rozpočet místnosti nebo prvku otevřený z výkresu a zápis otevřený z tohoto okna.
+
+Rozpočet je část Řízení, ne samostatná oblast. Vypnutý modul Řízení nechá v Řízení jen Rozpočet a Výdaje, vypnutý modul Rozpočet skryje jen část Rozpočet.
 
 Po každé dodávce je modul použitelný. Pořadí lze změnit.
 

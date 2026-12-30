@@ -338,7 +338,7 @@
     "mode_company": "Firma",
     "vatSelf": "Ceny jsou včetně DPH.",
     "vatCompany": "Ceny jsou bez DPH.",
-    "offers": "Nabídky",
+    "offers": "Nabídky k položkám",
     "procurement": "Plnění",
     "offer": "Vybraná nabídka",
     "summary": "Souhrn",
@@ -5088,8 +5088,7 @@
     "stock": "Zůstatek",
     "incomplete": "část řádků nemá množství",
     "repeated": "stejná dodávka z téže faktury je ve více zápisech, zkontrolujte ji",
-    "negative": "spotřeba převyšuje dodávky",
-    "edit": "Upravit v Rozpočtu"
+    "negative": "spotřeba převyšuje dodávky"
   },
   "overview": {
     "addEntry": "+ Přidat zápis",
@@ -5249,8 +5248,8 @@
     "off": "Modul je vypnutý. Zapněte ho v Domů → Nastavení."
   },
   "professionHint": {
-    "budget": "Soupis, nákup, faktury a výdaje",
-    "site": "Stavební deník, etapy, fotky a kontroly",
+    "budget": "Soupis, nákup a faktury v části Řízení",
+    "site": "Nabídky, harmonogram, stavební deník, výdaje a kontroly",
     "plan": "ASŘ · Půdorys, stěny, otvory, místnosti a vybavení",
     "wiring": "ZSE · Silnoproud, slaboproud, osvětlení, KNX, síť a zabezpečení",
     "water": "ZTI · Vodovod, kanalizace a závlaha",
@@ -5818,7 +5817,7 @@
       "ventilation": "Větrání · VZT",
       "panels": "Elektro · Rozvaděče",
       "network": "Elektro · Slaboproud",
-      "budget": "Rozpočet",
+      "budget": "Řízení · Rozpočet",
       "site": "Řízení",
       "help": "Kontroly a nápověda"
     },
@@ -6328,10 +6327,11 @@
       "overview": "Přehled",
       "tenders": "Nabídky",
       "stages": "Harmonogram",
+      "budget": "Rozpočet",
+      "costs": "Výdaje",
       "entries": "Deník",
       "photos": "Fotografie",
       "inspections": "Kontroly",
-      "costs": "Náklady",
       "labels": "Štítky"
     }
   },

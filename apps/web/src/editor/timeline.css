@@ -149,13 +149,27 @@
 .site-page[hidden] {
   display: none;
 }
-.app .site-page > .site-diary {
+.app .site-page > section {
   width: auto;
   max-width: 1240px;
   max-height: none;
   margin: 0 auto;
   padding: 16px 24px 32px;
   border-radius: 0;
+}
+/* mimo .site-diary: rozpočet má vlastní vzhled tabulek a polí */
+.site-frame {
+  box-sizing: border-box;
+  color: var(--ui-ink);
+  font: 15px/1.45 system-ui;
+  overflow-wrap: anywhere;
+}
+.site-frame h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.site-frame [role='tablist'] {
+  margin-bottom: 14px;
 }
 .site-page-head {
   display: flex;
@@ -169,7 +183,7 @@
   bottom: 0;
 }
 @media (max-width: 600px) {
-  .app .site-page > .site-diary {
+  .app .site-page > section {
     padding: 14px 14px 24px;
   }
 }

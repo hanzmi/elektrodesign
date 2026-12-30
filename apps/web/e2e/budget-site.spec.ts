@@ -1,9 +1,16 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { clickMm, newProject, pickItem, ribbonTab, selectMode, sitePage } from './helpers';
+import {
+  clickMm,
+  newProject,
+  pickItem,
+  ribbonTab,
+  selectMode,
+  sitePage,
+  openBudget,
+  leaveHome,
+} from './helpers';
 
-const budget = (page: Page) => page.getByRole('dialog', { name: 'Materiál a rozpočet' });
-const diary = (page: Page) => page.getByRole('dialog', { name: 'Řízení stavby' });
 const shot = async (page: Page, name: string) => {
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-${name}.png` });
 };
@@ -33,8 +40,8 @@ test('filtr soupisu nemění součet ani Excel a Domů stáhne stejný soubor', 
     await page.getByTestId('led-length').fill(len);
     await page.getByTestId('led-length').press('Enter');
   }
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const b = budget(page);
+  await openBudget(page);
+  const b = sitePage(page);
   const row = (code: string) => b.locator('tr[data-item]').filter({ hasText: code });
   for (const [code, price] of [
     ['GEN-LED24-RGB', '320'],
@@ -62,7 +69,6 @@ test('filtr soupisu nemění součet ani Excel a Domů stáhne stejný soubor', 
   await b.getByTestId('budget-search').fill('');
   await expect(row('GEN-LED24')).toHaveCount(0);
   await expect(b.locator('tr[data-item]').first()).toBeVisible();
-  await b.getByRole('button', { name: 'Zavřít', exact: true }).click();
 
   await ribbonTab(page, 'Exporty');
   await expect(page.getByTestId('export-budget-scope')).toHaveValue('all');
@@ -74,8 +80,8 @@ test('filtr soupisu nemění součet ani Excel a Domů stáhne stejný soubor', 
 test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async ({ page }) => {
   test.setTimeout(90_000);
   await open(page);
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const b = budget(page);
+  await openBudget(page);
+  const b = sitePage(page);
   await b.getByText('Faktury', { exact: true }).click();
   await b.getByText('Přidat fakturu').click();
   await b.getByLabel('Dodavatel').fill('Elektro');
@@ -83,21 +89,19 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
   page.once('dialog', (x) => void x.dismiss());
   await b.getByRole('button', { name: 'Souhrn', exact: true }).click();
   await expect(b.getByLabel('Dodavatel')).toHaveValue('Elektro');
-  await b.getByRole('button', { name: 'Zavřít', exact: true }).click();
-  await b.getByRole('button', { name: 'Pokračovat v úpravách' }).click();
+  await leaveHome(page);
+  await expect(b).toHaveCount(0);
+  await page.getByTestId('area-site').click();
+  await expect(b.getByLabel('Dodavatel')).toHaveValue('Elektro');
   await b.getByLabel('Číslo faktury').fill('F-07');
   await b.getByLabel('Částka (Kč)').fill('1000');
   const pick = b.getByLabel('Přidat položku rozpočtu');
   const cable = (await pick.locator('option[value^="cable:"]').first().getAttribute('value'))!;
   await pick.selectOption(cable);
   await b.getByText('Uložit fakturu').click();
-  await b.getByRole('button', { name: 'Zavřít', exact: true }).click();
-  await expect(b).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Řízení', exact: true }).click();
-  // z hlavní lišty stránka, z otevřeného Rozpočtu okno nad ním
-  const own = sitePage(page);
-  const d = diary(page);
+  const own = b;
+  await own.getByRole('tab', { name: 'Přehled' }).click();
   await own.getByRole('button', { name: '+ Přidat zápis' }).click();
   await own.getByLabel('Provedené práce').fill('Kabely');
   await own.getByRole('checkbox', { name: /F-07/ }).check();
@@ -109,28 +113,24 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
   await job.getByLabel('Místnost').selectOption({ index: 1 });
   await own.getByRole('button', { name: 'Uložit zápis' }).click();
 
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+  await openBudget(page);
+  await b.getByRole('button', { name: 'Souhrn', exact: true }).click();
   await b.getByTestId('budget-search').fill('kabel');
   const item = b.locator(`tr[data-item="${cable}"]`);
   await expect(item.getByTestId('item-invoice')).toHaveText(['Doklad F-07']);
   await expect(item.getByTestId('item-entry')).toHaveCount(1);
   await shot(page, 'odkazy');
   await item.getByTestId('item-entry').click();
-  await expect(d.locator('article[data-shown]')).toContainText('Kabely');
-  await d.getByTestId('entry-invoice').click();
-  const top = budget(page).last();
+  await expect(own.locator('article[data-shown]')).toContainText('Kabely');
+  await own.getByTestId('entry-invoice').click();
+  const top = own;
   await expect(top.locator('tr[data-shown]')).toContainText('F-07');
   await expect(top.getByTestId('invoice-entry')).toHaveCount(1);
   await top.getByTestId('invoice-item').click();
   await expect(top.locator(`tr[data-item="${cable}"]`)).toBeVisible();
-  // zavření vrací po jednom okně
-  await top.getByRole('button', { name: 'Zavřít', exact: true }).click();
-  await expect(d).toBeVisible();
-  await d.getByRole('button', { name: 'Zavřít', exact: true }).click();
   await expect(b.getByTestId('budget-search')).toHaveValue('kabel');
 
-  // do výkresu a zpět na stejnou položku
-  await item.getByText('Najít ve výkresu').click();
+  // do výkresu a zpět na stejnou položku; odkaz z dokladu ji už rozbalil
   await item.getByRole('listitem').getByRole('button').first().click();
   await expect(b).toHaveCount(0);
   await page.getByTestId('back-to-area').click();
@@ -139,8 +139,8 @@ test('od položky k dokladu, zápisu a výkresu a zpět, i na telefonu', async (
 
   // z místa v zápisu do výkresu a zpět na tentýž zápis
   await item.getByTestId('item-entry').click();
-  await d.getByTestId('entry-place').click();
-  await expect(d).toHaveCount(0);
+  await own.getByTestId('entry-place').click();
+  await expect(own).toHaveCount(0);
   await expect(page.getByTestId('back-to-area')).toHaveText('Zpět do Řízení');
   await page.getByTestId('back-to-area').click();
   await expect(own.locator('article[data-shown]')).toContainText('Tažení kabelů');

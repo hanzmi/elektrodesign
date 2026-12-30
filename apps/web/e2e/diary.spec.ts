@@ -1,18 +1,18 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { newProject, ribbonTab, sitePage, leaveHome } from './helpers';
+import { newProject, ribbonTab, sitePage, leaveHome, openBudget } from './helpers';
 test('deník propojí fakturu, uloží fotku a přenese zápis přes .edc', async ({ page }) => {
   test.setTimeout(120000);
   await newProject(page);
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const b = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await openBudget(page);
+  const b = sitePage(page);
   await b.getByText('Faktury', { exact: true }).click();
   await b.getByText('Přidat fakturu').click();
   await b.getByLabel('Dodavatel').fill('Test');
   await b.getByLabel('Číslo faktury').fill('F-01');
   await b.getByLabel('Částka (Kč)').fill('250');
   await b.getByText('Uložit fakturu').click();
-  await b.getByText('Zavřít').click();
+  await b.getByRole('tab', { name: 'Přehled' }).click();
   const open = () => page.getByRole('button', { name: 'Řízení', exact: true }).click();
   const d = sitePage(page);
   await open();

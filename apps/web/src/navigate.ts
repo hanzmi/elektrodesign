@@ -175,7 +175,7 @@ interface NavStore {
     site: { n: number; at: SiteAt } | null;
   };
   /** Stránka Řízení: naposledy vyžádaná část. null = ještě se neotevřela. */
-  sitePage: { n: number; at: SiteAt } | null;
+  sitePage: { n: number; at: AreaAt } | null;
   /** Okno nebo místo, ze kterého se přešlo do výkresu či k nalezenému objektu. */
   backTo: AreaAt | FoundFrom | null;
   /** Okno otevřené z lišty nad výkresem. */
@@ -226,7 +226,7 @@ export const filterEndpoints = (patch: Partial<Pick<RackNav, 'query' | 'state'>>
 export const selectRack = (device: Id | null, port: number | null = null) =>
   useNavStore.setState((s) => ({ rack: { ...s.rack, device, port } }));
 
-/** Místo v okně Rozpočet: část, rozsah, položka nebo doklad. */
+/** Místo v Rozpočtu: část, rozsah, položka nebo doklad. */
 export interface BudgetAt {
   kind: 'budget';
   tab: BudgetTab;
@@ -235,20 +235,23 @@ export interface BudgetAt {
   /** Klíč řádku výkazu, který má být vidět. */
   item?: string | undefined;
   invoiceId?: Id | undefined;
+  /** Otevřít jako okno nad výkresem, ne jako část stránky Řízení. */
+  modal?: boolean;
 }
-/** Část okna Řízení stavby. */
+/** Část stránky Řízení stavby. */
 export const SITE_TABS = [
   'overview',
   'tenders',
   'stages',
+  'budget',
+  'costs',
   'entries',
   'photos',
   'inspections',
-  'costs',
   'labels',
 ] as const;
 export type SiteTab = (typeof SITE_TABS)[number];
-/** Místo v okně Řízení stavby. */
+/** Místo v Řízení stavby. */
 export interface SiteAt {
   kind: 'site';
   tab?: SiteTab | undefined;
@@ -259,12 +262,12 @@ export const filterBudget = (patch: Partial<BudgetNav>) =>
   useNavStore.setState((s) => ({ budget: { ...s.budget, ...patch } }));
 
 let opened = 0;
-/** Otevře Rozpočet nebo Řízení stavby na daném místě, i nad už otevřeným oknem. */
+/** Otevře část Řízení stavby na stránce; z otevřeného okna Rozpočtu nebo záznamů nad ním. */
 export function openArea(at: AreaAt) {
   opened += 1;
   const window = { n: opened, at };
-  // odkaz z otevřeného okna (doklad v Rozpočtu) ukáže zápis nad ním, jinak je Řízení stránka
-  if (at.kind === 'site' && !(at.entryId && document.querySelector('dialog.ui-window[open]'))) {
+  const over = document.querySelector('dialog[open]:is(.budget, .site-diary)');
+  if (!(at.kind === 'budget' ? at.modal || over : at.entryId && over)) {
     useNavStore.setState({ sitePage: { n: opened, at } });
     useProjectStore.getState().setMainView('site');
     return;

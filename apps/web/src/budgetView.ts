@@ -21,7 +21,6 @@ export const BUDGET_TABS = [
   'offers',
   'procurement',
   'invoices',
-  'actual',
 ] as const;
 export type BudgetTab = (typeof BUDGET_TABS)[number];
 

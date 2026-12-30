@@ -1,11 +1,11 @@
 import { currentStage, stageSummaries, tenderOverview, upcoming } from '@ed/core';
 import { siteSpending } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
-import type { SiteTab } from '../navigate';
+import { type SiteTab, openArea } from '../navigate';
+import { useEnabled } from '../professions';
 import { useProjectStore } from '../store';
 import { today } from './DiaryForm';
 import { money } from './InvoiceBudget';
-import { RoomBudget } from './RoomBudgetButton';
 import { inspectionName } from './siteText';
 
 const WHERE = {
@@ -28,6 +28,7 @@ export function SiteOverview({
 }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
+  const bills = useEnabled('budget');
   const now = currentStage(p);
   const stage = stageSummaries(p).stages.find((s) => s.stage.id === now?.id);
   const spent = siteSpending(p);
@@ -40,7 +41,11 @@ export function SiteOverview({
           {t('overview.addEntry')}
         </button>
         <button onClick={() => onEntry(true)}>{t('overview.addPhoto')}</button>
-        <RoomBudget tab="invoices" label={t('overview.addBill')} />
+        {bills && (
+          <button onClick={() => openArea({ kind: 'budget', tab: 'invoices', scope: 'all' })}>
+            {t('overview.addBill')}
+          </button>
+        )}
         <button onClick={onTask}>{t('overview.addTask')}</button>
       </div>
       <dl className="diary-facts">

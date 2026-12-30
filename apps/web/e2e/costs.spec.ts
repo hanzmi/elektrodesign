@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drawPolyline, newProject } from './helpers';
+import { drawPolyline, newProject, openBudget, sitePage, leaveHome } from './helpers';
 
 test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', async ({ page }) => {
   await newProject(page);
@@ -16,8 +16,8 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   await page.getByTestId('guide-rooms').click();
   await page.getByTestId('room-design').click();
   await page.getByTestId('room-apply').click();
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const d = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
+  await openBudget(page);
+  const d = sitePage(page);
   const tab = (name: string) => d.getByRole('button', { name, exact: true }).click();
   const shot = async (name: string) => {
     if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-${name}.png` });
@@ -33,7 +33,7 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
     'true',
   );
   await expect(d.locator('.budget-mode')).toContainText('včetně DPH');
-  await expect(d.getByRole('button', { name: 'Nabídky', exact: true })).toHaveCount(0);
+  await expect(d.getByRole('button', { name: 'Nabídky k položkám', exact: true })).toHaveCount(0);
   await tab('Náklady');
   await fill('Rezerva (%)', '10');
   await expect(d.getByTestId('cost-summary')).toContainText('Celkem s rezervou a DPH');
@@ -48,7 +48,7 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   await tab('Firma');
   await expect(d.locator('.budget-mode')).toContainText('bez DPH');
   // zásuvka 2 ks v první řádce výkazu
-  await tab('Nabídky');
+  await tab('Nabídky k položkám');
   await d.getByText('Přidat nabídku').click();
   await d.getByLabel('Dodavatel').fill('Elektro A');
   await d.getByLabel('Číslo nabídky').fill('N1');
@@ -128,10 +128,10 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   await tab('Souhrn');
   await expect(boxes.locator('.cost-status')).toHaveText('Na skladě');
   await shot('badges');
-  await d.getByText('Zavřít').click();
+  await leaveHome(page);
   await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
+  await openBudget(page);
   await tab('Plnění');
   await expect(socket.locator('td').nth(3)).toHaveText('2');
   await expect(
@@ -140,6 +140,6 @@ test('kalkulace, dvě verze nabídky, ruční cena a místnost proti faktuře', 
   // zpět na svépomoc: faktura se porovná celou částkou s DPH
   page.once('dialog', (dialog) => dialog.accept());
   await tab('Svépomocí');
-  await expect(d.getByRole('button', { name: 'Nabídky', exact: true })).toHaveCount(0);
+  await expect(d.getByRole('button', { name: 'Nabídky k položkám', exact: true })).toHaveCount(0);
   await expect(d.getByTestId('procurement-summary')).toContainText('242,00');
 });

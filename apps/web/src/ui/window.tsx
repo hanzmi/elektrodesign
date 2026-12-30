@@ -19,9 +19,9 @@ import { useProjectStore } from '../store';
 import { Action, Notice } from './controls';
 
 /** Místo v záhlaví, kam obsah okna vkládá svůj výběr a vedlejší akce. */
-const Slot = createContext<HTMLElement | null>(null);
+export const WindowSlot = createContext<HTMLElement | null>(null);
 export function WindowHead({ children }: { children: ReactNode }) {
-  const slot = useContext(Slot);
+  const slot = useContext(WindowSlot);
   return slot && createPortal(children, slot);
 }
 
@@ -274,7 +274,7 @@ export function Window({
           )}
         </header>
         {error && <Notice kind="error">{error}</Notice>}
-        <Slot value={slot}>
+        <WindowSlot value={slot}>
           <div className="ui-window-body" ref={bodyRef} inert={asking}>
             {children}
           </div>
@@ -283,7 +283,7 @@ export function Window({
               {foot}
             </footer>
           )}
-        </Slot>
+        </WindowSlot>
       </div>
     </dialog>
   );

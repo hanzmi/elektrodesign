@@ -12,6 +12,8 @@
 
 **Řízení stavby nahradilo okno deníku.** Tlačítko Řízení nově otevře stránku s přehledem stavby. Přibyl Harmonogram: etapy na časové ose, návaznosti, milníky a úkoly s podúkoly. Přibyla část Nabídky: poptávky, oslovení dodavatelé, stav a cena došlých nabídek, jejich porovnání a výběr dodavatele. Deník, fotky, kontroly i náklady zůstávají ve vlastních částech a data se nemění. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty zmizel. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů.
+
 Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](ux/UX-B4.md).
 
 **Automatický návrh doplní i jištění.** V návrhu zapojení, v návrhu tras i v Elektro → Nastavení je část Jištění. Jednou potvrdíte výchozí jističe pro zásuvky, světla, žaluzie a spotřebiče a návrh k obvodům doplní jističe, proudové chrániče a přepěťovou ochranu. Předvyplněné hodnoty jsou časté hodnoty z bytů, ne údaje z normy, a bez potvrzení se nepoužijí. Jistič, který by nestačil spotřebičům nebo byl větší, než unese kabel, zůstane prázdný s vysvětlením. Ruční, zamčené a importované přístroje návrh nemění.

@@ -93,11 +93,11 @@ test('průběžné ukládání nabízí Zpět jen pro změny z okna, vnořené o
   const area = page.getByTestId('area-site');
   await expect(area).toHaveAttribute('aria-current', 'page');
   await diary.getByRole('button', { name: '+ Faktura' }).click();
-  const budget = page.getByRole('dialog', { name: 'Materiál a rozpočet' });
-  await expect(budget).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(budget).toHaveCount(0);
-  await expect(diary).toBeVisible();
+  await expect(diary.getByRole('tab', { name: 'Rozpočet' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(diary.getByText('Přidat fakturu')).toBeVisible();
   // stránka se nezavírá, odchází se z ní jinam a rozepsané počká
   await diary.getByRole('tab', { name: 'Nabídky' }).click();
   await page.getByTestId('area-plan').click();

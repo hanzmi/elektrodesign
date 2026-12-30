@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { sitePage } from './helpers';
 import { openHouse } from './areas';
 
 test('profese předvolí správné médium a zařízení', async ({ page }) => {
@@ -11,7 +12,6 @@ test('profese předvolí správné médium a zařízení', async ({ page }) => {
     'Voda a odpady',
     'Vytápění',
     'Větrání',
-    'Rozpočet',
     'Řízení',
   ]);
   for (const [id, kind, medium] of [
@@ -45,17 +45,17 @@ for (const simple of [false, true])
     await settings();
     await id('module-wiring').uncheck();
     await id('module-budget').uncheck();
+    // samotný Rozpočet nechá v Řízení jen peníze
+    await id('module-budget').check();
     await id('module-site').uncheck();
+    await id('area-site').click();
+    await expect(sitePage(page).getByRole('tab')).toHaveText(['Rozpočet', 'Výdaje']);
+    await settings();
+    await id('module-budget').uncheck();
     if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] + '-modules.png' });
     await page.reload();
     await expect(id('area-home')).toBeVisible();
-    for (const key of [
-      'area-wiring',
-      'area-budget',
-      'area-site',
-      'favorite-plan.lighting',
-      'catalog-panel',
-    ])
+    for (const key of ['area-wiring', 'area-site', 'favorite-plan.lighting', 'catalog-panel'])
       await expect(id(key)).toHaveCount(0);
     await page.keyboard.press('Control+k');
     await id('quick-search-input').fill('osvětlení');

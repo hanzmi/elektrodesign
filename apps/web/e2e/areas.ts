@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { type Page, expect } from '@playwright/test';
+import { openBudget } from './helpers';
 import { loadEdc, saveEdc } from '@ed/io';
 
 const LONG = 'Obývací pokoj s kuchyňským koutem a jídelnou, přístavba nad garáží';
@@ -79,7 +80,7 @@ export const AREAS: Record<string, (page: Page) => Promise<unknown>> = {
   'rozvadec-skrin': (p) => sub(p, 'Skříň'),
   sit: (p) => tap(p, 'area-wiring', 'view-rack'),
   alarm: (p) => tap(p, 'area-wiring', 'view-alarm'),
-  rozpocet: (p) => tap(p, 'area-budget'),
+  rozpocet: openBudget,
   realizace: (p) => tap(p, 'area-site'),
   kontroly: (p) => tap(p, 'area-plan', 'findings-toggle'),
   napoveda: (p) => tap(p, 'help-toggle'),
@@ -96,7 +97,7 @@ export const AREAS: Record<string, (page: Page) => Promise<unknown>> = {
   hledani: (p) => p.keyboard.press('Control+k'),
   historie: (p) => tap(p, 'history-open'),
 };
-/** Jednoduchý režim ukazuje jen Domů, Výkres, Rozpočet a Realizaci. */
+/** Jednoduchý režim ukazuje jen Domů, Výkres a Řízení. */
 export const SIMPLE_AREAS = {
   'domu-soubory': AREAS['domu-soubory']!,
   'domu-nastaveni': AREAS['domu-nastaveni']!,

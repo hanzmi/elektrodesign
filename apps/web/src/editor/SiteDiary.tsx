@@ -19,7 +19,9 @@ import { DiaryPhotos } from './DiaryPhotos';
 import { Inspections } from './Inspections';
 import { entryRows, placeText } from './siteText';
 import { SiteCard } from './SiteCard';
-import { SiteCostsSummary } from './SiteCosts';
+import { LazyPart } from './LazyPart';
+import { Budget } from './RoomBudgetButton';
+import { SiteCosts } from './SiteCosts';
 import { SiteLabels } from './SiteLabels';
 import { SiteOverview } from './SiteOverview';
 import { SiteStages } from './SiteStages';
@@ -27,9 +29,16 @@ import { type DiaryDraft, clearDraft, loadDraft } from './diaryDraft';
 import './diary.css';
 import { Action, Switcher } from '../ui/controls';
 import { useEnabled } from '../professions';
-import { Window } from '../ui/window';
+import { Window, WindowSlot } from '../ui/window';
 import { FilterBar, matches } from '../ui/filter';
-import { SITE_TABS, type SiteAt, type SiteTab, openArea, useNavStore } from '../navigate';
+import {
+  type AreaAt,
+  type BudgetAt,
+  SITE_TABS,
+  type SiteTab,
+  openArea,
+  useNavStore,
+} from '../navigate';
 import { Tenders } from './Tenders';
 import { EntryLinks } from './EntryLinks';
 
@@ -53,9 +62,12 @@ export function SiteDiary({
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const current = useProjectStore((s) => s.mainView === 'site' && !s.home);
+  const budget = useEnabled('budget');
   const found = place && siteRecords(project, place);
   const [open, setOpen] = useState(false);
-  if (!useEnabled('site')) return null;
+  const site = useEnabled('site');
+  // stránka Řízení je i pro samotný Rozpočet
+  if (!site && (place || !budget)) return null;
   return (
     <>
       <button
@@ -111,6 +123,13 @@ export function SitePage({ hidden }: { hidden: boolean }) {
   const open = useNavStore((s) => s.sitePage);
   const form = useDraft();
   // rozepsaný zápis se ukládá průběžně, karta stavby ani ostatní formuláře ne
+  const [tab, setTab] = useState<SiteTab>((open && tabOf(open.at)) ?? 'overview');
+  const budget = useEnabled('budget');
+  const site = useEnabled('site');
+  const tabs = SITE_TABS.filter((k) => (k === 'budget' ? budget : site || k === 'costs'));
+  const shown = tabs.includes(tab) ? tab : tabs[0]!;
+  // rozpočet smí ovládat i klient MCP, zbytek stránky ne
+  const secret = shown !== 'budget' || !!form.editing;
   const unsaved = form.dirty || form.editing === 'site';
   useEffect(() => {
     if (!unsaved) return;
@@ -125,9 +144,8 @@ export function SitePage({ hidden }: { hidden: boolean }) {
   return (
     <div className="site-page" hidden={hidden}>
       <section
-        className="site-diary"
-        data-mcp-private=""
-        data-mcp-page=""
+        className={secret ? 'site-diary' : 'site-frame'}
+        {...(secret && { 'data-mcp-private': '', 'data-mcp-page': '' })}
         aria-label={t('manage.title')}
       >
         <div className="site-page-head">
@@ -141,7 +159,16 @@ export function SitePage({ hidden }: { hidden: boolean }) {
             </Action>
           )}
         </div>
-        <Diary place={undefined} at={open.at} visit={open.n} {...form} />
+        <Diary
+          place={undefined}
+          at={open.at}
+          visit={open.n}
+          tab={shown}
+          setTab={setTab}
+          tabs={tabs}
+          hidden={hidden}
+          {...form}
+        />
       </section>
     </div>
   );
@@ -160,6 +187,7 @@ export function DiaryWindow({
   const { t } = useTranslation();
   const project = useProjectStore((s) => s.project);
   const form = useDraft();
+  const [tab, setTab] = useState<SiteTab>(place ? 'photos' : 'entries');
   const { editing, busy, dirty, title } = form;
   function cancel() {
     if (busy || (dirty && !window.confirm(t('tender.leave')))) return;
@@ -183,16 +211,35 @@ export function DiaryWindow({
       onRequest={cancel}
       onClose={onClose}
     >
-      <Diary place={place} at={{ kind: 'site', entryId }} visit={0} {...form} />
+      <Diary
+        place={place}
+        at={{ kind: 'site', entryId }}
+        visit={0}
+        tab={tab}
+        setTab={setTab}
+        tabs={WINDOW_TABS}
+        {...form}
+      />
     </Window>
   );
 }
+/** Rozpočet má pro místo ve výkresu vlastní okno. */
+const WINDOW_TABS = SITE_TABS.filter((k) => k !== 'budget');
+/** Část stránky, kterou odkaz žádá. */
+const tabOf = (at: AreaAt): SiteTab | undefined =>
+  at.kind === 'budget' ? 'budget' : (at.tab ?? (at.entryId ? 'entries' : undefined));
+const WHOLE: BudgetAt = { kind: 'budget', tab: 'summary', scope: 'all' };
+
 const openSite = () => openArea({ kind: 'site' });
 type Draft = DiaryEntry | 'new' | 'photo' | 'site' | 'draft' | null;
 function Diary({
   place: from,
-  at: { tab: startTab, entryId },
+  at,
   visit,
+  tab,
+  setTab,
+  tabs,
+  hidden,
   dirty,
   setDirty,
   editing,
@@ -201,9 +248,13 @@ function Diary({
   setBusy,
 }: {
   place: SitePlace | undefined;
-  at: SiteAt;
+  at: AreaAt;
   /** Pořadí otevření; nové přepne na vyžádanou část. */
   visit: number;
+  tab: SiteTab;
+  setTab: (tab: SiteTab) => void;
+  tabs: readonly SiteTab[];
+  hidden?: boolean;
   dirty: boolean;
   setDirty: (dirty: boolean) => void;
   editing: Draft;
@@ -216,13 +267,18 @@ function Diary({
   const entries = project.diary ?? [],
     bills = project.invoices ?? [];
   const [query, search] = useState('');
-  const [tab, setTab] = useState<SiteTab>(
-    from ? 'photos' : (startTab ?? (entryId ? 'entries' : 'overview')),
-  );
+  const entryId = at.kind === 'site' ? at.entryId : undefined;
+  /** Kde je otevřený rozpočet; nové číslo ho otevře znovu. */
+  const [budget, setBudget] = useState({ n: visit, at: at.kind === 'budget' ? at : WHOLE });
+  /** Části s penězi: zápis deníku ani karta stavby k nim nepatří. */
+  const money = tab === 'tenders' || tab === 'budget' || tab === 'costs';
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    const next = startTab ?? (entryId ? 'entries' : undefined);
+    const next = tabOf(at);
     // rozepsaný formulář má přednost, odkaz ho nesmí zahodit
-    if (visit && next && !dirty && !editing) setTab(next);
+    if (!visit || !next || dirty || editing) return;
+    setTab(next);
+    if (at.kind === 'budget') setBudget({ n: visit, at });
     // jen při novém otevření, ne po každé změně formuláře
   }, [visit]);
   const [place, setPlace] = useState<SitePlace>(from ?? {});
@@ -303,7 +359,9 @@ function Diary({
             kind="tabs"
             label={t('manage.title')}
             value={tab}
-            options={SITE_TABS.map((k) => [k, t(`manage.tab.${k}`)] as const)}
+            options={tabs.map((k) => [k, t(`manage.tab.${k}`)] as const)}
+            // klient MCP smí na stránce jen do rozpočtu, který otevřel uživatel
+            secret={tabs}
             onChange={(k) => {
               if (dirty && !window.confirm(t('tender.leave'))) return;
               setDirty(false);
@@ -312,7 +370,7 @@ function Diary({
             }}
           />
           {/* rozepsaná nabídka by se odchodem na kartu nebo zápis ztratila */}
-          {!dirty && tab !== 'tenders' && (
+          {!dirty && !money && (
             <div className="diary-quick">
               <button onClick={() => edit('site')}>{t('site.title')}</button>
               <button
@@ -337,7 +395,7 @@ function Diary({
             </p>
           )}
           {problem && <p role="alert">{problem}</p>}
-          {saved && !dirty && tab !== 'tenders' && (
+          {saved && !dirty && !money && (
             <div className="diary-bar diary-missing" data-testid="diary-unsaved">
               <span>
                 {t('diary.unsaved', { at: new Date(saved.savedAt).toLocaleString('cs-CZ') })}
@@ -375,7 +433,33 @@ function Diary({
               onEntry={(id) => start(entries.find((e) => e.id === id) ?? null)}
             />
           )}
-          {tab === 'costs' && <SiteCostsSummary />}
+          {/* skrytá stránka by výkaz přepočítávala při každé změně výkresu */}
+          {tab === 'budget' && (!hidden || dirty) && (
+            <div className="elevation budget">
+              <div className="ui-window-slot" ref={setSlot} />
+              <WindowSlot value={slot}>
+                <LazyPart>
+                  <Budget
+                    key={budget.n}
+                    id={budget.at.scope}
+                    entityId={budget.at.entityId}
+                    tab={budget.at.tab}
+                    item={budget.at.item}
+                    invoiceId={budget.at.invoiceId}
+                    onPlace={(to) =>
+                      setBudget(({ n }) => ({
+                        n,
+                        at: { ...WHOLE, entityId: budget.at.entityId, ...to },
+                      }))
+                    }
+                    dirty={dirty}
+                    onDirty={setDirty}
+                  />
+                </LazyPart>
+              </WindowSlot>
+            </div>
+          )}
+          {tab === 'costs' && <SiteCosts onDirty={setDirty} />}
           {tab === 'labels' && <SiteLabels />}
           {tab === 'stages' && <SiteStages newTask={newTask} onDirty={setDirty} />}
           {tab === 'inspections' && <Inspections place={place} />}

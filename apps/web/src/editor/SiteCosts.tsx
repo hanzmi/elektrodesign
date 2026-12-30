@@ -18,7 +18,6 @@ import { money } from './InvoiceBudget';
 import { Choice, Num, Text } from './diaryRows';
 import { useCableTable } from './routing';
 import { Action } from '../ui/controls';
-import { openArea } from '../navigate';
 import './diary.css';
 
 const qty = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 3 });
@@ -64,25 +63,6 @@ function Spending() {
           {t('siteCost.unassigned', { sum: money(plan.unassignedCents) })}
         </p>
       )}
-    </>
-  );
-}
-
-/** Zkratka v Realizaci: stav nákladů a materiálu bez úprav. Upravují se v Rozpočtu. */
-export function SiteCostsSummary() {
-  const { t } = useTranslation();
-  return (
-    <>
-      <div className="diary-quick">
-        <button
-          data-testid="open-costs"
-          onClick={() => openArea({ kind: 'budget', tab: 'actual', scope: 'all' })}
-        >
-          {t('siteCost.edit')}
-        </button>
-      </div>
-      <Spending />
-      <MaterialBalance />
     </>
   );
 }

@@ -8,11 +8,11 @@ import { CableExport } from './editor/CableExport';
 import { IfcExport } from './editor/IfcExport';
 import { KnxExports } from './editor/KnxExports';
 import { PanelCircuitExports, PanelFrontExports, PanelSchemaExports } from './editor/PanelDiagram';
-import { RoomBudget } from './editor/RoomBudgetButton';
 import { SiteDiary } from './editor/SiteDiary';
 import { bomFor, roomLabels } from './bomView';
 import { budgetView, downloadBudget } from './budgetView';
-import { filterBudget, useNavStore } from './navigate';
+import { useEnabled } from './professions';
+import { filterBudget, openArea, useNavStore } from './navigate';
 import { RackDocs } from './editor/RackCheck';
 import { useCableTable, useRoutingOptions } from './editor/routing';
 import { allPanelDocs, exportSheetsPdf } from './export/panel-docs';
@@ -267,6 +267,7 @@ function Exports({ onSave }: { onSave: () => void }) {
   const table = useCableTable();
   const cables = table.rows.length;
   const assets = useProjectStore((s) => s.assets);
+  const budgetOn = useEnabled('budget');
   const wanted = useNavStore((s) => s.budget.scope);
   const rooms = roomLabels(project, t);
   // smazaná místnost se vrátí na celou stavbu
@@ -428,10 +429,13 @@ function Exports({ onSave }: { onSave: () => void }) {
           >
             {t('home.download', { format: 'XLSX' })}
           </Action>
-          <RoomBudget
-            id={budget.scope === 'all' ? undefined : budget.scope}
-            label={t('home.budgetOpen')}
-          />
+          {budgetOn && (
+            <Action
+              onClick={() => openArea({ kind: 'budget', tab: 'summary', scope: budget.scope })}
+            >
+              {t('home.budgetOpen')}
+            </Action>
+          )}
         </Item>
         <Item id="site">
           <Action

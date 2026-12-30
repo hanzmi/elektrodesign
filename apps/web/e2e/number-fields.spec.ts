@@ -1,5 +1,13 @@
 import { type Page, expect, test } from '@playwright/test';
-import { clickMm, drawPolyline, newProject, pickItem, selectMode } from './helpers';
+import {
+  clickMm,
+  drawPolyline,
+  newProject,
+  pickItem,
+  selectMode,
+  openBudget,
+  sitePage,
+} from './helpers';
 
 const room = async (page: Page) => {
   await newProject(page);
@@ -105,8 +113,8 @@ test('cena s haléři a příliš velká hodnota v rozpočtu', async ({ page }) 
   await room(page);
   await pickItem(page, 'GEN-ZAS-1');
   await clickMm(page, 2000, 200);
-  await page.getByRole('button', { name: 'Rozpočet', exact: true }).click();
-  const d = page.getByRole('dialog').filter({ hasText: 'Materiál' }).first();
+  await openBudget(page);
+  const d = sitePage(page);
   const price = d.locator('td .ui-number input').first();
   await price.fill('1 249,90 Kč');
   await price.press('Enter');
