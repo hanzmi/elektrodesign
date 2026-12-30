@@ -15,13 +15,14 @@ import {
   ENDPOINT_STATES,
   filterEndpoints,
   goTo,
+  showNetworkTab,
   selectRack,
   showDeviceInPlan,
   useNavStore,
 } from '../navigate';
 import { deviceCaption } from '../proposalText';
 import { useProjectStore } from '../store';
-import { Action, Switcher } from '../ui/controls';
+import { Switcher } from '../ui/controls';
 import { FilterBar, matches } from '../ui/filter';
 import { useCircuitLabels } from './circuit-labels';
 import { issueText } from './NetworkLinks';
@@ -29,12 +30,12 @@ import { linkedPorts } from './RackFront';
 import { cableKey, metres, useCables } from './routing';
 import './rack.css';
 
-const endpointText = (t: TFunction, x: EndpointIssue) =>
+export const endpointText = (t: TFunction, x: EndpointIssue) =>
   x.code === 'slowSwitchPort' || x.code === 'portPoeTooLow'
     ? issueText(t, x)
     : t(`network.issue.${x.code}`);
 
-function useEndpoints() {
+export function useEndpoints() {
   const p = useProjectStore((s) => s.project);
   const { byCode } = useCatalog();
   return useMemo(() => networkEndpoints(p, (c) => byCode.get(c) ?? null), [p, byCode]);
@@ -54,16 +55,40 @@ export function NetworkOverview() {
   const racks = Object.values(p.racks);
   const active = Object.values(p.rackDevices).filter((d) => isActive(d) && d.ports > 0);
   if (!kinds.size && !racks.length) return null;
-  const jumps = [
-    ['net-racks', racks.length > 0],
-    ['net-endpoints', ends.length > 0],
-    ['net-links', active.length > 1],
-    ['net-vlan', true],
-    ['net-wifi', kinds.has('wifiAp')],
-  ] as const;
+  const jump = (state: 'all' | 'issue' | 'unlinked') => {
+    filterEndpoints({ state, query: '' });
+    showNetworkTab('endpoints');
+  };
+  const free = active.reduce((n, d) => n + d.ports - linkedPorts(p, d.id).size, 0);
+  const issues = ends.filter((e) => e.issues.length).length;
+  const unlinked = ends.filter((e) => !e.link).length;
   const spaces = racks.map((r) => ({ r, space: rackSpace(p, r.id) }));
   return (
     <section className="knx-line net-overview" data-testid="net-overview">
+      <div className="network-totals">
+        <button onClick={() => jump('all')}>
+          <span>{t('network.overview.ends')}</span>
+          <strong>
+            {ends.length - unlinked} / {ends.length}
+          </strong>
+        </button>
+        <button onClick={() => jump('unlinked')} data-testid="net-unlinked">
+          <span>{t('network.unlinked')}</span>
+          <strong>{unlinked}</strong>
+        </button>
+        <button onClick={() => jump('issue')} data-testid="net-issues">
+          <span>{t('network.issues')}</span>
+          <strong className={issues ? 'warn' : ''}>{issues}</strong>
+        </button>
+        <button onClick={() => showNetworkTab('ports')}>
+          <span>{t('network.free')}</span>
+          <strong>{free}</strong>
+        </button>
+        <button onClick={() => showNetworkTab('rack')}>
+          <span>{t('network.capacity')}</span>
+          <strong>{spaces.reduce((n, x) => n + x.space.freeU, 0)} U</strong>
+        </button>
+      </div>
       <dl>
         <div>
           <dt>{t('network.overview.devices')}</dt>
@@ -115,21 +140,6 @@ export function NetworkOverview() {
           </div>
         )}
       </dl>
-      <nav className="net-jumps" aria-label={t('network.overview.jump')}>
-        {jumps
-          .filter(([, shown]) => shown)
-          .map(([id]) => (
-            <Action
-              key={id}
-              small
-              kind="quiet"
-              data-testid={`jump-${id}`}
-              onClick={() => document.getElementById(id)?.scrollIntoView({ block: 'start' })}
-            >
-              {t(`network.jump.${id}`)}
-            </Action>
-          ))}
-      </nav>
     </section>
   );
 }
@@ -172,7 +182,7 @@ export function NetworkEndpoints() {
       };
     });
   }, [p, ends, byCode, labels, t]);
-  if (!rows.length) return null;
+  if (!rows.length) return <p className="hint">{t('network.noEnds')}</p>;
   const shown = rows.filter(
     (r) =>
       (state === 'all' || (state === 'unlinked' ? !r.link : r.issues.length > 0)) &&

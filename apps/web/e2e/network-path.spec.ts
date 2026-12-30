@@ -39,13 +39,17 @@ async function network(page: Page) {
   await clickMm(page, 3500, 300);
   await selectMode(page);
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
   await page.getByTestId('rack-new-height').fill('6');
   await page.getByTestId('rack-create').click();
   await page.getByTestId('rack-add-kind').selectOption('switch');
   await pickProduct(page.getByTestId('rack-model'), 'USW-Pro-Max-24-PoE');
+  await page.getByTestId('net-tab-overview').click();
   await page.getByTestId('cabling-propose').click();
   await page.getByTestId('cabling-apply').click();
+  await page.getByTestId('net-tab-endpoints').click();
   await expect(page.getByTestId('endpoint')).toHaveCount(3);
+  await page.getByTestId('net-tab-rack').click();
 }
 const device = (page: Page, kind: string) =>
   page.locator(`[data-testid="rack-device"][data-kind="${kind}"]`);
@@ -57,6 +61,7 @@ test('dva porty UniFi s různou rychlostí a PoE, optický port a stejné údaje
 }) => {
   await network(page);
   await device(page, 'switch').locator('text').click();
+  await page.getByTestId('rack-open-ports').click();
   await expect(portRow(page, 1).getByTestId('switch-port-can')).toHaveText(
     'RJ45 · 1 Gb/s · PoE 32 W',
   );
@@ -99,7 +104,9 @@ test('dva porty UniFi s různou rychlostí a PoE, optický port a stejné údaje
     .setInputFiles({ name: 'sit.edc', mimeType: 'application/zip', buffer });
   await leaveHome(page);
   await openView(page, 'rack');
+  await page.getByTestId('net-tab-rack').click();
   await device(page, 'switch').locator('text').click();
+  await page.getByTestId('rack-open-ports').click();
   await expect(page.getByLabel('Rychlost portu 10', { exact: true })).toHaveValue('2500');
   await expect(page.getByLabel('Výkon PoE portu 10', { exact: true })).toHaveValue('90');
   await expect(page.getByLabel('Konektor portu 25', { exact: true })).toHaveValue('SFP');
@@ -113,25 +120,32 @@ test('od zásuvky ke switchi a zpět; filtr a výběr zůstanou', async ({ page 
   const on = page.locator('[data-testid="switch-port-row"][data-port-on]');
   await expect(on).toHaveCount(1);
   await expect(on.getByTestId('switch-port-panel')).toHaveText(/^P1\.0\d$/);
-  await expect(page.locator('.rack-port.on')).toHaveCount(1);
+  await expect(page.locator('.port-grid button[aria-pressed=true]')).toHaveCount(1);
+  await expect(page.getByTestId('map-device')).toBeInViewport();
+  await expect(page.locator('.patch-cord path')).toHaveAttribute('d', /^M /);
   await shot(page, 'cesta');
   // hlavička tabulky zůstává vidět i u posledního portu
   await page.getByTestId('switch-port-row').last().scrollIntoViewIfNeeded();
   await expect(page.getByTestId('switch-ports').locator('thead')).toBeInViewport();
 
   // filtr v seznamu a výběr portu přežijí cestu do výkresu
+  await page.getByTestId('net-tab-endpoints').click();
   await page.getByTestId('endpoint-search').fill('kamera');
   await expect(page.getByTestId('endpoint')).toHaveCount(1);
   await page.getByTestId('endpoint-panel').click();
   const panelRow = page.locator('[data-testid="rack-port-row"][data-port-on]');
   await expect(panelRow).toHaveCount(1);
+  await page.getByTestId('net-tab-endpoints').click();
   await page.getByTestId('endpoint-switch').click();
   await expect(on.getByTestId('switch-port-device')).toContainText(/kamera/i);
   const port = await on.getAttribute('data-port');
+  await page.getByTestId('net-tab-endpoints').click();
   await page.getByTestId('endpoint-plan').click();
   await page.getByTestId('back-to-view').click();
   await expect(page.getByTestId('endpoint-search')).toHaveValue('kamera');
+  await page.getByTestId('net-tab-ports').click();
   await expect(on).toHaveAttribute('data-port', port!);
+  await page.getByTestId('net-tab-endpoints').click();
   await page.getByTestId('endpoint-search').fill('');
   await page.getByTestId('endpoint-state-unlinked').click();
   await expect(page.getByTestId('net-endpoints')).toContainText('Filtru nic neodpovídá');
@@ -140,6 +154,7 @@ test('od zásuvky ke switchi a zpět; filtr a výběr zůstanou', async ({ page 
   await shot(page, 'seznam');
 
   // obsazený a optický port nejde vybrat a řekne proč
+  await page.getByTestId('net-tab-ports').click();
   const move = page.getByLabel(`Přepojit z portu ${port}`, { exact: true });
   await expect(move.locator('option[value="24"]')).toHaveText('25 · SFP, na patch panel nejde');
   await expect(move.locator('option[value="24"]')).toBeDisabled();
@@ -155,6 +170,19 @@ test('velikost racku: přístroje zůstanou, nedostatek místa řekne důvod', a
   const position = page.getByTestId('rack-device-position');
   const panelAt = position.locator('option').filter({ hasText: 'obsazeno: P1' });
   await expect(panelAt).toBeDisabled();
+  const handle = await device(page, 'switch').locator('text').boundingBox();
+  const drag = async (n: number) => {
+    const x = handle!.x + 5,
+      y = handle!.y + 6;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + n * 22, { steps: 5 });
+    await page.mouse.up();
+  };
+  await drag(1);
+  await expect(position).toHaveValue('1');
+  await drag(4);
+  await expect(position).toHaveValue('5');
   await position.selectOption('6');
   const height = page.getByTestId('rack-height');
   await height.fill('4');
@@ -168,5 +196,39 @@ test('velikost racku: přístroje zůstanou, nedostatek místa řekne důvod', a
   await height.press('Enter');
   await expect(page.getByTestId('rack-card')).toContainText('DR1 · 3 U · volno');
   await expect(page.locator('[data-testid="rack-device"]')).toHaveCount(2);
+  await page.getByTestId('net-tab-endpoints').click();
   await expect(page.getByTestId('endpoint')).toHaveCount(3);
+});
+
+test('mapa portů zachová kabel při přepojení, odmítne SFP a vrátí hromadnou změnu', async ({
+  page,
+}) => {
+  await network(page);
+  const button = (id: string) => page.getByTestId(id);
+  await button('net-tab-overview').click();
+  await shot(page, 'prehled');
+  await button('net-tab-ports').click();
+  await button('map-patchPanel-1').click();
+  await expect(button('map-path')).toContainText('P1.01');
+  await button('map-patch').click();
+  await expect(button('map-switch-25')).toBeDisabled();
+  await expect(page.locator('[data-testid^="map-switch-"][data-used]:disabled')).toHaveCount(3);
+  await button('map-switch-12').click();
+  await expect(button('map-path')).toContainText('SW1.12');
+  await shot(page, 'mapa');
+  await button('map-unpatch').click();
+  await expect(button('map-path')).toContainText('P1.01');
+  await expect(button('map-path')).not.toContainText('SW1.');
+  await button('map-patchPanel-1').dragTo(button('map-switch-14'));
+  await expect(button('map-path')).toContainText('SW1.14');
+  await button('map-bulk').click();
+  await button('map-power').selectOption('off');
+  await button('map-apply').click();
+  const poe = (n: number) => page.getByLabel('PoE portu ' + n, { exact: true });
+  await expect(poe(1)).not.toBeChecked();
+  await expect(poe(24)).not.toBeChecked();
+  await page.keyboard.press('Control+z');
+  await expect(poe(1)).toBeChecked();
+  await expect(poe(24)).toBeChecked();
+  await expect(poe(25)).toBeDisabled();
 });

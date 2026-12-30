@@ -17,7 +17,6 @@ import {
   updateRackDevice,
 } from '@ed/lowvoltage';
 import type { TFunction } from 'i18next';
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { speedText } from '../bomView';
 import { useCatalog } from '../catalog';
@@ -29,17 +28,7 @@ import { issueText } from './NetworkLinks';
 import { linkedPorts } from './RackFront';
 import { cableKey, metres, useCables } from './routing';
 
-const SPEEDS = [10, 100, 1000, 2500, 5000, 10000, 25000, 40000, 50000, 100000];
-
-/** Vybraný port posune do zorného pole tabulky. */
-function usePortRow(port: number | null) {
-  const table = useRef<HTMLTableElement>(null);
-  useEffect(() => {
-    if (port !== null)
-      table.current?.querySelector('[data-port-on]')?.scrollIntoView({ block: 'nearest' });
-  }, [port]);
-  return table;
-}
+export const SPEEDS = [10, 100, 1000, 2500, 5000, 10000, 25000, 40000, 50000, 100000];
 
 const watts = (w: number) => `${w.toLocaleString('cs-CZ')} W`;
 
@@ -74,7 +63,6 @@ export function SwitchPorts({ id }: { id: Id }) {
   const { t } = useTranslation();
   const labels = useCircuitLabels();
   const selected = useNavStore((s) => (s.rack.device === id ? s.rack.port : null));
-  const table = usePortRow(selected);
   const sw = p.rackDevices[id]!;
   const place = (rd: RackDevice) => `${p.racks[rd.rackId]?.label}/${rd.label}`;
   const links = new Map(
@@ -90,7 +78,7 @@ export function SwitchPorts({ id }: { id: Id }) {
         : t(`rack.block.${b.code}`);
   return (
     <div className="switch-ports">
-      <table ref={table} className="knx-ga" data-testid="switch-ports">
+      <table className="knx-ga" data-testid="switch-ports">
         <caption>
           {sw.label} · {sw.modelCode ?? t(`rack.kind.${sw.kind}`)} ·{' '}
           {t('rack.freePorts', { free: sw.ports - linkedPorts(p, id).size, total: sw.ports })}
@@ -305,7 +293,6 @@ export function PortTable(props: { rackDeviceId: Id }) {
   const cables = useCables();
   const d = p.rackDevices[props.rackDeviceId];
   const port = useNavStore((s) => (s.rack.device === props.rackDeviceId ? s.rack.port : null));
-  const table = usePortRow(port);
   if (!d || d.ports === 0) return null;
   const rack = p.racks[d.rackId]!;
   const byPort = new Map(
@@ -314,7 +301,7 @@ export function PortTable(props: { rackDeviceId: Id }) {
       .map((l) => [l.rackPort, l]),
   );
   return (
-    <table ref={table} className="knx-ga rack-ports" data-testid="rack-ports">
+    <table className="knx-ga rack-ports" data-testid="rack-ports">
       <caption>
         {rack.label}/{d.label} · {t(`rack.kind.${d.kind}`)} ·{' '}
         {t('rack.freePorts', { free: d.ports - byPort.size, total: d.ports })}
