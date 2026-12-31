@@ -5522,7 +5522,8 @@
       "bid": "Končí platnost nabídky",
       "payment": "Splatnost platby",
       "contract": "Termín dokončení",
-      "defect": "Oprava vady"
+      "defect": "Oprava vady",
+      "warranty": "Konec záruky"
     },
     "late": "po termínu",
     "open": "Otevřít",
@@ -6996,7 +6997,11 @@
     "counts": "podepsané {{signed}}, návrhy {{drafts}}",
     "contracted": "zasmluvněno {{amount}}",
     "pendingCount": "změny k rozhodnutí: {{n}}",
-    "unknown": "bez sazby DPH, v součtu chybí: {{n}}"
+    "unknown": "bez sazby DPH, v součtu chybí: {{n}}",
+    "warrantyMonths": "Záruka (měsíce od předání)",
+    "warrantyUntil": "Záruka do {{date}}",
+    "warrantyOver": "Záruka skončila {{date}}",
+    "defects": "Nepřevzaté vady: {{n}}"
   },
   "contact": {
     "title": "Kontakty",
@@ -7062,6 +7067,7 @@
       "open": "K opravě",
       "fixed": "K převzetí",
       "accepted": "Vyřešené",
+      "claimed": "Reklamace",
       "all": "Všechny"
     },
     "state": {
@@ -7087,7 +7093,10 @@
     "lateCount": "po termínu {{n}}",
     "pdf": "Soupis PDF ({{n}})",
     "pdfError": "Soupis se nepodařilo vytvořit.",
-    "report": "Soupis vad a nedodělků"
+    "report": "Soupis vad a nedodělků",
+    "claimedOn": "Reklamováno",
+    "claim": "Reklamovat dnes",
+    "outOfWarranty": "Záruka smlouvy skončila {{date}}, reklamace se do ní nevejde."
   },
   "siteMoney": {
     "stages": "Peníze po etapách",
@@ -7429,5 +7438,28 @@
       "rooms": "Místnosti"
     },
     "note": "Plochy vycházejí ze světlých rozměrů a světlé výšky místností. Odečítají se všechny otvory, ceník prací může mít pravidlo jiné. Nepočítá se penetrace, lepidlo, spárovací hmota, profily, šikmé stropy ani plochy zakryté vybavením."
+  },
+  "handover": {
+    "open": "Předání",
+    "title": "Předání díla: {{name}}",
+    "save": "Uložit předání",
+    "items": "Předané doklady, klíče a příslušenství",
+    "defects": "Nepřevzaté vady a nedodělky",
+    "noDefects": "Ke smlouvě není zapsaná žádná nepřevzatá vada.",
+    "noWarranty": "Bez data předání a délky záruky se konec záruky nehlídá.",
+    "pending": "Změny smlouvy, o kterých ještě není rozhodnuto: {{n}}. V ceně protokolu nejsou.",
+    "pdf": "Protokol PDF",
+    "pdfError": "Protokol se nepodařilo vytvořit.",
+    "hint": "Objednatele protokol převezme z Karty stavby, z účastníka s rolí stavebník, investor nebo objednatel. Údaje dodavatele bere z Kontaktů. Co chybí, zůstane k ručnímu doplnění. Znění si před podpisem zkontrolujte.",
+    "report": "Předávací protokol",
+    "parties": "Smluvní strany",
+    "customer": "Objednatel",
+    "supplier": "Zhotovitel",
+    "work": "Předávané dílo",
+    "price": "Cena",
+    "agreed": "Sjednaná cena",
+    "total": "Cena po schválených změnách",
+    "signCustomer": "Za objednatele: datum, jméno a podpis",
+    "signSupplier": "Za zhotovitele: datum, jméno a podpis"
   }
 }

@@ -24,6 +24,8 @@ Model je v `packages/core/src/tenders.ts`.
 - **Výdaje** ukazují plán, zasmluvněno, fakturováno a zaplaceno po etapách a výhled plateb po měsících.
 - Částky smlouvy jsou v jednom základu DPH. Chybí-li sazba, druhý základ se nedopočítá a aplikace řekne, co v součtu chybí.
 - Smlouvu s fakturovanou nebo zaplacenou platbou nejde smazat a přijetí nabídky, ke které smlouva je, nejde zrušit.
+- **Předání** u podepsané smlouvy zapíše den předání, délku záruky v měsících a předané doklady či klíče. **Protokol PDF** obsahuje strany, cenu se schválenými změnami, předané věci, nepřevzaté vady smlouvy a místo pro podpisy. Co v projektu chybí, zůstane k ručnímu doplnění.
+- **Konec záruky** se počítá od předání. Délku aplikace nenabízí, opište ji ze smlouvy. Přehled ho připomene 60 dní předem.
 
 Model je v `packages/core/src/contracts.ts`, součty po etapách v `packages/electrical/src/site-cost.ts`.
 
@@ -69,6 +71,7 @@ Model je v `packages/core/src/inspections.ts`, určení místa v `packages/geome
 - **Opraveno** a **Převzít opravu** jsou dva kroky. Oprava, která nevyhovuje, se vrátí k opravě.
 - Seznam ukazuje i vady z kontrol před zakrytím. Ty se mění v Kontrolách.
 - Vadu jde přiřadit ke smlouvě. Smlouvu, ke které vady patří, nejde smazat.
+- **Reklamace:** u vady předané smlouvy zapíšete den, kdy jste ji reklamovali. Seznam ukáže, do kdy záruka běží, a upozorní, když reklamace přišla po ní. Filtr Reklamace je ukáže všechny.
 - **Soupis PDF** obsahuje právě zobrazené vady s fotkami, třeba jen vady jednoho řemeslníka podle hledání.
 - Termín opravy připomene Přehled a neopravené vady jsou vidět i u kontaktu.
 

@@ -8,6 +8,8 @@ export { qrMatrix } from './qr';
 /** Textová sestava: nadpisy, odstavce a fotky pod sebou, s číslovanými stranami. */
 export type ReportBlock =
   | { kind: 'title' | 'heading' | 'text' | 'small'; text: string }
+  /** Dvě linky k podpisu vedle sebe s popiskem. */
+  | { kind: 'signatures'; labels: [string, string] }
   | { kind: 'photos'; photos: { jpeg: Uint8Array | null; caption: string }[] };
 
 const W = 595.28;
@@ -98,6 +100,23 @@ export async function reportPdf(
     }
   };
   for (const [at, block] of blocks.entries()) {
+    if (block.kind === 'signatures') {
+      const gap = 40;
+      const width = (W - 2 * M - gap) / 2;
+      room(90);
+      y -= 65;
+      block.labels.forEach((label, n) => {
+        const x = M + n * (width + gap);
+        page.drawLine({ start: { x, y }, end: { x: x + width, y }, thickness: 0.6 });
+        wrapText(clean(label), width, measure(regular, 8))
+          .slice(0, 2)
+          .forEach((row, r) =>
+            page.drawText(row, { x, y: y - 12 - 11 * r, size: 8, font: regular }),
+          );
+      });
+      y -= 25;
+      continue;
+    }
     if (block.kind !== 'photos') {
       const { size, bold: strong, before } = STYLE[block.kind];
       y -= before;

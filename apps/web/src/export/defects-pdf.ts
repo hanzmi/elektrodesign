@@ -21,6 +21,7 @@ export function defectBlocks(
         r.responsible && `${t('defect.responsible')}: ${r.responsible}`,
         `${t('defect.foundOn')} ${shortDay(r.foundOn)}`,
         r.due && `${t('defect.due')} ${shortDay(r.due)}`,
+        r.defect?.claimedOn && `${t('defect.claimedOn')} ${shortDay(r.defect.claimedOn)}`,
         t(`defect.state.${r.state}`),
       ]
         .filter(Boolean)

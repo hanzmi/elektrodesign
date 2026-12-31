@@ -385,6 +385,8 @@ describe('soukromá data a konec relace', () => {
       vat: 'incl',
       vatPct: null,
       warranty: '',
+      warrantyMonths: null,
+      handover: '',
       note: '',
     };
     await expect(edit([command('contract.save', contract)])).rejects.toThrow('souhlas');

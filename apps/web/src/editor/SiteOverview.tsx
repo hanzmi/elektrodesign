@@ -22,6 +22,7 @@ const WHERE = {
   bid: 'tenders',
   payment: 'contracts',
   contract: 'contracts',
+  warranty: 'contracts',
   defect: 'defects',
 } as const;
 

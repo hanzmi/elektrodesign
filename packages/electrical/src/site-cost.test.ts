@@ -195,6 +195,8 @@ it('peníze po etapách: faktura patří k etapě smlouvy a počítá se jednou'
     vat: 'incl' as const,
     vatPct: null,
     warranty: '',
+    warrantyMonths: null,
+    handover: '',
     note: '',
   };
   const payment = {

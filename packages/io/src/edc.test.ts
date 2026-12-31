@@ -146,6 +146,8 @@ describe('.edc', () => {
         vat: 'incl',
         vatPct: null,
         warranty: '',
+        warrantyMonths: null,
+        handover: '',
         note: '',
         attachment: { assetId, name: 'smlouva.pdf' },
       }),
@@ -156,6 +158,19 @@ describe('.edc', () => {
     const loaded = loadEdc(saveEdc(project, { savedAt, assets: used }));
     expect(loaded.project).toEqual(project);
     expect(loaded.assets).toEqual(used);
+  });
+
+  it('starší smlouvě a vadě doplní prázdnou záruku a reklamaci, zadané hodnoty nechá', () => {
+    const next = migrateProject({
+      schemaVersion: 59,
+      contracts: [{ name: 'Okna', doneOn: '2026-01-01' }],
+      defects: [{ name: 'Rýha' }],
+    });
+    expect(next).toMatchObject({
+      contracts: [{ name: 'Okna', doneOn: '2026-01-01', warrantyMonths: null, handover: '' }],
+      defects: [{ name: 'Rýha', claimedOn: '' }],
+    });
+    expect(migrateProject({ schemaVersion: 59 })).not.toHaveProperty('contracts');
   });
 
   it('stejný projekt dá stejné bajty (determinismus)', () => {

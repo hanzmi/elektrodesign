@@ -37,3 +37,16 @@ it('dlouhý deník má víc číslovaných stran; vadná fotka ani neznámý zna
   expect(count).toBeGreaterThan(5);
   expect(seen).toEqual(Array.from({ length: count }, (_, i) => `${i + 1}/${count}`));
 });
+
+it('podpisy se nerozdělí: na plné straně začnou na nové', async () => {
+  const pages = async (rows: number) => {
+    const blocks: ReportBlock[] = [
+      ...Array.from({ length: rows }, (): ReportBlock => ({ kind: 'text', text: 'Řádek' })),
+      { kind: 'signatures', labels: ['Za objednatele', 'Za zhotovitele'] },
+    ];
+    const info = { title: 'Protokol', date: new Date(0), missingPhoto: '', page: () => '' };
+    return (await PDFDocument.load(await reportPdf(blocks, fonts, info))).getPageCount();
+  };
+  expect(await pages(10)).toBe(1);
+  expect(await pages(41)).toBe(2);
+});

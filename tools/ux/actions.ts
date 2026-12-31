@@ -2230,8 +2230,17 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
+    'site.handover',
+    'Předat dílo, vytisknout předávací protokol a hlídat konec záruky',
+    'Řízení → Smlouvy → Předání',
+    '',
+    { 'editor/Handover.tsx': ['*'] },
+    'handover',
+    DIARY,
+  ),
+  a(
     'site.defects',
-    'Vést vady a nedodělky s fotkou, termínem a převzetím opravy',
+    'Vést vady, nedodělky a reklamace s fotkou, termínem a převzetím opravy',
     'Řízení → Vady',
     'Vybraná stěna nebo místnost → Fotky, kontroly a vady → Vady',
     { 'editor/Defects.tsx': ['*'] },

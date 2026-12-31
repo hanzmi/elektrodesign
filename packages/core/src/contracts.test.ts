@@ -15,6 +15,7 @@ import {
   saveContractChange,
   saveContractPayment,
   tendersToContract,
+  warrantyEnd,
 } from './contracts';
 import type { Id } from './ids';
 import type { Project } from './model';
@@ -38,6 +39,8 @@ const head = (c: Partial<ContractInput> = {}): ContractInput => ({
   vat: 'incl',
   vatPct: null,
   warranty: '',
+  warrantyMonths: null,
+  handover: '',
   note: '',
   ...c,
 });
@@ -262,4 +265,21 @@ it('předané dílo už termín nepřipomíná', () => {
   expect(summary()).toMatchObject({ state: 'done', late: false });
   expect(upcoming(now(), TODAY)).toEqual([]);
   expect(() => run(saveContract(head({ signedOn: '', doneOn: '2026-12-20' })))).toThrow('podpisu');
+});
+
+it('konec záruky se počítá od předání a připomene se předem, po něm už ne', () => {
+  const end = (doneOn: string, warrantyMonths: number | null) =>
+    warrantyEnd({ doneOn, warrantyMonths });
+  expect(end('2024-01-31', 1)).toBe('2024-02-29');
+  expect(end('2024-02-29', 12)).toBe('2025-02-28');
+  expect(end('2024-11-15', 60)).toBe('2029-11-15');
+  expect(end('', 60)).toBe('');
+  expect(end('2024-01-31', null)).toBe('');
+
+  const { now } = setup({ doneOn: '2026-12-20', warrantyMonths: 2 });
+  const kinds = (today: string) => upcoming(now(), today).map((x) => x.kind);
+  expect(kinds('2026-12-20')).toEqual([]);
+  expect(kinds('2026-12-22')).toEqual(['warranty']);
+  expect(kinds('2027-02-20')).toEqual(['warranty']);
+  expect(kinds('2027-02-21')).toEqual([]);
 });

@@ -4,7 +4,7 @@ import type { Id } from './ids';
 import type { Project } from './model';
 import { stageOrder } from './site-schedule';
 import { leafTasks, normalizeTasks, taskSchema } from './site-tasks';
-import { contractDates } from './contracts';
+import { DOC_NOTICE_DAYS, contractDates } from './contracts';
 import { tenderDates } from './tenders';
 import { type DiaryEntry, diaryHours, siteDocSchema } from './site';
 
@@ -123,14 +123,21 @@ export function stageSummaries(p: Project): { stages: StageSummary[]; sharedBill
 }
 
 export interface Upcoming {
-  kind: 'task' | 'inspection' | 'document' | 'tender' | 'bid' | 'payment' | 'contract' | 'defect';
+  kind:
+    | 'task'
+    | 'inspection'
+    | 'document'
+    | 'tender'
+    | 'bid'
+    | 'payment'
+    | 'contract'
+    | 'warranty'
+    | 'defect';
   id: string;
   name: string;
   date: string;
   late: boolean;
 }
-/** Kolik dní předem se připomene konec platnosti dokumentu nebo záruky. */
-export const DOC_NOTICE_DAYS = 60;
 /** Nesplněné úkoly, neprovedené kontroly, končící záruky a termíny nabídek; od nejbližších. */
 export function upcoming(p: Project, today: string): Upcoming[] {
   const limit = new Date(Date.parse(today) + DOC_NOTICE_DAYS * 864e5).toISOString().slice(0, 10);

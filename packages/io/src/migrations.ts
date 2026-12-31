@@ -489,6 +489,17 @@ export const migrations: Readonly<Record<number, Migration>> = {
   57: (raw) => ({ ...raw, schemaVersion: 58 }),
   // vady a nedodělky, starší projekt je nemá
   58: (raw) => ({ ...raw, schemaVersion: 59 }),
+  // smlouva má délku záruky a předané doklady, vada den reklamace
+  59: (raw) => ({
+    ...raw,
+    ...(Array.isArray(raw['contracts']) && {
+      contracts: raw['contracts'].map((c: Raw) => ({ warrantyMonths: null, handover: '', ...c })),
+    }),
+    ...(Array.isArray(raw['defects']) && {
+      defects: raw['defects'].map((d: Raw) => ({ claimedOn: '', ...d })),
+    }),
+    schemaVersion: 60,
+  }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

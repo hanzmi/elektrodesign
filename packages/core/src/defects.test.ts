@@ -3,7 +3,15 @@ import { type Command, execute } from './command';
 import { addFloor } from './commands';
 import { contactOf, directory, emptyContact, saveContact } from './contacts';
 import { removeContract, saveContract } from './contracts';
-import { type DefectInput, defectOverview, defectRows, removeDefect, saveDefect } from './defects';
+import {
+  type DefectInput,
+  contractDefects,
+  defectOverview,
+  defectWarranty,
+  defectRows,
+  removeDefect,
+  saveDefect,
+} from './defects';
 import { type Id, createSeededIdGenerator } from './ids';
 import { type Project, createProject } from './model';
 import { upcoming } from './site-stages';
@@ -26,6 +34,7 @@ const blank: DefectInput = {
   foundOn: '2026-06-01',
   due: '',
   fixedOn: '',
+  claimedOn: '',
   acceptedOn: '',
   photos: [],
 };
@@ -78,6 +87,8 @@ describe('vady', () => {
         vat: 'incl',
         vatPct: null,
         warranty: '',
+        warrantyMonths: null,
+        handover: '',
         note: '',
       }),
     );
@@ -87,6 +98,41 @@ describe('vady', () => {
     run(saveDefect({ ...d, contractId: null }));
     run(removeContract({ id: contractId }));
     expect(() => run(saveDefect({ ...d, contractId }))).toThrow('Smlouva nenalezena');
+  });
+
+  it('reklamace: záruka běží od předání a pozná, zda je včas', () => {
+    const base = {
+      name: 'Obklady',
+      supplier: 'Obkladač Malý',
+      contact: '',
+      number: '',
+      signedOn: '2024-01-10',
+      dueOn: '',
+      doneOn: '2024-06-10',
+      stageId: null,
+      tenderId: null,
+      cents: 100,
+      vat: 'incl' as const,
+      vatPct: null,
+      warranty: '',
+      warrantyMonths: 24,
+      handover: '',
+      note: '',
+    };
+    run(saveContract(base));
+    const contractId = p.contracts![0]!.id;
+    const d = add({ contractId });
+    expect(defectWarranty(p, d, TODAY)).toEqual({ until: '2026-06-10', inTime: true });
+    expect(defectWarranty(p, d, '2026-06-11')!.inTime).toBe(false);
+    // včas podaná reklamace platí i po konci záruky
+    expect(() => run(saveDefect({ ...d, claimedOn: '2026-05-01' }))).toThrow('Reklamace je dřív');
+    run(saveDefect({ ...d, claimedOn: '2026-06-09' }));
+    expect(defectWarranty(p, p.defects![0]!, '2026-08-01')!.inTime).toBe(true);
+    expect(contractDefects(p, contractId)).toHaveLength(1);
+    run(saveDefect({ ...p.defects![0]!, fixedOn: TODAY, acceptedOn: TODAY }));
+    expect(contractDefects(p, contractId)).toEqual([]);
+    run(saveContract({ ...base, id: contractId, warrantyMonths: null }));
+    expect(defectWarranty(p, d, TODAY)).toBeNull();
   });
 
   it('seznam obsahuje i vady z kontrol, neopravené podle termínu první', () => {

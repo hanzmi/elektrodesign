@@ -6,6 +6,7 @@ import {
   type SitePlace,
   atPlace,
   defectRows,
+  defectWarranty,
   removeDefect,
   saveDefect,
 } from '@ed/core';
@@ -24,7 +25,7 @@ import { PlaceFields } from './PlaceFields';
 import { Area, FormEnd, type FormProps, useForm } from './siteForm';
 import { placeText, shortDay } from './siteText';
 
-const FILTERS = ['open', 'fixed', 'accepted', 'all'] as const;
+const FILTERS = ['open', 'fixed', 'accepted', 'claimed', 'all'] as const;
 
 /** Vady a nedodělky: co, kde, kdo a do kdy opraví, s fotkami a převzetím opravy. */
 export function Defects({
@@ -62,7 +63,9 @@ export function Defects({
   const run = (command: Parameters<typeof attempt>[0]) => setError(attempt(command) ?? '');
   const all = defectRows(p, today()).filter((r) => atPlace(r.place, place));
   const shown = all
-    .filter((r) => filter === 'all' || r.state === filter)
+    .filter((r) =>
+      filter === 'claimed' ? !!r.defect?.claimedOn : filter === 'all' || r.state === filter,
+    )
     .filter((r) => matches(query, r.name, r.responsible, r.defect?.note, placeText(p, r.place, t)));
   return (
     <>
@@ -83,6 +86,7 @@ export function Defects({
               foundOn: today(),
               due: '',
               fixedOn: '',
+              claimedOn: '',
               acceptedOn: '',
               photos: [],
             })
@@ -163,6 +167,7 @@ function DefectCard({
   const assets = useProjectStore((s) => s.assets);
   const d = r.defect;
   const contract = p.contracts?.find((c) => c.id === d?.contractId);
+  const warranty = d && !d.acceptedOn ? defectWarranty(p, d, today()) : null;
   const facts = [
     placeText(p, r.place, t),
     d && t(`photo.trades.${d.trade}`),
@@ -170,6 +175,8 @@ function DefectCard({
     contract && `${t('defect.contract')}: ${contract.name}`,
     `${t('defect.foundOn')} ${shortDay(r.foundOn)}`,
     r.due && `${t('defect.due')} ${shortDay(r.due)}`,
+    d?.claimedOn && `${t('defect.claimedOn')} ${shortDay(d.claimedOn)}`,
+    warranty?.inTime && t('contract.warrantyUntil', { date: shortDay(warranty.until) }),
     d?.fixedOn && `${t('defect.fixedOn')} ${shortDay(d.fixedOn)}`,
     d?.acceptedOn && `${t('defect.acceptedOn')} ${shortDay(d.acceptedOn)}`,
   ].filter(Boolean);
@@ -196,6 +203,14 @@ function DefectCard({
               {t('defect.fixToday')}
             </Action>
           )}
+          {d && r.state === 'open' && contract?.doneOn && !d.claimedOn && (
+            <>
+              {' '}
+              <Action small onClick={() => onSave({ ...d, claimedOn: today() })}>
+                {t('defect.claim')}
+              </Action>
+            </>
+          )}
           {d && r.state === 'fixed' && (
             <>
               <Action small onClick={() => onSave({ ...d, acceptedOn: today() })}>
@@ -220,6 +235,11 @@ function DefectCard({
         </div>
       </div>
       <small>{facts.join(' · ')}</small>
+      {warranty && !warranty.inTime && (
+        <p className="diary-missing">
+          {t('defect.outOfWarranty', { date: shortDay(warranty.until) })}
+        </p>
+      )}
       {r.late && <p className="diary-missing">{t('defect.late')}</p>}
       {d?.note && <p style={{ whiteSpace: 'pre-wrap' }}>{d.note}</p>}
       {!!d?.photos.length && (
@@ -310,7 +330,7 @@ function DefectForm({
           value={v.responsible}
           onChange={(responsible) => set({ responsible })}
         />
-        {(['foundOn', 'due', 'fixedOn', 'acceptedOn'] as const).map((k) => (
+        {(['foundOn', 'due', 'claimedOn', 'fixedOn', 'acceptedOn'] as const).map((k) => (
           <Text
             key={k}
             type="date"
