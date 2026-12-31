@@ -6712,7 +6712,9 @@
         "resetWall": "Vrátit pas pod stěnou podle typu",
         "cleanStrip": "Odebrat z pasu smazané stěny",
         "saveFeature": "Změnit otvor nebo zesílení desky",
-        "removeFeature": "Odebrat otvor nebo zesílení desky"
+        "removeFeature": "Odebrat otvor nebo zesílení desky",
+        "saveOrder": "Změnit objednávku betonu",
+        "removeOrder": "Smazat objednávku betonu"
       },
       "roof": {
         "save": "Uložit část střechy",
@@ -7765,6 +7767,72 @@
       "strips": "{{v}} m³ v pasech",
       "slab": "{{v}} m³ v zesílení desky",
       "openings": "{{v}} m³ v otvorech"
+    },
+    "supply": {
+      "title": "Dovoz a tuny",
+      "hint": "Přepočet, hustotu a kapacitu vozu zadejte podle dodavatele. Čistá výměra se tím nemění a rezerva se do rozpočtu nepřenáší.",
+      "overhangMm": "Vlastní přesah vrstvy (mm)",
+      "inherit": "jako deska",
+      "basis": "Přepočet na dovoz",
+      "none": "nepočítat",
+      "factor": "sypaný / zhutněný objem",
+      "settlement": "sednutí ze sypaného objemu (%)",
+      "surcharge": "přirážka ke zhutněnému objemu (%)",
+      "direct": "tuny na zhutněný m³",
+      "value": {
+        "factor": "Koeficient",
+        "settlement": "Sednutí (%)",
+        "surcharge": "Přirážka (%)",
+        "direct": "Spotřeba (t/m³)"
+      },
+      "densityTm3": "Hustota sypaného (t/m³)",
+      "reservePct": "Rezerva (%)",
+      "stepT": "Zaokrouhlit nahoru na (t)",
+      "truckM3": "Objem vozu (m³)",
+      "truckT": "Nosnost vozu (t)",
+      "note": "Zdroj údajů, vlhkost a stav",
+      "loose": "sypaný objem {{v}} m³",
+      "order": "k dovozu {{v}}",
+      "trips": "jízdy: {{n}}, plná {{full}}, poslední {{last}}",
+      "missing": {
+        "value": "Doplňte přepočet od dodavatele.",
+        "density": "Bez hustoty sypaného materiálu nejde určit všechny údaje o dovozu.",
+        "truck": "Počet jízd vyžaduje objem i nosnost vozu."
+      }
+    },
+    "orders": {
+      "title": "Objednávky betonu",
+      "hint": "Každou betonáž objednejte zvlášť. Do jedné objednávky patří jen části betonované v jeden den ze stejné směsi. Rezerva se do rozpočtu nepřenáší.",
+      "strip": "pas {{name}}",
+      "fill": "výplň tvárnic {{name}}",
+      "slab": "deska",
+      "stage": "etapa {{n}}",
+      "noMix": "směs nezadaná",
+      "free": "Zatím bez objednávky: {{list}}",
+      "new": "Nová objednávka",
+      "add": "Přidat objednávku",
+      "name": "Název",
+      "date": "Datum betonáže",
+      "parts": "Co se betonuje",
+      "reservePct": "Rezerva (%)",
+      "extraM3": "Navýšení na čerpání (m³)",
+      "stepM3": "Zaokrouhlit nahoru na (m³)",
+      "truckM3": "Objem mixu (m³)",
+      "overrideM3": "Ruční oprava množství (m³)",
+      "reason": "Důvod ruční opravy",
+      "computed": "vypočteno {{v}}",
+      "how": "{{base}} m³ základ + {{reserve}} m³ rezerva + {{extra}} m³ navýšení = {{needed}} m³",
+      "result": "Objednat {{v}} m³",
+      "trips": "mixy: {{n}}, plný {{full}} m³, poslední {{last}} m³",
+      "issue": {
+        "mixed": "V objednávce jsou různé směsi. Rozdělte ji.",
+        "unknown": "U některé části chybí objem, množství není úplné.",
+        "noMix": "U některé části není zadaná směs.",
+        "lost": "Některá část už v základech není."
+      },
+      "clean": "Odebrat zmizelé",
+      "remove": "Smazat objednávku",
+      "needReason": "Množství půjde přepsat, až napíšete důvod."
     }
   },
   "roof": {

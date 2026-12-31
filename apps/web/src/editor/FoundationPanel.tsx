@@ -30,6 +30,7 @@ import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
 import { EditTable } from './EditTable';
+import { FoundationOrders, LayerSupply } from './FoundationOrders';
 import { FoundationSlab, type SlabView } from './FoundationSlab';
 import { BottomField, FormworkFields, FoundationRuns } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
@@ -330,6 +331,13 @@ export function FoundationPanel({
             <small>
               Od {fmt(l.z1)} do {fmt(l.z0)} mm · bez nakypření
             </small>
+            <LayerSupply
+              layer={f!.layers[i]!}
+              volumeM3={l.volumeM3}
+              save={(next) =>
+                dispatch(setFoundation({ layers: f!.layers.map((x, k) => (k === i ? next : x)) }))
+              }
+            />
           </div>
         ))}
       </div>
@@ -384,6 +392,7 @@ export function FoundationPanel({
           </>
         )}
         <p className="hint">{t('foundation.note')}</p>
+        <FoundationOrders />
       </div>
     </section>
   );

@@ -347,8 +347,9 @@ function foundationSolids(p: Project, solids: Solid[]) {
     part: Pick<Solid, 'kind' | 'name' | 'z0' | 'z1'>,
     key: string | number,
     cuts: { polygon: Vec2[] }[],
+    outline = polygons,
   ) =>
-    polygons.forEach((polygon, k) =>
+    outline.forEach((polygon, k) =>
       solids.push({
         ...part,
         id: `${floorId}:${part.kind}:${key}:${k}`,
@@ -392,6 +393,7 @@ function foundationSolids(p: Project, solids: Solid[]) {
       { kind: 'baseLayer', name: l.name, z0: l.z0, z1: l.z1 },
       slab ? i + 1 : i,
       shapes.filter((x) => x.kind === 'opening' && x.cutsLayers),
+      l.polygons,
     ),
   );
   for (const x of pieces)

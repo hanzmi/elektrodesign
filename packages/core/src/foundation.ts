@@ -135,11 +135,67 @@ export const foundationOutlineSchema = z.discriminatedUnion('kind', [
     polygons: z.array(z.array(point).min(3).max(500)).min(1).max(50),
   }),
 ]);
+const pct = z.number().min(0).max(1000);
+const positive = z.number().positive().max(100_000);
+/** Přepočet zhutněné vrstvy na dovoz podle údajů dodavatele. */
+export const FOUNDATION_SUPPLY_BASES = ['factor', 'settlement', 'surcharge', 'direct'] as const;
+export const foundationSupplySchema = z
+  .strictObject({
+    /**
+     * factor = sypaný objem / zhutněný objem, settlement = sednutí v % ze sypaného objemu,
+     * surcharge = přirážka v % ke zhutněnému objemu, direct = t na zhutněný m³.
+     */
+    basis: z.enum(FOUNDATION_SUPPLY_BASES),
+    /** null = dodavatel údaj zatím nedal, přepočet se nepočítá. */
+    value: z.number().min(0).max(1000).nullable(),
+    /** Hmotnost sypaného materiálu, t/m³. */
+    densityTm3: z.number().positive().max(20).nullable(),
+    /** Odkud údaj je a pro jaký stav a vlhkost platí. */
+    note: z.string().trim().max(500),
+    reservePct: pct,
+    /** Na kolik tun dodavatel zaokrouhluje nahoru. */
+    stepT: positive.nullable(),
+    truckM3: positive.nullable(),
+    truckT: positive.nullable(),
+  })
+  .refine(
+    (v) => v.basis !== 'settlement' || (v.value ?? 0) < 100,
+    'Sednutí musí být menší než 100 %.',
+  )
+  .refine(
+    (v) => !['factor', 'direct'].includes(v.basis) || v.value !== 0,
+    'Přepočet musí být větší než nula.',
+  );
+export const foundationLayerSchema = z.strictObject({
+  name: name.min(1),
+  thicknessMm: mm,
+  /** Vlastní přesah vrstvy; chybí = jako deska. */
+  overhangMm: z.number().min(-2000).max(5000).optional(),
+  supply: foundationSupplySchema.optional(),
+});
+const orderFields = {
+  name: name.min(1),
+  /** Části betonáže: `strip:<id>:<etapa>` nebo `slab`. */
+  parts: z.array(z.string().max(120)).max(500),
+  date: z.string().max(10),
+  reservePct: pct,
+  /** Pevné navýšení, například na čerpání, m³. */
+  extraM3: z.number().min(0).max(100_000),
+  /** Na kolik m³ betonárna zaokrouhluje nahoru. */
+  stepM3: positive.nullable(),
+  truckM3: positive.nullable(),
+  /** Ručně opravené množství k objednání; výkaz se tím nemění. */
+  overrideM3: positive.nullable(),
+  reason: z.string().trim().max(500),
+};
+export const foundationOrderSchema = z
+  .strictObject({ id, ...orderFields })
+  .refine((v) => v.overrideM3 === null || !!v.reason, 'Chybí důvod opravy.');
 export const foundationSchema = z.strictObject({
   strips: z.array(foundationStripSchema).max(500),
   slab: foundationSlabSchema.nullable(),
   /** Vrstvy pod deskou shora dolů. */
-  layers: z.array(z.strictObject({ name: name.min(1), thicknessMm: mm })).max(20),
+  layers: z.array(foundationLayerSchema).max(20),
   /** Úroveň, ze které se kope; null = výkop se nepočítá. */
   groundMm: level.nullable(),
   /** Obvodové a nosné stěny, které uživatel vědomě nechal bez pasu. */
@@ -148,6 +204,8 @@ export const foundationSchema = z.strictObject({
   outline: foundationOutlineSchema.nullable(),
   /** Otvory, kapsy, zesílení a zvýšené části desky. */
   features: z.array(foundationFeatureSchema).max(500),
+  /** Objednávky betonu po betonážích. */
+  orders: z.array(foundationOrderSchema).max(200),
 });
 export type FoundationFormwork = z.infer<typeof foundationFormworkSchema>;
 export type FoundationSegment = z.infer<typeof foundationSegmentSchema>;
@@ -158,6 +216,9 @@ export type FoundationShape = z.infer<typeof foundationShapeSchema>;
 export type FoundationFeature = z.infer<typeof foundationFeatureSchema>;
 export type FoundationFeatureKind = FoundationFeature['kind'];
 export type FoundationOutline = z.infer<typeof foundationOutlineSchema>;
+export type FoundationSupply = z.infer<typeof foundationSupplySchema>;
+export type FoundationLayer = z.infer<typeof foundationLayerSchema>;
+export type FoundationOrder = z.infer<typeof foundationOrderSchema>;
 export type Foundation = z.infer<typeof foundationSchema>;
 
 const span = (v: { a: { x: number; y: number }; b: { x: number; y: number } }) =>
@@ -170,6 +231,7 @@ const empty = (): Foundation => ({
   skippedWallIds: [],
   outline: null,
   features: [],
+  orders: [],
 });
 const isEmpty = (f: Foundation) =>
   !f.strips.length &&
@@ -178,7 +240,8 @@ const isEmpty = (f: Foundation) =>
   f.groundMm === null &&
   !f.skippedWallIds.length &&
   !f.outline &&
-  !f.features.length;
+  !f.features.length &&
+  !f.orders.length;
 /** Úsek přesně podle typu pasu. */
 export const plainSegment = (
   id: Id,
@@ -440,7 +503,7 @@ export const cleanFoundationStrip = defineCommand<{ id: Id }>(
   z.strictObject({ id }),
 );
 
-const setInput = foundationSchema.omit({ strips: true, features: true }).partial();
+const setInput = foundationSchema.omit({ strips: true, features: true, orders: true }).partial();
 /** Nastaví desku, její obrys, vrstvy pod ní, úroveň výkopu nebo stěny vědomě bez pasu. Mění jen poslaná pole. */
 export const setFoundation = defineCommand<z.infer<typeof setInput>>(
   'foundation.set',
@@ -496,6 +559,56 @@ export const removeFoundationFeature = defineCommand<{ id: Id }>(
     if (!f?.features.some((x) => x.id === payload.id))
       throw new CommandError('Tvar v desce neexistuje.');
     f.features = f.features.filter((x) => x.id !== payload.id);
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ id }),
+);
+
+const orderInput = z.strictObject({
+  id: id.optional(),
+  ...z.strictObject(orderFields).partial().shape,
+});
+/** Založí objednávku betonu, nebo změní poslaná pole. Část betonáže je vždy jen v jedné. */
+export const saveFoundationOrder = defineCommand<z.infer<typeof orderInput>>(
+  'foundation.saveOrder',
+  (draft, { id: orderId, ...changes }, ctx) => {
+    const f = draft.foundation;
+    if (!f) throw new CommandError('Základy zatím nejsou zadané.');
+    const old = f.orders.find((x) => x.id === orderId);
+    if (orderId && !old) throw new CommandError('Objednávka neexistuje.');
+    const parsed = foundationOrderSchema.safeParse({
+      parts: [],
+      date: '',
+      reservePct: 0,
+      extraM3: 0,
+      stepM3: null,
+      truckM3: null,
+      overrideM3: null,
+      reason: '',
+      ...old,
+      ...defined(changes),
+      id: old?.id ?? ctx.ids.next(),
+    });
+    if (!parsed.success)
+      throw new CommandError(
+        'Zkontrolujte název a čísla objednávky. K ručně opravenému množství patří důvod.',
+      );
+    const next = { ...parsed.data, parts: [...new Set(parsed.data.parts)] };
+    for (const x of f.orders)
+      if (x.id !== next.id) x.parts = x.parts.filter((k) => !next.parts.includes(k));
+    if (old) f.orders = f.orders.map((x) => (x.id === old.id ? next : x));
+    else f.orders.push(next);
+  },
+  orderInput,
+);
+
+export const removeFoundationOrder = defineCommand<{ id: Id }>(
+  'foundation.removeOrder',
+  (draft, payload) => {
+    const f = draft.foundation;
+    if (!f?.orders.some((x) => x.id === payload.id))
+      throw new CommandError('Objednávka neexistuje.');
+    f.orders = f.orders.filter((x) => x.id !== payload.id);
     if (isEmpty(f)) delete draft.foundation;
   },
   z.strictObject({ id }),

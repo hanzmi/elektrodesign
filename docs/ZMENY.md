@@ -67,6 +67,8 @@
 
 **Obrys, otvory a zesílení základové desky.** Obrys desky se převezme podle stěn nebo podle pasů, nebo si ho nakreslíte, klidně zvlášť pro dům a garáž. Přesah jde na každé straně změnit. Do desky přidáte otvor, kapsu, zesílení nebo zvýšenou část jako obdélník, kruh či vlastní tvar. Beton, síť i štěrk se přepočítají a překryv se neodečte dvakrát. U otvoru určíte, zda vynechá i štěrk a síť. Trasy, které deskou procházejí, nabídne aplikace k převzetí jako otvory. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Dovoz štěrku a objednávky betonu.** U vrstvy pod deskou zadáte přepočet na sypaný materiál, hustotu a vůz podle dodavatele a aplikace spočítá tuny, počet jízd a poslední neúplnou jízdu. Vrstva může mít vlastní přesah. Ve Výkazu základů sestavíte objednávky betonu po betonážích: rezerva, navýšení na čerpání, zaokrouhlení betonárny a počet mixů, vždy s viditelným výpočtem. Etapy a různé směsi zůstávají oddělené. Ruční oprava množství potřebuje důvod a výkaz nemění. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

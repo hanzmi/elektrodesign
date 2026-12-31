@@ -103,7 +103,9 @@ import {
   masonryPlan,
   finishQuantities,
   foundationGaps,
+  foundationOrders,
   foundationTakeoff,
+  supplyOf,
   foundationLevels,
   foundationPlan,
   foundationProbe,
@@ -1076,7 +1078,11 @@ const handlers: Handlers = {
         }),
       strips: t.strips.map(({ strip, walls: _walls, ...x }) => ({ id: strip.id, ...x })),
       slab: t.slab,
-      layers: t.layers,
+      layers: t.layers.map((l, i) => {
+        const supply = p.foundation?.layers[i]?.supply;
+        return supply ? { ...l, delivery: supplyOf(l.volumeM3, supply) } : l;
+      }),
+      pours: foundationOrders(p),
       excavationM3: t.excavationM3,
       materials: foundationLines(p).map((l) => {
         const { name, unit } = bomRow(p, l, i18n.t);
