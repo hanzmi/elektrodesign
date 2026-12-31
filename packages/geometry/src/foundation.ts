@@ -1,6 +1,8 @@
 import type { FoundationFormwork, FoundationSegment, FoundationStrip, Id, Project } from '@ed/core';
 import { exposedEdgeMm } from './exposed-edge';
-import { wallHalves, wallJointsByNode, wallOutlines } from './outline';
+import { type BlockWallShape, blockWallShapes } from './foundation-blocks';
+import { joinAxes } from './join-axes';
+import { wallJointsByNode, wallOutlines } from './outline';
 import { type WallAxis, floorWalls } from './plan';
 import { areaM2 } from './polygon';
 import { ownedAreasM2, regionAreaM2, sharedAreasM2 } from './region';
@@ -13,18 +15,7 @@ import {
   slabOutline,
 } from './foundation-slab';
 import { roomFloors } from './resolve';
-import { lineIntersection } from './segment';
-import {
-  type Vec2,
-  add as add2,
-  cross,
-  distance,
-  dot,
-  normalize,
-  perpLeft,
-  scale,
-  sub,
-} from './vec2';
+import { type Vec2, add as add2, distance, normalize, perpLeft, scale, sub } from './vec2';
 
 /** Díl základu se svislými stěnami. Výšky jsou nad ±0. */
 export interface FootingPiece {
@@ -131,7 +122,7 @@ export interface FoundationLayerTakeoff {
   volumeM3: number;
   grossM3: number;
   displacedM3: number;
-  /** Odečty podle zdroje, m³. */
+  /** Odečty podle zdroje, m³; k pasům patří i ztracené bednění. */
   displaced: { openings: number; slab: number; strips: number };
   z0: number;
   z1: number;
@@ -157,6 +148,10 @@ export interface FoundationTakeoff {
     z1: number;
   } | null;
   layers: FoundationLayerTakeoff[];
+  /** Ztracené bednění nad pasy a samostatné stěny z tvárnic. */
+  blockWalls: BlockWallShape[];
+  /** Spodek a vršek desky; bez desky spodek podlahy. */
+  slabBottomMm: number | null;
   /** null = chybí úroveň výkopu nebo není co kopat. */
   excavationM3: number | null;
   issues: FoundationIssue[];
@@ -202,6 +197,8 @@ function compute(p: Project): FoundationTakeoff {
     features: [],
     slab: null,
     layers: [],
+    blockWalls: [],
+    slabBottomMm: null,
     excavationM3: null,
     issues: [],
   };
@@ -335,6 +332,10 @@ function compute(p: Project): FoundationTakeoff {
     )
       issues.push({ code: 'blockHeight', stripId });
   }
+  const blockWalls = blockWallShapes(f, runs, (id) => !!p.floors[id]);
+  const blockBodies = blockWalls.flatMap((x) =>
+    x.polygons.map((polygon) => ({ polygon, z0: x.baseMm, z1: x.topMm })),
+  );
   const pieces: Piece[] = [];
   for (const base of tiers.keys()) {
     const tier = new Map(runs.filter((r) => r.tier === base).map((r) => [r.axis.id, r]));
@@ -615,11 +616,12 @@ function compute(p: Project): FoundationTakeoff {
         const outline = own?.polygons ?? polygons;
         const n = outline.length;
         const layerShapes = [...outline, ...plateShapes];
+        const bodies = [...pieces, ...blockBodies];
         const displaced = { openings: 0, slab: 0, strips: 0 };
         let volumeM3 = 0;
-        for (const b of bands(z, z1, [...pieces, ...features])) {
+        for (const b of bands(z, z1, [...bodies, ...features])) {
           const inSlab = concreteIn(b);
-          const shapes = [...layerShapes, ...pieces.filter(inBand(b)).map((x) => x.polygon)];
+          const shapes = [...layerShapes, ...bodies.filter(inBand(b)).map((x) => x.polygon)];
           const m3 = ownedAreasM2(shapes, 4, (all) => {
             const first = all.indexOf(true);
             if (first < 0 || first >= n) return -1;
@@ -668,7 +670,7 @@ function compute(p: Project): FoundationTakeoff {
   if (f.groundMm !== null) {
     // jáma sahá od dna až k povrchu
     const pits = [
-      ...pieces.map(({ polygon, z0 }) => ({ polygon, z0, z1: f.groundMm! })),
+      ...[...pieces, ...blockBodies].map(({ polygon, z0 }) => ({ polygon, z0, z1: f.groundMm! })),
       ...polygons.map((polygon) => ({ polygon, z0: slabBottom, z1: f.groundMm! })),
       ...layers.flatMap((l) =>
         l.polygons.map((polygon) => ({ polygon, z0: l.z0, z1: f.groundMm! })),
@@ -695,59 +697,11 @@ function compute(p: Project): FoundationTakeoff {
     features: features.map(({ id, polygon }) => ({ id, polygon })),
     slab,
     layers,
+    blockWalls,
+    slabBottomMm: slabBottom,
     excavationM3: dug > 0 ? dug : null,
     issues,
   };
-}
-
-/**
- * Sjednotí uzly na stejném místě a volný konec, který leží v jiném pasu, zkrátí k jeho líci. Stěny
- * se totiž mohou stýkat i bez společného uzlu.
- */
-function joinAxes(axes: WallAxis[]): WallAxis[] {
-  const nodes: { id: Id; at: Vec2 }[] = [];
-  const nodeAt = (id: Id, at: Vec2) => {
-    const same = nodes.find((n) => distance(n.at, at) <= 1);
-    if (!same) nodes.push({ id, at });
-    return same?.id ?? id;
-  };
-  const merged = axes.map((a) => ({
-    ...a,
-    startNode: nodeAt(a.startNode, a.a),
-    endNode: nodeAt(a.endNode, a.b),
-  }));
-  const ends = new Map<Id, number>();
-  for (const a of merged)
-    for (const n of [a.startNode, a.endNode]) ends.set(n, (ends.get(n) ?? 0) + 1);
-  const shorten = (self: WallAxis, node: Id, at: Vec2, far: Vec2): Vec2 => {
-    if (ends.get(node) !== 1) return at;
-    for (const w of merged) {
-      if (w.id === self.id) continue;
-      const len = distance(w.a, w.b);
-      if (!len) continue;
-      const u = normalize(sub(w.b, w.a));
-      const v = sub(at, w.a);
-      const s = dot(v, u);
-      const c = cross(u, v);
-      const half = wallHalves(w);
-      // posunutý pas se napojí i tehdy, když konec leží jen u jeho osy
-      const near = Math.abs(c) <= w.thicknessMm / 2 || (c <= half.left && c >= -half.right);
-      if (s < 0 || s > len || !near) continue;
-      const side = Math.sign(cross(u, sub(far, w.a)));
-      const dir = normalize(sub(far, at));
-      if (!side || Math.abs(cross(u, dir)) < 0.2) continue;
-      const face = add2(w.a, scale(perpLeft(u), side > 0 ? half.left : -half.right));
-      const hit = lineIntersection(at, dir, face, u);
-      const reach = w.shiftMm ? w.thicknessMm + Math.abs(w.shiftMm) : 0;
-      if (hit && hit.s > -reach && hit.s < distance(at, far)) return hit.point;
-    }
-    return at;
-  };
-  return merged.map((a) => ({
-    ...a,
-    a: shorten(a, a.startNode, a.a, a.b),
-    b: shorten(a, a.endNode, a.b, a.a),
-  }));
 }
 
 export interface FoundationGap {

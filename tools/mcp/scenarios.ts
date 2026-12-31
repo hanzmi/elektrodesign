@@ -618,6 +618,8 @@ export const scenarios: Scenario[] = [
       'editor/FoundationOrders.tsx',
       'editor/FoundationMesh.tsx',
       'editor/FoundationMeshMap.tsx',
+      'editor/FoundationBlocks.tsx',
+      'editor/FoundationBlocksMap.tsx',
     ],
     tools: [
       'foundation_check',

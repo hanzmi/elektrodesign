@@ -24,6 +24,7 @@ export const SOLID_COLORS: Record<SolidKind, string> = {
   ceilingLayer: '#dfe6ee',
   slab: '#a9adb3',
   footing: '#9a8f86',
+  formBlock: '#c9a27e',
   baseSlab: '#8f959c',
   baseLayer: '#cdbb93',
   stair: '#b9a58c',

@@ -27,6 +27,7 @@ export const SOLID_KINDS = [
   'ceilingLayer',
   'slab',
   'footing',
+  'formBlock',
   'baseSlab',
   'baseLayer',
   'stair',
@@ -327,7 +328,7 @@ function stairSolids(p: Project, solids: Solid[]) {
 }
 
 function foundationSolids(p: Project, solids: Solid[]) {
-  const { floorId, slab, layers, pieces, polygons, features } = foundationTakeoff(p);
+  const { floorId, slab, layers, pieces, blockWalls, polygons, features } = foundationTakeoff(p);
   if (!floorId) return;
   const names = new Map(p.foundation?.strips.map((s) => [s.id, s.name]));
   const shapes = features.map((x) => ({
@@ -407,6 +408,24 @@ function foundationSolids(p: Project, solids: Solid[]) {
       holes: [],
       z0: x.z0,
       z1: x.z1,
+    });
+  // každá řada bednění je samostatné těleso, ať je v řezu vidět
+  for (const x of blockWalls)
+    x.polygons.forEach((polygon, k) => {
+      for (let i = 0; i < x.wall.rows; i++) {
+        const row = x.firstMm + i * (x.type.heightMm + x.type.bedJointMm);
+        solids.push({
+          id: `${x.axis.id}:${k}:${i}`,
+          kind: 'formBlock',
+          floorId: x.floorId,
+          sourceId: x.wall.id,
+          name: x.type.name,
+          polygon,
+          holes: [],
+          z0: row,
+          z1: row + x.type.heightMm,
+        });
+      }
     });
 }
 

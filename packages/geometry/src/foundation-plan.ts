@@ -99,6 +99,18 @@ export function foundationPlan(p: Project) {
     const f = p.floors[x.floorId]!;
     return { ...x, polygon: x.polygon.map((v) => applyPlacement(v, f.placement)) };
   });
+  const blockWalls = t.blockWalls.map(({ wall, type, floorId, a, b, polygons: own }) => {
+    const { placement } = p.floors[floorId]!;
+    return {
+      id: wall.id,
+      name: type.name,
+      rows: wall.rows,
+      widthMm: type.widthMm,
+      a: applyPlacement(a, placement),
+      b: applyPlacement(b, placement),
+      polygons: own.map((x) => x.map((v) => applyPlacement(v, placement))),
+    };
+  });
   const runs = t.strips.flatMap((x) =>
     x.runs.map(({ id, stripId, wallId, floorId, a, b, axisM, widthMm, offsetMm }) => {
       const { placement } = p.floors[floorId]!;
@@ -163,6 +175,7 @@ export function foundationPlan(p: Project) {
     levels,
     floors,
     pieces,
+    blockWalls,
     runs,
     uncovered,
     polygons,

@@ -567,6 +567,15 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 73,
     };
   },
+  // ztracené bednění nad pasem; dřívější tvárnice místo pasu zůstávají u pasu
+  73: (raw) => {
+    const f = raw['foundation'] as object | undefined;
+    return {
+      ...raw,
+      ...(f && { foundation: { ...f, blockTypes: [], blockWalls: [] } }),
+      schemaVersion: 74,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

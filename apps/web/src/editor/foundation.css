@@ -190,3 +190,10 @@
 .foundation .mesh-cuts small {
   display: block;
 }
+.foundation .block-section {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  max-height: 260px;
+  margin: 8px 0;
+}
