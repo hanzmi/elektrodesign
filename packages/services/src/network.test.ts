@@ -22,6 +22,7 @@ import {
 } from '@ed/geometry';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { airBalance, irrigationZones, serviceQuantities, serviceReport } from './network';
+import { frictionFactor, lossPerMetre, pipeSizing } from './sizing';
 import { emptyPorts, removeUnit, saveUnit, setServiceSettings } from './units';
 
 let p: Project;
@@ -428,4 +429,261 @@ it('zařízení: špatné přípojky, zámek a odebrání', () => {
   expect(() => execute(locked, saveUnit(data), { ids, actor: 'user' })).toThrow('zamčené');
   run(removeUnit({ id }));
   expect(p.units).toEqual({});
+});
+
+describe('tření v potrubí', () => {
+  it('součinitel tření souhlasí s Moodyho diagramem', () => {
+    expect(frictionFactor(1000, 0)).toBeCloseTo(0.064, 6);
+    expect(frictionFactor(1e5, 0)).toBeCloseTo(0.018, 4);
+    expect(frictionFactor(1e5, 0.001)).toBeCloseTo(0.0222, 4);
+    expect(frictionFactor(1e6, 0.01)).toBeCloseTo(0.038, 3);
+  });
+  it('ztráta v plastové trubce 0,5 l/s je blízko tabulce ČVUT', () => {
+    // vnitřní průměr → kPa/m
+    for (const [bore, kPa] of [
+      [16.6, 4.13],
+      [21.2, 1.26],
+      [26.6, 0.43],
+      [33.2, 0.15],
+    ] as const)
+      expect(Math.abs(lossPerMetre('cold', 30, bore, 0.01) / 1000 / kPa - 1)).toBeLessThan(0.12);
+  });
+});
+
+describe('dimenzování', () => {
+  const sizes = [
+    { outerMm: 25, boreMm: 20 },
+    { outerMm: 16, boreMm: 12 },
+    { outerMm: 20, boreMm: 16 },
+  ];
+  const water = { maxMs: 1.5, roughnessMm: 0.01, localFactor: 1.5, sizes };
+  function taps() {
+    const main = pipe('water', 'cold', 25, 100, [
+      [0, 0],
+      [1000, 0],
+    ]);
+    const a = pipe('water', 'cold', 20, 100, [
+      [1000, 0],
+      [5000, 0],
+    ]);
+    const b = pipe('water', 'cold', 20, 100, [
+      [1000, 0],
+      [1000, 3000],
+    ]);
+    const inlet = unit('waterInlet', [0, 0], { cold: [0, 100] });
+    const far = unit('tap', [5000, 0], { cold: [12, 1100] });
+    unit('tap', [1000, 3000], { cold: [9, 100] });
+    return { main, a, b, inlet, far };
+  }
+
+  it('souběh vody zmenší výpočtový průtok, součet zůstane', () => {
+    const { main } = taps();
+    const edge = () => serviceReport(p).edges.find((e) => e.routeId === main)!;
+    expect(edge()).toMatchObject({ flow: 21, design: 21 });
+    run(setServiceSettings({ waterDemand: 'root' }));
+    // √(12² + 9²) = 15
+    expect(edge()).toMatchObject({ flow: 21, design: 15 });
+  });
+
+  it('závlaha se souběhem nezmenší a přičte se celá', () => {
+    pipe('water', 'cold', 32, 0, [
+      [0, 0],
+      [1000, 0],
+      [2000, 0],
+    ]);
+    pipe('water', 'irrigation', 25, -300, [
+      [1000, 100],
+      [1000, 5000],
+    ]);
+    unit('waterInlet', [0, 0]);
+    unit('irrigationValve', [1000, 50]);
+    unit('sprinkler', [1000, 5000], { irrigation: [10, 0] });
+    unit('tap', [2000, 0], { cold: [12, 0] });
+    run(setServiceSettings({ waterDemand: 'root' }));
+    const { edges } = serviceReport(p);
+    expect(edges.find((e) => e.medium === 'irrigation')!.design).toBe(10);
+    expect(Math.max(...edges.map((e) => e.design!))).toBe(22);
+  });
+
+  it('kanalizace se souběhem ani rychlostí vody neřídí', () => {
+    pipe(
+      'waste',
+      null,
+      110,
+      0,
+      [
+        [0, 0],
+        [2000, 0],
+        [5000, 0],
+      ],
+      20,
+    );
+    unit('sewerOutlet', [0, 0]);
+    unit('floorDrain', [2000, 0], { sewage: [30, 0] });
+    unit('floorDrain', [5000, 0], { sewage: [40, 0] });
+    run(setServiceSettings({ waterDemand: 'root', sizing: { water } }));
+    const r = serviceReport(p);
+    expect(Math.max(...r.edges.map((e) => e.design!))).toBe(70);
+    expect(r.issues.map((x) => x.code)).not.toContain('highVelocity');
+    expect(pipeSizing(p, r).routes).toEqual([]);
+  });
+
+  it('bez podkladů nic nenavrhne a řekne, co chybí', () => {
+    taps();
+    const r = pipeSizing(p);
+    expect(r.routes.map((x) => x.state)).toEqual(['noInput', 'noInput', 'noInput']);
+    expect(r.routes.every((x) => x.proposed === null)).toBe(true);
+    expect(r.paths[0]!.pipePa).toBeNull();
+    expect([...r.paths[0]!.missing].sort()).toEqual(
+      ['bore', 'localFactor', 'outlet', 'roughnessMm', 'supply'].sort(),
+    );
+  });
+
+  it('navrhne nejmenší trubku pod zadanou rychlostí a porovná ji se současnou', () => {
+    const { main, a, b } = taps();
+    run(setServiceSettings({ sizing: { water } }));
+    const at = (id: Id) => pipeSizing(p).routes.find((x) => x.routeId === id)!;
+    // 21 l/min: ⌀ 16 → 1,74 m/s, ⌀ 20 → 1,11 m/s; 12 l/min: ⌀ 12 → 1,77, ⌀ 16 → 0,99
+    expect(at(main)).toMatchObject({ design: 21, state: 'missing', proposed: { outerMm: 25 } });
+    expect(at(a).proposed).toEqual({ outerMm: 20, boreMm: 16 });
+    expect(at(b).proposed).toEqual({ outerMm: 16, boreMm: 12 });
+    run(setRouteDiscipline({ id: a, boreMm: 12 }));
+    expect(at(a).state).toBe('small');
+    expect(serviceReport(p).issues.map((x) => x.code)).toContain('highVelocity');
+    run(setRouteDiscipline({ id: a, boreMm: 20 }));
+    expect(at(a).state).toBe('larger');
+    run(setRouteDiscipline({ id: a, boreMm: 16 }));
+    expect(at(a).state).toBe('ok');
+    run(setServiceSettings({ sizing: { water: { ...water, maxMs: 0.1 } } }));
+    expect(at(a)).toMatchObject({ state: 'tooBig', proposed: null });
+  });
+
+  it('přebytek tlaku vody odečte výtok, výšku a ztrátu celé cesty', () => {
+    const { main, a, inlet, far } = taps();
+    run(setServiceSettings({ sizing: { water: { ...water, supply: 300, outlet: 100 } } }));
+    run(setRouteDiscipline({ id: main, boreMm: 20 }));
+    run(setRouteDiscipline({ id: a, boreMm: 16 }));
+    const path = pipeSizing(p).paths.find((x) => x.unitId === far)!;
+    // 1 m hlavní, 4 m větev a 1 m stoupání k baterii
+    const pa = 1.5 * (lossPerMetre('cold', 21, 20, 0.01) + 5 * lossPerMetre('cold', 12, 16, 0.01));
+    expect(path).toMatchObject({ rootId: inlet, lengthMm: 6000, missing: [] });
+    expect(path.pipePa).toBeCloseTo(pa, 6);
+    expect(path.heightPa).toBeCloseTo(9807, -1);
+    expect(path.sparePa).toBeCloseTo(200_000 - path.heightPa - pa, 6);
+  });
+
+  it('teplá voda počítá i studenou cestu k ohřívači a jeho ztrátu', () => {
+    pipe(
+      'water',
+      'cold',
+      25,
+      0,
+      [
+        [0, 0],
+        [2000, 0],
+      ],
+      20,
+    );
+    pipe(
+      'water',
+      'hot',
+      20,
+      0,
+      [
+        [2000, 100],
+        [2000, 3100],
+      ],
+      16,
+    );
+    const inlet = unit('waterInlet', [0, 0]);
+    unit('waterHeater', [2000, 50]);
+    const basin = unit('washbasin', [2000, 3100], { hot: [6, 0] });
+    const at = () => pipeSizing(p).paths.find((x) => x.unitId === basin && x.medium === 'hot')!;
+    run(setServiceSettings({ sizing: { water: { ...water, supply: 300, outlet: 100 } } }));
+    expect(at()).toMatchObject({ rootId: inlet, sparePa: null, missing: ['device'] });
+    run(
+      setServiceSettings({ sizing: { water: { ...water, supply: 300, outlet: 100, device: 20 } } }),
+    );
+    const pa =
+      1.5 * (2.05 * lossPerMetre('cold', 6, 20, 0.01) + 3.05 * lossPerMetre('hot', 6, 16, 0.01));
+    expect(at().lengthMm).toBeCloseTo(5100, 6);
+    expect(at().pipePa).toBeCloseTo(pa, 6);
+    expect(at().sparePa).toBeCloseTo(180_000 - pa, 6);
+  });
+
+  it('vzduch: škrcení kratší větve, ztráta ventilátoru a mřížka s průtokem jednotky', () => {
+    const v = (medium: PipeMedium, points: Pt[], bore: number) =>
+      pipe('ventilation', medium, bore, 2400, points, bore);
+    v(
+      'supplyAir',
+      [
+        [0, 0],
+        [1000, 0],
+        [9000, 0],
+      ],
+      125,
+    );
+    v(
+      'supplyAir',
+      [
+        [1000, 0],
+        [1000, 2000],
+      ],
+      100,
+    );
+    const outside = v(
+      'outdoorAir',
+      [
+        [0, 0],
+        [0, -5000],
+      ],
+      160,
+    );
+    const ahu = unit('ahu', [0, 0], { supplyAir: [150, 2400] });
+    const far = unit('supplyVent', [9000, 0], { supplyAir: [60, 2400] });
+    const near = unit('supplyVent', [1000, 2000], { supplyAir: [30, 2400] });
+    unit('outdoorGrille', [0, -5000]);
+    run(
+      setServiceSettings({
+        sizing: { air: { maxMs: 3, roughnessMm: 0.1, localFactor: 2, supply: 100, outlet: 30 } },
+      }),
+    );
+    const report = serviceReport(p);
+    expect(report.edges.find((e) => e.routeId === outside)!.flow).toBe(90);
+    const { paths, fans } = pipeSizing(p, report);
+    const r = (q: number, d: number) => lossPerMetre('supplyAir', q, d, 0.1) * 2;
+    const long = r(90, 125) + 8 * r(60, 125);
+    const short = r(90, 125) + 2 * r(30, 100);
+    expect(paths.find((x) => x.unitId === far)!.throttlePa).toBeCloseTo(0, 9);
+    expect(paths.find((x) => x.unitId === near)!.throttlePa).toBeCloseTo(long - short, 9);
+    const loss = long + 5 * r(90, 160) + 30;
+    expect(fans).toHaveLength(1);
+    expect(fans[0]).toMatchObject({ unitId: ahu, side: 'supply', noOutside: false });
+    expect(fans[0]!.lossPa).toBeCloseTo(loss, 9);
+    expect(fans[0]!.sparePa).toBeCloseTo(100 - loss, 9);
+  });
+
+  it('nastavení mění jen poslané položky a odmítne nesmysl', () => {
+    run(setServiceSettings({ minSlopePct: 2 }));
+    run(setServiceSettings({ sizing: { water, air: { maxMs: 3 } } }));
+    run(setServiceSettings({ sizing: { air: null }, waterDemand: 'root' }));
+    expect(p.serviceSettings).toEqual({ minSlopePct: 2, waterDemand: 'root', sizing: { water } });
+    run(setServiceSettings({ sizing: { water: null }, waterDemand: null, minSlopePct: null }));
+    expect(p.serviceSettings).toEqual({});
+    expect(() =>
+      run(setServiceSettings({ sizing: { water: { sizes: [{ outerMm: 10, boreMm: 12 }] } } })),
+    ).toThrow('Vnitřní');
+    expect(() => run(setServiceSettings({ sizing: { air: { localFactor: 0.5 } } }))).toThrow();
+  });
+
+  it('trasa se zamčeným úsekem je označená', () => {
+    const { a } = taps();
+    const edge = Object.values(p.routeEdges).find((e) => e.routeId === a)!;
+    p = { ...p, routeEdges: { ...p.routeEdges, [edge.id]: { ...edge, locked: true } } };
+    expect(
+      pipeSizing(p)
+        .routes.filter((x) => x.locked)
+        .map((x) => x.routeId),
+    ).toEqual([a]);
+  });
 });

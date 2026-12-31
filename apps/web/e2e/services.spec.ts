@@ -65,3 +65,73 @@ test('větrání: potrubí, zařízení, průtoky, kontrola se skokem a soupis',
   await clickMm(page, 2000, 1500);
   await expect(page.getByTestId('route-medium')).toHaveValue('supplyAir');
 });
+
+test('dimenzování: podklady, návrh průměru jedním krokem a tlak u výtoku', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await useTool(page, 'Trasa');
+  await page.getByTestId('route-tool-carries').selectOption('water/cold');
+  await clickMm(page, 800, 1500);
+  await clickMm(page, 3200, 1500);
+  await page.keyboard.press('Enter');
+  await useTool(page, 'Zařízení TZB');
+  await page.getByTestId('unit-kind').selectOption('waterInlet');
+  await clickMm(page, 800, 1500);
+  await page.getByTestId('unit-kind').selectOption('tap');
+  await clickMm(page, 3200, 1500);
+
+  await page.getByTestId('open-services').click();
+  const dialog = page.getByRole('dialog', { name: 'Kontrola potrubních rozvodů' });
+  await dialog.getByTestId('service-noFlow').getByTestId('service-jump').click();
+  await page.getByTestId('unit-flow-cold').fill('12');
+  await page.getByTestId('unit-flow-cold').press('Enter');
+
+  await page.getByTestId('area-water').click();
+  await page.getByTestId('open-services').click();
+  await dialog.getByTestId('services-tab-sizing').click();
+  const row = dialog.getByTestId('sizing-route');
+  await expect(row).toContainText('Chybí řada nebo rychlost');
+  await expect(dialog.getByTestId('sizing-apply')).toBeDisabled();
+  await expect(dialog.getByTestId('sizing-water')).toContainText('chybí: drsnost');
+  const fill = async (id: string, value: string) => {
+    await dialog.getByTestId(`sizing-water-${id}`).fill(value);
+    await dialog.getByTestId(`sizing-water-${id}`).press('Enter');
+  };
+  await fill('sizes', '16x2');
+  await expect(dialog.getByTestId('sizing-bad')).toBeVisible();
+  await fill('sizes', '20/16; 16/12; 25/20');
+  await expect(dialog.getByTestId('sizing-bad')).toHaveCount(0);
+  for (const [id, value] of [
+    ['maxMs', '1,5'],
+    ['roughnessMm', '0,01'],
+    ['localFactor', '1,5'],
+    ['supply', '300'],
+    ['outlet', '100'],
+  ] as const)
+    await fill(id, value);
+  // 12 l/min: ⌀ 12 → 1,77 m/s, ⌀ 16 → 0,99 m/s
+  await expect(row).toContainText('⌀ 20 / 16');
+  await expect(row).toContainText('0,99');
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-sizing1.png` });
+  await dialog.getByTestId('sizing-apply').click();
+  await expect(row).toHaveAttribute('data-state', 'ok');
+  await expect(dialog.getByTestId('sizing-water').locator('tbody td').last()).toHaveText(/^19\d/);
+  await dialog.getByTestId('sizing-water').scrollIntoViewIfNeeded();
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-sizing2.png` });
+
+  await dialog.getByRole('button', { name: 'Zavřít' }).click();
+  await page.keyboard.press('Control+z');
+  await page.getByTestId('open-services').click();
+  await dialog.getByTestId('services-tab-sizing').click();
+  await expect(row).toHaveAttribute('data-state', 'missing');
+});

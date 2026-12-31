@@ -59,3 +59,12 @@ Text ČSN EN ISO 6946 jsme neměli. Postup a hodnoty jsou z veřejných druhotn�
 - **Vrstvy s výztuhou:** průměr horní a dolní meze odporu, platnost do poměru mezí 1,5 (CIBSE). Kontrolní příklad v testu je z [Uni Kassel](https://www.uni-kassel.de/fb6/bpy/de/forschung/veroeffentlichungen/Publikationen00/Hoettges_UWert6946).
 - **Rse 0 u zeminy** a stejný odpor na obou stranách vnitřní konstrukce je naše volba výpočtu. Tepelný odpor zeminy podle ČSN EN ISO 13370 se nepočítá.
 - **Vodivosti materiálů** aplikace neobsahuje, zadává je uživatel se zdrojem.
+
+## Dimenzování potrubí
+
+Text ČSN 75 5455 ani ČSN EN 806-3 jsme neměli. Postup je z veřejných druhotných zdrojů, dohledaných 31. 12. 2026.
+
+- **Výpočtový průtok obytných budov** Qd = √Σ(QA² · n), tlaková ztráta s násobkem na místní odpory a rovnováha tlaků v přípojce, výšky, vodoměru, zařízení a potrubí: [ČVUT, Výpočet vodovodu](https://tzb.fsv.cvut.cz/files/vyuka/125tz01/cviceni/podklady/uloha_2/vodovod_vypocet_2023.pdf). Jiné vzorce pro ostatní budovy aplikace nemá.
+- **Tření:** Darcy–Weisbach a Colebrook–White. Test porovnává čtyři rozměry plastových trubek s [tabulkou ČVUT](https://users.fs.cvut.cz/~vavrirom/ZTI/NEW/007_SV_2.pdf) při 0,5 l/s, odchylka do 12 %. V tabulce jsou řádky podle rychlostí zřejmě posunuté o jeden rozměr, porovnáváme proto podle vnitřního průměru, kterému odpovídá uvedená rychlost.
+- **Přechodové proudění** (Re 2300–4000) bere vyšší z laminárního a turbulentního součinitele, to je naše volba.
+- **Rychlosti, drsnosti, násobky, tlaky a řady trubek** aplikace neobsahuje, zadává je uživatel se zdrojem.

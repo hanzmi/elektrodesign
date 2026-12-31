@@ -52,6 +52,10 @@ dialog.services label {
 .heat-fields .field {
   margin: 0;
 }
+.heat-fields .field :is(.fui-Input, .fui-Select, input, select) {
+  min-width: 0;
+  width: 100%;
+}
 dialog.services td .field {
   display: inline-block;
   width: 110px;
@@ -132,4 +136,17 @@ dialog.services .heat-assembly .heat-fields .field {
   display: flex;
   gap: 8px;
   margin: 8px 0;
+}
+
+.pipe-sizing fieldset {
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+  margin: 8px 0;
+}
+.pipe-sizing tr.over td,
+.pipe-sizing li.over {
+  color: var(--ui-danger);
+}
+.pipe-sizing > .field {
+  max-width: 320px;
 }

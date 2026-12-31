@@ -941,7 +941,11 @@ export const actions: Action[] = [
     'Zkontrolovat potrubní rozvody',
     'Voda a odpady, Vytápění nebo Větrání → Kontrola rozvodů',
     '',
-    { 'Ribbon.tsx': ['services.open'], 'editor/ServicesDialog.tsx': ['*'] },
+    {
+      'Ribbon.tsx': ['services.open'],
+      'editor/ServicesDialog.tsx': ['*'],
+      'editor/PipeSizing.tsx': ['*'],
+    },
     'services',
     'Vzduchotechnika, voda, kanalizace a závlaha',
   ),

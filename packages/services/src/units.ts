@@ -1,7 +1,18 @@
-import type { Id, PipeMedium, Project, ServicePort, ServiceUnit, UnitKind } from '@ed/core';
+import type {
+  Id,
+  PipeMedium,
+  PipeSizing,
+  Project,
+  ServicePort,
+  ServiceSettings,
+  ServiceUnit,
+  SizingGroup,
+  UnitKind,
+} from '@ed/core';
 import {
   CommandError,
   PIPE_MEDIA,
+  SIZING_GROUPS,
   UNIT_KINDS,
   removeUnitCascade,
   defineCommand,
@@ -165,17 +176,72 @@ export const removeUnit = defineCommand<{ id: Id }>(
   z.strictObject({ id }),
 );
 
-export const setServiceSettings = defineCommand<{ minSlopePct: number | null }>(
+export const pipeSizingSchema = z.strictObject({
+  maxMs: z.number().positive().max(100).optional(),
+  roughnessMm: z.number().nonnegative().max(10).optional(),
+  localFactor: z.number().min(1).max(20).optional(),
+  supply: z.number().nonnegative().optional(),
+  outlet: z.number().nonnegative().optional(),
+  device: z.number().nonnegative().optional(),
+  sizes: z
+    .array(z.strictObject({ outerMm: z.number().positive(), boreMm: z.number().positive() }))
+    .max(50)
+    .optional(),
+  source: z.string().optional(),
+});
+type ServicesPatch = {
+  minSlopePct?: number | null | undefined;
+  waterDemand?: ServiceSettings['waterDemand'] | null;
+  /** Podklady skupiny se nahradí celé; null je smaže. */
+  sizing?: Partial<Record<SizingGroup, PipeSizing | null>> | undefined;
+};
+/** Nastavení rozvodů TZB. Mění jen poslané položky, null hodnotu smaže. */
+export const setServiceSettings = defineCommand<ServicesPatch>(
   'project.setServices',
   (d, p) => {
-    if (p.minSlopePct !== null && !(p.minSlopePct > 0 && p.minSlopePct <= 100))
+    if (p.minSlopePct != null && !(p.minSlopePct > 0 && p.minSlopePct <= 100))
       throw new CommandError('Nejmenší spád je kladné číslo v procentech.');
-    d.serviceSettings = p.minSlopePct === null ? {} : { minSlopePct: p.minSlopePct };
+    const next: ServiceSettings = { ...d.serviceSettings };
+    if (p.minSlopePct !== undefined) next.minSlopePct = p.minSlopePct ?? undefined;
+    if (p.waterDemand !== undefined) next.waterDemand = p.waterDemand ?? undefined;
+    if (p.sizing) {
+      const sizing = { ...next.sizing };
+      for (const group of SIZING_GROUPS) {
+        const v = p.sizing[group];
+        if (v === undefined) continue;
+        if (v === null || !Object.values(v).some((x) => x !== undefined)) {
+          delete sizing[group];
+          continue;
+        }
+        if (!pipeSizingSchema.safeParse(v).success)
+          throw new CommandError('Zkontrolujte podklady dimenzování.');
+        if (v.sizes?.some((x) => x.boreMm > x.outerMm))
+          throw new CommandError('Vnitřní průměr nemůže být větší než vnější.');
+        sizing[group] = structuredClone(v);
+      }
+      next.sizing = Object.keys(sizing).length ? sizing : undefined;
+    }
+    for (const key of ['minSlopePct', 'waterDemand', 'sizing'] as const)
+      if (next[key] === undefined) delete next[key];
+    d.serviceSettings = next;
   },
-  z.strictObject({ minSlopePct: z.number().positive().max(100).nullable() }),
+  z.strictObject({
+    minSlopePct: z.number().positive().max(100).nullable().optional(),
+    waterDemand: z.enum(['sum', 'root']).nullable().optional(),
+    sizing: z.partialRecord(z.enum(SIZING_GROUPS), pipeSizingSchema.nullable()).optional(),
+  }),
 );
 
 export const isAir = (m: PipeMedium) => m.endsWith('Air');
+/** Skupina podkladů dimenzování; kanalizace a cirkulace žádnou nemají. */
+export const sizingGroup = (m: PipeMedium): SizingGroup | null =>
+  isAir(m)
+    ? 'air'
+    : m === 'irrigation'
+      ? 'irrigation'
+      : m === 'cold' || m === 'hot'
+        ? 'water'
+        : null;
 /** Průtok vzduchu je v m³/h, kapalin v l/min. */
 export const flowM3s = (medium: PipeMedium, flow: number) =>
   isAir(medium) ? flow / 3600 : flow / 60000;

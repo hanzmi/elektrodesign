@@ -26,6 +26,8 @@
 
 **Prostup tepla ze skladby.** V okně Tepelné ztráty jde místo součinitele U zadat skladbu: vrstvy, tloušťky a vodivosti materiálů se zdrojem. U stěn, podlah a stropů se pak dopočítá samo a ztráty s ním. Vrstvy zadané u stěn ve výkresu se použijí bez přepisování, krokve a sloupky zadáte podílem na ploše. Ručně zadané U má přednost. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Dimenzování vody a vzduchu.** Kontrola rozvodů má záložku Dimenzování. Zadáte řadu trubek, nejvyšší rychlost a tlaky ze svých podkladů a aplikace navrhne průměry tras, které vyberete a použijete jedním krokem. U každého výtoku ukáže, kolik tlaku zbývá, u vyústek o kolik je přiškrtit a jestli stačí větrací jednotka. U vody jde zvolit souběh odběru pro obytné budovy. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

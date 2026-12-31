@@ -4604,7 +4604,7 @@
     "slope": "Spád (%)",
     "quantities": "Soupis",
     "pipe": "Potrubí",
-    "scope": "Průtoky se sčítají bez současnosti a tlakové ztráty se nepočítají. Tvarovky vycházejí z lomů a odboček trasy, přechody a revizní kusy doplní projektant.",
+    "scope": "Průtok ve výpisu je součet odběrů, rychlost počítá se souběhem zadaným v Dimenzování. Tvarovky vycházejí z lomů a odboček trasy, přechody a revizní kusy doplní projektant.",
     "fitting": {
       "elbow": "Koleno",
       "tee": "T-kus",
@@ -4692,9 +4692,84 @@
       "lowSlope": "Malý spád kanalizace",
       "portBelow": "Odpad zařízení je pod potrubím",
       "zoneFlow": "Zóna potřebuje víc vody, než je k dispozici",
-      "unitFlow": "Vyústky potřebují víc, než jednotka dodá"
+      "unitFlow": "Vyústky potřebují víc, než jednotka dodá",
+      "highVelocity": "Rychlost nad hodnotou projektanta"
     },
-    "floorPipe": "Trubka podlahového vytápění"
+    "floorPipe": "Trubka podlahového vytápění",
+    "tab": {
+      "check": "Kontrola",
+      "sizing": "Dimenzování"
+    }
+  },
+  "pipeSizing": {
+    "none": "V projektu není potrubí vody, závlahy ani vzduchu.",
+    "inputs": "Podklady",
+    "inputsHint": "Hodnoty určí projektant nebo je najdete v podkladech výrobce. Aplikace žádné nedoplňuje, bez nich návrh ani ztrátu nespočítá.",
+    "demand": "Souběh odběru vody",
+    "demandKind": {
+      "sum": "Součet všech výtoků",
+      "root": "Obytná budova: √Σq² (ČSN 75 5455)"
+    },
+    "group": {
+      "water": "Studená a teplá voda",
+      "irrigation": "Závlaha",
+      "air": "Vzduch"
+    },
+    "sizes": "Řada trubek (vnější/vnitřní, mm)",
+    "badSizes": "Rozměry zapište jako vnější/vnitřní průměr a oddělte středníkem, například 16/12; 20/15,4.",
+    "field": {
+      "maxMs": "Nejvyšší rychlost (m/s)",
+      "roughnessMm": "Drsnost stěny (mm)",
+      "localFactor": "Násobek na místní odpory (≥ 1)",
+      "supply": "Přetlak v přípojce (kPa)",
+      "supplyAir": "Externí tlak jednotky (Pa)",
+      "outlet": "Přetlak před výtokem (kPa)",
+      "outletAir": "Ztráta vyústky (Pa)",
+      "device": "Ztráta ohřívače (kPa)",
+      "deviceValve": "Ztráta ventilu (kPa)"
+    },
+    "source": "Zdroj hodnot",
+    "routes": "Průměry tras",
+    "current": "Nyní",
+    "proposed": "Návrh",
+    "result": "Výsledek",
+    "use": "Použít návrh pro {{route}}",
+    "apply": "Použít průměry ({{n}})",
+    "state": {
+      "noFlow": "Neznámý průtok",
+      "noInput": "Chybí řada nebo rychlost",
+      "tooBig": "Nestačí ani největší trubka",
+      "missing": "Průměr chybí",
+      "small": "Příliš malý průměr",
+      "larger": "Stačí menší",
+      "ok": "Vyhovuje"
+    },
+    "waterLosses": "Tlak u výtoků",
+    "outletUnit": "Výtok",
+    "pipeLoss": "Ztráta potrubí",
+    "height": "Výška",
+    "spare": "Přebytek tlaku",
+    "short": "tlak nestačí",
+    "airLosses": "Tlaková ztráta vzduchu",
+    "vent": "Vyústka",
+    "throttle": "Přiškrtit o",
+    "side": {
+      "supply": "přívod",
+      "extract": "odvod"
+    },
+    "fan": "ztráta {{loss}} Pa, rezerva {{spare}} Pa.",
+    "fanShort": "Externí tlak jednotky nestačí.",
+    "noOutside": "Venkovní část potrubí s mřížkou není nakreslená, ve ztrátě chybí.",
+    "missing": "chybí: {{list}}",
+    "input": {
+      "bore": "vnitřní průměr trasy",
+      "roughnessMm": "drsnost",
+      "localFactor": "násobek na místní odpory",
+      "supply": "přetlak v přípojce",
+      "outlet": "přetlak před výtokem",
+      "device": "ztráta ohřívače nebo ventilu"
+    },
+    "scope": "Tření podle Darcyho a Colebrooka, studená voda 10 °C, teplá 55 °C, vzduch 20 °C. Trasa má jeden průměr, rozhoduje její nejvyšší průtok. Místní odpory zahrnuje jen zadaný násobek. Vodoměr a filtr odečtěte od přetlaku v přípojce. Cirkulaci, kanalizaci a hluk výpočet neřeší."
   },
   "heat": {
     "open": "Tepelné ztráty",
@@ -6085,7 +6160,7 @@
         "model3": "náhled domu model vizualizace",
         "floor": "podlaží výška strop podklad měřítko skladba",
         "fit": "přiblížit celý půdorys",
-        "services": "TZB potrubí voda kanalizace vzduch",
+        "services": "TZB potrubí voda kanalizace vzduch průměr dimenzování tlaková ztráta",
         "heat": "podlahové topení teplo výkon",
         "energy": "fotovoltaika baterie spotřeba",
         "drawing": "výkresy podlaží export půdorys tisk",

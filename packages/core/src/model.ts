@@ -17,7 +17,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 55;
+export const SCHEMA_VERSION = 56;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1034,9 +1034,33 @@ export interface EarthingSettings {
   measuredBy?: string | undefined;
 }
 
+/** Skupina potrubí se společnou řadou trubek a podklady výpočtu. */
+export const SIZING_GROUPS = ['water', 'irrigation', 'air'] as const;
+export type SizingGroup = (typeof SIZING_GROUPS)[number];
+/** Podklady dimenzování; tlaky vody v kPa, vzduchu v Pa. Chybějící hodnota = výpočet se neudělá. */
+export interface PipeSizing {
+  /** Nejvyšší rychlost, m/s. */
+  maxMs?: number | undefined;
+  /** Drsnost stěny, mm. */
+  roughnessMm?: number | undefined;
+  /** Kolikrát zvýšit ztrátu třením o místní odpory; 1 = bez nich. */
+  localFactor?: number | undefined;
+  /** Dostupný tlak: přetlak v přípojce, nebo externí tlak ventilátoru. */
+  supply?: number | undefined;
+  /** Potřebný tlak na konci: přetlak před výtokem, nebo ztráta vyústky. */
+  outlet?: number | undefined;
+  /** Ztráta ohřívače u vody, ventilu u závlahy. */
+  device?: number | undefined;
+  /** Vyráběná řada, vnější a vnitřní průměr v mm. */
+  sizes?: { outerMm: number; boreMm: number }[] | undefined;
+  source?: string | undefined;
+}
 export interface ServiceSettings {
   /** Nejmenší spád kanalizace podle projektanta, %; bez hodnoty se hlídá jen protispád. */
-  minSlopePct?: number;
+  minSlopePct?: number | undefined;
+  /** Výpočtový průtok vody: součet odběrů, nebo odmocnina součtu čtverců (obytné budovy). */
+  waterDemand?: 'sum' | 'root' | undefined;
+  sizing?: Partial<Record<SizingGroup, PipeSizing>> | undefined;
 }
 
 export const LV_SEPARATIONS = ['conduit', 'partition', 'distance'] as const;
