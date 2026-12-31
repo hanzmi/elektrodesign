@@ -53,7 +53,7 @@ export function remedy(code: string) {
     case 'gaUnlinked':
       return 'Přiřaďte funkci klávese (šablona místnosti nebo okno Připojit k), jinak ji ovládá jen vizualizace.';
     case 'linkNoTarget':
-      return 'Vazbu u ovladače smažte, nebo ji veďte na obsazený kanál.';
+      return 'Vazbu u ovladače smažte, nebo ji veďte na obsazený kanál. Navržené vazby srovná Navrhnout zapojení.';
     case 'fnScopeMissing':
     case 'fnNoMembers':
     case 'fnStateUnsupported':

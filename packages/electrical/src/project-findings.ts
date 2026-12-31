@@ -267,5 +267,5 @@ export const findingKey = (f: Finding): string =>
     f.ruleId,
     f.code,
     f.entity,
-    ...['label', 'kind', 'circuit', 'param', 'address'].map((k) => f.params[k] ?? null),
+    ...['label', 'kind', 'circuit', 'param', 'address', 'target'].map((k) => f.params[k] ?? null),
   ]);

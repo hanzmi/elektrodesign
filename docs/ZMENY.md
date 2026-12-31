@@ -56,6 +56,13 @@
 
 **Základy v pracovní ploše.** Stavba → Základy už není okno. Uprostřed je půdorys, řez nebo výkaz, vpravo nastavení a nahoře části Pasy, Uzemnění, Ztracené bednění, Štěrk, KARI sítě a Deska s počtem údajů k doplnění. Stěny pro pas vyberete klepnutím v půdorysu. V řezu klepnete na kótu a rovnou ji změníte, u pasu jde zadat i spodní hranu. Uzemnění má dosavadní kontroly a z Elektra se otevírá na stejném místě. Zpřesnil se výpočet: místo, kde se pasy kříží nebo výškově překrývají, se v betonu i výkopu počítá jednou a štěrku se odečte jen ta část pasu, která do něj opravdu zasahuje. Výkaz takových základů proto vyjde jinak než dřív. Různé betony ve stejném místě aplikace ohlásí.
 
+**Méně zbytečných nálezů po přepojení a jasnější dimenzování.**
+
+- Když návrh zapojí odpojený prvek na jiný kanál, vazby KNX tlačítek místnosti jdou za ním. Navržené vazby na kanály, na kterých nic není, zmizí. Ruční a zamčené vazby a vazby s přiřazenou klávesou zůstanou.
+- Vazby na prázdný kanál jsou v Kontrolách jeden nález na kanál se seznamem ovladačů, ne řádek za každé tlačítko.
+- Upozornění na teplou a studenou bílou na různých klávesách se týká jen vazeb, které klávesu opravdu mají.
+- Dimenzování rozlišuje, zda údaj chybí u kabelu samotného, nebo u předřazeného kabelu, a vypíše u kterého.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

@@ -11,7 +11,7 @@ import {
 import { placeDevice } from '@ed/geometry';
 import { loadBuiltinProfile } from '@ed/rules';
 import { describe, expect, it } from 'vitest';
-import { addPanelDevice, connectDevice, createPanel } from './connection-commands';
+import { addControlLink, addPanelDevice, connectDevice, createPanel } from './connection-commands';
 import { collectFindings } from './findings';
 import { setPanelFeed, updateEnclosure } from './panel/commands';
 import { setCircuitPhase, setRuleOverride } from './wiring-commands';
@@ -341,4 +341,28 @@ it('rozliší chybějící adresu KNX od chybějící funkce tlačítka', () => 
   expect(s.findings().map((f) => f.code)).toEqual(
     expect.arrayContaining(['buttonUnlinked', 'knxMissingAddress']),
   );
+});
+
+describe('CCT pásek a klávesy', () => {
+  it('upozorní, jen když barvy ovládají opravdu přiřazené klávesy', () => {
+    const s = setup();
+    const ak = s.pd(s.panel('RP', 0), 'knxActuator', 'AK1', { channelType: 'ledCv', channels: 4 });
+    s.connect(s.place('GEN-LED24-CCT', 1000), ak);
+    const link = (channel: number, key?: number) =>
+      s.run(
+        addControlLink({
+          controllerId: s.place('GEN-KNX-TL2', 2000 + channel),
+          target: { kind: 'channel', panelDeviceId: ak, channel },
+          function: 'dim',
+          ...(key ? { binding: { key, long: false, action: 'brighter' as const } } : {}),
+        }),
+      );
+    const split = () => s.findings().filter((f) => f.code === 'cctSplitKeys');
+    link(1);
+    link(2);
+    expect(split()).toEqual([]);
+    link(1, 1);
+    link(2, 2);
+    expect(split().map((f) => f.params['keys'])).toEqual(['1 → A, 2 → B']);
+  });
 });

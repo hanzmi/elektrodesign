@@ -7,6 +7,7 @@ import {
   type CommandContext,
   type ConnectionTarget,
   type ControlFunction,
+  type ControlLink,
   type ControlTarget,
   type Device,
   type Id,
@@ -62,6 +63,7 @@ import {
 } from './wiring-commands';
 import { twoOptOpenPath } from './two-opt';
 import { proposeProtection } from './protection-proposal';
+import { idleControlLinks } from './knx-elements';
 import { KnxRangeError, planGroupAddresses } from './knx-plan';
 
 /**
@@ -83,7 +85,8 @@ export interface ProposalOptions {
   functionName?: (f: ControlFunction) => string;
   /**
    * Zapojit jen tyto prvky. Ostatní připojení, vazby, přístroje, fáze i adresy zůstanou, jak
-   * jsou; přibudou jen chybějící přístroje a fáze nových obvodů.
+   * jsou; přibudou jen chybějící přístroje, fáze nových obvodů a vazby KNX tlačítek na nově
+   * připojené prvky. Zmizí jen automatické vazby na kanály, na kterých nic není.
    */
   only?: ReadonlySet<Id>;
   /** Doplnit pouze chybějící účastníky KNX pro návrh tras. */
@@ -1039,9 +1042,47 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
     if (!progressed) break;
   }
 
+  // KNX tlačítko ovládá kanály KNX prvků své místnosti
+  const buttonLinks = (takes: (id: Id) => boolean) => {
+    const out: typeof desiredLinks = [];
+    for (const pb of [...infos.values()]
+      .filter((i) => i.item?.category === 'knxPushbutton')
+      .sort(deviceOrder)) {
+      const seen = new Set<string>();
+      for (const i of [...infos.values()]
+        .filter((x) => x.roomId !== null && x.roomId === pb.roomId && takes(x.id))
+        .sort(deviceOrder)) {
+        const c = connectionOfDevice(state, i.id);
+        if (!c || c.to.kind !== 'panelDevice') continue;
+        const pd = state.panelDevices[c.to.panelDeviceId];
+        if (pd?.kind !== 'knxActuator') continue;
+        const k = tkey(pd.id, c.to.channel);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push({
+          controllerId: pb.id,
+          target: { kind: 'channel', panelDeviceId: pd.id, channel: c.to.channel },
+          function: functionForChannel(pd.channelType, i.item),
+        });
+      }
+    }
+    return out;
+  };
+  const unlink = (l: ControlLink) => {
+    run(removeControlLink({ id: l.id }));
+    changes.push({
+      kind: 'removeControlLink',
+      id: l.id,
+      controllerId: l.controllerId,
+      target: l.target,
+    });
+  };
+
   if (opts.only) {
-    // vazby jen přibudou: nově připojené svítidlo ovládá spínač, za kterým je
-    for (const l of desiredLinks) {
+    // vazby jen přibudou: nově připojené svítidlo ovládá spínač, za kterým je, a KNX tlačítko
+    // místnosti; automatická vazba na kanál, který po přepojení zůstal prázdný, zmizí
+    const moved = new Set(changed.map(([id]) => id));
+    for (const l of [...desiredLinks, ...buttonLinks((id) => moved.has(id))]) {
       const exists = Object.values(state.controlLinks).some(
         (x) => x.controllerId === l.controllerId && sameTarget(x.target, l.target),
       );
@@ -1049,44 +1090,14 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       run(addControlLink(l));
       changes.push({ kind: 'addControlLink', ...l });
     }
+    if (moved.size) for (const l of idleControlLinks(state, opts.itemOf)) unlink(l);
     phaseStage(state, infos, opts, run, changes, warn);
     protect(new Set(newDevices.map((d) => d.id)));
     return { commands, changes, warnings, preview: state };
   }
 
   // ---------------------------------------------------------------- 5. ovládací vazby
-  // KNX tlačítko ovládá kanály KNX prvků své místnosti
-  const channelUsers = (s: Project) => {
-    const m = new Map<string, Id[]>();
-    for (const c of Object.values(s.connections))
-      if (c.to.kind === 'panelDevice') {
-        const k = tkey(c.to.panelDeviceId, c.to.channel);
-        m.set(k, [...(m.get(k) ?? []), c.deviceId]);
-      }
-    return m;
-  };
-  const users = channelUsers(state);
-  for (const pb of [...infos.values()]
-    .filter((i) => i.item?.category === 'knxPushbutton')
-    .sort(deviceOrder)) {
-    const seen = new Set<string>();
-    for (const i of [...infos.values()]
-      .filter((x) => x.roomId !== null && x.roomId === pb.roomId)
-      .sort(deviceOrder)) {
-      const c = connectionOfDevice(state, i.id);
-      if (!c || c.to.kind !== 'panelDevice') continue;
-      const pd = state.panelDevices[c.to.panelDeviceId];
-      if (pd?.kind !== 'knxActuator') continue;
-      const k = tkey(pd.id, c.to.channel);
-      if (seen.has(k) || (users.get(k) ?? []).length === 0) continue;
-      seen.add(k);
-      desiredLinks.push({
-        controllerId: pb.id,
-        target: { kind: 'channel', panelDeviceId: pd.id, channel: c.to.channel },
-        function: functionForChannel(pd.channelType, i.item),
-      });
-    }
-  }
+  desiredLinks.push(...buttonLinks(() => true));
   const linkKey = (l: { controllerId: Id; target: ControlTarget }) =>
     `${l.controllerId}|${JSON.stringify(l.target)}`;
   const want = new Map(desiredLinks.map((l) => [linkKey(l), l]));
@@ -1099,14 +1110,7 @@ export function proposeWiring(project: Project, opts: ProposalOptions): Proposal
       ctrl?.item?.category === 'knxPushbutton' ||
       recomputed.has(l.controllerId) ||
       (l.target.kind === 'device' && recomputed.has(l.target.deviceId));
-    if (!touches) continue;
-    run(removeControlLink({ id: l.id }));
-    changes.push({
-      kind: 'removeControlLink',
-      id: l.id,
-      controllerId: l.controllerId,
-      target: l.target,
-    });
+    if (touches) unlink(l);
   }
   for (const l of want.values()) {
     if (Object.values(state.controlLinks).some((x) => linkKey(x) === linkKey(l))) continue;

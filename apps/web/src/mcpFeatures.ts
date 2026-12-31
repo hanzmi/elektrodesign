@@ -392,7 +392,7 @@ export const features = {
   cable_sizing: {
     mode: 'read',
     description:
-      'Dimenzování silových a LED kabelů: úbytek napětí v % od hlavního rozvaděče a kontrola Ib ≤ In ≤ Iz se vstupy, zdrojem a výsledkem ok, over nebo unknown (missing říká, co chybí). settings jsou podklady projektu, mění je preview_edit příkazem project.setCableSizing, mez úbytku project.setRuleOverride (CABLE.VOLTAGE_DROP, maxDropPct pro ostatní obvody, maxDropPctLighting pro osvětlení). Výchozí tabulky jsou z veřejného přetisku IEC 60364-5-52, tables je přidá do odpovědi. Hodnoty z norem nevymýšlej, měň je jen podle uživatele.',
+      'Dimenzování silových a LED kabelů: úbytek napětí v % od hlavního rozvaděče a kontrola Ib ≤ In ≤ Iz se vstupy, zdrojem a výsledkem ok, over nebo unknown (missing říká, co chybí; upstream v missing znamená, že údaje kabelu stačí a chybí u kabelů blíž k rozvaděči, které vyjmenuje drop.upstream). settings jsou podklady projektu, mění je preview_edit příkazem project.setCableSizing, mez úbytku project.setRuleOverride (CABLE.VOLTAGE_DROP, maxDropPct pro ostatní obvody, maxDropPctLighting pro osvětlení). Výchozí tabulky jsou z veřejného přetisku IEC 60364-5-52, tables je přidá do odpovědi. Hodnoty z norem nevymýšlej, měň je jen podle uživatele.',
     schema: z.strictObject({
       ...paging,
       deviceId: id.optional(),
@@ -638,7 +638,7 @@ export const features = {
   space_check: {
     mode: 'read',
     description:
-      'Prostupy a kolize kabelů a potrubí se stavbou. items: wall a slab = prostup stěnou a stropem, lintel a ring = zásah do překladu a věnce, crossing = křížení potrubí s vedením. state: open = bez návrhu, planned = navržený, approved = schválený prostup. collisions jsou zásahy bez schválení a křížení. needMm je nejmenší rozměr bez izolace a dilatace. Prostup zapisují příkazy passage.save, passage.approve a passage.remove, potrubí je trasa s discipline water, waste, heating, ventilation nebo gas a diameterMm. issues hlásí rozdíly výšek stěn a podlaží. section vrátí svislý řez stavbou od from k to: tělesa s rozsahem podél řezu a výškami nad ±0.',
+      'Prostupy a kolize kabelů a potrubí se stavbou. items: wall a slab = prostup stěnou a stropem, lintel a ring = zásah do překladu a věnce, crossing = křížení potrubí s vedením. state: open = bez návrhu, planned = navržený, approved = schválený prostup. collisions jsou zásahy bez schválení a křížení. needMm je nejmenší rozměr bez izolace a dilatace, u kabelů bez jejich průměru (ten se nezadává, proto může být 0). Prostup zapisují příkazy passage.save, passage.approve a passage.remove, potrubí je trasa s discipline water, waste, heating, ventilation nebo gas a diameterMm. issues hlásí rozdíly výšek stěn a podlaží. section vrátí svislý řez stavbou od from k to: tělesa s rozsahem podél řezu a výškami nad ±0.',
     schema: z.strictObject({
       collisionsOnly: z.boolean().optional(),
       section: z

@@ -245,10 +245,13 @@ describe('úbytek po úsecích', () => {
     });
     const noLength = t.sized({ ...t.lengths, [t.a]: null });
     // chybějící úsek blízko rozvaděče platí i pro prvky za ním
+    expect(noLength.of(t.a).drop).toMatchObject({ missing: ['length'], upstream: [] });
+    // u kabelu, který údaje má, se ukáže, u kterého chybí
     expect(noLength.of(t.b).drop).toMatchObject({
       status: 'unknown',
       totalPct: null,
-      missing: ['length'],
+      missing: ['upstream'],
+      upstream: [noLength.of(t.a).id],
     });
     expect(noLength.findings()).toContainEqual(
       expect.objectContaining({

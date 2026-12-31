@@ -2208,7 +2208,7 @@
     "gaInvalid": "Skupinová adresa {{address}} ({{name}}) je mimo rozsah 0–31/0–7/0–255 nebo vyhrazená 0/0/0.",
     "gaDuplicate": "Skupinová adresa {{address}} je dvakrát: {{other}} a {{name}}.",
     "gaUnlinked": "Funkci s adresou {{address}} ({{name}}) neovládá žádná klávesa ani čidlo.",
-    "linkNoTarget": "{{label}}, klávesa {{key}}: ovládaný cíl {{target}} neexistuje nebo na něm nic není.",
+    "linkNoTarget": "Cíl {{target}} neexistuje nebo na něm nic není. Vede na něj vazba z ovladače (klávesy): {{controls}}.",
     "cctSplitKeys": "{{strip}} ({{label}}) má teplou a studenou bílou na samostatných klávesách ({{keys}}).",
     "fnScopeMissing": "{{name}}: místnost nebo podlaží funkce už neexistuje.",
     "fnNoMembers": "{{name}}: povel nemá na co působit.",
@@ -3562,6 +3562,7 @@
       "led": "LED, malé napětí"
     },
     "gap": {
+      "upstream": "údaje předřazeného kabelu",
       "circuit": "připojení k vývodu",
       "feed": "vývod přívodu rozvaděče",
       "length": "délka kabelu",

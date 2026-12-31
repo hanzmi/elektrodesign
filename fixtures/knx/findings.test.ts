@@ -188,7 +188,9 @@ describe('kontroly KNX', () => {
       ...s.p,
       panelDevices: { ...s.p.panelDevices, [id]: { ...s.p.panelDevices[id]!, channels: 3 } },
     };
-    expect(find(s.p, 'linkNoTarget').map((f) => f.params?.['key'])).toEqual([1]);
+    const [idle, ...rest] = find(s.p, 'linkNoTarget');
+    expect(rest).toEqual([]);
+    expect(idle!.params['controls']).toMatch(/ \(1\)$/);
   });
 });
 
