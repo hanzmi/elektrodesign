@@ -773,6 +773,8 @@ export const scenarios: Scenario[] = [
       'editor/Contacts.tsx',
       'editor/Defects.tsx',
       'export/defects-pdf.ts',
+      'editor/HouseCare.tsx',
+      'export/house-pdf.ts',
       'editor/Handover.tsx',
       'export/handover-pdf.ts',
       'editor/siteForm.tsx',
@@ -814,6 +816,10 @@ export const scenarios: Scenario[] = [
       'contact.remove',
       'defect.save',
       'defect.remove',
+      'care.save',
+      'care.remove',
+      'meter.save',
+      'meter.remove',
       'site.setWeatherStation',
       'project.deleteDiaryEntry',
       'project.saveInvoice',
@@ -839,6 +845,18 @@ export const scenarios: Scenario[] = [
         {
           what: 'předávací protokol PDF',
           way: { except: 'Obsahuje osobní údaje a cenu smlouvy. Stahuje ho uživatel.' },
+        },
+      ],
+      'editor/HouseCare.tsx': [
+        {
+          what: 'kalendář údržby ICS',
+          way: { except: 'Obsahuje osobní údaje. Stahuje ho uživatel.' },
+        },
+      ],
+      'export/house-pdf.ts': [
+        {
+          what: 'kniha domu PDF',
+          way: { except: 'Obsahuje osobní údaje. Stahuje ji uživatel.' },
         },
       ],
       'export/defects-pdf.ts': [

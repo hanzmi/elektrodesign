@@ -247,14 +247,15 @@ function paidIn(c: Pick<Contract, 'vat' | 'vatPct'>, bill: Invoice): number | nu
 }
 const shift = (date: string, days: number) =>
   date && new Date(Date.parse(date) + days * 864e5).toISOString().slice(0, 10);
+/** Stejný den o tolik měsíců později; 31. leden a měsíc navíc je konec února, ne březen. */
+export function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m + months, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, last))).toISOString().slice(0, 10);
+}
 /** Poslední den záruky; prázdné = dílo není předané nebo délka záruky chybí. */
 export function warrantyEnd(c: Pick<Contract, 'doneOn' | 'warrantyMonths'>): string {
-  if (!c.doneOn || !c.warrantyMonths) return '';
-  const [y, m, d] = c.doneOn.split('-').map(Number) as [number, number, number];
-  // 31. leden a měsíc navíc je konec února, ne březen
-  const last = new Date(Date.UTC(y, m + c.warrantyMonths, 0)).getUTCDate();
-  const end = new Date(Date.UTC(y, m - 1 + c.warrantyMonths, Math.min(d, last)));
-  return end.toISOString().slice(0, 10);
+  return c.doneOn && c.warrantyMonths ? addMonths(c.doneOn, c.warrantyMonths) : '';
 }
 
 export interface PaymentView {

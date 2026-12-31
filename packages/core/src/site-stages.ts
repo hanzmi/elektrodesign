@@ -5,6 +5,7 @@ import type { Project } from './model';
 import { linksInOrder, stageOrder } from './site-schedule';
 import { type SiteTask, leafTasks, normalizeTasks, taskSchema } from './site-tasks';
 import { DOC_NOTICE_DAYS, contractDates } from './contracts';
+import { careDates } from './house-care';
 import { tenderDates } from './tenders';
 import { type DiaryEntry, diaryHours, siteDocSchema } from './site';
 
@@ -154,7 +155,8 @@ export interface Upcoming {
     | 'payment'
     | 'contract'
     | 'warranty'
-    | 'defect';
+    | 'defect'
+    | 'care';
   id: string;
   name: string;
   date: string;
@@ -182,6 +184,7 @@ export function upcoming(p: Project, today: string): Upcoming[] {
     ...docs
       .filter((d) => d.until && d.until <= limit)
       .map((d) => ({ kind: 'document' as const, id: d.id, name: d.name, date: d.until! })),
+    ...careDates(p, today),
     ...tenderDates(p, today),
     ...contractDates(p, today),
   ]

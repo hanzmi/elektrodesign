@@ -62,6 +62,7 @@ export const MENTION_KINDS = [
   'task',
   'inspection',
   'defect',
+  'care',
   'party',
   'diary',
 ] as const;
@@ -101,6 +102,11 @@ export function mentions(p: Project): Mention[] {
   }
   for (const x of p.defects ?? [])
     add('defect', x.id, x.responsible, x.name, x.foundOn, !x.fixedOn);
+  for (const x of p.care ?? []) {
+    const names = new Set([x.responsible, ...x.log.map((l) => l.who)].filter(Boolean));
+    const last = x.log.reduce((max, l) => (l.date > max ? l.date : max), '');
+    for (const name of names) add('care', x.id, name, x.name, last);
+  }
   for (const x of p.site?.parties ?? []) add('party', x.id, x.name, x.role);
   for (const e of p.diary ?? []) {
     // jeden zápis se u firmy ukáže jednou, i když z ní bylo víc lidí

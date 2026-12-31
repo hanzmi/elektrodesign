@@ -2303,6 +2303,15 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
+    'site.care',
+    'Hlídat údržbu hotového domu, zapisovat odečty měřičů a vytisknout knihu domu',
+    'Řízení → Údržba',
+    '',
+    { 'editor/HouseCare.tsx': ['*'] },
+    'house-care',
+    DIARY,
+  ),
+  a(
     'site.contacts',
     'Vést adresář firem a lidí',
     'Řízení → Kontakty',

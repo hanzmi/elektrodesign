@@ -43,6 +43,7 @@ import {
 import { Contacts } from './Contacts';
 import { Contracts } from './Contracts';
 import { Defects } from './Defects';
+import { HouseCare } from './HouseCare';
 import { Tenders } from './Tenders';
 import { EntryLinks } from './EntryLinks';
 
@@ -491,6 +492,7 @@ function Diary({
               start={at.kind === 'site' && !dirty ? at.defect : undefined}
             />
           )}
+          {tab === 'care' && <HouseCare place={place} onDirty={setDirty} />}
           {tab === 'entries' && (
             <>
               <div className="diary-bar">

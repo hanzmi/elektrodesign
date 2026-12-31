@@ -5531,7 +5531,7 @@
     "addTask": "+ Úkol",
     "stage": "Aktuální etapa",
     "next": "Co se blíží",
-    "nothing": "Žádný úkol, kontrola, vada, nabídka, platba ani končící záruka s termínem.",
+    "nothing": "Žádný úkol, kontrola, vada, nabídka, platba, údržba ani končící záruka s termínem.",
     "kind": {
       "task": "Úkol",
       "inspection": "Kontrola",
@@ -5541,7 +5541,8 @@
       "payment": "Splatnost platby",
       "contract": "Termín dokončení",
       "defect": "Oprava vady",
-      "warranty": "Konec záruky"
+      "warranty": "Konec záruky",
+      "care": "Údržba domu"
     },
     "late": "po termínu",
     "open": "Otevřít",
@@ -6348,7 +6349,8 @@
         "tenders": "poptávky dodavatelé cenové nabídky cena výběr",
         "contracts": "dohoda objednávka platební kalendář vícepráce méněpráce záloha pozastávka splatnost platby",
         "contacts": "adresář firmy lidé řemeslníci telefon e-mail IČO dodavatel",
-        "defects": "nedodělky závady oprava reklamace převzetí soupis"
+        "defects": "nedodělky závady oprava reklamace převzetí soupis",
+        "care": "servis revize filtry kalendář elektroměr vodoměr plynoměr odečet spotřeba kniha domu"
       },
       "help": {
         "findings": "nálezy chyby upozornění",
@@ -6703,6 +6705,14 @@
       "stair": {
         "save": "Uložit schodiště",
         "remove": "Smazat schodiště"
+      },
+      "care": {
+        "save": "Uložit údržbu",
+        "remove": "Smazat údržbu"
+      },
+      "meter": {
+        "save": "Uložit měřič",
+        "remove": "Smazat měřič"
       }
     }
   },
@@ -6829,7 +6839,8 @@
       "photos": "Fotografie",
       "inspections": "Kontroly",
       "defects": "Vady",
-      "labels": "Štítky"
+      "labels": "Štítky",
+      "care": "Údržba"
     }
   },
   "tender": {
@@ -7087,7 +7098,8 @@
       "inspection": "Kontroly",
       "defect": "Vady",
       "party": "Účastník stavby",
-      "diary": "Deník"
+      "diary": "Deník",
+      "care": "Údržba"
     }
   },
   "defect": {
@@ -7926,5 +7938,90 @@
     },
     "yearScope": "Každý měsíc zastupuje jeden průměrný den. Střídání jasných a zamračených dní vlastní spotřebu ve skutečnosti sníží. Ceny zůstávají po celou dobu stejné, stárnutí ani stálé platby výpočet nezahrnuje.",
     "bom": "Fotovoltaický panel"
+  },
+  "care": {
+    "title": "Údržba domu",
+    "part": "Část údržby",
+    "parts": {
+      "care": "Údržba",
+      "meters": "Měřiče"
+    },
+    "add": "+ Údržba",
+    "new": "Nová údržba",
+    "edit": "Upravit údržbu",
+    "save": "Uložit údržbu",
+    "removeAsk": "Smazat údržbu {{name}} i s historií?",
+    "none": "Zatím žádná údržba. Zapište, co se má dělat, jak často a kdo to dělá. Termín se pak připomene v Přehledu.",
+    "name": "Co se má udělat",
+    "everyMonths": "Opakovat po (měsíců)",
+    "firstOn": "První termín",
+    "responsible": "Dělá",
+    "intervalHint": "Interval opište z návodu výrobce, revizní zprávy nebo předpisu. Bez intervalu je práce jednorázová. Další termín se počítá od posledního provedení.",
+    "note": "Poznámka",
+    "log": "Provedeno",
+    "addLog": "+ Provedení",
+    "doneOn": "Dne",
+    "who": "Provádí",
+    "result": "Výsledek",
+    "every_one": "každý měsíc",
+    "every_few": "každé {{count}} měsíce",
+    "every_many": "každých {{count}} měsíce",
+    "every_other": "každých {{count}} měsíců",
+    "last": "Naposledy",
+    "next": "Příště",
+    "doneToday": "Provedeno dnes",
+    "state": {
+      "late": "po termínu",
+      "soon": "blíží se",
+      "planned": "naplánováno",
+      "noDate": "bez termínu",
+      "done": "hotovo"
+    },
+    "late": "Údržba je po termínu.",
+    "noDate": "Doplňte první termín, jinak se údržba nepřipomene.",
+    "history": "Historie ({{n}})",
+    "calendar": "Do kalendáře (.ics)",
+    "pdf": "Kniha domu PDF",
+    "pdfError": "Knihu domu se nepodařilo vytvořit.",
+    "report": "Kniha domu",
+    "works": "Předaná díla a záruky",
+    "noWorks": "Žádná předaná smlouva.",
+    "hint": "Z vašeho projektu",
+    "hintNote": "Tato zařízení v projektu máte. Kliknutím založíte údržbu, interval doplníte sami.",
+    "hints": {
+      "ventilation": "Filtry větrací jednotky",
+      "heatSource": "Servis zdroje tepla",
+      "rcd": "Zkouška proudových chráničů tlačítkem",
+      "pv": "Kontrola fotovoltaiky",
+      "battery": "Kontrola bateriového úložiště",
+      "alarm": "Kontrola zabezpečení a záložní baterie"
+    }
+  },
+  "meter": {
+    "add": "+ Měřič",
+    "new": "Nový měřič",
+    "edit": "Upravit měřič",
+    "save": "Uložit měřič",
+    "removeAsk": "Smazat měřič {{name}} i s odečty?",
+    "none": "Zatím žádný měřič. Přidejte třeba elektroměr, vodoměr nebo plynoměr a zapisujte odečty.",
+    "name": "Název měřiče",
+    "unit": "Jednotka",
+    "unitExample": "kWh, m³",
+    "number": "Číslo měřiče",
+    "state": "Stav",
+    "date": "Datum odečtu",
+    "value": "Stav ({{unit}})",
+    "addReading": "Zapsat odečet",
+    "addRow": "+ Odečet",
+    "list": "Odečty",
+    "newStart": "Nový měřič začíná na",
+    "swapHint": "Při výměně měřiče zapište konečný stav starého a do stejného řádku počáteční stav nového.",
+    "swapped": "výměna, nový od {{n}}",
+    "readings": "Odečty ({{n}})",
+    "used": "Spotřeba ({{unit}})",
+    "perDay": "Na den ({{unit}})",
+    "years": "Spotřeba po letech, odečty přes Nový rok jsou rozdělené podle dní",
+    "year": "Rok",
+    "days": "Změřených dní"
   }
 }

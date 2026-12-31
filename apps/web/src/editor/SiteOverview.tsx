@@ -24,6 +24,7 @@ const WHERE = {
   contract: 'contracts',
   warranty: 'contracts',
   defect: 'defects',
+  care: 'care',
 } as const;
 
 /** Úvod řízení stavby: kde stavba je, co se blíží a rychlé přidání. */

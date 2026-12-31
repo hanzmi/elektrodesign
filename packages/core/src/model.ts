@@ -2,6 +2,7 @@ import type { Inspection } from './inspections';
 import type { Contact } from './contacts';
 import type { Contract } from './contracts';
 import type { Defect } from './defects';
+import type { Care, Meter } from './house-care';
 import type { EnergySettings } from './energy';
 import type { Foundation } from './foundation';
 import type { Roof } from './roof';
@@ -23,7 +24,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 65;
+export const SCHEMA_VERSION = 66;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1607,6 +1608,10 @@ export interface Project {
   siteStages?: SiteStage[];
   /** Vady a nedodělky mimo kontroly před zakrytím. */
   defects?: Defect[];
+  /** Údržba hotového domu. */
+  care?: Care[];
+  /** Měřiče a jejich odečty. */
+  meters?: Meter[];
   /** Adresář firem a lidí. */
   contacts?: Contact[];
   /** Poptávky a došlé nabídky. */

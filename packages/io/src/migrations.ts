@@ -510,6 +510,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
   63: (raw) => ({ ...raw, schemaVersion: 64 }),
   // panely na střeše, zapojení do stringů, rok a ceny elektřiny
   64: (raw) => ({ ...raw, schemaVersion: 65 }),
+  // údržba domu a odečty měřičů
+  65: (raw) => ({ ...raw, schemaVersion: 66 }),
 };
 
 export function schemaVersionOf(raw: Raw): number {
