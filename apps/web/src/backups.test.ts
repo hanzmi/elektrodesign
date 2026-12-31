@@ -387,3 +387,19 @@ describe('MCP bez DOM', () => {
     expect((await app.listBackups()).filter((b) => b.reason === 'manual')).toHaveLength(2);
   });
 });
+
+describe('kopie stejné stavby', () => {
+  it('najde odložené kopie i s kartou ze starší verze aplikace', async () => {
+    await app.loadAutosave();
+    const project = reference();
+    await app.saveDocument({ project, assets: {} });
+    expect(await app.copiesOf(project.id)).toEqual([]);
+    await app.saveDocument({ project, assets: {} }, { project, assets: {} });
+    const [key] = await app.copiesOf(project.id);
+    expect(key).toBeTruthy();
+    await app.db.cards.update(key!, { projectId: undefined });
+    expect((await app.db.cards.get(key!))!.projectId).toBeUndefined();
+    expect(await app.copiesOf(project.id)).toEqual([key]);
+    expect(await app.copiesOf('jina')).toEqual([]);
+  });
+});

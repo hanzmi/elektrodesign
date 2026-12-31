@@ -5,14 +5,29 @@
   "name": "elektrodesign",
   "compatibility_date": "2026-12-01",
   "main": "./worker/main.ts",
-  "durable_objects": { "bindings": [{ "name": "LIVE_PROJECTS", "class_name": "LiveProject" }] },
-  "migrations": [{ "tag": "mcp-v1", "new_sqlite_classes": ["LiveProject"] }],
+  "durable_objects": {
+    "bindings": [
+      { "name": "LIVE_PROJECTS", "class_name": "LiveProject" },
+      // zašifrované stavby pro přenos mezi zařízeními (worker/share.ts)
+      { "name": "SHARED_PROJECTS", "class_name": "SharedProject" },
+    ],
+  },
+  "migrations": [
+    { "tag": "mcp-v1", "new_sqlite_classes": ["LiveProject"] },
+    { "tag": "share-v1", "new_sqlite_classes": ["SharedProject"] },
+  ],
   // repo, do kterého hlášení chyb zakládají issue; token je secret GITHUB_TOKEN (nastaví se v Cloudflare)
   "vars": { "GITHUB_REPO": "hanzmi/elektrodesign" },
   // náhledy větví z Workers Builds (`npx wrangler preview`) vyžadují vlastní blok; secret GITHUB_TOKEN
   // náhled nemá, takže /api/bug-report tam vrátí 503 not-configured a issue nezaloží
   "previews": {
-    "durable_objects": { "bindings": [{ "name": "LIVE_PROJECTS", "class_name": "LiveProject" }] },
+    "durable_objects": {
+      "bindings": [
+        { "name": "LIVE_PROJECTS", "class_name": "LiveProject" },
+        // zašifrované stavby pro přenos mezi zařízeními (worker/share.ts)
+        { "name": "SHARED_PROJECTS", "class_name": "SharedProject" },
+      ],
+    },
     "vars": { "GITHUB_REPO": "hanzmi/elektrodesign" },
   },
   "assets": {

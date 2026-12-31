@@ -26,6 +26,7 @@ export function projectCard(project: Project, key: string, savedAt: string) {
   return {
     key,
     savedAt,
+    projectId: project.id as string | undefined,
     name: project.name,
     floors: project.floorOrder.length,
     devices: Object.keys(project.devices).length,
@@ -168,6 +169,17 @@ export async function listProjects() {
   const db = getDb();
   if (!db) throw Error();
   return db.cards.orderBy('savedAt').reverse().toArray();
+}
+
+/** Další kopie stejné stavby v Moje stavby (z obnovené zálohy nebo souboru), nejnovější první. */
+export async function copiesOf(projectId: string): Promise<string[]> {
+  const keys: string[] = [];
+  for (const card of await listProjects()) {
+    // karty uložené starší verzí aplikace id stavby nemají
+    const id = card.projectId ?? (await openDb().documents.get(card.key))?.project.id;
+    if (id === projectId) keys.push(card.key);
+  }
+  return keys;
 }
 
 // Historie změn drží původní PDF v paměti pro krok zpět. Na disk ukládáme pouze používané přílohy.

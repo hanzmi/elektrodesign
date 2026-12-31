@@ -18,7 +18,7 @@ omylem něco posunout. Stavba je navíc jen v prohlížeči, ve kterém vznikla.
 
 Mimo rozsah: kreslení a úpravy modelu na telefonu, 3D, okótování vzdáleností klepnutím.
 
-## Část 2: přenos mezi zařízeními
+## Část 2: sdílení
 
-Specifikace počítá s v1 bez serveru a slibuje, že aplikace nic neodesílá. Kdo a jak má stavbu
-sdílet, proto rozhoduje uživatel. Do rozhodnutí se stavba přenáší souborem `.edc`.
+Přenos mezi zařízeními jednoho člověka nahradilo sdílení pro víc lidí, viz
+[sdileni-vice-lidi.md](sdileni-vice-lidi.md).

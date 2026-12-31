@@ -46,6 +46,8 @@ import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
 import { useNavStore } from './navigate';
 import { setOnSite, useOnSite } from './onSite';
+import { ShareBar } from './SharePeople';
+import { useShareWatch } from './shareState';
 import { OnSiteBar, OnSiteNav, OnSitePlan } from './editor/OnSite';
 import { SitePage } from './editor/SiteDiary';
 import { AreaWindows } from './editor/AreaWindows';
@@ -274,6 +276,7 @@ export function App() {
     document.title = [project.name.trim(), t('app.title')].filter(Boolean).join(' · ');
   }, [project.name, t]);
   useTargetRow();
+  useShareWatch(ready, saveState === 'saved', project);
   // co teď panel vpravo vyžaduje, se ukáže i po jeho sbalení
   const attention =
     !home && ((!!message && !message.quiet) || proposalOpen || autoRouteOpen || floorSettings);
@@ -497,7 +500,8 @@ export function App() {
 
   const commitName = () => {
     if (nameDraft.trim() !== project.name) run(() => dispatch(renameProjectCmd(nameDraft)));
-    else setNameDraft(project.name);
+    // odmítnutý název se v poli vrátí na platný
+    setNameDraft(useProjectStore.getState().project.name);
   };
 
   const onOpen = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -658,6 +662,7 @@ export function App() {
           />
         )}
         <LeaveProposal />
+        <ShareBar disabled={!ready || busy} open={switchTo} />
         {importOpen && (
           <Suspense fallback={null}>
             <ImportDialog onClose={() => setImportOpen(false)} />

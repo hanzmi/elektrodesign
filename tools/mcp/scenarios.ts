@@ -90,6 +90,12 @@ export const scenarios: Scenario[] = [
     tools: ['list_history', 'undo_proposal', 'preview_edit'],
   },
   {
+    name: 'Sdílení stavby',
+    files: ['SharePeople.tsx'],
+    tools: [],
+    except: 'Pozvánka obsahuje klíč ke stavbě. Lidi zve a práva jim mění jen uživatel.',
+  },
+  {
     name: 'Zálohy a obnova',
     files: ['BackupList.tsx'],
     tools: ['list_backups', 'compare_backup', 'preview_create_backup', 'preview_restore_backup'],

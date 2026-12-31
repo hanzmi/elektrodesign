@@ -15,6 +15,7 @@ import {
 } from '@fluentui/react-icons';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSiteTabs } from '../access';
 import { useCatalog } from '../catalog';
 import { floorDrawingOf } from '../export/floor-drawing';
 import { type SiteTab, openArea, useNavStore } from '../navigate';
@@ -57,6 +58,7 @@ const TABS: [SiteTab, typeof HomeRegular][] = [
   ['defects', WarningRegular],
   ['entries', NotebookRegular],
 ];
+const TAB_KEYS = TABS.map(([k]) => k);
 
 /** Spodní přepínač na dosah palce: výkres a části Řízení, které jsou na stavbě potřeba. */
 export function OnSiteNav() {
@@ -64,6 +66,7 @@ export function OnSiteNav() {
   const mainView = useProjectStore((s) => s.mainView);
   const setMainView = useProjectStore((s) => s.setMainView);
   const tab = useNavStore((s) => s.siteTab);
+  const allowed = useSiteTabs(TAB_KEYS);
   return (
     <nav className="onsite-nav" aria-label={t('onsite.title')}>
       <button
@@ -75,7 +78,7 @@ export function OnSiteNav() {
         <DrawImageRegular aria-hidden />
         {t('onsite.plan')}
       </button>
-      {TABS.map(([k, Icon]) => (
+      {TABS.filter(([k]) => allowed.includes(k)).map(([k, Icon]) => (
         <button
           key={k}
           type="button"

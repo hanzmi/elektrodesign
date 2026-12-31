@@ -217,6 +217,15 @@ export const actions: Action[] = [
     { key: 'Tab, Enter' },
   ),
   a(
+    'share.people',
+    'Sdílet stavbu s dalšími lidmi a zařízeními',
+    'Domů → Moje stavby → Sdílení stavby, pozvaný otevře odkaz → Otevřít stavbu',
+    '',
+    { 'SharePeople.tsx': ['*'] },
+    'share',
+    'Sdílení stavby',
+  ),
+  a(
     'backup.open',
     'Otevřít zálohy',
     'Domů → Moje stavby → Zálohy',

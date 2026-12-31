@@ -1,1 +1,1 @@
-export { default, LiveProject } from './index';
+export { default, LiveProject, SharedProject } from './index';

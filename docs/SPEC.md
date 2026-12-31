@@ -27,12 +27,12 @@ Cílem je webová aplikace (pracovní název **ElektroDesign**) pro návrh domov
 
 ## Rozhodnutí
 
-V1 je webová aplikace bez AI a bez serveru, s volbou klasické instalace, KNX nebo hybridu, postavená tak, aby se později dala nabízet jako předplatné a rozšířit o další profese.
+V1 je webová aplikace bez AI, s volbou klasické instalace, KNX nebo hybridu, postavená tak, aby se později dala nabízet jako předplatné a rozšířit o další profese.
 
 | Téma | Rozhodnutí | Dopad na specifikaci |
 | --- | --- | --- |
 | Platforma | webová aplikace v prohlížeči | žádný desktop; import a výpočty běží v prohlížeči (Web Worker) |
-| Uživatelé | zatím jen vlastní použití, později možná předplatné | v1 bez účtů a serveru; model a úložiště připravené na účty, synchronizaci a platby; jen licence použitelné komerčně |
+| Uživatelé | vlastní použití, stavbu jde sdílet s více lidmi (rozhodnuto 2026-12-31), později možná předplatné | sdílení se zapíná u jednotlivé stavby, pozvánkou a bez účtů s e-mailem; model a úložiště připravené na účty, synchronizaci a platby; jen licence použitelné komerčně |
 | Instalační režim | volba klasika / KNX / hybrid | pro projekt i pro jednotlivý obvod |
 | Koncové prvky | Schneider Nová Unica, Legrand | výchozí katalog |
 | Přístroje rozvaděče | OEZ, ABB, Hager, Eaton, Schneider, Legrand | výchozí katalog; skříně Hager podle projektu domu |
@@ -68,7 +68,7 @@ Primární uživatel je technicky zdatný stavebník, který si navrhuje instala
 
 ## Architektura a technologie
 
-Aplikace je local-first webová aplikace v TypeScriptu bez serveru: modelování, výpočty i import PDF a obrázků běží v prohlížeči. Veškerá logika (sítě, obvody, pravidla, routing, rozvaděč) žije v čistých TS balíčcích bez UI, aby šla testovat a později případně spustit i na serveru.
+Aplikace je local-first webová aplikace v TypeScriptu: modelování, výpočty i import PDF a obrázků běží v prohlížeči. Veškerá logika (sítě, obvody, pravidla, routing, rozvaděč) žije v čistých TS balíčcích bez UI, aby šla testovat a později případně spustit i na serveru.
 
 ```
 Prohlížeč (local-first)
@@ -80,7 +80,7 @@ Prohlížeč (local-first)
   IndexedDB + soubor projektu .edc  - - - ►  Backend (později: účty, sync, platby)
 ```
 
-Editory mění model jen přes příkazy jádra. Import vrací návrhy geometrie a textu, které jádro ověří pravidly a teprve pak uloží; v1 nic neodesílá mimo prohlížeč.
+Editory mění model jen přes příkazy jádra. Import vrací návrhy geometrie a textu, které jádro ověří pravidly a teprve pak uloží; mimo prohlížeč jde jen stavba, u které uživatel zapnul sdílení, a to zašifrovaná.
 
 | Vrstva | Volba | Poznámka |
 | --- | --- | --- |
@@ -95,7 +95,7 @@ Editory mění model jen přes příkazy jádra. Import vrací návrhy geometrie
 | Import obrázků | OpenCV.js (WASM) ve Web Workeru | klasické zpracování obrazu, žádný naučený model |
 | Text z obrázků (volitelně) | Tesseract.js lokálně | schváleno: jen obrázky, jen jako návrh ke kontrole, za přepínačem v nastavení |
 | Úložiště | IndexedDB (Dexie) + soubor projektu | .edc = ZIP s JSON a podklady, verze schématu + migrace |
-| Účty a synchronizace | volitelný backend, až s předplatným | v1 nic neodesílá; ID entit a migrace už teď připravené na synchronizaci |
+| Účty a synchronizace | sdílení stavby s právy na výkres, záznamy a peníze; účty až s předplatným | zašifrováno v prohlížeči, server zná jen velikost, časy a práva; docs/plan/sdileni-vice-lidi.md |
 | Testy | Vitest, Playwright | golden testy nad výkresy domu |
 
 ### Výpočty na pozadí a postupné načítání
@@ -428,7 +428,7 @@ Každý tiskový výstup nese datum, verzi projektu, verzi profilu pravidel a pr
 - **Offline a data:** funguje bez připojení, automatické ukládání, obnovení po pádu prohlížeče, ruční snímky verzí projektu.
 - **Zpět/vpřed:** neomezené, přes všechny moduly včetně automatických návrhů (návrh = jeden krok).
 - **Determinismus:** stejná data dávají stejný automatický návrh; žádná náhoda bez pevného seedu.
-- **Soukromí:** projekt i importované výkresy zůstávají v prohlížeči; v1 nic neodesílá na server ani do cloudových služeb.
+- **Soukromí:** projekt i importované výkresy zůstávají v prohlížeči. Na server jde jen stavba, kterou uživatel začal sdílet, a to zašifrovaná klíčem, který server nemá.
 - **Jazyk a jednotky:** UI česky, připravené na další jazyky; metrické jednotky; české formáty čísel.
 - **Ovládání:** klávesové zkratky ve stylu CAD, myš i touchpad; tablet jen pro prohlížení ve v1. Jednopísmenné zkratky (V, W, O, R, P, T, S), dokončení přes Enter a mazání působí jen při fokusu půdorysu. Fokus získáte klávesou Tab nebo kliknutím na plátno.
 - **Kvalita kódu:** TypeScript strict, ESLint, Prettier; pokrytí testů balíčků `core`, `geometry`, `electrical` a `rules` alespoň 80 %.

@@ -2,6 +2,8 @@ import { importStrip } from './strip';
 import { weather } from './weather';
 import { liveRequest, type Rooms } from './live';
 export { LiveProject } from './live';
+import { type Shares, shareRequest } from './share';
+export { SharedProject } from './share';
 /**
  * Worker aplikace: statické soubory (apps/web/dist) a endpoint POST /api/bug-report,
  * který z hlášení chyby (výřez okna + popisek) založí GitHub issue.
@@ -16,6 +18,7 @@ export { LiveProject } from './live';
 
 export interface Env {
   LIVE_PROJECTS?: Rooms;
+  SHARED_PROJECTS?: Shares;
   ASSETS: { fetch(req: Request): Promise<Response> };
   GITHUB_TOKEN?: string;
   GITHUB_REPO?: string;
@@ -174,6 +177,7 @@ export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
     if (url.pathname.startsWith('/api/mcp/')) return liveRequest(req, env.LIVE_PROJECTS);
+    if (url.pathname.startsWith('/api/share/')) return shareRequest(req, env.SHARED_PROJECTS);
     if (url.pathname.startsWith('/api/weather/')) return weather(req);
     if (url.pathname === '/api/strip') return importStrip(req);
     if (url.pathname === '/api/bug-report') return handleBugReport(req, env);

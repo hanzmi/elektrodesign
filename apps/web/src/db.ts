@@ -5,9 +5,10 @@ import Dexie, { type Table } from 'dexie';
 import type { BomTrade } from '@ed/electrical';
 import type { ProjectCard } from './autosave';
 import type { Comparison } from './mcpCompare';
+import type { Share } from './share';
 import type { DiaryDraft } from './editor/diaryDraft';
 
-/** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Nic neodchází mimo prohlížeč. */
+/** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Mimo prohlížeč jde jen sdílená stavba, a to zašifrovaná (share.ts). */
 export interface AutosaveRow {
   /** current = poslední stav; unreadable = odložený projekt, který se nepodařilo načíst. */
   key: 'current' | 'unreadable';
@@ -49,6 +50,8 @@ export interface ProposalRecord {
 class EdDb extends Dexie {
   proposals!: Table<ProposalRecord, string>;
   diaryDrafts!: Table<DiaryDraft, string>;
+  /** Přístup ke sdíleným stavbám včetně klíčů; bez nich nejde stavba na serveru přečíst. */
+  shares!: Table<Share, string>;
   documents!: Table<DocumentData, string>;
   cards!: Table<ProjectCard, string>;
   revisions!: Table<string, string>;
@@ -70,6 +73,7 @@ class EdDb extends Dexie {
     this.version(5).stores({ backups: 'key', backupData: '', backupAssets: '' });
     this.version(6).stores({ proposals: 'proposalId,projectId' });
     this.version(7).stores({ diaryDrafts: 'projectId' });
+    this.version(8).stores({ shares: 'projectId' });
   }
 }
 

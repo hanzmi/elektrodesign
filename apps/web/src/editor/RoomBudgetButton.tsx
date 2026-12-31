@@ -1,6 +1,7 @@
 import type { Id } from '@ed/core';
 import { lazy, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCanSee } from '../access';
 import type { BudgetTab } from '../budgetView';
 import { useEnabled } from '../professions';
 import { Window } from '../ui/window';
@@ -45,7 +46,9 @@ export function BudgetWindow({
 export function RoomBudget({ id, entityId }: { id?: string | undefined; entityId?: Id }) {
   const [open, setOpen] = useState(false);
   const { t } = useTranslation();
-  if (!useEnabled('site')) return null;
+  const enabled = useEnabled('site');
+  const visible = useCanSee('money');
+  if (!enabled || !visible) return null;
   return (
     <>
       <button data-testid={entityId ? 'entity-budget' : undefined} onClick={() => setOpen(true)}>

@@ -40,6 +40,7 @@ import {
   openArea,
   useNavStore,
 } from '../navigate';
+import { useSiteTabs } from '../access';
 import { Contacts } from './Contacts';
 import { Contracts } from './Contracts';
 import { Defects } from './Defects';
@@ -238,9 +239,9 @@ function Diary({
   place: from,
   at,
   visit,
-  tab,
+  tab: wanted,
   setTab,
-  tabs,
+  tabs: all,
   hidden,
   dirty,
   setDirty,
@@ -265,6 +266,8 @@ function Diary({
   setBusy: (b: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const tabs = useSiteTabs(all);
+  const tab = tabs.includes(wanted) ? wanted : tabs[0]!;
   const { project, assets } = useProjectStore();
   const entries = project.diary ?? [],
     bills = project.invoices ?? [];
@@ -278,7 +281,7 @@ function Diary({
   useEffect(() => {
     const next = tabOf(at);
     // rozepsaný formulář má přednost, odkaz ho nesmí zahodit
-    if (!visit || !next || dirty || editing) return;
+    if (!visit || !next || !tabs.includes(next) || dirty || editing) return;
     setTab(next);
     if (at.kind === 'budget') setBudget({ n: visit, at });
     // jen při novém otevření, ne po každé změně formuláře

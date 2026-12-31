@@ -9,6 +9,7 @@ import {
 import { invoiceNet } from '@ed/electrical';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCanSee } from '../access';
 import { ids, useProjectStore } from '../store';
 import { attempt } from './attempt';
 import { type ActiveTask, TaskTree } from './TaskTree';
@@ -252,6 +253,7 @@ function StageForm({
   onBack: () => void;
 }) {
   const { t } = useTranslation();
+  const seesMoney = useCanSee('money');
   const [v, setV] = useState(value);
   const set = (c: Partial<SiteStage>) => {
     setV((old) => ({ ...old, ...c }));
@@ -281,11 +283,13 @@ function StageForm({
           onChange={(from) => set({ from })}
         />
         <Text label={t('stage.to')} type="date" value={v.to} onChange={(to) => set({ to })} />
-        <Num
-          label={t('stage.budget')}
-          value={v.budgetCents === null ? null : v.budgetCents / 100}
-          onChange={(n) => set({ budgetCents: n === null ? null : Math.round(n * 100) })}
-        />
+        {seesMoney && (
+          <Num
+            label={t('stage.budget')}
+            value={v.budgetCents === null ? null : v.budgetCents / 100}
+            onChange={(n) => set({ budgetCents: n === null ? null : Math.round(n * 100) })}
+          />
+        )}
       </div>
       {others.length > 0 && (
         <Rows<After>

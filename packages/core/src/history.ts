@@ -40,6 +40,8 @@ export class History {
   #past: HistoryEntry[] = [];
   #future: HistoryEntry[] = [];
   #listeners = new Set<Listener>();
+  /** Kontrola kroku před zápisem do historie; výjimka ho odmítne celý. Zpět a Znovu nekontroluje. */
+  guard: ((before: Project, after: Project) => void) | null = null;
 
   constructor(initial: Project) {
     this.#state = freezeState(initial);
@@ -110,6 +112,7 @@ export class History {
       inverse.push(result.inversePatches);
     }
     if (patches.length === 0) return this.#state;
+    this.guard?.(this.#state, state);
     // Pokračování stejného gesta. Zpět musí přehrát nejnovější změny první.
     const previous = group && group === this.#group ? this.#past.pop() : undefined;
     const counts = new Map<string, number>();
