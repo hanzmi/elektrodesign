@@ -261,6 +261,8 @@ export function FoundationWorkspace() {
   const [leadPick, setLeadPick] = useState<{ done: (at: Point) => void } | null>(null);
   const [earthCut, setEarthCut] = useState<EarthCutDrawing | null>(null);
   const inspector = useRef<HTMLDivElement>(null);
+  /** Kolikrát se přešlo na hledanou část. */
+  const [reveal, setReveal] = useState(0);
   const level = plan.levels.find((l) => l.id === active) ?? plan.levels.at(-1);
   const overlay = plan.levels.find((l) => l.id === overlayId && l !== level);
   const onlyEarth = disabled.includes('plan');
@@ -291,11 +293,17 @@ export function FoundationWorkspace() {
     setActive(levels[x.kind] ?? 'strips');
     if (x.kind === 'strip') {
       setSelected(x.id);
-      setRun(null);
+      setRun(x.runId ?? null);
     }
     if (x.kind === 'blocks') setBlockView({ ...NO_BLOCK_VIEW, ids: x.id ? [x.id] : [] });
     if (x.kind === 'rebar') setBars(x.id);
     if (x.kind === 'mesh') setMesh({ ...NO_MESH_VIEW, layerId: x.id });
+    if (x.kind === 'earthing') {
+      const { earthwork } = useProjectStore.getState().project;
+      const out = earthwork?.leads.some((v) => v.id === x.id);
+      setLead(out ? x.id : null);
+      setJoint(out ? null : x.id);
+    }
     setPanel(
       x.kind === 'blocks' || x.kind === 'rebar' || x.kind === 'mesh'
         ? x.kind
@@ -309,7 +317,20 @@ export function FoundationWorkspace() {
     if (!target) return;
     goTo(target);
     useNavStore.setState({ foundationPart: null });
+    setReveal((n) => n + 1);
   }, [target, goTo]);
+  // hledaný řádek bývá v dlouhém seznamu pod okrajem panelu
+  useEffect(() => {
+    if (!reveal) return undefined;
+    const row = ['strip-run', 'earth-joint', 'earth-lead']
+      .map((k) => `[data-testid="${k}"][aria-pressed="true"]`)
+      .join();
+    // sbalený seznam se rozbalí až po vykreslení výběru
+    const frame = requestAnimationFrame(() =>
+      inspector.current?.querySelector(row)?.scrollIntoView({ block: 'center' }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [reveal]);
   const close = () => store.setMainView('plan');
   if (!level)
     return (

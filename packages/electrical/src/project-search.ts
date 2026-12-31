@@ -2,6 +2,8 @@ import { searchTerms, searchText, type CatalogItem } from '@ed/catalog';
 import type { Id, PanelDeviceKind, Project, RackDeviceKind, UnitKind } from '@ed/core';
 import { resolveDevice, resolveFloorRooms, roomChoices, roomFinder } from '@ed/geometry';
 import { circuitLabels } from './connections';
+import { type MarkedPart, markOfPiece, markedParts } from './foundation-search';
+import type { FoundationPart } from './project-bom';
 import { SEARCH_KINDS, type SearchKind } from './search-kinds';
 
 export interface SearchObject {
@@ -15,6 +17,8 @@ export interface SearchObject {
   room: string;
   /** Konec ID, jen když by jinak dva výsledky vypadaly stejně. */
   tail: string;
+  /** Kam vede značka základů nebo uzemnění. */
+  part?: FoundationPart;
 }
 export interface SearchIndex {
   objects: SearchObject[];
@@ -30,6 +34,7 @@ export interface SearchNames {
   wall: string;
   opening: string;
   cable: string;
+  foundation: (what: MarkedPart['what']) => string;
   /** Jiná slova pro kategorii katalogu, která se nevypisují („lampa“ u svítidla). */
   category?: (category: CatalogItem['category']) => string;
 }
@@ -151,6 +156,11 @@ export function searchIndex(
       null,
     );
   }
+  for (const { id, mark, name, what, floorId, part } of markedParts(p))
+    add({
+      ...{ kind: 'foundation', id, label: mark, floorId, room: '', part },
+      detail: [names.foundation(what), name].filter(Boolean).join(' · '),
+    });
 
   // stejně vypadající výsledky odliší konec ID
   const same = new Map<string, SearchObject[]>();
@@ -177,7 +187,15 @@ export function searchRank(label: string, query: string): number {
 const ID_MIN = 6;
 
 /** Objekty se všemi slovy dotazu, nebo s ID, které dotazem začíná; nejlepší první. */
-export function findObjects({ objects, texts }: SearchIndex, query: string): SearchObject[] {
+export function findObjects(index: SearchIndex, query: string): SearchObject[] {
+  const whole = markOfPiece(query);
+  const found = matches(index, query);
+  if (found.length || !whole) return found;
+  return matches(index, whole).filter(
+    (o) => o.kind === 'foundation' && searchText(o.label) === searchText(whole),
+  );
+}
+function matches({ objects, texts }: SearchIndex, query: string): SearchObject[] {
   const q = searchText(query.trim());
   const terms = searchTerms(query);
   if (!terms.length) return [];

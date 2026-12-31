@@ -11,6 +11,7 @@ export const SEARCH_KINDS = [
   'cable',
   'wall',
   'opening',
+  'foundation',
 ] as const;
 export const isSearchKind = (kind: string): kind is SearchKind =>
   (SEARCH_KINDS as readonly string[]).includes(kind);

@@ -181,6 +181,7 @@ export type MeshIssue =
   | { code: 'stack'; count: number; at: Vec2 }
   | { code: 'shift'; haveMm: number; at: Vec2 }
   | { code: 'source'; piece: number }
+  | { code: 'stock'; piece: number }
   | { code: 'cut'; piece: number }
   | { code: 'turn'; piece: number };
 export interface MeshCheck {
@@ -218,6 +219,8 @@ export function checkMesh(
   s: MeshSetup,
   pieces: readonly MeshPlace[],
   others: readonly MeshJoint[] = [],
+  /** Kolik zbytků z každé položky skladu už použily jiné vrstvy. */
+  taken: readonly number[] = [],
 ): MeshCheck {
   const { layer, laps } = s;
   const sheet = s.sheet!;
@@ -295,9 +298,11 @@ export function checkMesh(
   });
   const used = new Map(pieces.map((x) => [x.sheet, x.stock]));
   sheet.stock.forEach((st, k) => {
-    const over = [...used].filter(([, stock]) => stock === k).slice(st.count);
+    const over = [...used]
+      .filter(([, stock]) => stock === k)
+      .slice(Math.max(0, st.count - (taken[k] ?? 0)));
     for (const [number] of over)
-      issues.push({ code: 'source', piece: pieces.findIndex((x) => x.sheet === number) });
+      issues.push({ code: 'stock', piece: pieces.findIndex((x) => x.sheet === number) });
   });
 
   // ---- styky: každý konec dílu uvnitř plochy musí po celé délce krýt další díl
@@ -480,12 +485,16 @@ export function foundationMeshes(p: Project): MeshLayerResult[] {
   if (last && INPUTS.every((k) => last!.project[k] === p[k])) return last.result;
   const setups = (p.foundation?.meshes ?? []).map((layer) => meshSetup(p, layer));
   const checks = setups.map((s) =>
-    s.sheet && s.laps && s.layer.pieces.length ? checkMesh(s, s.layer.pieces) : null,
+    s.sheet && s.laps && s.layer.pieces.length
+      ? checkMesh(s, s.layer.pieces, [], stockTaken(p, s.layer, true))
+      : null,
   );
   const result = setups.map((s, i): MeshLayerResult => {
     const others = checks.flatMap((c, k) => (k === i || !c ? [] : c.joints));
     const check =
-      checks[i] && s.layer.jointShiftMm ? checkMesh(s, s.layer.pieces, others) : checks[i]!;
+      checks[i] && s.layer.jointShiftMm
+        ? checkMesh(s, s.layer.pieces, others, stockTaken(p, s.layer, true))
+        : checks[i]!;
     return {
       ...s,
       check,
@@ -494,6 +503,21 @@ export function foundationMeshes(p: Project): MeshLayerResult[] {
   });
   last = { project: p, result };
   return result;
+}
+/** Zbytky ze skladu, které používají ostatní (nebo jen dřívější) vrstvy ze stejných tabulí. */
+export function stockTaken(p: Project, layer: MeshLayer, earlier = false): number[] {
+  const { meshes, sheets } = p.foundation!;
+  const at = meshes.findIndex((x) => x.id === layer.id);
+  const others = meshes.filter(
+    (x, i) => x.sheetId === layer.sheetId && i !== at && (!earlier || i < at),
+  );
+  const stock = sheets.find((x) => x.id === layer.sheetId)?.stock ?? [];
+  return stock.map((_, k) =>
+    others.reduce(
+      (n, x) => n + new Set(x.pieces.filter((v) => v.stock === k).map((v) => v.sheet)).size,
+      0,
+    ),
+  );
 }
 /** Styky ostatních vrstev, proti kterým se hlídá posun. */
 export const otherJoints = (p: Project, layerId: Id): MeshJoint[] =>

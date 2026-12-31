@@ -405,12 +405,12 @@ Přidá model DIN z list_products do rozvaděče včetně parametrů.
 
 Odkaz: čtení.
 
-Najde místnosti, rozvaděče, jejich přístroje, racky, prvky, kabely, zařízení TZB a skupinové adresy podle názvu, označení, místnosti, podlaží nebo ID. Stejné hledání jako Ctrl+K. U kabelu je id prvek, ke kterému vede.
+Najde místnosti, rozvaděče, jejich přístroje, racky, prvky, kabely, zařízení TZB, skupinové adresy a části základů a uzemnění (P1.2, B1, S1, Z1, U2, V1) podle názvu, označení, značky z montážního listu, místnosti, podlaží nebo ID. Stejné hledání jako Ctrl+K. U kabelu je id prvek, ke kterému vede.
 
 - `offset`: integer
 - `limit`: integer
 - `query` (povinné): string
-- `kinds`: pole: room / panel / circuit / rack / rackDevice / device / unit / address / cable / wall / opening
+- `kinds`: pole: room / panel / circuit / rack / rackDevice / device / unit / address / cable / wall / opening / foundation
 
 ### list_product_catalogs
 

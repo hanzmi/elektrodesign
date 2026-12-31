@@ -11,6 +11,7 @@ const names: SearchNames = {
   wall: 'Stěna',
   opening: 'Otvor',
   cable: 'Kabel',
+  foundation: (k) => k,
 };
 const itemOf = (code: string) =>
   ({ code, name: 'Zásuvka 230 V', category: 'socket' }) as unknown as CatalogItem;
@@ -72,6 +73,8 @@ function project(devices = 3): Project {
     rackDevices: {},
     units: {},
     groupAddresses: {},
+    routes: {},
+    foundation: null,
     invoices: [{ supplier: 'Tajný dodavatel', number: 'F-1' }],
     diary: [{ work: 'Tajný zápis' }],
   } as unknown as Project;

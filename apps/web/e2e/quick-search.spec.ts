@@ -236,3 +236,32 @@ test('velký projekt: výsledky se ukážou hned', async ({ page }) => {
   await expect(page.getByTestId('quick-search-window')).toContainText('Zobrazeno prvních 40');
   expect(ms).toBeLessThan(500);
 });
+
+test('značka z montážního listu otevře část základů i spoj zemniče', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('floors')).toBeVisible();
+  await page.getByTestId('open-input').setInputFiles('../../fixtures/foundation/house-a.edc');
+  await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
+  const find = async (mark: string, label = mark) => {
+    await page.keyboard.press('Control+k');
+    await page.getByTestId('quick-search-input').fill(mark);
+    await expect(page.getByTestId('found-object').first()).toContainText(label);
+    await page.keyboard.press('Enter');
+  };
+  const pressed = (id: string) => page.getByTestId(id).and(page.locator('[aria-pressed=true]'));
+
+  await find('P1.2');
+  await expect(pressed('strip-run')).toContainText('P1.2');
+  await shot(page, 'mark-run');
+  // z otevřené plochy rovnou na uzemnění a zpět na bednění
+  await find('U2');
+  await expect(page.getByTestId('earth-joint-form')).toBeVisible();
+  await expect(pressed('earth-joint')).toContainText('U2');
+  await expect(pressed('earth-joint')).toBeInViewport();
+  await shot(page, 'mark-joint');
+  await find('V1');
+  await expect(pressed('earth-lead')).toContainText('V1');
+  await find('B1-R2-3', 'B1');
+  await expect(page.getByTestId('foundation-page')).toContainText('Ztracené bednění');
+  await shot(page, 'mark-block');
+});

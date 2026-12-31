@@ -10,7 +10,7 @@ import {
   splitFoundationSegment,
 } from '@ed/core';
 import { type FoundationRun, type StripTakeoff, distance, lerp } from '@ed/geometry';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
@@ -42,7 +42,8 @@ export function Disclosure({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(reveal);
-  useEffect(() => {
+  // hned, ať jde na vybraný řádek rovnou posunout
+  useLayoutEffect(() => {
     if (reveal) setOpen(true);
   }, [reveal]);
   return (

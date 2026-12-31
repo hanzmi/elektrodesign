@@ -15,7 +15,7 @@ import {
 } from '@ed/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { checkMesh, foundationMeshes, meshSetup, wireEnds } from './foundation-mesh';
-import { proposeMesh } from './foundation-mesh-plan';
+import { proposeLayer, proposeMesh } from './foundation-mesh-plan';
 
 let p: Project;
 let ids: ReturnType<typeof createSeededIdGenerator>;
@@ -215,6 +215,21 @@ describe('pokládka', () => {
     slab(turned);
     run(saveMeshLayer({ ...first, id: undefined, name: 'Šikmo', angleDeg: 30 }));
     expect(lay().variants[0]!.check.issues).toEqual([]);
+  });
+  it('zbytek ze skladu použije jen jedna vrstva', () => {
+    const first = mesh({ stock: [{ lengthMm: 3000, widthMm: 2000, count: 3 }] });
+    run(saveMeshLayer({ id: first.id, pieces: proposeLayer(p, first.id).variants[0]!.pieces }));
+    expect(foundationMeshes(p)[0]!.check).toMatchObject({ sheets: 1, stock: 3, issues: [] });
+    run(saveMeshLayer({ ...first, id: undefined, name: 'Horní', pieces: [] }));
+    const top = p.foundation!.meshes[1]!.id;
+    const next = proposeLayer(p, top).variants[0]!;
+    expect(next.check).toMatchObject({ sheets: 4, stock: 0, issues: [] });
+    // zkopírovaná pokládka by tři zbytky použila podruhé
+    run(saveMeshLayer({ id: top, pieces: p.foundation!.meshes[0]!.pieces }));
+    const [lower, upper] = foundationMeshes(p);
+    expect(lower!.done).toBe(true);
+    expect(upper!.done).toBe(false);
+    expect(upper!.check!.issues.map((x) => x.code)).toEqual(['stock', 'stock', 'stock']);
   });
   it('zamčený díl zůstane na místě, krátký přesah se ohlásí', () => {
     slab(rect(0, 0, 9000, 5000));

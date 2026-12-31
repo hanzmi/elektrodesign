@@ -777,6 +777,8 @@ function slab({ p, f, t, tr, plan, marks, open }: Context): Step[] {
                 c.label(
                   centerOf(v.polygon),
                   `${name} ${num(r.x1 - r.x0)} × ${num(r.y1 - r.y0)}${depth ? `, ${num(depth)}` : ''}`,
+                  // tvar musí zůstat vidět
+                  { inside: v.polygon },
                 );
               }
               c.label(centerOf(points), `${num(thicknessMm)} mm · ${levelText(x.z1)}`, {

@@ -15,6 +15,7 @@
 | 6    | zemnič podle pasů, spoje, svorky a ochrana, vývody, nářez pásoviny                 | #282, #283, #284, #285  | nové       |
 | 7    | knihovna tvárnic, kladečský plán po řadách, výplň, pruty a nářez                   | #286, #287, #288, #289  | nové       |
 | 8    | jediný výkaz a objednávka, montážní listy, přejímka na vzorovém domě               | #296, #297, #298        |            |
+| 9    | trubky a tvarovky KG se spády, odvětrání radonu, svorky podle zadaného pravidla    | #299 až #305            |            |
 
 ## Část 1: pracovní plocha a přesné objemy
 
@@ -280,6 +281,39 @@ metr nepřepočítává.
 - Prohlížení na stavbě (`FoundationBrowse`) kreslí tytéž části jako PDF, jen vcelku a podle přiblížení.
   Osobní kontrola je v zařízení (`ed.onsite.checks.<projekt>`), ne v projektu, sdílení ani historii.
   Drží otisk části, takže změna jiné části ji nezruší.
+
+## Část 8c: přejímka na domech A a B (#298)
+
+Vzorové domy jsou v `fixtures/foundation`, stavějí se jen příkazy. Dům A se staví i po krocích přes
+MCP a oba výkazy se musí shodovat. Čísla jsou jen pro kontrolu výpočtů, nejsou to doporučené hodnoty.
+
+| Dům B, nepravidelný s garáží      | Ručně                                                                  | Aplikace  |
+| --------------------------------- | ---------------------------------------------------------------------- | --------- |
+| plocha pasů bez dvojího započtení | 40,243 × 0,6 + 8,4 × 0,4 + 5,7 × 0,6 + 5 × 0,6 + 5,7 × 0,6 = 37,346 m² | 37,346 m² |
+| beton hlavního pasu               | (40,243 × 0,6 − 0,09) × 0,8 = 19,245 m³                                | 19,245 m³ |
+| zadní stěna garáže se stupněm     | 5,7 × 0,6 × 0,8 = 2,736 m³                                             | 2,736 m³  |
+| deska s otvorem 600 × 400 mm      | (141,422 − 0,24) × 0,15 = 21,177 m³                                    | 21,177 m³ |
+| štěrk mezi stěnami, 150 mm        | 121,489 × 0,15 = 18,223 m³                                             | 18,223 m³ |
+| pásovina: obvod, 3 přesahy, vývod | 40,243 + 0,6 + 1,4 = 42,243 m                                          | 42,243 m  |
+| zbytky sítě ze skladu, dvě vrstvy | 3 kusy, každý jen jednou                                               | 3 kusy    |
+
+- Prodloužení garáže o 500 mm zneplatní desku, vrstvy pod ní a spodní síť. Horní síť s vlastní plochou,
+  pasy, tvárnice, výztuž a zemnič zůstanou. Zamčený díl sítě i zamčený spoj nový návrh nechá na místě
+  a Zpět vrátí předchozí stav i výkaz.
+- Celý dům B se postaví za 0,2 s, výkaz trvá 0,03 s a návrh sítě do 0,1 s (kontejner, jeden běh).
+  Opakovaný výpočet dá totéž, zrušený výpočet ani pozdní odpověď přijatý plán nezmění.
+- Přejímka našla dvě chyby. Dvě vrstvy sítě počítaly se stejným zbytkem ze skladu. ID vzniklá v téže
+  milisekundě měla náhodné pořadí, takže stejně postavený projekt mohl číslovat spoje U jinak.
+- Značku z listu najde Ctrl+K i MCP `find_objects`. Kus (B1-R2-3, S1-T2) vede na svou část.
+
+Limity: roh společný dvěma pasům s různou hloubkou patří tomu, který rozhoduje podle šířky a pořadí,
+hlubší dno sousedního pasu se v něm nepřičte (v domě B 0,018 m³). Šikmý roh ztraceného bednění nemá
+kladení, dokud nedostane vlastní detail. Domy A a B jsou umělé, na skutečné stavbě, vytištěném papíru
+ani telefonu to vyzkoušené není. Přejímka kanalizace, radonu a dvojitých svorek z #298 čeká na část 9.
+
+## Část 9: kanalizace KG, radon a dvojité svorky (#299 až #305)
+
+Zatím jen zapsané, nezačaté.
 
 ## Otázky pro uživatele
 

@@ -35,6 +35,28 @@ describe('ids', () => {
     take(42).forEach((id) => expect(isId(id)).toBe(true));
   });
 
+  it('ve stejné milisekundě i po vrácení hodin jdou ID v pořadí vzniku', () => {
+    let t = 1000;
+    const real = createUlidGenerator({ now: () => t });
+    const list = Array.from({ length: 500 }, () => real.next());
+    t = 990;
+    list.push(real.next(), real.next());
+    t = 1001;
+    list.push(real.next());
+    expect(list).toEqual([...new Set(list)].sort());
+    expect(list.every(isId)).toBe(true);
+  });
+
+  it('po vyčerpání náhodné části pokračuje další milisekundou', () => {
+    const gen = createUlidGenerator({
+      now: () => 5,
+      randomBytes: (n) => new Uint8Array(n).fill(255),
+    });
+    const [a, b] = [gen.next(), gen.next()];
+    expect(a < b).toBe(true);
+    expect(isId(b)).toBe(true);
+  });
+
   it('odmítne čas mimo rozsah', () => {
     expect(() => createUlidGenerator({ now: () => -1 }).next()).toThrow(RangeError);
   });

@@ -93,6 +93,8 @@
 
 **Základy na stavbě v telefonu.** Na stavbě → obsah výkresu Základy ukáže tytéž plány krok za krokem v pořadí prací: zemnič, pasy, výztuž, tvárnice řadu po řadě, vrstvy, síť a desku. Dole u palce je Předchozí, Další a Zkontrolovat, tlačítko Seznam přepne na tabulky. Značka kontroly je jen vaše, zůstává v zařízení a návrh nemění. Když se část po kontrole změní, značka přestane platit a řekne to. Stejné prohlížení otevře na počítači tlačítko Na stavbě v pracovní ploše Základy.
 
+**Hledání podle značky z listu.** Ctrl+K najde část základů podle značky z montážního listu nebo nákupního sešitu: pas P1 a úsek P1.2, bednění B1, síť S1, vodič Z1, spoj U2 a vývod V1. Značka kusu, třeba B1-R2-3, vede na úsek, do kterého patří. Dvě vrstvy sítě už nepočítají se stejným zbytkem ze skladu, takže nákup může vyjít o tabuli vyšší než dřív.
+
 **Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
 
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
