@@ -310,11 +310,15 @@ const moveBlocks = (d: D, stripId: Id, from: Id, runId: Id) => {
   for (const w of blocksOn(d, stripId, from)) w.place = { kind: 'strip', stripId, runId };
 };
 /** Spojí bednění z navazujících úseků do jednoho; různé nastavení nesmí zmizet. */
-const joinBlocks = (d: D, stripId: Id, from: Id[], runId: Id) => {
+const joinBlocks = (d: D, stripId: Id, from: Id[], runId: Id, shifts: number[]) => {
   const lists = from.map((x) => blocksOn(d, stripId, x));
   if (!lists.some((x) => x.length)) return;
   const shape = (w: FormBlockWall) =>
-    JSON.stringify({ ...w, id: 0, place: 0, startExtMm: 0, endExtMm: 0 });
+    JSON.stringify({
+      ...w,
+      ...{ id: 0, place: 0, startExtMm: 0, endExtMm: 0, startJoin: 0, endJoin: 0 },
+      ...{ openings: 0, starts: 0, fixed: 0 },
+    });
   const [first, ...rest] = lists.map((x) => x[0]);
   if (
     lists.some((x) => x.length !== 1) ||
@@ -322,7 +326,21 @@ const joinBlocks = (d: D, stripId: Id, from: Id[], runId: Id) => {
     lists.some((x, i) => (i > 0 && x[0]!.startExtMm) || (i < lists.length - 1 && x[0]!.endExtMm))
   )
     throw new CommandError('Úseky mají různé ztracené bednění. Nejdřív ho sjednoťte.');
-  first!.endExtMm = lists.at(-1)![0]!.endExtMm;
+  const parts = lists.map((x) => x[0]!);
+  const { endExtMm, endJoin } = parts.at(-1)!;
+  const moved = parts.map((w, i) => {
+    const by = shifts[i]! + (i ? parts[0]!.startExtMm : 0);
+    return {
+      openings: w.openings.map((x) => ({ ...x, fromMm: x.fromMm + by, toMm: x.toMm + by })),
+      fixed: w.fixed.map((x) => ({ ...x, atMm: x.atMm + by })),
+    };
+  });
+  Object.assign(first!, {
+    endExtMm,
+    endJoin,
+    openings: moved.flatMap((x) => x.openings),
+    fixed: moved.flatMap((x) => x.fixed),
+  });
   first!.place = { kind: 'strip', stripId, runId };
   const gone = new Set(rest.map((x) => x!.id));
   d.foundation!.blockWalls = d.foundation!.blockWalls.filter((x) => !gone.has(x.id));
@@ -475,13 +493,36 @@ export const splitFoundationSegment = defineCommand<{
     if (!segmentId) moveBlocks(draft, stripId, wallId!, first.id);
     for (const w of blocksOn(draft, stripId, first.id)) {
       const second = structuredClone(isDraft(w) ? current(w) : w);
+      // místo dělení měřené od začátku bednění
+      const cut = atMm + first.startExtMm + w.startExtMm;
       draft.foundation!.blockWalls.push({
         ...second,
         id: ctx.ids.next(),
         place: { kind: 'strip', stripId, runId: next.id },
         startExtMm: 0,
+        startJoin: 'bond',
+        starts: [],
+        openings: second.openings.flatMap((x) =>
+          x.toMm > cut
+            ? [
+                {
+                  ...x,
+                  fromMm: Math.max(0, x.fromMm - cut),
+                  toMm: x.toMm - cut,
+                },
+              ]
+            : [],
+        ),
+        fixed: second.fixed.flatMap((x) =>
+          x.atMm + x.lengthMm / 2 >= cut ? [{ ...x, atMm: x.atMm - cut }] : [],
+        ),
       });
       w.endExtMm = 0;
+      w.endJoin = 'bond';
+      w.openings = w.openings.flatMap((x) =>
+        x.fromMm < cut ? [{ ...x, toMm: Math.min(cut, x.toMm) }] : [],
+      );
+      w.fixed = w.fixed.filter((x) => x.atMm + x.lengthMm / 2 < cut);
     }
     if (!segmentId) {
       strip.wallIds = strip.wallIds.filter((w) => w !== wallId);
@@ -528,7 +569,8 @@ export const joinFoundationSegments = defineCommand<{ stripId: Id; ids: Id[] }>(
       ]);
     if (shape(a) !== shape(b) || a.endExtMm || b.startExtMm)
       throw new CommandError('Úseky mají různé rozměry, posun, bednění nebo etapu.');
-    joinBlocks(draft, stripId, [a.id, b.id], a.id);
+    const step = a.axis && b.axis ? span({ a: a.axis.a, b: b.axis.a }) : b.fromMm - a.fromMm;
+    joinBlocks(draft, stripId, [a.id, b.id], a.id, [0, step + a.startExtMm]);
     if (a.axis && b.axis) a.axis.b = b.axis.b;
     a.toMm = b.toMm;
     a.endExtMm = b.endExtMm;
@@ -564,6 +606,7 @@ export const resetFoundationWall = defineCommand<{ stripId: Id; wallId: Id }>(
       stripId,
       parts.map((s) => s.id),
       wallId,
+      parts.map((s) => s.fromMm - s.startExtMm),
     );
     strip.segments = strip.segments.filter((s) => s.wallId !== wallId);
     if (!strip.wallIds.includes(wallId)) strip.wallIds.push(wallId);
@@ -839,6 +882,7 @@ export const saveBlockType = defineCommand<z.infer<typeof typeInput>>(
       headJointMm: 0,
       beddingMm: 0,
       fill: null,
+      laying: { cuts: null, cutAtMm: [], minCutMm: null, kerfMm: null, bondMm: null },
       perPallet: null,
       source: '',
       date: '',
@@ -909,6 +953,11 @@ export const addBlockWalls = defineCommand<z.infer<typeof addBlocksInput>>(
         targetMm: null,
         concrete: '',
         stage: null,
+        startJoin: 'bond',
+        endJoin: 'bond',
+        openings: [],
+        starts: [],
+        fixed: [],
         ...defined(fields),
         place,
         id: ctx.ids.next(),

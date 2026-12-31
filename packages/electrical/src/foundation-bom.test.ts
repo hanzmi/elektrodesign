@@ -1,10 +1,12 @@
 import {
   type Command,
   type Project,
+  addBlockWalls,
   addFloor,
   createProject,
   createSeededIdGenerator,
   execute,
+  saveBlockType,
   saveFoundationStrip,
   saveMeshLayer,
   saveMeshSheet,
@@ -146,4 +148,38 @@ it('síť s hotovou pokládkou jde do výkazu po tabulích, jinak v m²', () => 
     ['foundation:["mesh","W"]', 'm²', expect.closeTo(21.09, 6)],
     ['foundation:["sheet","W 3000 × 2000 mm"]', 'ks', 4],
   ]);
+});
+
+it('tvárnice nad pasem: dořezy z jednoho kusu se koupí jednou, práce je po položených dílech', () => {
+  const ids = createSeededIdGenerator(1);
+  let p: Project = createProject({ name: 'Dům' }, ids);
+  const run = (c: Command) => (p = execute(p, c, { ids, actor: 'user' }).state);
+  run(addFloor({ name: 'Přízemí', elevationMm: 0, clearHeightMm: 2600 }));
+  const piece = { kind: 'normal' as const, code: '', lengthMm: 500 };
+  run(
+    saveBlockType({
+      name: 'T25',
+      heightMm: 250,
+      widthMm: 250,
+      pieces: [{ ...piece, cavities: null, groovesL: null, fill: null }],
+      laying: { cuts: 'marked', cutAtMm: [250], minCutMm: null, kerfMm: 0, bondMm: 250 },
+    }),
+  );
+  run(
+    addBlockWalls({
+      typeId: p.foundation!.blockTypes[0]!.id,
+      rows: 2,
+      places: [
+        {
+          kind: 'own',
+          floorId: p.floorOrder[0]!,
+          a: { x: 0, y: 0 },
+          b: { x: 10_000, y: 0 },
+          baseMm: -800,
+        },
+      ],
+    }),
+  );
+  const qty = Object.fromEntries(foundationLines(p).map((l) => [l.key, l.qty]));
+  expect(qty).toEqual({ 'foundation:["blocks","T25"]': 40, 'work:blockwork': 41 });
 });

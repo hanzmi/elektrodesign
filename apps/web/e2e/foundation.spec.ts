@@ -600,6 +600,36 @@ test('ztracené bednění nad pasem: typ, řady, cíl a kolize s deskou', async 
   await base.getByTestId('block-type-copy').click();
   await expect(base.getByTestId('block-type')).toHaveCount(2);
   if (shot) await page.screenshot({ path: `${shot}-blocks-type.png` });
+
+  // kladečský plán: bez pravidel jen celé kusy, s nimi vazba a sdílené dořezy
+  await expect(base.getByTestId('lay-missing')).toContainText('zda se smí řezat');
+  const rules = base.getByTestId('block-type').first();
+  await rules.getByTestId('lay-cuts').selectOption('any');
+  for (const [k, v] of Object.entries({ 'min-cut': '100', kerf: '3', bond: '100' })) {
+    await rules.getByTestId(`lay-${k}`).fill(v);
+    await rules.getByTestId(`lay-${k}`).press('Enter');
+  }
+  await expect(base.getByTestId('lay-missing')).toHaveCount(0);
+  await expect(base.getByTestId('lay-issues-title')).toHaveCount(0);
+  await base.getByTestId('lay-next').click();
+  await expect(base.getByTestId('lay-course')).toContainText('Řada 1 z 2');
+  await base.getByTestId('lay-next').click();
+  await expect(base.getByTestId('lay-next')).toBeDisabled();
+  const laid = base.getByTestId('laid-block');
+  const total = await laid.count();
+  expect(total).toBeGreaterThan(30);
+  await laid.nth(3).click();
+  await expect(base.getByTestId('laid-detail')).toContainText('Řada 2, od začátku úseku');
+  await base.getByTestId('laid-detail').scrollIntoViewIfNeeded();
+  if (shot) await page.screenshot({ path: `${shot}-blocks-lay.png` });
+  await base.getByTestId('laid-lock-row').click();
+  await laid.nth(3).click();
+  await expect(base.getByTestId('laid-lock')).toHaveText('Vrátit k návrhu');
+  await base.getByTestId('laid-at').fill('0');
+  await base.getByTestId('laid-at').press('Enter');
+  await expect(base.getByTestId('lay-issues')).toContainText('ručně položený kus přesahuje');
+  await base.getByTestId('base-bill').click();
+  await expect(base.getByTestId('foundation-materials')).toContainText('Tvárnice 30');
 });
 
 test('zemnič podle pasů: obvod, spoje, provedení a nákup', async ({ page }) => {

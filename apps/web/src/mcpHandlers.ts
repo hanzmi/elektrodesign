@@ -104,6 +104,7 @@ import {
   masonryPlan,
   finishQuantities,
   foundationGaps,
+  blockLayout,
   foundationBlocks,
   foundationMeshes,
   foundationOrders,
@@ -1096,7 +1097,7 @@ const handlers: Handlers = {
       year: energyYear(p),
     };
   },
-  foundation_check(p, _item, { probe, installations, layMesh }) {
+  foundation_check(p, _item, { probe, installations, layMesh, blockPieces }) {
     const t = foundationTakeoff(p);
     const plan = probe || installations ? foundationPlan(p) : null;
     return {
@@ -1145,6 +1146,11 @@ const handlers: Handlers = {
           sides: shape?.sides ?? null,
         })),
         issues,
+        layout: (({ pieces, ...x }) => ({
+          ...x,
+          laid: pieces.length,
+          ...(blockPieces && { pieces: pieces.map(({ polygon: _polygon, ...y }) => y) }),
+        }))(blockLayout(p)),
       }))(foundationBlocks(p)),
       excavationM3: t.excavationM3,
       materials: foundationLines(p).map((l) => {

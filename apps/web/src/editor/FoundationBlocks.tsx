@@ -1,6 +1,8 @@
 import {
   BLOCK_FILL_METHODS,
+  BLOCK_JOINS,
   BLOCK_PIECE_KINDS,
+  type BlockOpening,
   type FormBlockPiece,
   type FormBlockType,
   type Id,
@@ -12,6 +14,7 @@ import {
 } from '@ed/core';
 import {
   type BlockIssue,
+  type BlockLayout,
   type BlockWallResult,
   foundationBlocks,
   foundationTakeoff,
@@ -22,6 +25,8 @@ import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
 import { EditTable } from './EditTable';
+import type { BlockView } from './FoundationBlocksMap';
+import { FoundationLaying, LayingFields } from './FoundationLaying';
 import { Disclosure } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 
@@ -31,12 +36,16 @@ export const toggleBlock = (list: readonly Id[], id: Id) =>
 
 /** Ztracené bednění nad pasem: typy tvárnic, úseky a jejich výšky. */
 export function FoundationBlocks({
-  selected,
-  onSelect,
+  layout,
+  view,
+  setView,
 }: {
-  selected: Id[];
-  onSelect: (ids: Id[]) => void;
+  layout: BlockLayout;
+  view: BlockView;
+  setView: (v: BlockView) => void;
 }) {
+  const selected = view.ids;
+  const onSelect = (ids: Id[]) => setView({ ...view, ids, piece: null, mark: null });
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const dispatch = useProjectStore((s) => s.dispatch);
@@ -130,7 +139,9 @@ export function FoundationBlocks({
           }}
         />
       )}
-      {walls.length > 0 && <p className="hint">{t('foundation.blocks.noBill')}</p>}
+      {layout.pieces.length > 0 && (
+        <FoundationLaying layout={layout} view={view} setView={setView} />
+      )}
     </div>
   );
 }
@@ -233,6 +244,15 @@ function Walls({
   const numbers = ['offsetMm', ...(ids.length === 1 ? ['startExtMm', 'endExtMm'] : [])] as (
     'offsetMm' | 'startExtMm' | 'endExtMm'
   )[];
+  const join = (k: 'startJoin' | 'endJoin') => (
+    <SelectField
+      label={t(`foundation.blocks.${k}`)}
+      value={wall[k]}
+      options={BLOCK_JOINS.map((v) => [v, t(`foundation.blocks.join.${v}`)])}
+      onChange={(v) => save({ [k]: v as (typeof BLOCK_JOINS)[number] })}
+      testId={`block-${k}`}
+    />
+  );
   return (
     <div className="foundation-run" data-testid="block-edit">
       <h5>{t('foundation.blocks.edit', { n: ids.length })}</h5>
@@ -278,6 +298,8 @@ function Walls({
             onCommit={(v) => save({ [k]: v })}
           />
         ))}
+        {join('startJoin')}
+        {join('endJoin')}
         <TextField
           label={t('foundation.blocks.concrete')}
           value={wall.concrete}
@@ -301,6 +323,28 @@ function Walls({
             </Action>
           )}
         </p>
+      )}
+      {ids.length === 1 && (
+        <Disclosure
+          reveal={false}
+          testId="block-openings"
+          summary={t('foundation.blocks.openings', { n: wall.openings.length })}
+        >
+          <p className="hint">{t('foundation.blocks.openingHint')}</p>
+          <EditTable<BlockOpening>
+            testId="block-opening"
+            columns={[
+              { key: 'name', label: t('foundation.blocks.opening.name'), text: true },
+              ...(['fromMm', 'toMm', 'bottomMm', 'topMm'] as const).map((key) => ({
+                key,
+                label: t(`foundation.blocks.opening.${key}`),
+              })),
+            ]}
+            rows={wall.openings}
+            addLabel={t('foundation.blocks.opening.add')}
+            onChange={(openings) => save({ openings })}
+          />
+        </Disclosure>
       )}
       <Action small kind="danger" data-testid="block-remove" onClick={onRemove}>
         {t('foundation.blocks.remove', { n: ids.length })}
@@ -584,6 +628,8 @@ function Type({ value: x, used }: { value: FormBlockType; used: boolean }) {
           <input type="date" value={x.date} onChange={(e) => save({ date: e.target.value })} />
         </label>
       </div>
+      <h5>{t('foundation.blocks.lay.rules')}</h5>
+      <LayingFields value={x.laying} save={(laying) => save({ laying })} />
       <h5>{t('foundation.blocks.pieces')}</h5>
       {x.pieces.map((v, i) => (
         <fieldset key={i} data-testid="block-piece">
