@@ -1,4 +1,4 @@
-import type { Id, Point } from '@ed/core';
+import { type Id, type Point, saveFoundationStrip } from '@ed/core';
 import {
   foundationPlan,
   placedBuildingModel,
@@ -14,17 +14,17 @@ import {
   PanelLeftContractRegular,
   PanelLeftExpandRegular,
 } from '@fluentui/react-icons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavStore } from '../navigate';
 import { useModules } from '../professions';
 import { useProjectStore } from '../store';
 import { toNumber } from '../ui/number';
-import { worldToLocal } from './view';
+import { localToWorld, worldToLocal } from './view';
 import { FoundationMap } from './FoundationMap';
 import { BuildingSection } from './BuildingSection';
 import { EarthingPanel } from './EarthingPanel';
-import { FoundationPanel } from './FoundationPanel';
+import { type FoundationDrawing, FoundationPanel } from './FoundationPanel';
 import './foundation-workspace.css';
 
 const fmt = (n: number, digits = 3) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -215,6 +215,12 @@ export function FoundationWorkspace() {
   const [pipeDepth, setPipeDepth] = useState('');
   const [active, setActive] = useState('strips');
   const [draft, setDraft] = useState<Id[] | null>(null);
+  const [axes, setAxes] = useState<FoundationDrawing | null>(null);
+  const [run, setRun] = useState<Id | null>(null);
+  const stopDrawing = useCallback(
+    () => setAxes((v) => (v?.stripId === null && v.axes.length ? { ...v, active: false } : null)),
+    [],
+  );
   const [compact, setCompact] = useState(false);
   const [opacity, setOpacity] = useState(28);
   const [overlayId, setOverlay] = useState<string | null>(totals.floorId);
@@ -263,6 +269,18 @@ export function FoundationWorkspace() {
       ? plan.lowerFaceMm - toNumber(pipeDepth)
       : null;
   const editingWalls = part === 'strips' && draft !== null;
+  const drawingAxes = part === 'strips' && !!axes?.active;
+  const placement = p.floors[level.floorId]!.placement;
+  const addAxis = (a: Point, b: Point) => {
+    if (!axes) return;
+    const axis = {
+      floorId: level.floorId,
+      a: worldToLocal(a, placement),
+      b: worldToLocal(b, placement),
+    };
+    if (axes.stripId) store.dispatch(saveFoundationStrip({ id: axes.stripId, axes: [axis] }));
+    else setAxes({ ...axes, axes: [...axes.axes, axis] });
+  };
   const base = plan.floors.find((f) => f.floorId === level.floorId)!;
   const floorHit = probe?.floors.find((f) => f.floorId === level.floorId);
   const hitNames =
@@ -358,12 +376,24 @@ export function FoundationWorkspace() {
               setCut(false);
             }}
             selected={selected}
-            onSelect={(id) => {
+            onSelect={(id, runId) => {
               if (id) {
                 setSelected(id);
+                setRun(runId);
                 setPanel('edit');
               }
             }}
+            run={part === 'strips' ? run : null}
+            axes={
+              part === 'strips'
+                ? (axes?.axes ?? []).map((x) => ({
+                    a: localToWorld(x.a, placement),
+                    b: localToWorld(x.b, placement),
+                  }))
+                : []
+            }
+            onAxis={drawingAxes ? addAxis : null}
+            onStop={stopDrawing}
             earth={earth}
             opacity={opacity / 100}
             draft={editingWalls ? draft : null}
@@ -388,10 +418,11 @@ export function FoundationWorkspace() {
                   onPick: (s) => {
                     if (s.kind === 'footing') {
                       const piece = plan.pieces.find(
-                        (x) => x.wallId === s.sourceId && x.z0 === s.z0 && x.z1 === s.z1,
+                        (x) => x.runId === s.sourceId && x.z0 === s.z0 && x.z1 === s.z1,
                       );
                       setActive('strips');
                       setSelected(piece?.stripId ?? null);
+                      setRun(piece?.runId ?? null);
                     } else if (s.kind === 'baseSlab') setActive('slab');
                     else if (s.kind === 'baseLayer') setActive('layers');
                     else setActive(s.floorId);
@@ -571,8 +602,22 @@ export function FoundationWorkspace() {
               draft={draft}
               setDraft={(ids) => {
                 setDraft(ids);
+                setAxes(null);
                 setCut(false);
                 setSelected(null);
+              }}
+              drawing={axes}
+              setDrawing={(v) => {
+                setAxes(v);
+                setDraft(null);
+                setCut(false);
+                setSelected(v?.stripId ?? null);
+                setRun(null);
+              }}
+              run={run}
+              onRun={(strip, id) => {
+                setSelected(strip);
+                setRun(id);
               }}
               selected={selected}
               part={part ?? ''}

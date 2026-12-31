@@ -3,7 +3,10 @@ import {
   type FoundationBlocks,
   type FoundationStrip,
   type Id,
+  type Point,
   type WallType,
+  cleanFoundationStrip,
+  removeFoundationSegment,
   removeFoundationStrip,
   saveFoundationStrip,
   setFoundation,
@@ -26,6 +29,7 @@ import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
 import { EditTable } from './EditTable';
+import { BottomField, FormworkFields, FoundationRuns } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
 import './foundation.css';
@@ -40,14 +44,31 @@ type Pick = (typeof PICKS)[number];
 interface Draft {
   draft: Id[] | null;
   setDraft: (walls: Id[] | null) => void;
+  drawing: FoundationDrawing | null;
+  setDrawing: (v: FoundationDrawing | null) => void;
+}
+/** Kreslené osy: pro nový pas se sbírají, k existujícímu pasu `stripId` se ukládají hned. */
+export interface FoundationDrawing {
+  stripId: Id | null;
+  axes: { floorId: Id; a: Point; b: Point }[];
+  /** false = nakresleno, čeká se na uložení. */
+  active: boolean;
 }
 export function FoundationPanel({
   part,
   selected,
+  run,
+  onRun,
   onClose,
-  draft,
-  setDraft,
-}: Draft & { part: string; selected: Id | null; onClose: () => void }) {
+  ...drawn
+}: Draft & {
+  part: string;
+  selected: Id | null;
+  /** Vybraný úsek pasu. */
+  run: Id | null;
+  onRun: (stripId: Id, run: Id | null) => void;
+  onClose: () => void;
+}) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!selected || part !== 'strips') return;
@@ -81,6 +102,7 @@ export function FoundationPanel({
     k,
     t(`foundation.pick.${k}`, { n: picked(k).length }),
   ]);
+  const skipped = (f?.skippedWallIds ?? []).filter((id) => p.walls[id]);
   const names = new Map(f?.strips.map((s) => [s.id, s.name]));
   const issueText = (x: FoundationIssue) =>
     t(`foundation.issue.${x.code}`, {
@@ -90,6 +112,40 @@ export function FoundationPanel({
       other: x.otherId ? names.get(x.otherId) : t('foundation.slab').toLocaleLowerCase('cs'),
       floor: floorId ? p.floors[floorId]!.name : '',
     });
+  const fix = (x: FoundationIssue) => {
+    const { stripId, runId, wallIds = [] } = x;
+    if (x.code === 'lostWall' && stripId)
+      return (
+        <Action small onClick={() => dispatch(cleanFoundationStrip({ id: stripId }))}>
+          {t('foundation.fix.lostWall')}
+        </Action>
+      );
+    if (x.code === 'uncovered')
+      return (
+        <Action
+          small
+          data-testid="foundation-skip"
+          onClick={() => dispatch(setFoundation({ skippedWallIds: [...skipped, ...wallIds] }))}
+        >
+          {t('foundation.fix.uncovered')}
+        </Action>
+      );
+    // úsek mimo stěnu nemá tvar, vybrat jde jen pas
+    if (stripId && runId && part === 'strips')
+      return (
+        <Action
+          small
+          onClick={() =>
+            x.code === 'zeroLength'
+              ? dispatch(removeFoundationSegment({ stripId, id: runId }))
+              : onRun(stripId, runId)
+          }
+        >
+          {t(x.code === 'zeroLength' ? 'foundation.runs.remove' : 'foundation.fix.show')}
+        </Action>
+      );
+    return null;
+  };
   // údaje téhož pasu na jednom řádku
   const gaps = new Map<Id | null, string[]>();
   for (const g of foundationGaps(p)) {
@@ -108,7 +164,9 @@ export function FoundationPanel({
         {takeoff.issues.length > 0 && (
           <ul data-testid="foundation-issues">
             {takeoff.issues.map((x, i) => (
-              <li key={i}>{issueText(x)}</li>
+              <li key={i}>
+                {issueText(x)} {fix(x)}
+              </li>
             ))}
           </ul>
         )}
@@ -128,22 +186,32 @@ export function FoundationPanel({
       </div>
       <div hidden={part !== 'strips'}>
         <h4>{t('foundation.strips')}</h4>
-        {!walls.length ? (
-          <p>{t('foundation.noWalls')}</p>
-        ) : (
-          <>
-            {takeoff.strips.map((x) => (
-              <Strip
-                current={x.strip.id === selected}
-                key={x.strip.id}
-                takeoff={x}
-                walls={walls}
-                picks={picks}
-                picked={picked}
-              />
-            ))}
-            <NewStrip picks={picks} picked={picked} draft={draft} setDraft={setDraft} />
-          </>
+        {!walls.length && <p>{t('foundation.noWalls')}</p>}
+        {takeoff.strips.map((x) => (
+          <Strip
+            current={x.strip.id === selected}
+            key={x.strip.id}
+            takeoff={x}
+            walls={walls}
+            picks={picks}
+            picked={picked}
+            run={x.strip.id === selected ? run : null}
+            onRun={(id) => onRun(x.strip.id, id)}
+            {...drawn}
+          />
+        ))}
+        {floorId && <NewStrip picks={picks} picked={picked} {...drawn} />}
+        {skipped.length > 0 && (
+          <p>
+            {t('foundation.fix.skipped', { n: skipped.length })}{' '}
+            <Action
+              small
+              data-testid="foundation-unskip"
+              onClick={() => dispatch(setFoundation({ skippedWallIds: [] }))}
+            >
+              {t('foundation.fix.unskip')}
+            </Action>
+          </p>
         )}
       </div>
       <div hidden={part !== 'slab'}>
@@ -303,14 +371,17 @@ interface Groups {
   picked: (pick: Pick) => Id[];
 }
 
-function NewStrip({ picks, picked, draft, setDraft }: Groups & Draft) {
+function NewStrip({ picks, picked, draft, setDraft, drawing, setDrawing }: Groups & Draft) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
   const [d, set] = useState({ name: '', widthMm: '', heightMm: '', pick: 'exterior' as Pick });
   const widthMm = toNumber(d.widthMm || 'x');
   const heightMm = toNumber(d.heightMm || 'x');
-  const wallIds = draft ?? picked(d.pick);
-  const ready = wallIds.length > 0 && !!d.name.trim() && widthMm > 0 && heightMm > 0;
+  const own = drawing?.stripId === null ? drawing : null;
+  const axes = own?.axes ?? [];
+  const wallIds = own ? [] : (draft ?? picked(d.pick));
+  const ready =
+    (wallIds.length > 0 || axes.length > 0) && !!d.name.trim() && widthMm > 0 && heightMm > 0;
   return (
     <form
       className="heat-fields"
@@ -324,9 +395,11 @@ function NewStrip({ picks, picked, draft, setDraft }: Groups & Draft) {
             widthMm,
             heightMm,
             wallIds,
+            axes,
           }),
         );
         setDraft(null);
+        setDrawing(null);
         set({ ...d, name: '', widthMm: '', heightMm: '' });
       }}
     >
@@ -346,7 +419,35 @@ function NewStrip({ picks, picked, draft, setDraft }: Groups & Draft) {
           }}
         >
           {draft === null ? 'Převzít z půdorysu' : 'Zrušit ruční výběr'}
+        </button>{' '}
+        <button
+          type="button"
+          aria-pressed={!!own?.active}
+          data-testid="strip-draw"
+          onClick={() =>
+            setDrawing(
+              own?.active
+                ? axes.length
+                  ? { ...own, active: false }
+                  : null
+                : { stripId: null, axes, active: true },
+            )
+          }
+        >
+          {t(own?.active ? 'foundation.draw.stop' : 'foundation.draw.start')}
         </button>
+        {own?.active && !axes.length && <p role="status">{t('foundation.draw.first')}</p>}
+        {axes.length > 0 && (
+          <p role="status">
+            {t('foundation.draw.count', { n: axes.length })}{' '}
+            <Action
+              small
+              onClick={() => setDrawing({ stripId: null, axes: axes.slice(0, -1), active: true })}
+            >
+              {t('foundation.draw.undo')}
+            </Action>
+          </p>
+        )}
         {draft !== null && (
           <p role="status">
             Vybrané stěny · {wallIds.length}. Kliknutím v plánu stěny přidejte nebo odeberte.
@@ -374,16 +475,18 @@ function NewStrip({ picks, picked, draft, setDraft }: Groups & Draft) {
           />
         </label>
       ))}
-      <SelectField
-        label={t('foundation.under')}
-        value={d.pick}
-        options={picks}
-        testId="strip-new-pick"
-        onChange={(v) => {
-          set({ ...d, pick: v as Pick });
-          if (draft !== null) setDraft(picked(v as Pick));
-        }}
-      />
+      {!own && (
+        <SelectField
+          label={t('foundation.under')}
+          value={d.pick}
+          options={picks}
+          testId="strip-new-pick"
+          onChange={(v) => {
+            set({ ...d, pick: v as Pick });
+            if (draft !== null) setDraft(picked(v as Pick));
+          }}
+        />
+      )}
       <button disabled={!ready} data-testid="strip-add">
         {t('foundation.addStrip')}
       </button>
@@ -397,19 +500,36 @@ function Strip({
   walls,
   picks,
   picked,
-}: Groups & {
-  current: boolean;
-  takeoff: StripTakeoff;
-  walls: { id: Id; type: WallType; thicknessMm: number; lengthMm: number }[];
-}) {
+  run,
+  onRun,
+  drawing,
+  setDrawing,
+}: Groups &
+  Omit<Draft, 'draft' | 'setDraft'> & {
+    run: Id | null;
+    onRun: (id: Id | null) => void;
+    current: boolean;
+    takeoff: StripTakeoff;
+    walls: { id: Id; type: WallType; thicknessMm: number; lengthMm: number }[];
+  }) {
   const { t } = useTranslation();
-  const dispatch = useProjectStore((s) => s.dispatch);
+  const { dispatch, batch } = useProjectStore();
   const { strip } = x;
   const save = (c: Partial<Omit<FoundationStrip, 'id'>>) =>
     dispatch(saveFoundationStrip({ id: strip.id, ...c }));
-  const toggle = (id: Id, on: boolean) =>
-    save({ wallIds: on ? [...strip.wallIds, id] : strip.wallIds.filter((w) => w !== id) });
-  const count = strip.wallIds.filter((id) => walls.some((w) => w.id === id)).length;
+  const toggle = (id: Id, on: boolean) => {
+    if (on) return save({ wallIds: [...strip.wallIds, id] });
+    if (strip.wallIds.includes(id)) return save({ wallIds: strip.wallIds.filter((w) => w !== id) });
+    const parts = strip.segments.filter((s) => s.wallId === id);
+    return batch(
+      parts.map((s) => removeFoundationSegment({ stripId: strip.id, id: s.id })),
+      'foundation.removeSegment',
+    );
+  };
+  // stěna rozdělená na úseky k pasu patří také
+  const under = new Set([...strip.wallIds, ...x.runs.map((r) => r.wallId)]);
+  const count = walls.filter((w) => under.has(w.id)).length;
+  const active = drawing?.active && drawing.stripId === strip.id;
   return (
     <fieldset data-testid="foundation-strip" data-current={current}>
       <legend>{strip.name}</legend>
@@ -437,6 +557,12 @@ function Strip({
           testId="strip-top"
           onCommit={(topMm) => save({ topMm })}
         />
+        <BottomField
+          topMm={x.topMm}
+          heightMm={strip.heightMm}
+          testId="strip-bottomMm"
+          save={save}
+        />
         <TextField
           label={t('foundation.field.concrete')}
           value={strip.concrete}
@@ -451,7 +577,31 @@ function Strip({
           testId="strip-rebar"
           onCommit={(rebarKgPerM) => save({ rebarKgPerM })}
         />
+        <OptionalNumberField
+          label={t('foundation.field.stage')}
+          integer
+          min={1}
+          max={99}
+          value={strip.stage}
+          placeholder={t('foundation.runs.together')}
+          testId="strip-stage"
+          onCommit={(stage) => save({ stage })}
+        />
       </div>
+      {strip.topMm === null && (
+        <p className="hint">{t('foundation.topByType', { top: fmt(x.topMm) })}</p>
+      )}
+      {!strip.blocks && (
+        <details open={!!strip.formwork || undefined}>
+          <summary data-testid="strip-formwork-open">{t('foundation.formwork.title')}</summary>
+          <p className="hint">{t('foundation.formwork.hint')}</p>
+          <FormworkFields
+            value={strip.formwork}
+            testId="strip-formwork"
+            onChange={(v) => save({ formwork: Object.values(v).includes(true) ? v : null })}
+          />
+        </details>
+      )}
       <Blocks value={strip.blocks} save={(blocks) => save({ blocks })} />
       <details open={!count || undefined}>
         <summary data-testid="strip-walls">{t('foundation.walls', { n: count })}</summary>
@@ -468,7 +618,7 @@ function Strip({
               <label>
                 <input
                   type="checkbox"
-                  checked={strip.wallIds.includes(w.id)}
+                  checked={under.has(w.id)}
                   onChange={(e) => toggle(w.id, e.target.checked)}
                 />
                 {t(`wallType.${w.type}`)} · {fmt(w.lengthMm / 1000)} m · {fmt(w.thicknessMm)} mm
@@ -477,6 +627,16 @@ function Strip({
           ))}
         </ul>
       </details>
+      <FoundationRuns takeoff={x} selected={run} onSelect={onRun} />
+      <Action
+        small
+        aria-pressed={!!active}
+        data-testid="strip-draw-more"
+        onClick={() => setDrawing(active ? null : { stripId: strip.id, axes: [], active: true })}
+      >
+        {t(active ? 'foundation.draw.stop' : 'foundation.draw.add')}
+      </Action>
+      {active && <p role="status">{t('foundation.draw.next')}</p>}
       <p data-testid="strip-result">
         {[
           t('foundation.result.length', { v: fmt(x.lengthM) }),
@@ -484,6 +644,7 @@ function Strip({
             ? t('foundation.result.concrete', { v: fmt(x.concreteM3) })
             : t('foundation.result.noFill'),
           strip.blocks && t('foundation.result.blocks', { n: fmt(x.blocks), rows: x.rows }),
+          x.formworkM2 !== null && t('foundation.result.formwork', { v: fmt(x.formworkM2) }),
           x.rebarKg !== null && t('foundation.result.rebar', { v: fmt(x.rebarKg, 1) }),
         ]
           .filter(Boolean)

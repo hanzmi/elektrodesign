@@ -58,3 +58,78 @@
     flex-direction: column;
   }
 }
+.foundation .foundation-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0;
+}
+.foundation :is(.foundation-faces label, .foundation-check) {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  max-width: none;
+}
+.foundation :is(.foundation-faces, .foundation-check) input {
+  width: auto;
+  min-width: 0;
+}
+.foundation .foundation-runs {
+  max-height: 260px;
+  overflow: auto;
+}
+.foundation .foundation-runs li {
+  border: 0;
+  padding: 0;
+}
+.foundation .foundation-runs button {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.foundation .foundation-runs button:hover {
+  background: var(--ui-surface-soft);
+}
+.foundation .foundation-runs button[aria-pressed='true'] {
+  border-color: #d58a22;
+  background: #fff5e6;
+}
+.foundation .foundation-runs small {
+  display: block;
+}
+.foundation .foundation-run {
+  border-top: 1px solid var(--line, #e4e7ec);
+  margin: 10px 0;
+  padding-top: 10px;
+}
+.foundation .foundation-split {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 12px 0;
+}
+.foundation .foundation-split label {
+  flex: 1;
+}
+.foundation .foundation-profile {
+  margin: 0 0 12px;
+}
+.foundation .foundation-profile rect {
+  fill: #9db8c6;
+  stroke: #556e82;
+}
+.foundation .foundation-profile rect.current {
+  fill: #f0a43c;
+  stroke: #8a5300;
+}
+.foundation .foundation-profile text {
+  fill: var(--ui-ink);
+  font-size: 10px;
+}

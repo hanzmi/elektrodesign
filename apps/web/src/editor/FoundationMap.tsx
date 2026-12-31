@@ -1,5 +1,5 @@
 import type { Id, Point } from '@ed/core';
-import type { FoundationLevel, FoundationPlan } from '@ed/geometry';
+import { type FoundationLevel, type FoundationPlan, snapFoundationPoint } from '@ed/geometry';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AddRegular,
@@ -7,6 +7,7 @@ import {
   TargetRegular,
   FullScreenMaximizeRegular,
 } from '@fluentui/react-icons';
+import { currentRun } from './FoundationRuns';
 import { fitView, toWorld, zoomAt, type View } from './view';
 
 const points = (poly: Point[]) => poly.map((p) => p.x + ',' + p.y).join(' ');
@@ -60,12 +61,14 @@ function Drawing({
   level,
   px,
   selected,
+  run = null,
   earth = false,
 }: {
   plan: FoundationPlan;
   level: FoundationLevel;
   px: number;
   selected: Id | null;
+  run?: Id | null;
   earth?: boolean;
 }) {
   const floor = plan.floors.find((f) => f.floorId === level.floorId);
@@ -96,7 +99,10 @@ function Drawing({
             key={i}
             points={points(piece.polygon)}
             data-strip-id={piece.stripId}
-            fill={selected === piece.stripId ? '#00ab9b' : '#9db8c6'}
+            data-run-id={piece.runId}
+            fill={
+              run === piece.runId ? '#f0a43c' : selected === piece.stripId ? '#00ab9b' : '#9db8c6'
+            }
             stroke={selected === piece.stripId ? '#00675c' : '#556e82'}
             strokeWidth={px * 1.25}
           />
@@ -137,6 +143,41 @@ function Drawing({
   );
 }
 
+/** Osa vybraného úseku: šipka ve směru, délka a šířka. */
+function RunAxis({ run: r, px }: { run: FoundationPlan['runs'][number]; px: number }) {
+  const deg = (Math.atan2(r.b.y - r.a.y, r.b.x - r.a.x) * 180) / Math.PI;
+  const upright = Math.abs(deg) > 90 ? 180 : 0;
+  const length = Math.hypot(r.b.x - r.a.x, r.b.y - r.a.y) / px;
+  const label = `${r.axisM.toLocaleString('cs-CZ', { maximumFractionDigits: 3 })} m × ${r.widthMm.toLocaleString('cs-CZ')} mm`;
+  return (
+    <g
+      pointerEvents="none"
+      data-testid="base-run-axis"
+      transform={`translate(${r.a.x} ${r.a.y}) rotate(${deg}) scale(${px})`}
+    >
+      <path
+        d={`M0 -5V5M0 0H${length}m-9 -5l9 5l-9 5`}
+        fill="none"
+        stroke="#5b2f00"
+        strokeWidth="2"
+      />
+      <text
+        transform={`translate(${length / 2} 0) rotate(${upright})`}
+        y={-7}
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight="600"
+        fill="#3d1f00"
+        stroke="white"
+        strokeWidth="3"
+        paintOrder="stroke"
+      >
+        {label}
+      </text>
+    </g>
+  );
+}
+
 /** Jediný pohled v souřadnicích projektu. Změna úrovně nikdy nevolá nové přizpůsobení. */
 export function FoundationMap({
   plan,
@@ -150,6 +191,10 @@ export function FoundationMap({
   draft,
   toggleWall,
   opacity,
+  run,
+  axes,
+  onAxis,
+  onStop,
 }: {
   plan: FoundationPlan;
   level: FoundationLevel;
@@ -157,7 +202,14 @@ export function FoundationMap({
   pin: Point | null;
   onPin: (v: Point | null) => void;
   selected: Id | null;
-  onSelect: (v: Id | null) => void;
+  onSelect: (v: Id | null, run: Id | null) => void;
+  /** Vybraný úsek pasu. */
+  run: Id | null;
+  /** Nakreslené a zatím neuložené osy. */
+  axes: { a: Point; b: Point }[];
+  /** Nastavené = kreslí se osa pasu. */
+  onAxis: ((a: Point, b: Point) => void) | null;
+  onStop: () => void;
   earth: boolean;
   draft: Id[] | null;
   toggleWall: (id: Id) => void;
@@ -167,11 +219,31 @@ export function FoundationMap({
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [manual, setManual] = useState<View | null>(null);
   const [picking, setPicking] = useState(false);
+  const [from, setFrom] = useState<Point | null>(null);
+  const [cursor, setCursor] = useState<Point | null>(null);
+  const drawing = !!onAxis;
+  useEffect(() => {
+    if (!drawing) return;
+    setPicking(false);
+    const stop = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onStop();
+    };
+    document.addEventListener('keydown', stop);
+    return () => document.removeEventListener('keydown', stop);
+  }, [drawing, onStop]);
+  useEffect(() => {
+    if (drawing) return;
+    setFrom(null);
+    setCursor(null);
+  }, [drawing]);
   const drag = useRef<{
     start: Point;
     view: View;
     id: number;
     strip: Id | null;
+    run: Id | null;
     wall: Id | null;
     moved: boolean;
   } | null>(null);
@@ -201,6 +273,9 @@ export function FoundationMap({
   const fit = useMemo(() => fitView(bounds, size.width, size.height, 36), [bounds, size]);
   const view = manual ?? fit;
   const px = 1 / view.scale;
+  const snap = (at: Point) =>
+    snapFoundationPoint(plan, level.floorId, toWorld(view, at), from, px * 12);
+  const chosen = currentRun(plan.runs, run);
   const position = (ev: { clientX: number; clientY: number }) => {
     const rect = svg.current!.getBoundingClientRect();
     return { x: ev.clientX - rect.left, y: ev.clientY - rect.top };
@@ -225,7 +300,7 @@ export function FoundationMap({
         ref={svg}
         aria-label="Půdorys vybrané úrovně"
         data-testid="base-map"
-        className={picking ? 'pick' : ''}
+        className={picking || drawing ? 'pick' : ''}
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return;
           const strip = (e.target as SVGElement).dataset['stripId'] as Id | undefined;
@@ -236,12 +311,14 @@ export function FoundationMap({
             start: position(e),
             view,
             strip: strip ?? null,
+            run: ((e.target as SVGElement).dataset['runId'] as Id | undefined) ?? null,
             moved: false,
           };
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
           const d = drag.current;
+          if (drawing && !d) setCursor(snap(position(e)));
           if (!d || d.id !== e.pointerId) return;
           const p = position(e),
             dx = p.x - d.start.x,
@@ -258,12 +335,16 @@ export function FoundationMap({
           if (!d || d.id !== e.pointerId) return;
           drag.current = null;
           if (d.moved) return;
-          if (picking) {
+          if (onAxis) {
+            const at = snap(position(e));
+            if (from && Math.hypot(at.x - from.x, at.y - from.y) >= 1) onAxis(from, at);
+            setFrom(at);
+          } else if (picking) {
             onPin(toWorld(view, position(e)));
             setPicking(false);
           } else if (draft !== null) {
             if (d.wall) toggleWall(d.wall);
-          } else if (level.kind === 'strips' && !earth) onSelect(d.strip);
+          } else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
         }}
       >
         <defs>
@@ -279,7 +360,34 @@ export function FoundationMap({
           </pattern>
         </defs>
         <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
-          <Drawing plan={plan} level={level} px={px} selected={selected} earth={earth} />
+          <Drawing
+            plan={plan}
+            level={level}
+            px={px}
+            selected={selected}
+            run={chosen?.id ?? null}
+            earth={earth}
+          />
+          {level.kind === 'strips' && !earth && draft === null && (
+            <>
+              {plan.floors
+                .find((f) => f.floorId === level.floorId)
+                ?.walls.filter((w) => plan.runs.length > 0 && plan.uncovered.includes(w.id))
+                .map((w) => (
+                  <polygon
+                    key={w.id}
+                    points={points(w.polygon)}
+                    data-testid="base-uncovered"
+                    pointerEvents="none"
+                    fill="#e8a33933"
+                    stroke="#b76a00"
+                    strokeDasharray={`${px * 6} ${px * 4}`}
+                    strokeWidth={px * 1.5}
+                  />
+                ))}
+              {chosen && <RunAxis run={chosen} px={px} />}
+            </>
+          )}
           {overlay && (
             <g opacity={opacity} pointerEvents="none" data-testid="base-overlay">
               <Drawing plan={plan} level={overlay} px={px} selected={null} />
@@ -303,6 +411,47 @@ export function FoundationMap({
                   />
                 );
               })}
+          {(drawing || axes.length > 0) && (
+            <g pointerEvents="none" stroke="#c65302" strokeWidth={px * 2.5} data-testid="base-axes">
+              {drawing &&
+                plan.floors
+                  .find((f) => f.floorId === level.floorId)
+                  ?.walls.map((w) => (
+                    <line
+                      key={w.id}
+                      x1={w.a.x}
+                      y1={w.a.y}
+                      x2={w.b.x}
+                      y2={w.b.y}
+                      stroke="#7e93a1"
+                      strokeWidth={px}
+                    />
+                  ))}
+              {[...axes, ...(from && cursor ? [{ a: from, b: cursor }] : [])].map((x, i) => (
+                <line key={i} x1={x.a.x} y1={x.a.y} x2={x.b.x} y2={x.b.y} />
+              ))}
+              {(cursor ?? from) && (
+                <circle cx={(cursor ?? from)!.x} cy={(cursor ?? from)!.y} r={px * 5} fill="white" />
+              )}
+              {from && cursor && Math.hypot(cursor.x - from.x, cursor.y - from.y) >= 1 && (
+                <text
+                  x={(from.x + cursor.x) / 2}
+                  y={(from.y + cursor.y) / 2 - px * 8}
+                  textAnchor="middle"
+                  fontSize={px * 13}
+                  fill="#3d1f00"
+                  stroke="white"
+                  strokeWidth={px * 3}
+                  paintOrder="stroke"
+                >
+                  {Math.round(Math.hypot(cursor.x - from.x, cursor.y - from.y)).toLocaleString(
+                    'cs-CZ',
+                  )}{' '}
+                  mm
+                </text>
+              )}
+            </g>
+          )}
           {pin && (
             <g
               data-testid="base-marker"

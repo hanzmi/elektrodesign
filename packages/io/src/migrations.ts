@@ -512,6 +512,18 @@ export const migrations: Readonly<Record<number, Migration>> = {
   64: (raw) => ({ ...raw, schemaVersion: 65 }),
   // údržba domu a odečty měřičů
   65: (raw) => ({ ...raw, schemaVersion: 66 }),
+  // pasy dostaly úseky, bednění a etapu; dosavadní zadání platí beze změny
+  66: (raw) => {
+    const f = raw['foundation'] as Raw | undefined;
+    if (!f) return { ...raw, schemaVersion: 67 };
+    const strips = (f['strips'] as Raw[]).map((s) => ({
+      ...s,
+      formwork: null,
+      stage: null,
+      segments: [],
+    }));
+    return { ...raw, foundation: { ...f, strips, skippedWallIds: [] }, schemaVersion: 67 };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

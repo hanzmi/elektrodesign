@@ -141,7 +141,7 @@ export type BomSpec =
 /** Materiál a práce základů v pořadí, v jakém se staví. */
 export const FOUNDATION_KINDS = ['layer', 'blocks', 'concrete', 'rebar', 'mesh'] as const;
 export type FoundationKind = (typeof FOUNDATION_KINDS)[number];
-export const FOUNDATION_JOBS = ['excavation', 'blockwork', 'concreting'] as const;
+export const FOUNDATION_JOBS = ['excavation', 'formwork', 'blockwork', 'concreting'] as const;
 export type FoundationJob = (typeof FOUNDATION_JOBS)[number];
 
 export const ROOF_PARTS = ['rafter', 'timber', 'layer', 'window', ...ROOF_EDGES] as const;
@@ -658,17 +658,16 @@ export function foundationLines(p: Project): BomLine[] {
     unit: BomLine['unit'],
     source: Omit<BomLineSource, 'missing'>,
   ) => source.qty > 0 && add('work:' + name, { group: 'work', job: name }, unit, source);
-  for (const { strip, concreteM3, blocks, rebarKg, walls } of t.strips) {
+  for (const { strip, runs, concreteM3, blocks, rebarKg, walls } of t.strips) {
     let done = 0;
     let share = 0;
+    const source = (wallId: Id | null) => {
+      if (wallId) return { id: wallId, at: { kind: 'wall' as const, id: wallId }, wallId };
+      const floorId = runs.find((r) => !r.wallId)!.floorId;
+      return { id: floorId, at: { kind: 'floor' as const, id: floorId } };
+    };
     for (const w of walls) {
-      const at = (qty: number) => ({
-        id: w.wallId,
-        at: { kind: 'wall' as const, id: w.wallId },
-        wallId: w.wallId,
-        roomId: null,
-        qty,
-      });
+      const at = (qty: number) => ({ ...source(w.wallId), roomId: null, qty });
       material('concrete', strip.concrete, 'm³', at((concreteM3 ?? 0) * w.share));
       job('concreting', 'm³', at((concreteM3 ?? 0) * w.share));
       // celé kusy: průběžné zaokrouhlení, aby součet stěn dal počet za pas
@@ -681,6 +680,8 @@ export function foundationLines(p: Project): BomLine[] {
       }
       material('rebar', '', 'kg', at((rebarKg ?? 0) * w.share));
     }
+    for (const r of runs)
+      job('formwork', 'm²', { ...source(r.wallId), roomId: null, qty: r.formworkM2 ?? 0 });
   }
   if (t.floorId) {
     const floorId = t.floorId;

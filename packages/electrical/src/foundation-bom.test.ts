@@ -75,3 +75,32 @@ it('základy dají materiál a práce, stejný beton pasu a desky je jeden řád
   expect(qty['work:excavation']).toBeGreaterThan(0);
   expect(lines.every((l) => l.trade === 'construction')).toBe(true);
 });
+
+it('bednění a pas mimo stěny jdou do výkazu', () => {
+  const ids = createSeededIdGenerator(1);
+  let p: Project = createProject({ name: 'Dům' }, ids);
+  const run = (c: Command) => (p = execute(p, c, { ids, actor: 'user' }).state);
+  run(addFloor({ name: 'Přízemí', elevationMm: 0, clearHeightMm: 2600 }));
+  const floorId = p.floorOrder[0]!;
+  run(
+    saveFoundationStrip({
+      name: 'Pas',
+      widthMm: 600,
+      heightMm: 500,
+      concrete: 'C20/25',
+      formwork: { left: true, right: true, start: true, end: true },
+      axes: [
+        { floorId, a: { x: 0, y: 0 }, b: { x: 10_000, y: 0 } },
+        { floorId, a: { x: 0, y: 5000 }, b: { x: 10_000, y: 5000 } },
+      ],
+    }),
+  );
+  const lines = foundationLines(p);
+  expect(lines.map((l) => [l.key, l.unit])).toEqual([
+    ['foundation:["concrete","C20/25"]', 'm³'],
+    ['work:formwork', 'm²'],
+    ['work:concreting', 'm³'],
+  ]);
+  expect(lines.map((l) => l.qty)).toEqual([6, 21.2, 6].map((v) => expect.closeTo(v, 6)));
+  expect(lines[1]!.sources).toMatchObject([{ id: floorId, at: { kind: 'floor', id: floorId } }]);
+});

@@ -30,6 +30,7 @@ import { planWallMove } from './wall-move';
 import { cross, distance, lerp, normalize, sub } from './vec2';
 import { lineIntersection, projectOnSegment, segmentIntersection } from './segment';
 import { anchorOwners, releaseOpeningAnchors, releaseWallAnchors } from './device-anchors';
+import { joinWallStrips, splitWallStrips, stripCuts } from './foundation-anchors';
 
 /** Příkazy půdorysu. Ruční úprava (actor=user) entitu přepne na origin=manual (M1 Q7). */
 
@@ -96,6 +97,7 @@ function splitWallAt(d: D, ctx: CommandContext, wallId: Id, t: number): Id {
     pl.wallId = newId;
     pl.offsetMm -= cut;
   }
+  splitWallStrips(d, wallId, newId, cut, ctx);
   return nodeId;
 }
 
@@ -461,6 +463,14 @@ export const moveWall = defineCommand<{
     const b = d.wallNodes[w.endNode]!;
     return [{ pl, c: lerp(a, b, pl.offsetMm / distance(a, b)) }];
   });
+  // stupeň základového pasu zůstane na svém místě
+  const cuts = stripCuts(d).flatMap((x) => {
+    if (!affectedIds.has(x.wallId)) return [];
+    const w = d.walls[x.wallId]!;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    return [{ x, c: lerp(a, b, x.offsetMm / distance(a, b)) }];
+  });
   for (const m of moves) {
     const n = d.wallNodes[m.nodeId]!;
     n.x = m.x;
@@ -481,6 +491,13 @@ export const moveWall = defineCommand<{
     const b = d.wallNodes[w.endNode]!;
     const len = distance(a, b);
     pl.offsetMm = len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len;
+  }
+  for (const { x, c } of cuts) {
+    const w = d.walls[x.wallId]!;
+    const a = d.wallNodes[w.startNode]!;
+    const b = d.wallNodes[w.endNode]!;
+    const len = distance(a, b);
+    x.set(len === 0 ? 0 : ((c.x - a.x) * (b.x - a.x) + (c.y - a.y) * (b.y - a.y)) / len);
   }
   for (const { o } of centers) checkOpeningFits(d, o, o.id);
   if (join)
@@ -531,6 +548,12 @@ export const joinWalls = defineCommand<{ nodeId: Id }>('wall.join', (d, { nodeId
       pl.wallId = a.id;
     }
   }
+  joinWallStrips(
+    d,
+    { id: a.id, lengthMm: lenA, flip: !aStartsAtFar },
+    { id: b.id, lengthMm: distance(n, pb), flip: b.startNode !== nodeId },
+    ctx,
+  );
   a.startNode = farA;
   a.endNode = farB;
   delete d.walls[b.id];

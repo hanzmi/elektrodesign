@@ -1,6 +1,8 @@
+import { type Draft, current, isDraft } from 'immer';
 import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import { type Id, isId } from './ids';
+import type { Project } from './model';
 
 /**
  * Základy: pasy pod stěnami, deska a vrstvy pod ní. Rozměry a materiály zadává uživatel z projektu
@@ -18,8 +20,45 @@ export const foundationBlocksSchema = z.strictObject({
   /** Beton na jednu tvarovku, m³; null = nezadaný a beton výplně se nepočítá. */
   concreteM3: z.number().positive().max(10).nullable(),
 });
+/** Které svislé plochy pasu se bední; `false` = beton leží u zeminy. Strany ve směru osy. */
+export const foundationFormworkSchema = z.strictObject({
+  left: z.boolean(),
+  right: z.boolean(),
+  start: z.boolean(),
+  end: z.boolean(),
+});
+const point = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
+const axis = z.strictObject({ floorId: id, a: point, b: point });
+const shift = z.number().min(-10_000).max(10_000);
+/** Pořadí betonáže; null = společně s ostatními. */
+const stage = z.int().min(1).max(99).nullable();
+const segmentFields = {
+  /** Stěna, na které úsek leží; null = vlastní osa. */
+  wallId: id.nullable(),
+  axis: axis.nullable(),
+  /** Část osy stěny od jejího začátku; toMm null = do konce stěny. */
+  fromMm: z.number().min(0),
+  toMm: z.number().min(0).nullable(),
+  /** Posun pasu od osy; kladný = vpravo při pohledu od začátku ke konci. */
+  offsetMm: shift,
+  /** Přesah přes konec osy; záporný = zkrácení. */
+  startExtMm: shift,
+  endExtMm: shift,
+  /** Odchylky od typu pasu; null = podle typu. */
+  widthMm: mm.nullable(),
+  heightMm: mm.nullable(),
+  topMm: level.nullable(),
+  formwork: foundationFormworkSchema.nullable(),
+  stage,
+};
+export const foundationSegmentSchema = z
+  .strictObject({ id, ...segmentFields })
+  .refine((s) => !s.wallId !== !s.axis, 'Úsek leží na stěně, nebo má vlastní osu.')
+  .refine((s) => s.toMm === null || s.toMm > s.fromMm, 'Úsek má nulovou délku.')
+  .refine((s) => !s.axis || span(s.axis) >= 1, 'Úsek má nulovou délku.');
 const stripFields = {
   name: name.min(1),
+  /** Stěny, pod kterými je pas v celé délce a přesně podle typu. */
   wallIds: z.array(id).max(2000),
   widthMm: mm,
   heightMm: mm,
@@ -31,8 +70,16 @@ const stripFields = {
   blocks: foundationBlocksSchema.nullable(),
   /** Výztuž na metr pasu, kg; null = nezadaná. */
   rebarKgPerM: z.number().positive().max(1000).nullable(),
+  /** null = bednění se nepočítá. */
+  formwork: foundationFormworkSchema.nullable(),
+  stage,
 };
-export const foundationStripSchema = z.strictObject({ id, ...stripFields });
+export const foundationStripSchema = z.strictObject({
+  id,
+  ...stripFields,
+  /** Části stěn, odchylky od typu a pasy s vlastní osou. */
+  segments: z.array(foundationSegmentSchema).max(2000),
+});
 export const foundationSlabSchema = z.strictObject({
   thicknessMm: mm,
   /** Přesah přes vnější líc stěn; záporný = deska končí uvnitř. */
@@ -49,23 +96,81 @@ export const foundationSchema = z.strictObject({
   layers: z.array(z.strictObject({ name: name.min(1), thicknessMm: mm })).max(20),
   /** Úroveň, ze které se kope; null = výkop se nepočítá. */
   groundMm: level.nullable(),
+  /** Obvodové a nosné stěny, které uživatel vědomě nechal bez pasu. */
+  skippedWallIds: z.array(id).max(2000),
 });
+export type FoundationFormwork = z.infer<typeof foundationFormworkSchema>;
+export type FoundationSegment = z.infer<typeof foundationSegmentSchema>;
 export type FoundationBlocks = z.infer<typeof foundationBlocksSchema>;
 export type FoundationStrip = z.infer<typeof foundationStripSchema>;
 export type FoundationSlab = z.infer<typeof foundationSlabSchema>;
 export type Foundation = z.infer<typeof foundationSchema>;
 
-const empty = (): Foundation => ({ strips: [], slab: null, layers: [], groundMm: null });
+const span = (v: { a: { x: number; y: number }; b: { x: number; y: number } }) =>
+  Math.hypot(v.b.x - v.a.x, v.b.y - v.a.y);
+const empty = (): Foundation => ({
+  strips: [],
+  slab: null,
+  layers: [],
+  groundMm: null,
+  skippedWallIds: [],
+});
+const isEmpty = (f: Foundation) =>
+  !f.strips.length &&
+  !f.slab &&
+  !f.layers.length &&
+  f.groundMm === null &&
+  !f.skippedWallIds.length;
+/** Úsek přesně podle typu pasu. */
+export const plainSegment = (
+  id: Id,
+  place: { wallId: Id } | { axis: NonNullable<FoundationSegment['axis']> },
+): FoundationSegment => ({
+  id,
+  wallId: null,
+  axis: null,
+  fromMm: 0,
+  toMm: null,
+  offsetMm: 0,
+  startExtMm: 0,
+  endExtMm: 0,
+  widthMm: null,
+  heightMm: null,
+  topMm: null,
+  formwork: null,
+  stage: null,
+  ...place,
+});
+const defined = <T extends object>(v: T) =>
+  Object.fromEntries(Object.entries(v).filter(([, x]) => x !== undefined)) as Partial<T>;
+type D = Draft<Project>;
+function stripOf(d: D, stripId: Id) {
+  const strip = d.foundation?.strips.find((s) => s.id === stripId);
+  if (!strip) throw new CommandError('Základový pas neexistuje.');
+  return strip;
+}
+const floorExists = (d: D, floorId: Id) => {
+  if (!d.floors[floorId]) throw new CommandError(`Podlaží ${floorId} neexistuje.`);
+};
+function wallLength(d: D, wallId: Id) {
+  const w = d.walls[wallId];
+  const a = w && d.wallNodes[w.startNode];
+  const b = w && d.wallNodes[w.endNode];
+  if (!a || !b) throw new CommandError(`Stěna ${wallId} neexistuje.`);
+  return span({ a, b });
+}
 
 const saveInput = z.strictObject({
   id: id.optional(),
   ...z.strictObject(stripFields).partial().shape,
+  /** Nové úseky s vlastní osou mimo stěny. */
+  axes: z.array(axis).max(200).optional(),
 });
 /** Založí pas, nebo změní poslaná pole existujícího pasu. */
 export const saveFoundationStrip = defineCommand<z.infer<typeof saveInput>>(
   'foundation.saveStrip',
   (draft, payload, ctx) => {
-    const { id: stripId, ...changes } = payload;
+    const { id: stripId, axes = [], ...changes } = payload;
     const strips = draft.foundation?.strips ?? [];
     const old = strips.find((s) => s.id === stripId);
     if (stripId && !old) throw new CommandError('Základový pas neexistuje.');
@@ -74,12 +179,25 @@ export const saveFoundationStrip = defineCommand<z.infer<typeof saveInput>>(
       concrete: '',
       blocks: null,
       rebarKgPerM: null,
+      formwork: null,
+      stage: null,
+      wallIds: [],
       ...old,
-      ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)),
+      ...defined(changes),
       id: old?.id ?? ctx.ids.next(),
+      segments: [
+        ...(old?.segments ?? []),
+        ...axes.map((axis) => plainSegment(ctx.ids.next(), { axis })),
+      ],
     });
     if (!parsed.success) throw new CommandError('Zkontrolujte název, rozměry a stěny pasu.');
-    const next = { ...parsed.data, wallIds: [...new Set(parsed.data.wallIds)] };
+    for (const a of axes) floorExists(draft, a.floorId);
+    // stěna rozdělená na úseky má přednost, jinak by na ní byl pas dvakrát
+    const split = new Set(parsed.data.segments.map((s) => s.wallId));
+    const next = {
+      ...parsed.data,
+      wallIds: [...new Set(parsed.data.wallIds)].filter((w) => !split.has(w)),
+    };
     // stěna smazaná dřív nesmí uložení blokovat, nová musí existovat
     const missing = changes.wallIds && next.wallIds.find((w) => !draft.walls[w]);
     if (missing) throw new CommandError(`Stěna ${missing} neexistuje.`);
@@ -97,14 +215,175 @@ export const removeFoundationStrip = defineCommand<{ id: Id }>(
     if (!f?.strips.some((s) => s.id === payload.id))
       throw new CommandError('Základový pas neexistuje.');
     f.strips = f.strips.filter((s) => s.id !== payload.id);
-    if (!f.strips.length && !f.slab && !f.layers.length && f.groundMm === null)
-      delete draft.foundation;
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ id }),
+);
+
+const segmentInput = z.strictObject({
+  stripId: id,
+  id: id.optional(),
+  ...z.strictObject(segmentFields).partial().shape,
+});
+/**
+ * Změní poslaná pole úseku. Bez id založí nový úsek na stěně (wallId) nebo s vlastní osou (axis);
+ * stěna, pod kterou byl pas celý podle typu, se tím změní na úsek.
+ */
+export const saveFoundationSegment = defineCommand<z.infer<typeof segmentInput>>(
+  'foundation.saveSegment',
+  (draft, { stripId, id: segmentId, ...changes }, ctx) => {
+    const strip = stripOf(draft, stripId);
+    const old = strip.segments.find((s) => s.id === segmentId);
+    if (segmentId && !old) throw new CommandError('Úsek pasu neexistuje.');
+    const parsed = foundationSegmentSchema.safeParse({
+      ...(old ?? { ...plainSegment(ctx.ids.next(), {} as { wallId: Id }) }),
+      ...defined(changes),
+    });
+    if (!parsed.success)
+      throw new CommandError(
+        'Zkontrolujte délku a rozměry úseku. Úsek leží buď na stěně, nebo má vlastní osu.',
+      );
+    const next = parsed.data;
+    if (changes.wallId) {
+      const { wallId } = changes;
+      wallLength(draft, wallId);
+      strip.wallIds = strip.wallIds.filter((w) => w !== wallId);
+    }
+    if (changes.axis) floorExists(draft, changes.axis.floorId);
+    if (old) strip.segments = strip.segments.map((s) => (s.id === old.id ? next : s));
+    else strip.segments.push(next);
+  },
+  segmentInput,
+);
+
+/** Rozdělí úsek v zadané vzdálenosti od jeho začátku. Bez id rozdělí celou stěnu wallId. */
+export const splitFoundationSegment = defineCommand<{
+  stripId: Id;
+  id?: Id | undefined;
+  wallId?: Id | undefined;
+  atMm: number;
+}>(
+  'foundation.splitSegment',
+  (draft, { stripId, id: segmentId, wallId, atMm }, ctx) => {
+    const strip = stripOf(draft, stripId);
+    let first = strip.segments.find((s) => s.id === segmentId);
+    if (!first) {
+      if (segmentId || !wallId || !strip.wallIds.includes(wallId))
+        throw new CommandError('Úsek pasu neexistuje.');
+      first = plainSegment(ctx.ids.next(), { wallId });
+    }
+    const total = first.axis
+      ? span(first.axis)
+      : (first.toMm ?? wallLength(draft, first.wallId!)) - first.fromMm;
+    if (!(atMm >= 1 && atMm <= total - 1))
+      throw new CommandError('Úsek lze rozdělit jen uvnitř jeho délky.');
+    const next = {
+      ...structuredClone(isDraft(first) ? current(first) : first),
+      id: ctx.ids.next(),
+      startExtMm: 0,
+    };
+    if (first.axis) {
+      const { a, b } = first.axis;
+      const k = atMm / total;
+      const at = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+      first.axis = { ...first.axis, b: at };
+      next.axis = { ...next.axis!, a: at };
+    } else {
+      next.fromMm = first.fromMm + atMm;
+      first.toMm = next.fromMm;
+    }
+    first.endExtMm = 0;
+    if (!segmentId) {
+      strip.wallIds = strip.wallIds.filter((w) => w !== wallId);
+      strip.segments.push(first);
+    }
+    strip.segments.splice(strip.segments.findIndex((s) => s.id === first.id) + 1, 0, next);
+  },
+  z.strictObject({ stripId: id, id: id.optional(), wallId: id.optional(), atMm: z.number() }),
+);
+
+/** Spojí dva navazující úseky se stejnými rozměry; zůstane ID prvního po směru osy. */
+export const joinFoundationSegments = defineCommand<{ stripId: Id; ids: Id[] }>(
+  'foundation.joinSegments',
+  (draft, { stripId, ids }) => {
+    const strip = stripOf(draft, stripId);
+    const pair = ids.map((x) => strip.segments.find((s) => s.id === x));
+    const follows = (a: FoundationSegment, b: FoundationSegment) => {
+      if (a.axis && b.axis) {
+        const [u, v] = [a.axis, b.axis];
+        const turn = (u.b.x - u.a.x) * (v.b.y - v.a.y) - (u.b.y - u.a.y) * (v.b.x - v.a.x);
+        const same = (u.b.x - u.a.x) * (v.b.x - v.a.x) + (u.b.y - u.a.y) * (v.b.y - v.a.y) > 0;
+        return (
+          u.floorId === v.floorId &&
+          span({ a: u.b, b: v.a }) <= 1 &&
+          same &&
+          Math.abs(turn) <= 1e-6 * span(u) * span(v)
+        );
+      }
+      return !!a.wallId && a.wallId === b.wallId && Math.abs((a.toMm ?? -9) - b.fromMm) <= 1;
+    };
+    const [x, y] = pair;
+    if (pair.length !== 2 || !x || !y || x === y)
+      throw new CommandError('Spojit lze dva úseky téhož pasu.');
+    const [a, b] = follows(x, y) ? [x, y] : [y, x];
+    if (!follows(a, b)) throw new CommandError('Úseky na sebe nenavazují v jedné přímce.');
+    const shape = (s: FoundationSegment) =>
+      JSON.stringify([
+        s.offsetMm,
+        s.widthMm,
+        s.heightMm,
+        s.topMm,
+        s.stage,
+        s.formwork && [s.formwork.left, s.formwork.right],
+      ]);
+    if (shape(a) !== shape(b) || a.endExtMm || b.startExtMm)
+      throw new CommandError('Úseky mají různé rozměry, posun, bednění nebo etapu.');
+    if (a.axis && b.axis) a.axis.b = b.axis.b;
+    a.toMm = b.toMm;
+    a.endExtMm = b.endExtMm;
+    if (a.formwork && b.formwork) a.formwork.end = b.formwork.end;
+    strip.segments = strip.segments.filter((s) => s.id !== b.id);
+  },
+  z.strictObject({ stripId: id, ids: z.array(id).length(2) }),
+);
+
+/** Odebere úsek; zbytek pasu zůstane. */
+export const removeFoundationSegment = defineCommand<{ stripId: Id; id: Id }>(
+  'foundation.removeSegment',
+  (draft, { stripId, id: segmentId }) => {
+    const strip = stripOf(draft, stripId);
+    if (!strip.segments.some((s) => s.id === segmentId))
+      throw new CommandError('Úsek pasu neexistuje.');
+    strip.segments = strip.segments.filter((s) => s.id !== segmentId);
+  },
+  z.strictObject({ stripId: id, id }),
+);
+
+/** Zruší úseky na stěně a vrátí pod ni pas v celé délce podle typu. */
+export const resetFoundationWall = defineCommand<{ stripId: Id; wallId: Id }>(
+  'foundation.resetWall',
+  (draft, { stripId, wallId }) => {
+    const strip = stripOf(draft, stripId);
+    wallLength(draft, wallId);
+    strip.segments = strip.segments.filter((s) => s.wallId !== wallId);
+    if (!strip.wallIds.includes(wallId)) strip.wallIds.push(wallId);
+  },
+  z.strictObject({ stripId: id, wallId: id }),
+);
+
+/** Odebere z pasu stěny, které už v půdorysu nejsou. */
+export const cleanFoundationStrip = defineCommand<{ id: Id }>(
+  'foundation.cleanStrip',
+  (draft, payload) => {
+    const strip = stripOf(draft, payload.id);
+    strip.wallIds = strip.wallIds.filter((w) => draft.walls[w]);
+    strip.segments = strip.segments.filter((s) => !s.wallId || draft.walls[s.wallId]);
   },
   z.strictObject({ id }),
 );
 
 const setInput = foundationSchema.omit({ strips: true }).partial();
-/** Nastaví desku, vrstvy pod ní nebo úroveň výkopu. Mění jen poslaná pole. */
+/** Nastaví desku, vrstvy pod ní, úroveň výkopu nebo stěny vědomě bez pasu. Mění jen poslaná pole. */
 export const setFoundation = defineCommand<z.infer<typeof setInput>>(
   'foundation.set',
   (draft, payload) => {
@@ -112,10 +391,9 @@ export const setFoundation = defineCommand<z.infer<typeof setInput>>(
     if (!parsed.success) throw new CommandError('Zkontrolujte rozměry desky a vrstev.');
     const next = {
       ...(draft.foundation ?? empty()),
-      ...Object.fromEntries(Object.entries(parsed.data).filter(([, v]) => v !== undefined)),
+      ...defined(parsed.data),
     } as Foundation;
-    if (!next.strips.length && !next.slab && !next.layers.length && next.groundMm === null)
-      delete draft.foundation;
+    if (isEmpty(next)) delete draft.foundation;
     else draft.foundation = next;
   },
   setInput,

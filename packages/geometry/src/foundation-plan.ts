@@ -6,7 +6,8 @@ import { wallOutlines } from './outline';
 import { floorWalls } from './plan';
 import { pointInPolygon } from './polygon';
 import { resolveFloorRooms } from './resolve';
-import { projectOnSegment } from './segment';
+import { lineIntersection, projectOnSegment } from './segment';
+import { distance, lerp, sub } from './vec2';
 
 export interface FoundationLevel {
   id: string;
@@ -61,9 +62,13 @@ export function foundationPlan(p: Project) {
     .map(({ floorId }) => {
       const f = p.floors[floorId]!;
       const toWorld = (v: Point) => applyPlacement(v, f.placement);
-      const walls = [...wallOutlines(floorWalls(p, floorId))].map(([id, outline]) => ({
+      const axes = floorWalls(p, floorId);
+      const shapes = wallOutlines(axes);
+      const walls = axes.map(({ id, a, b }) => ({
         id,
-        polygon: outline.map(toWorld),
+        a: toWorld(a),
+        b: toWorld(b),
+        polygon: shapes.get(id)!.map(toWorld),
       }));
       const { rooms, outlines } = resolveFloorRooms(p, floorId);
       return {
@@ -91,9 +96,18 @@ export function foundationPlan(p: Project) {
     ? t.polygons.map((poly) => poly.map((v) => applyPlacement(v, base.placement)))
     : [];
   const pieces = t.pieces.map((x) => {
-    const f = p.floors[p.walls[x.wallId]!.floorId]!;
+    const f = p.floors[x.floorId]!;
     return { ...x, polygon: x.polygon.map((v) => applyPlacement(v, f.placement)) };
   });
+  const runs = t.strips.flatMap((x) =>
+    x.runs.map(({ id, stripId, wallId, floorId, a, b, axisM, widthMm, offsetMm }) => {
+      const { placement } = p.floors[floorId]!;
+      const [from, to] = [applyPlacement(a, placement), applyPlacement(b, placement)];
+      return { id, stripId, wallId, floorId, a: from, b: to, axisM, widthMm, offsetMm };
+    }),
+  );
+  /** Obvodové a nosné stěny bez pasu, které uživatel vědomě nevynechal. */
+  const uncovered = t.issues.find((x) => x.code === 'uncovered')?.wallIds ?? [];
   const nodes = effectiveRouteNodes(p);
   const anchor = (id: Id) => {
     const n = nodes[id],
@@ -127,9 +141,58 @@ export function foundationPlan(p: Project) {
       },
     ];
   });
-  return { levels, floors, pieces, polygons, routes, lowerFaceMm };
+  return { levels, floors, pieces, runs, uncovered, polygons, routes, lowerFaceMm };
 }
 export type FoundationPlan = ReturnType<typeof foundationPlan>;
+
+/**
+ * Přichytí bod kreslené osy: konce stěn a pasů, průsečík vodorovného nebo svislého směru od
+ * předchozího bodu s osou, osa stěny či pasu a nakonec samotný směr. Jinak zaokrouhlí na 10 mm.
+ */
+export function snapFoundationPoint(
+  plan: Pick<FoundationPlan, 'floors' | 'runs'>,
+  floorId: Id,
+  at: Point,
+  from: Point | null,
+  toleranceMm: number,
+): Point {
+  const axes = [...(plan.floors.find((f) => f.floorId === floorId)?.walls ?? []), ...plan.runs];
+  const nearest = (points: Point[]) => {
+    const [best] = points
+      .map((v) => ({ v, d: distance(v, at) }))
+      .filter((x) => x.d <= toleranceMm && (!from || distance(x.v, from) > 1))
+      .sort((x, y) => x.d - y.d);
+    return best && { x: best.v.x, y: best.v.y };
+  };
+  const end = nearest(axes.flatMap((s) => [s.a, s.b]));
+  if (end) return end;
+  const rays = from
+    ? [
+        { x: 1, y: 0 },
+        { x: 0, y: 1 },
+      ]
+    : [];
+  const crossing = nearest(
+    rays.flatMap((dir) =>
+      axes.flatMap((s) => {
+        const hit = lineIntersection(from!, dir, s.a, sub(s.b, s.a));
+        return hit && hit.u >= 0 && hit.u <= 1 ? [hit.point] : [];
+      }),
+    ),
+  );
+  const foot = (list: { a: Point; b: Point }[]) =>
+    nearest(list.map((s) => lerp(s.a, s.b, projectOnSegment(at, s.a, s.b).t)));
+  const round = (v: number) => Math.round(v / 10) * 10;
+  return (
+    crossing ??
+    foot(axes) ??
+    (from &&
+      nearest([
+        { x: round(at.x), y: from.y },
+        { x: from.x, y: round(at.y) },
+      ])) ?? { x: round(at.x), y: round(at.y) }
+  );
+}
 
 /** Půdorysný zásah není důkazem kolize nebo vodivého propojení. */
 export function foundationProbe(plan: FoundationPlan, at: Point, toleranceMm = 0) {
@@ -144,7 +207,7 @@ export function foundationProbe(plan: FoundationPlan, at: Point, toleranceMm = 0
     })),
     strips: plan.pieces
       .filter(hit)
-      .map(({ stripId, wallId, z0, z1 }) => ({ stripId, wallId, z0, z1 })),
+      .map(({ stripId, runId, wallId, z0, z1 }) => ({ stripId, runId, wallId, z0, z1 })),
     insideOutline: plan.polygons.some((p) => pointInPolygon(at, p)),
     routes: plan.routes.flatMap((r) => {
       const near = projectOnSegment(at, r.a, r.b);

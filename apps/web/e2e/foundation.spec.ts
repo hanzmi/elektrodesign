@@ -227,3 +227,102 @@ test('nový projekt a kanalizace v zadané hloubce pod deskou', async ({ page })
   await base.getByTestId('level-strips').click();
   await expect(base.getByTestId('base-earth')).toBeVisible();
 });
+
+test('vlastní úseky: rozdělení se stupněm, bednění, nakreslený pas a vynechaná stěna', async ({
+  page,
+}) => {
+  test.setTimeout(25_000);
+  await newProject(page);
+  await startWalls(page);
+  await page.getByRole('button', { name: 'Obvodová', exact: true }).click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  const map = base.getByTestId('base-map');
+  const at = async (x: number, y: number) => {
+    const [tx, ty, k] = (await map.locator(':scope > g').getAttribute('transform'))!
+      .match(/-?[\d.]+(?:e-?\d+)?/g)!
+      .map(Number);
+    const box = (await map.boundingBox())!;
+    return { x: box.x + tx! + x * k!, y: box.y + ty! + y * k! };
+  };
+  const click = async (x: number, y: number) => {
+    const v = await at(x, y);
+    await page.mouse.move(v.x, v.y);
+    await page.mouse.click(v.x, v.y);
+  };
+  const commit = async (id: string, value: string) => {
+    await base.getByTestId(id).fill(value);
+    await base.getByTestId(id).press('Enter');
+  };
+  await base.getByTestId('strip-new-name').fill('Obvodový pas');
+  await base.getByTestId('strip-new-widthMm').fill('600');
+  await base.getByTestId('strip-new-heightMm').fill('500');
+  await base.getByTestId('strip-new-pick').selectOption('both');
+  await base.getByTestId('strip-add').click();
+  const strip = base.getByTestId('foundation-strip').first();
+  await expect(strip.getByTestId('strip-result')).toContainText('délka 18 m · beton 5,4 m³');
+  await strip.getByTestId('strip-formwork-open').click();
+  for (const side of ['levá strana', 'pravá strana'])
+    await strip.getByTestId('strip-formwork').getByLabel(side).check();
+  await expect(strip.getByTestId('strip-result')).toContainText('bednění 18 m²');
+
+  // výběr ve výkresu, rozdělení 6 m na 2 + 4 m a stupeň 200 mm
+  await click(2800, 0);
+  const editor = strip.getByTestId('run-editor');
+  await expect(editor).toBeVisible();
+  await expect(base.getByTestId('base-run-axis')).toContainText('6 m × 600 mm');
+  await editor.getByTestId('run-split-at').fill('2000');
+  await editor.getByTestId('run-split').click();
+  await expect(strip.getByTestId('strip-run')).toHaveCount(5);
+  await expect(strip.getByTestId('strip-result')).toContainText('beton 5,4 m³');
+  await strip.getByTestId('strip-run').filter({ hasText: '4 m' }).click();
+  await commit('run-topMm', '-200');
+  await expect(editor.getByTestId('run-step')).toHaveText('stupeň dna 200 mm');
+  await expect(strip.getByTestId('strip-run').filter({ hasText: 'vlastní hodnoty' })).toHaveCount(
+    1,
+  );
+  // dolní hrana dopočítá výšku
+  await commit('run-bottomMm', '-900');
+  await expect(editor.getByTestId('run-heightMm')).toHaveValue('700');
+  if (shot) await page.screenshot({ path: `${shot}-run.png` });
+  await editor.getByTestId('run-reset').click();
+  await expect(strip.getByTestId('strip-run')).toHaveCount(4);
+  await expect(strip.getByTestId('strip-result')).toContainText('beton 5,4 m³');
+
+  // odebraná stěna: zvýrazní se a jde ji vědomě vynechat
+  await editor.getByTestId('run-remove').click();
+  await expect(base.getByTestId('base-uncovered')).toHaveCount(1);
+  await base.getByTestId('foundation-skip').click();
+  await expect(base.getByTestId('foundation-issues')).toHaveCount(0);
+  await expect(base.getByTestId('foundation-unskip')).toBeVisible();
+
+  // samostatný pas: klik na osu, pak svisle; Esc ukončí kreslení
+  await base.getByTestId('strip-draw').click();
+  await click(3000, 30);
+  await click(3020, 2980);
+  if (shot) await page.screenshot({ path: `${shot}-draw.png` });
+  await page.keyboard.press('Escape');
+  await base.getByTestId('strip-new-name').fill('Střední pas');
+  await base.getByTestId('strip-new-widthMm').fill('400');
+  await base.getByTestId('strip-new-heightMm').fill('500');
+  await base.getByTestId('strip-add').click();
+  const middle = base.getByTestId('foundation-strip').nth(1);
+  // jeden konec u obvodového pasu, druhý volný
+  await expect(middle.getByTestId('strip-result')).toContainText('délka 2,7 m');
+  await expect(base.getByTestId('base-axes')).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 820 });
+  await expect(middle).toBeVisible();
+});
