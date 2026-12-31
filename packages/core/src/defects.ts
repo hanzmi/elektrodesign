@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import { type Id, isId } from './ids';
+import { warrantyEnd } from './contracts';
 import type { SitePlace } from './inspections';
 import type { Project } from './model';
 import { PHOTO_TRADES } from './site';
@@ -30,6 +31,8 @@ const data = z.strictObject({
   foundOn: day,
   due: optionalDay,
   fixedOn: optionalDay,
+  /** Den, kdy byla vada u zhotovitele reklamovaná. */
+  claimedOn: optionalDay,
   /** Den, kdy stavebník opravu zkontroloval a převzal. */
   acceptedOn: optionalDay,
   photos: z.array(z.string().regex(/^defects\/[a-f0-9-]{36}\.jpg$/)).max(50),
@@ -61,6 +64,8 @@ export const saveDefect = defineCommand<DefectInput>(
     if (v.contractId && !draft.contracts?.some((c) => c.id === v.contractId))
       throw new CommandError('Smlouva nenalezena');
     if (v.acceptedOn && !v.fixedOn) throw new CommandError('Převzít jde jen opravenou vadu');
+    if (v.claimedOn && v.claimedOn < v.foundOn)
+      throw new CommandError('Reklamace je dřív, než se vada zjistila');
     if ((v.fixedOn && v.fixedOn < v.foundOn) || (v.acceptedOn && v.acceptedOn < v.fixedOn))
       throw new CommandError('Datum opravy nebo převzetí je dřív, než mohlo být');
     const next: Defect = { ...v, photos: [...new Set(v.photos)], id: v.id ?? ctx.ids.next() };
@@ -137,6 +142,19 @@ export function defectOverview(p: Project, today: string) {
     late: count((r) => r.late),
     toAccept: count((r) => r.state === 'fixed'),
   };
+}
+/** Nepřevzaté vady smlouvy, které patří do předávacího protokolu. */
+export const contractDefects = (p: Pick<Project, 'defects'>, contractId: Id) =>
+  (p.defects ?? []).filter((x) => x.contractId === contractId && !x.acceptedOn);
+
+/**
+ * Záruka u vady: konec záruky její smlouvy a zda se do ní vejde reklamace (podaná, nebo dnešní).
+ * null = vada nemá předanou smlouvu nebo u ní chybí délka záruky.
+ */
+export function defectWarranty(p: Pick<Project, 'contracts'>, x: Defect, today: string) {
+  const contract = p.contracts?.find((c) => c.id === x.contractId);
+  const until = contract ? warrantyEnd(contract) : '';
+  return until ? { until, inTime: (x.claimedOn || today) <= until } : null;
 }
 /** Vady u stěny nebo v místnosti. */
 export const defectsAt = (p: Project, place: SitePlace) =>

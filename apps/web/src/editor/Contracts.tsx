@@ -11,6 +11,7 @@ import {
   PAYMENT_KINDS,
   acceptedBid,
   contactOf,
+  contractDefects,
   contractSummary,
   isCompany,
   removeContract,
@@ -20,6 +21,7 @@ import {
   saveContractChange,
   saveContractPayment,
   tendersToContract,
+  warrantyEnd,
 } from '@ed/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +30,7 @@ import { useProjectStore } from '../store';
 import { Action, Switcher } from '../ui/controls';
 import { FilterBar, matches } from '../ui/filter';
 import { NameField, contactLine } from './Contacts';
+import { Handover } from './Handover';
 import { attempt } from './attempt';
 import { today } from './DiaryForm';
 import { Choice, Num, Text } from './diaryRows';
@@ -39,7 +42,8 @@ const FILTERS = ['all', 'draft', 'active', 'done'] as const;
 type Editing =
   | { kind: 'contract'; contract: Contract | null; tenderId: Id | null }
   | { kind: 'payment'; contract: Contract; payment: ContractPayment | null }
-  | { kind: 'change'; contract: Contract; change: ContractChange | null };
+  | { kind: 'change'; contract: Contract; change: ContractChange | null }
+  | { kind: 'handover'; contract: Contract };
 type Run = (command: Parameters<typeof attempt>[0]) => void;
 const signedMoney = (cents: number) => (cents > 0 ? '+' : '') + money(cents);
 
@@ -78,6 +82,7 @@ export function Contracts({
   };
   if (editing?.kind === 'contract') return <ContractForm {...editing} {...form} />;
   if (editing?.kind === 'payment') return <PaymentForm {...editing} {...form} />;
+  if (editing?.kind === 'handover') return <Handover {...editing} {...form} />;
   if (editing) return <ChangeForm {...editing} {...form} />;
   const all = p.contracts ?? [];
   const waiting = tendersToContract(p);
@@ -173,12 +178,18 @@ function ContractCard({
   const stage = p.siteStages?.find((v) => v.id === c.stageId);
   const file = c.attachment && assets[c.attachment.assetId];
   const vat = t(`bid.vats.${c.vat}`);
+  const until = warrantyEnd(c);
+  const defects = contractDefects(p, c.id).length;
   const facts = [
     c.number,
     c.signedOn && `${t('contract.signedOn')} ${shortDay(c.signedOn)}`,
     stage && `${t('tender.stage')}: ${stage.name}`,
     c.contact,
     c.warranty && `${t('bid.warranty')}: ${c.warranty}`,
+    until &&
+      t(until < today() ? 'contract.warrantyOver' : 'contract.warrantyUntil', {
+        date: shortDay(until),
+      }),
   ].filter(Boolean);
   const sums: [string, string][] = [
     [t('contract.total', { vat }), money(s.totalCents)],
@@ -200,6 +211,7 @@ function ContractCard({
     s.pending > 0 &&
       t('contract.pending', { n: s.pending, amount: `${signedMoney(s.pendingCents)} ${vat}` }),
     s.toPlanCents > 0 && t('contract.toPlan', { amount: money(s.toPlanCents) }),
+    defects > 0 && t('contract.defects', { n: defects }),
     s.toPlanCents < 0 && t('contract.overPlan', { amount: money(-s.toPlanCents) }),
   ].filter(Boolean);
   return (
@@ -217,6 +229,13 @@ function ContractCard({
           </Action>{' '}
           <Action small onClick={() => edit({ kind: 'change', contract: c, change: null })}>
             {t('contract.addChange')}
+          </Action>{' '}
+          <Action
+            small
+            reason={c.signedOn ? undefined : t('contract.notSigned')}
+            onClick={() => edit({ kind: 'handover', contract: c })}
+          >
+            {t('handover.open')}
           </Action>{' '}
           {c.attachment &&
             (file ? (
@@ -482,6 +501,8 @@ function ContractForm({
         vat: bid?.vat ?? (isCompany(p) ? 'excl' : 'incl'),
         vatPct: bid?.vatPct ?? null,
         warranty: bid?.warranty ?? '',
+        warrantyMonths: null,
+        handover: '',
         // termín z nabídky je volný text, do data se sám nepřevádí
         note: bid?.delivery ? `${t('bid.delivery')}: ${bid.delivery}` : '',
       };
@@ -566,6 +587,12 @@ function ContractForm({
           label={t('bid.warranty')}
           value={v.warranty}
           onChange={(warranty) => set({ warranty })}
+        />
+        <Num
+          label={t('contract.warrantyMonths')}
+          value={v.warrantyMonths}
+          max={1200}
+          onChange={(n) => set({ warrantyMonths: n ? Math.max(1, Math.round(n)) : null })}
         />
       </div>
       <small>{t('contract.signedHint')}</small>

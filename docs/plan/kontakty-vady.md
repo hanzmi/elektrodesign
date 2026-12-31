@@ -24,3 +24,12 @@ Mimo rozsah: načtení firmy z ARES, výměna s adresářem telefonu, adresář 
 - Stavy: k opravě, opraveno, převzato. Převzetí je samostatný krok, opravu jde vrátit.
 - Vady z kontrol před zakrytím zůstávají u kontroly, protože na nich závisí souhlas. Seznam je jen ukazuje.
 - Soupis PDF z právě zobrazených vad.
+
+## 3. Předání a záruky
+
+- Smlouva má délku záruky v měsících a seznam předaných věcí. Konec záruky je den předání plus zadaný počet měsíců; délku aplikace nepřednastavuje.
+- Předávací protokol PDF vzniká ze smlouvy: strany, cena se schválenými změnami, předané věci, nepřevzaté vady smlouvy a podpisy. Chybějící údaje jsou k ručnímu doplnění.
+- Reklamace je vada se dnem uplatnění. Včasnost se posuzuje podle něj, ne podle dneška.
+- Prošlá záruka se už nepřipomíná.
+
+Mimo rozsah: odeslání reklamace e-mailem, různé záruky pro části jedné smlouvy.

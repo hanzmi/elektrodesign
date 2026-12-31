@@ -13,7 +13,7 @@ Nahrazuje dosavadní okno Stavební deník. Deník je jednou z částí, dosavad
 | Smlouvy     | z přijaté nabídky smlouva, platební kalendář, vícepráce, pozastávka                | hotovo     |
 | Náklady     | plán × zasmluvněno × fakturováno × zaplaceno po etapách, výhled plateb po měsících | hotovo     |
 | Kontakty    | adresář firem a osob společný pro nabídky, smlouvy a deník                         | hotovo     |
-| Vady        | vady a nedodělky mimo kontroly před zakrytím, předání, záruky a reklamace          | 4. dodávka |
+| Vady        | vady a nedodělky mimo kontroly před zakrytím, předání, záruky a reklamace          | hotovo     |
 | Deník       | zápisy, fotografie, kontroly před zakrytím, štítky, PDF                            | hotovo     |
 
 Řízení je běžná stránka vedle ostatních oblastí. Rozepsaný formulář na ní počká, i když uživatel odejde do výkresu. Oknem zůstávají jen záznamy ke stěně nebo místnosti, rozpočet místnosti nebo prvku otevřený z výkresu a zápis otevřený z tohoto okna.

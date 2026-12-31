@@ -40,7 +40,12 @@ const head = {
   vat: z.enum(['incl', 'excl']),
   /** Sazba DPH; null = nezadaná, druhý základ se nedopočítá. */
   vatPct: z.number().min(0).max(100).nullable(),
+  /** Záruka slovy ze smlouvy nebo nabídky. */
   warranty: line,
+  /** Délka záruky v měsících od předání; null = nezadaná, konec se nehlídá. */
+  warrantyMonths: z.int().min(1).max(1200).nullable(),
+  /** Co se při předání dostalo: doklady, klíče, příslušenství. */
+  handover: text,
   note: text,
   attachment: z
     .strictObject({
@@ -242,6 +247,15 @@ function paidIn(c: Pick<Contract, 'vat' | 'vatPct'>, bill: Invoice): number | nu
 }
 const shift = (date: string, days: number) =>
   date && new Date(Date.parse(date) + days * 864e5).toISOString().slice(0, 10);
+/** Poslední den záruky; prázdné = dílo není předané nebo délka záruky chybí. */
+export function warrantyEnd(c: Pick<Contract, 'doneOn' | 'warrantyMonths'>): string {
+  if (!c.doneOn || !c.warrantyMonths) return '';
+  const [y, m, d] = c.doneOn.split('-').map(Number) as [number, number, number];
+  // 31. leden a měsíc navíc je konec února, ne březen
+  const last = new Date(Date.UTC(y, m + c.warrantyMonths, 0)).getUTCDate();
+  const end = new Date(Date.UTC(y, m - 1 + c.warrantyMonths, Math.min(d, last)));
+  return end.toISOString().slice(0, 10);
+}
 
 export interface PaymentView {
   payment: ContractPayment;
@@ -401,10 +415,14 @@ export function paymentOutlook(p: Project, today: string) {
   };
 }
 
-/** Termíny podepsaných smluv: splatnost plateb a dokončení díla. */
+/** Kolik dní předem se připomene konec záruky nebo platnosti dokumentu. */
+export const DOC_NOTICE_DAYS = 60;
+/** Termíny podepsaných smluv: splatnost plateb, dokončení díla a končící záruka. */
 export function contractDates(p: Project, today: string) {
+  const notice = shift(today, DOC_NOTICE_DAYS);
   return signed(p).flatMap((c) => {
     const s = contractSummary(p, c, today);
+    const until = warrantyEnd(c);
     return [
       ...s.payments
         .filter((x) => x.state !== 'paid' && x.due)
@@ -416,6 +434,10 @@ export function contractDates(p: Project, today: string) {
         })),
       ...(s.state === 'active' && s.endOn
         ? [{ kind: 'contract' as const, id: c.id as string, name: c.name, date: s.endOn }]
+        : []),
+      // prošlá záruka už se připomínat nemá, reklamovat z ní nejde
+      ...(until && until >= today && until <= notice
+        ? [{ kind: 'warranty' as const, id: c.id as string, name: c.name, date: until }]
         : []),
     ];
   });

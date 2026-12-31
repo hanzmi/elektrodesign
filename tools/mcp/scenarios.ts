@@ -746,6 +746,8 @@ export const scenarios: Scenario[] = [
       'editor/Contacts.tsx',
       'editor/Defects.tsx',
       'export/defects-pdf.ts',
+      'editor/Handover.tsx',
+      'export/handover-pdf.ts',
       'editor/siteForm.tsx',
       'editor/SiteMoney.tsx',
       'pdfFile.ts',
@@ -804,6 +806,12 @@ export const scenarios: Scenario[] = [
         {
           what: 'deník PDF',
           way: { except: 'Obsahuje osobní údaje a fotografie. Stahuje ho uživatel.' },
+        },
+      ],
+      'export/handover-pdf.ts': [
+        {
+          what: 'předávací protokol PDF',
+          way: { except: 'Obsahuje osobní údaje a cenu smlouvy. Stahuje ho uživatel.' },
         },
       ],
       'export/defects-pdf.ts': [
