@@ -110,3 +110,26 @@ dialog.services td .field :is(.fui-Input, .fui-Select, input, select) {
   padding-left: 24px;
   list-style: none;
 }
+dialog.services td.wide .field {
+  width: 190px;
+}
+dialog.services .heat-assembly td .field {
+  width: 80px;
+}
+dialog.services .heat-assembly td.wide .field {
+  width: 150px;
+}
+dialog.services .heat-assembly .heat-fields .field {
+  width: 100%;
+}
+.heat-assembly .heat-fields {
+  grid-template-columns: repeat(2, minmax(0, 280px));
+}
+.heat-assembly {
+  padding: 8px 0;
+}
+.heat-actions {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}

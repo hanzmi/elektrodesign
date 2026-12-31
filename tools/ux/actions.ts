@@ -963,7 +963,11 @@ export const actions: Action[] = [
     'Spočítat tepelné ztráty a navrhnout podlahové vytápění',
     'Vytápění → Tepelné ztráty a podlahové vytápění',
     '',
-    { 'Ribbon.tsx': ['heat.title'], 'editor/HeatDialog.tsx': ['*'] },
+    {
+      'Ribbon.tsx': ['heat.title'],
+      'editor/HeatDialog.tsx': ['*'],
+      'editor/HeatAssembly.tsx': ['*'],
+    },
     'heat',
     'Tepelné ztráty a podlahové vytápění',
   ),

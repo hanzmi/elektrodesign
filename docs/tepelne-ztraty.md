@@ -9,6 +9,16 @@ Okno **Tepelné ztráty** je na záložce Půdorys. Hodnoty zadává uživatel a
 - **Podlaha nejnižšího a strop nejvyššího podlaží** se počítají vždy, ostatní jen po zadání. Teplotu za konstrukcí (zemina, nevytápěný prostor) zadejte zvlášť.
 - **Větrání:** 0,335 Wh/m³K × průtok × rozdíl teplot (vzduch 20 °C, 1,2 kg/m³, 1005 J/kgK). Přívodní vyústky v místnosti se přičtou se zadanou účinností rekuperace.
 
+## Součinitel U ze skladby
+
+U konstrukce buď zadáte se zdrojem, nebo ho okno spočítá ze skladby (sloupec **Ze skladby**). Ručně zadané U má přednost.
+
+- Vrstvy se řadí od interiéru ven. Stěna, která má vrstvy nebo tvárnici ve výkresu, je použije sama; první úpravou vznikne vlastní skladba jen pro výpočet.
+- Vodivost λ se zadává jednou u materiálu v tabulce **Materiály**, vždy se zdrojem. Bez ní zůstane U prázdné a okno materiál jmenuje.
+- Uzavřená vzduchová mezera má pevný odpor R. Vrstva s krokvemi nebo sloupky má výztuhu a její podíl na ploše, odpor je průměr horní a dolní meze. Pro kovové profily to neplatí, U zadejte ručně.
+- Za konstrukcí je venkovní vzduch, zemina, nebo místnost. Okno to odhadne podle polohy a jde to změnit.
+- Původ odporů při přestupu tepla je v [přehledu norem](OVERENI-NOREM.md).
+
 ## Podlahové vytápění
 
 - Rozdělovač vložte nástrojem Zařízení TZB. **Návrh** vybere nejřidší rozteč z tabulky výrobce, která ztrátu pokryje, a nejbližší rozdělovač. Místnosti se zadáním a zamčené nemění.
@@ -20,6 +30,7 @@ Okno **Tepelné ztráty** je na záložce Půdorys. Hodnoty zadává uživatel a
 ## Co výpočet neobsahuje
 
 - Zátop, vnitřní a solární zisky, tepelnou setrvačnost a teplo do podlahy pod trubkou.
+- Kondenzaci ve skladbě, větrané mezery, kotvy a požadavky ČSN 73 0540-2.
 - Místní ztráty v obloucích, rozdělovači a ventilech.
 - Rozdělení teploty zeminy podle ČSN EN ISO 13370 a teplotu povrchu podlahy.
 

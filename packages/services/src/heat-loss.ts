@@ -1,4 +1,4 @@
-import type { HeatSettings, Id, Opening, Project, RoomHeat } from '@ed/core';
+import type { HeatAssembly, HeatSettings, Id, Opening, Project, RoomHeat } from '@ed/core';
 import { CommandError, defineCommand, isId } from '@ed/core';
 import {
   type RoomOutline,
@@ -9,6 +9,7 @@ import {
   roomWallPieces,
 } from '@ed/geometry';
 import { z } from 'zod';
+import { type HeatSide, MAX_BOUND_RATIO, assemblyU, defaultOuter, modelLayers } from './u-value';
 
 /** Tepelná kapacita vzduchu při 20 °C: 1,2 kg/m³ × 1005 J/kgK, přepočteno na Wh/m³K. */
 export const AIR_WH_M3K = (1.2 * 1005) / 3600;
@@ -18,6 +19,12 @@ export type HeatIssueCode =
   | 'noTemp'
   /** Konstrukce nemá součinitel prostupu tepla. */
   | 'noU'
+  /** Vrstvě skladby chybí vodivost materiálu. */
+  | 'noLambda'
+  /** Výztuha ve vrstvě nemá podíl na ploše. */
+  | 'noShare'
+  /** Poměr mezí odporu je mimo platnost metody pro nestejnorodé vrstvy. */
+  | 'boundRatio'
   | 'noOutdoor'
   /** Část obrysu místnosti nemá v modelu stěnu. */
   | 'noWall'
@@ -31,6 +38,8 @@ export interface HeatIssue {
   /** Klíč konstrukce v `HeatSettings.surfaces`. */
   key?: string;
   lengthMm?: number;
+  /** Materiály bez vodivosti. */
+  materials?: string[];
 }
 /** Plocha, kterou z místnosti prostupuje teplo. */
 export interface HeatSurface {
@@ -41,6 +50,8 @@ export interface HeatSurface {
   /** Teplota za konstrukcí; null = neznámá. */
   otherC: number | null;
   u: number | null;
+  /** U spočítané ze skladby, ne zadané. */
+  fromLayers?: true;
   /** Tepelný tok z místnosti; záporný = zisk od teplejší místnosti. */
   watts: number | null;
 }
@@ -67,6 +78,9 @@ export function heatLoss(p: Project): { rooms: RoomLoss[]; issues: HeatIssue[] }
   const issues: HeatIssue[] = [];
   if (outdoorC === null) issues.push({ code: 'noOutdoor', roomId: null });
   const missing = new Set<string>();
+  const noLambda = new Map<string, Set<string>>();
+  const ratio = new Set<string>();
+  const noShare = new Set<string>();
   const order = [...p.floorOrder].sort(
     (a, b) => p.floors[a]!.elevationMm - p.floors[b]!.elevationMm,
   );
@@ -85,23 +99,56 @@ export function heatLoss(p: Project): { rooms: RoomLoss[]; issues: HeatIssue[] }
       const volumeM3 = (area * clearHeightMm) / 1000;
       if (tempC === null) issues.push({ code: 'noTemp', roomId: room.id });
       const surfaces: HeatSurface[] = [];
-      const add = (key: string, m2: number, toRoomId: Id | null, otherC: number | null) => {
+      const add = (
+        key: string,
+        m2: number,
+        toRoomId: Id | null,
+        otherC: number | null,
+        assembly?: HeatAssembly,
+      ) => {
         if (m2 < 1e-6) return;
-        const base = set.surfaces?.[key]?.u ?? null;
+        const same = tempC !== null && otherC !== null && Math.abs(tempC - otherC) < 1e-9;
+        // ručně zadané U má přednost před skladbou
+        const own = set.surfaces?.[key]?.u ?? null;
+        const calc =
+          own === null && assembly?.layers.length
+            ? assemblyU(
+                assembly,
+                set.materials,
+                key.split(':')[0] as HeatSide,
+                toRoomId ? 'room' : (assembly.outer ?? defaultOuter(p, key)),
+              )
+            : null;
+        const base = own ?? calc?.u ?? null;
         // přirážka na tepelné mosty patří jen k obálce
         const u = base === null ? null : base + (toRoomId ? 0 : (set.bridgeU ?? 0));
-        const same = tempC !== null && otherC !== null && Math.abs(tempC - otherC) < 1e-9;
-        if (u === null && !same) missing.add(key);
+        // mezi stejně teplými místnostmi U na výsledku nic nemění
+        if (!same) {
+          if (calc?.missing.length)
+            noLambda.set(key, new Set([...(noLambda.get(key) ?? []), ...calc.missing]));
+          else if (u === null && !calc?.missingShare) missing.add(key);
+          if (calc?.missingShare) noShare.add(key);
+          if (calc && calc.boundRatio > MAX_BOUND_RATIO) ratio.add(key);
+        }
         const watts = same
           ? 0
           : u === null || tempC === null || otherC === null
             ? null
             : u * m2 * (tempC - otherC);
-        const old = surfaces.find((s) => s.key === key && s.toRoomId === toRoomId);
+        const old = surfaces.find((s) => s.key === key && s.toRoomId === toRoomId && s.u === u);
         if (old) {
           old.areaM2 += m2;
           old.watts = old.watts === null || watts === null ? null : old.watts + watts;
-        } else surfaces.push({ key, areaM2: m2, toRoomId, otherC, u, watts });
+        } else
+          surfaces.push({
+            key,
+            areaM2: m2,
+            toRoomId,
+            otherC,
+            u,
+            ...(own === null && u !== null ? { fromLayers: true as const } : {}),
+            watts,
+          });
       };
       const { pieces, bareMm } = roomWallPieces(walls, room, rooms);
       if (bareMm > 50) issues.push({ code: 'noWall', roomId: room.id, lengthMm: bareMm });
@@ -120,7 +167,8 @@ export function heatLoss(p: Project): { rooms: RoomLoss[]; issues: HeatIssue[] }
           gross -= m2;
           add(openingKey(o), m2, s.toRoomId, otherC);
         }
-        add(wallKey(w), gross, s.toRoomId, otherC);
+        const key = wallKey(w);
+        add(key, gross, s.toRoomId, otherC, set.assemblies?.[key] ?? { layers: modelLayers(w) });
       }
       for (const [side, edge] of [
         ['floor', order[0]],
@@ -128,8 +176,10 @@ export function heatLoss(p: Project): { rooms: RoomLoss[]; issues: HeatIssue[] }
       ] as const) {
         const key = `${side}:${floorId}`;
         const own = set.surfaces?.[key];
+        const assembly = set.assemblies?.[key];
         // strop mezi vytápěnými podlažími se počítá, jen když ho uživatel zadá
-        if (own || floorId === edge) add(key, area, null, own?.otherC ?? outdoorC);
+        if (own || assembly || floorId === edge)
+          add(key, area, null, own?.otherC ?? assembly?.otherC ?? outdoorC, assembly);
       }
       const sum = (list: (number | null)[]) =>
         list.reduce<number | null>((s, v) => (s === null || v === null ? null : s + v), 0);
@@ -163,6 +213,10 @@ export function heatLoss(p: Project): { rooms: RoomLoss[]; issues: HeatIssue[] }
     }
   }
   for (const key of missing) issues.push({ code: 'noU', roomId: null, key });
+  for (const [key, names] of noLambda)
+    issues.push({ code: 'noLambda', roomId: null, key, materials: [...names] });
+  for (const key of noShare) issues.push({ code: 'noShare', roomId: null, key });
+  for (const key of ratio) issues.push({ code: 'boundRatio', roomId: null, key });
   return { rooms: out, issues };
 }
 
@@ -178,6 +232,36 @@ export const heatSettingsSchema = z.strictObject({
         u: z.number().positive().max(20),
         otherC: z.number().min(-60).max(60).optional(),
         source: z.string(),
+      }),
+    )
+    .optional(),
+  materials: z
+    .record(
+      z.string().trim().min(1).max(200),
+      z.strictObject({ lambda: z.number().positive().max(500), source: z.string() }),
+    )
+    .optional(),
+  assemblies: z
+    .record(
+      z.string().regex(/^(wall|floor|ceiling):/),
+      z.strictObject({
+        layers: z
+          .array(
+            z.strictObject({
+              material: z.string().max(200),
+              thicknessMm: z.number().positive().max(5000),
+              r: z.number().positive().max(20).optional(),
+              bridge: z
+                .strictObject({
+                  material: z.string().max(200),
+                  pct: z.number().positive().lt(100).nullable(),
+                })
+                .optional(),
+            }),
+          )
+          .max(20),
+        outer: z.enum(['air', 'ground', 'room']).optional(),
+        otherC: z.number().min(-60).max(60).optional(),
       }),
     )
     .optional(),

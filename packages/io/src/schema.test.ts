@@ -13,6 +13,7 @@ import {
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { loadEdc, saveEdc } from './edc';
+import { migrateProject } from './migrations';
 import { importProfileSchema, projectSchema } from './schema';
 
 const savedAt = '2026-12-08T10:00:00.000Z';
@@ -155,6 +156,33 @@ describe('schéma v2 (půdorys)', () => {
     ['uzel na neexistujícím podlaží', (p: Project) => ({ ...p, floors: {}, floorOrder: [] })],
   ])('odmítne: %s', (_name, broken) => {
     expect(projectSchema.safeParse(broken(planProject())).success).toBe(false);
+  });
+
+  it('skladby pro prostup tepla projdou uložením a verze 54 se převede', () => {
+    const floorId = planProject().floorOrder[0]!;
+    const heat = {
+      materials: { izolace: { lambda: 0.04, source: 'technický list' } },
+      assemblies: {
+        'wall:exterior:300': {
+          layers: [
+            { material: 'mezera', thicknessMm: 40, r: 0.18 },
+            { material: 'izolace', thicknessMm: 160, bridge: { material: 'dřevo', pct: null } },
+          ],
+        },
+        [`floor:${floorId}`]: { layers: [], outer: 'ground' as const, otherC: 5 },
+      },
+    };
+    const p = { ...planProject(), heat };
+    expect(loadEdc(saveEdc(p, { savedAt })).project.heat).toEqual(heat);
+    expect(migrateProject({ ...planProject(), schemaVersion: 54 })['schemaVersion']).toBe(
+      SCHEMA_VERSION,
+    );
+    expect(
+      projectSchema.safeParse({
+        ...p,
+        heat: { materials: { izolace: { lambda: 0, source: '' } } },
+      }).success,
+    ).toBe(false);
   });
 
   it('migruje projekt verze 1 na verzi 2', () => {

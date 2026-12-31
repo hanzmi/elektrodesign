@@ -1,9 +1,10 @@
 import type { HeatSettings, Id, RoomHeat } from '@ed/core';
 import { floorHeating, heatLoss, proposeFloorHeating, setHeat, setRoomHeat } from '@ed/services';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+import { AssemblyEditor, MaterialTable, assemblyFor, usedMaterials } from './HeatAssembly';
 import './services.css';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
@@ -21,6 +22,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const { project: p, dispatch, batch } = useProjectStore();
   const [open, setOpen] = useState<Id | null>(null);
+  const [layersOf, setLayersOf] = useState<string | null>(null);
   const { loss, floor, proposal } = useMemo(() => {
     const loss = heatLoss(p);
     return { loss, floor: floorHeating(p, loss.rooms), proposal: proposeFloorHeating(p) };
@@ -48,6 +50,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
     ...new Set([
       ...loss.rooms.flatMap((r) => r.surfaces.map((s) => s.key)),
       ...Object.keys(heat.surfaces ?? {}),
+      ...Object.keys(heat.assemblies ?? {}),
     ]),
   ].sort();
   const setSurface = (
@@ -63,6 +66,24 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
     const rest = { ...heat.surfaces };
     delete rest[key];
     save({ surfaces: next.u === undefined ? rest : { ...rest, [key]: next } });
+  };
+  /** Nová hodnota jednoho klíče; null klíč odebere a prázdná mapa se neukládá. */
+  const put = <T,>(map: Record<string, T> | undefined, key: string, v: T | null) => {
+    const rest = { ...map };
+    delete rest[key];
+    const next = v === null ? rest : { ...rest, [key]: v };
+    return Object.keys(next).length ? next : null;
+  };
+  const materials = usedMaterials(p, keys);
+  const setOther = (key: string, otherC: number | null) => {
+    const s = heat.surfaces?.[key];
+    const a = heat.assemblies?.[key];
+    save({
+      ...(s ? { surfaces: { ...heat.surfaces, [key]: compact<typeof s>({ ...s, otherC }) } } : {}),
+      ...(a
+        ? { assemblies: { ...heat.assemblies, [key]: compact<typeof a>({ ...a, otherC }) } }
+        : {}),
+    });
   };
   const manifolds = Object.values(p.units).filter((u) => u.kind === 'manifold');
   const unitName = (id: Id) => p.units[id]?.name || t('services.kind.manifold');
@@ -99,6 +120,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
           <tr>
             <th>{t('heat.surface')}</th>
             <th>{t('heat.u')}</th>
+            <th>{t('heat.byLayers')}</th>
             <th>{t('heat.other')}</th>
             <th>{t('heat.source')}</th>
           </tr>
@@ -106,44 +128,90 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
         <tbody>
           {keys.map((key) => {
             const s = heat.surfaces?.[key];
+            const a = heat.assemblies?.[key];
+            const calc = key.startsWith('opening:') ? null : assemblyFor(p, key);
             return (
-              <tr key={key}>
-                <td>{surfaceName(key)}</td>
-                <td>
-                  <OptionalNumberField
-                    label=""
-                    ariaLabel={`${t('heat.u')} ${surfaceName(key)}`}
-                    value={s?.u ?? null}
-                    testId={`heat-u-${key}`}
-                    onCommit={(u) => setSurface(key, { u })}
-                  />
-                </td>
-                <td>
-                  {/^(floor|ceiling):/.test(key) && s && (
+              <Fragment key={key}>
+                <tr>
+                  <td>{surfaceName(key)}</td>
+                  <td>
                     <OptionalNumberField
                       label=""
-                      ariaLabel={`${t('heat.other')} ${surfaceName(key)}`}
-                      value={s.otherC ?? null}
-                      onCommit={(otherC) => setSurface(key, { otherC })}
+                      ariaLabel={`${t('heat.u')} ${surfaceName(key)}`}
+                      value={s?.u ?? null}
+                      testId={`heat-u-${key}`}
+                      placeholder={calc?.result.u ? fmt(calc.result.u, 3) : undefined}
+                      onCommit={(u) => setSurface(key, { u })}
                     />
-                  )}
-                </td>
-                <td>
-                  {s && (
-                    <TextField
-                      label=""
-                      ariaLabel={`${t('heat.source')} ${surfaceName(key)}`}
-                      value={s.source}
-                      onCommit={(source) => setSurface(key, { source })}
-                    />
-                  )}
-                </td>
-              </tr>
+                  </td>
+                  <td>
+                    {calc && (
+                      <button
+                        className="linklike"
+                        aria-expanded={layersOf === key}
+                        data-testid={`heat-layers-${key}`}
+                        onClick={() => setLayersOf(layersOf === key ? null : key)}
+                      >
+                        {calc.result.u !== null
+                          ? fmt(calc.result.u, 3)
+                          : t(calc.assembly.layers.length ? 'heat.layersOpen' : 'heat.layersAdd')}
+                      </button>
+                    )}
+                  </td>
+                  <td>
+                    {/^(floor|ceiling):/.test(key) && (s || a) && (
+                      <OptionalNumberField
+                        label=""
+                        ariaLabel={`${t('heat.other')} ${surfaceName(key)}`}
+                        value={(s ?? a)!.otherC ?? null}
+                        onCommit={(otherC) => setOther(key, otherC)}
+                      />
+                    )}
+                  </td>
+                  <td>
+                    {s && (
+                      <TextField
+                        label=""
+                        ariaLabel={`${t('heat.source')} ${surfaceName(key)}`}
+                        value={s.source}
+                        onCommit={(source) => setSurface(key, { source })}
+                      />
+                    )}
+                  </td>
+                </tr>
+                {calc && layersOf === key && (
+                  <tr>
+                    <td colSpan={5}>
+                      {s && <p className="hint">{t('heat.manualWins')}</p>}
+                      <AssemblyEditor
+                        project={p}
+                        id={key}
+                        name={surfaceName(key)}
+                        materials={materials}
+                        others={keys
+                          .filter(
+                            (k) =>
+                              k !== key &&
+                              !k.startsWith('opening:') &&
+                              assemblyFor(p, k).assembly.layers.length > 0,
+                          )
+                          .map((k) => [k, surfaceName(k)])}
+                        onChange={(v) => save({ assemblies: put(heat.assemblies, key, v) })}
+                      />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>
       </table>
       <p className="hint">{t('heat.inputHint')}</p>
+      <MaterialTable
+        names={materials}
+        materials={heat.materials ?? {}}
+        onChange={(name, m) => save({ materials: put(heat.materials, name, m) })}
+      />
 
       <h4>{t('heat.rooms')}</h4>
       {loss.issues.length > 0 && (
@@ -153,6 +221,7 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
               {t(`heat.issue.${x.code}`)}
               {x.roomId && ` · ${roomName(x.roomId)}`}
               {x.key && ` · ${surfaceName(x.key)}`}
+              {x.materials && ` · ${x.materials.map((m) => m || t('heat.unnamed')).join(', ')}`}
               {x.lengthMm !== undefined && ` · ${fmt(x.lengthMm / 1000, 2)} m`}
             </li>
           ))}
@@ -208,13 +277,15 @@ export function HeatDialog({ onClose }: { onClose: () => void }) {
               </tr>
               {open === r.roomId &&
                 r.surfaces.map((s) => (
-                  <tr key={s.key + (s.toRoomId ?? '')} className="heat-detail">
+                  <tr key={`${s.key}${s.toRoomId ?? ''}${s.u}`} className="heat-detail">
                     <td>
                       {surfaceName(s.key)}
                       {s.toRoomId && ` → ${roomName(s.toRoomId)}`}
                     </td>
                     <td colSpan={2}>{fmt(s.areaM2, 2)} m²</td>
-                    <td colSpan={2}>{fmt(s.u, 3)} W/m²K</td>
+                    <td colSpan={2}>
+                      {fmt(s.u, 3)} W/m²K{s.fromLayers && ` · ${t('heat.byLayers')}`}
+                    </td>
                     <td colSpan={2}>{fmt(s.watts)} W</td>
                   </tr>
                 ))}

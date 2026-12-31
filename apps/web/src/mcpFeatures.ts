@@ -686,7 +686,7 @@ export const features = {
   heat_check: {
     mode: 'read',
     description:
-      'Tepelné ztráty a podlahové vytápění. view: rooms = ztráta místností prostupem a větráním po konstrukcích, inputs = zadané hodnoty a klíče konstrukcí bez U, floor = rozteče, okruhy, průtoky, tlakové ztráty a přiškrcení na rozdělovačích, proposal = návrh roztečí a rozdělovačů pro místnosti bez zadání jako příkazy heat.setRoom k předložení přes edit_project. Hodnoty zadávají příkazy project.setHeat (U s uvedeným zdrojem, teploty, tabulka výkonů výrobce) a heat.setRoom. Chybějící vstup dá null a issues, nic se nedoplňuje. Rozdělovač je zařízení unit.save kind manifold.',
+      'Tepelné ztráty a podlahové vytápění. view: rooms = ztráta místností prostupem a větráním po konstrukcích, inputs = zadané hodnoty a klíče konstrukcí bez U, floor = rozteče, okruhy, průtoky, tlakové ztráty a přiškrcení na rozdělovačích, proposal = návrh roztečí a rozdělovačů pro místnosti bez zadání jako příkazy heat.setRoom k předložení přes edit_project. Hodnoty zadávají příkazy project.setHeat (U s uvedeným zdrojem, teploty, tabulka výkonů výrobce, materials = vodivosti s doloženým zdrojem podle názvu, assemblies = skladby vrstev od interiéru, ze kterých se U spočítá, když není zadané ručně; příkaz nahrazuje celé nastavení) a heat.setRoom. Chybějící vstup dá null a issues, nic se nedoplňuje. Rozdělovač je zařízení unit.save kind manifold.',
     schema: z.strictObject({
       view: z.enum(['rooms', 'inputs', 'floor', 'proposal']).default('rooms'),
       offset: z.int().nonnegative().default(0),
