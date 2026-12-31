@@ -5,7 +5,7 @@ import { Invoices } from './Invoices';
 import { Offers } from './OfferViews';
 import { StatusBadge } from './StatusViews';
 import { createPortal } from 'react-dom';
-import { distance, lerp, resolveDevice, roomPolygon } from '@ed/geometry';
+import { distance, lerp, resolveDevice, resolveFloorRooms, roomPolygon } from '@ed/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -144,6 +144,10 @@ export function Budget({
       const points = room && roomPolygon(project, room.floorId, room.id);
       return points ? { floorId: room.floorId, points, heightMm: null } : null;
     }
+    if (at.kind === 'floor') {
+      const points = resolveFloorRooms(project, at.id).outlines.flat();
+      return points.length ? { floorId: at.id, points, heightMm: null } : null;
+    }
     if (at.kind === 'unit') {
       const u = project.units[at.id];
       return u ? { floorId: u.floorId, points: [u], heightMm: null } : null;
@@ -172,6 +176,7 @@ export function Budget({
         .join(' · ');
     }
     if (at.kind === 'room') return t(`roomType.${project.rooms[at.id]!.type}`);
+    if (at.kind === 'floor') return project.floors[at.id]!.name;
     if (at.kind === 'unit') {
       const u = project.units[at.id]!;
       return [t(`services.kind.${u.kind}`), u.name].filter(Boolean).join(' · ');
@@ -195,7 +200,9 @@ export function Budget({
     const place = placeOf(source);
     if (!place) return;
     if (alongCable(key)) useProjectStore.getState().updateSettings({ showRoutes: true });
-    showFromArea(source.at, place.floorId, place.points, {
+    // podlaží se v půdorysu nevybírá, stačí na něj přejít
+    const at = source.at.kind === 'floor' ? null : { kind: source.at.kind, id: source.at.id };
+    showFromArea(at, place.floorId, place.points, {
       kind: 'budget',
       tab,
       scope,

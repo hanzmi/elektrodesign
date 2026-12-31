@@ -691,6 +691,12 @@ export const features = {
       limit: z.int().min(1).max(200).default(50),
     }),
   },
+  foundation_check: {
+    mode: 'read',
+    description:
+      'Základy: zadání (foundation), výměry pasů, desky, vrstev a výkopu, řádky výkazu (materials). Výšky jsou v mm nad ±0. issues: noOutline = nejnižší podlaží nemá uzavřený obrys, noWalls = pas bez stěn, duplicate = stěna má dva pasy se stejnou horní hranou, uncovered = nosné stěny bez pasu, blockHeight = výška pasu není násobkem tvarovky. Pas uloží foundation.saveStrip (bez id nový, s id mění jen poslaná pole; topMm null = pod deskou), desku, vrstvy a úroveň výkopu foundation.set. Rozměry, beton a výztuž zadává uživatel z projektu statika, nenavrhuj je. Prořez mění cost.setGroupWaste (foundation).',
+    schema: z.strictObject({}),
+  },
   finish_check: {
     mode: 'read',
     description:

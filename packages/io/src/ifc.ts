@@ -214,7 +214,9 @@ export function writeIfc(p: Project, at: string): IfcExport {
   rel('IFCRELAGGREGATES', p.id + 'site', project, [site]);
   rel('IFCRELAGGREGATES', p.id + 'building', site, [building]);
 
-  const slabs = buildingModel(p).solids.filter((s) => s.kind === 'slab');
+  const solids = buildingModel(p).solids;
+  const slabs = solids.filter((s) => s.kind === 'slab' || s.kind === 'baseSlab');
+  const footings = solids.filter((s) => s.kind === 'footing');
   const storeys: StepRef[] = [];
   for (const floorId of p.floorOrder) {
     const floor = p.floors[floorId]!;
@@ -415,10 +417,29 @@ export function writeIfc(p: Project, at: string): IfcExport {
             solid(profile(s.polygon.map((q): P2 => [q.x, -q.y])), axes([0, 0, 0]), s.z1 - s.z0),
           ),
           null,
-          e('FLOOR'),
+          e(s.kind === 'baseSlab' ? 'BASESLAB' : 'FLOOR'),
         );
         data(guid, slab, { computed: true });
         inside.push(slab);
+      });
+    footings
+      .filter((s) => s.floorId === floorId)
+      .forEach((s) => {
+        const guid = derivedGuid(s.id);
+        const footing = root(
+          'IFCFOOTING',
+          guid,
+          s.name,
+          null,
+          place(storeyPlace, [0, 0, s.z0 - floor.elevationMm]),
+          shape(
+            solid(profile(s.polygon.map((q): P2 => [q.x, -q.y])), axes([0, 0, 0]), s.z1 - s.z0),
+          ),
+          null,
+          e('STRIP_FOOTING'),
+        );
+        data(guid, footing, { computed: true });
+        inside.push(footing);
       });
     if (inside.length) rel('IFCRELCONTAINEDINSPATIALSTRUCTURE', floorId, inside, storey);
 

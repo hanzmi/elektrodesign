@@ -64,7 +64,11 @@ export function budgetView(
   const subtotal = (items: typeof rows) => items.reduce((sum, r) => sum + (r.cents ?? 0), 0);
   const chases = labor.filter((r) => alongCable(r.key));
   const hasMasonry = materials.some(
-    (r) => r.trade === 'construction' && r.spec.group !== 'finish' && r.spec.group !== 'drywall',
+    (r) =>
+      r.trade === 'construction' &&
+      r.spec.group !== 'finish' &&
+      r.spec.group !== 'drywall' &&
+      r.spec.group !== 'foundation',
   );
   const unfinished = new Set(
     bom.finishIssues.flatMap((i) => (scope === 'all' || scope === i.roomId ? [i.roomId] : [])),

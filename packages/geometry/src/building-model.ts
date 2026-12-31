@@ -1,4 +1,5 @@
 import type { Id, Project, Wall } from '@ed/core';
+import { foundationTakeoff } from './foundation';
 import { interiorPoint } from './interior';
 import { lintelObstacles } from './lintel-routing';
 import { masonryCorners, masonryPlan } from './masonry';
@@ -23,6 +24,9 @@ export const SOLID_KINDS = [
   'floorLayer',
   'ceilingLayer',
   'slab',
+  'footing',
+  'baseSlab',
+  'baseLayer',
 ] as const;
 export type SolidKind = (typeof SOLID_KINDS)[number];
 
@@ -57,7 +61,15 @@ export interface BuildingModel {
 export const wallTopMm = (p: Project, w: Pick<Wall, 'floorId' | 'heightMm'>) =>
   w.heightMm - (p.floors[w.floorId]?.conduitLayers?.floor.thicknessMm ?? 0);
 
-const INPUTS = ['floors', 'floorOrder', 'walls', 'wallNodes', 'openings', 'rooms'] as const;
+const INPUTS = [
+  'floors',
+  'floorOrder',
+  'walls',
+  'wallNodes',
+  'openings',
+  'rooms',
+  'foundation',
+] as const;
 let last: { project: Project; model: BuildingModel } | undefined;
 export function buildingModel(p: Project): BuildingModel {
   if (last && INPUTS.every((k) => last!.project[k] === p[k])) return last.model;
@@ -251,7 +263,42 @@ function build(p: Project): BuildingModel {
         );
     }
   }
+  foundationSolids(p, solids);
   return { solids, issues };
+}
+
+function foundationSolids(p: Project, solids: Solid[]) {
+  const { floorId, slab, layers, pieces, polygons } = foundationTakeoff(p);
+  if (!floorId) return;
+  const names = new Map(p.foundation?.strips.map((s) => [s.id, s.name]));
+  const plates = [
+    ...(slab ? [{ kind: 'baseSlab' as const, name: '', z0: slab.z0, z1: slab.z1 }] : []),
+    ...layers.map((l) => ({ kind: 'baseLayer' as const, name: l.name, z0: l.z0, z1: l.z1 })),
+  ];
+  plates.forEach((plate, i) =>
+    polygons.forEach((polygon, k) =>
+      solids.push({
+        ...plate,
+        id: `${floorId}:${plate.kind}:${i}:${k}`,
+        floorId,
+        sourceId: floorId,
+        polygon,
+        holes: [],
+      }),
+    ),
+  );
+  for (const x of pieces)
+    solids.push({
+      id: `${x.stripId}:${x.sourceId}`,
+      kind: 'footing',
+      floorId: p.walls[x.wallId]!.floorId,
+      sourceId: x.wallId,
+      name: names.get(x.stripId) ?? '',
+      polygon: x.polygon,
+      holes: [],
+      z0: x.z0,
+      z1: x.z1,
+    });
 }
 
 /** Vrstvy stěny jako podíly tloušťky; 1 je líc na straně `right` (viz `roomFloors`). */

@@ -21,6 +21,7 @@ import {
   MASONRY_AUX_UNIT,
   type FinishIssue,
   finishQuantities,
+  foundationTakeoff,
   masonryQuantities,
   resolveDevice,
   type MasonryIssue,
@@ -107,6 +108,8 @@ export type BomSpec =
   | Exclude<MasonryMaterial, { group: 'masonry' }>
   | { group: 'finish'; kind: FinishKind; name: string }
   | { group: 'drywall'; thickness: number }
+  /** Základy; tloušťku mají jen vrstvy pod deskou. */
+  | { group: 'foundation'; kind: FoundationKind; name: string; thickness?: number }
   | {
       group: 'work';
       job:
@@ -118,16 +121,23 @@ export type BomSpec =
         | 'installBox'
         | 'penetration'
         | 'finish'
-        | 'drywall';
+        | 'drywall'
+        | FoundationJob;
       category?: CatalogCategory;
       slot?: FinishSlot;
     };
+
+/** Materiál a práce základů v pořadí, v jakém se staví. */
+export const FOUNDATION_KINDS = ['layer', 'blocks', 'concrete', 'rebar', 'mesh'] as const;
+export type FoundationKind = (typeof FOUNDATION_KINDS)[number];
+export const FOUNDATION_JOBS = ['excavation', 'blockwork', 'concreting'] as const;
+export type FoundationJob = (typeof FOUNDATION_JOBS)[number];
 
 /** Podíl jedné entity na řádku. Součet přes všechny zdroje dává množství řádku. */
 export interface BomLineSource {
   id: Id;
   /** Místo ve výkresu, kde lze zdroj ukázat. */
-  at: { kind: 'device' | 'wall' | 'opening' | 'routeEdge' | 'unit' | 'room'; id: Id };
+  at: { kind: 'device' | 'floor' | 'wall' | 'opening' | 'routeEdge' | 'unit' | 'room'; id: Id };
   /** Stěna, ve které je otvor s překladem. */
   wallId?: Id;
   /** null = společná položka (stěna mezi místnostmi) nebo prvek mimo místnost. */
@@ -511,10 +521,10 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     });
   }
 
-  // ------------------------------------------------------------------ dokončovací práce
-  const finishes = finishLines(p);
+  // ------------------------------------------------------------------ základy a dokončovací práce
+  const surfaces = [...foundationLines(p), ...finishLines(p)];
   const addFinishes = (work: boolean) => {
-    for (const l of finishes)
+    for (const l of surfaces)
       if ((l.spec.group === 'work') === work)
         for (const source of l.sources) add(line(l.key, l.spec, l.trade, l.unit), source);
   };
@@ -570,12 +580,8 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
   };
 }
 
-/**
- * Povrchy místností a sádrokartonové příčky: materiál a k němu řádky práce. Stejné řádky jsou
- * v celém výkazu, tady jdou spočítat bez kabelů.
- */
-export function finishLines(p: Project): BomLine[] {
-  const { quantities, drywall } = finishQuantities(p);
+/** Řádky stavebních prací sčítané podle klíče a zdroje. */
+function constructionLines() {
   const lines = new Map<string, BomLine>();
   function add(
     key: string,
@@ -601,6 +607,91 @@ export function finishLines(p: Project): BomLine[] {
     if (same) same.qty += source.qty;
     else row.sources.push({ ...source, missing: 0 });
   }
+  return { lines, add };
+}
+
+/** Základy: materiál a k němu řádky práce. Bez zadaných základů prázdné. */
+export function foundationLines(p: Project): BomLine[] {
+  const t = foundationTakeoff(p);
+  const { lines, add } = constructionLines();
+  const material = (
+    kind: FoundationKind,
+    name: string,
+    unit: BomLine['unit'],
+    source: Omit<BomLineSource, 'missing'>,
+    thickness?: number,
+  ) =>
+    source.qty > 0 &&
+    add(
+      'foundation:' + JSON.stringify([kind, name, ...(thickness ? [thickness] : [])]),
+      { group: 'foundation', kind, name, ...(thickness ? { thickness } : {}) },
+      unit,
+      source,
+    );
+  const job = (
+    name: FoundationJob,
+    unit: BomLine['unit'],
+    source: Omit<BomLineSource, 'missing'>,
+  ) => source.qty > 0 && add('work:' + name, { group: 'work', job: name }, unit, source);
+  for (const { strip, concreteM3, blocks, rebarKg, walls } of t.strips) {
+    let done = 0;
+    let share = 0;
+    for (const w of walls) {
+      const at = (qty: number) => ({
+        id: w.wallId,
+        at: { kind: 'wall' as const, id: w.wallId },
+        wallId: w.wallId,
+        roomId: null,
+        qty,
+      });
+      material('concrete', strip.concrete, 'm³', at((concreteM3 ?? 0) * w.share));
+      job('concreting', 'm³', at((concreteM3 ?? 0) * w.share));
+      // celé kusy: průběžné zaokrouhlení, aby součet stěn dal počet za pas
+      share += w.share;
+      const pieces = Math.round(blocks * share) - done;
+      done += pieces;
+      if (strip.blocks) {
+        material('blocks', strip.blocks.name, 'ks', at(pieces));
+        job('blockwork', 'ks', at(pieces));
+      }
+      material('rebar', '', 'kg', at((rebarKg ?? 0) * w.share));
+    }
+  }
+  if (t.floorId) {
+    const floorId = t.floorId;
+    const at = (qty: number) => ({
+      id: floorId,
+      at: { kind: 'floor' as const, id: floorId },
+      roomId: null,
+      qty,
+    });
+    const slab = p.foundation?.slab;
+    if (t.slab && slab) {
+      material('concrete', slab.concrete, 'm³', at(t.slab.concreteM3));
+      job('concreting', 'm³', at(t.slab.concreteM3));
+      if (slab.mesh) material('mesh', slab.mesh, 'm²', at(t.slab.areaM2 * slab.meshLayers));
+    }
+    for (const l of t.layers) material('layer', l.name, 'm²', at(l.areaM2), l.thicknessMm);
+    job('excavation', 'm³', at(t.excavationM3 ?? 0));
+  }
+  const order = ({ spec }: BomLine) =>
+    spec.group === 'foundation'
+      ? FOUNDATION_KINDS.indexOf(spec.kind)
+      : spec.group === 'work'
+        ? 100 + FOUNDATION_JOBS.indexOf(spec.job as FoundationJob)
+        : 50;
+  return [...lines.values()]
+    .map((row) => withSources(row, row.sources))
+    .sort((a, b) => order(a) - order(b));
+}
+
+/**
+ * Povrchy místností a sádrokartonové příčky: materiál a k němu řádky práce. Stejné řádky jsou
+ * v celém výkazu, tady jdou spočítat bez kabelů.
+ */
+export function finishLines(p: Project): BomLine[] {
+  const { quantities, drywall } = finishQuantities(p);
+  const { lines, add } = constructionLines();
   for (const { slot, name, roomId, qty } of quantities) {
     const kind = FINISH_KIND_OF[slot];
     const unit = slot === 'skirting' ? 'm' : 'm²';

@@ -26,6 +26,7 @@ import {
   knxFunctionIssue,
   photometryIssue,
   knxFunctionRole,
+  foundationSchema,
   roomFinishSchema,
   IMPORT_STYLE_CLASSES,
   INSTALL_MODES,
@@ -1155,6 +1156,7 @@ export const projectSchema = z
     heat: heatSettingsSchema.optional(),
     energy: energySettingsSchema.optional(),
     earthing: earthingSettingsSchema.optional(),
+    foundation: foundationSchema.optional(),
     serviceSettings: serviceSettingsSchema.optional(),
     passages: z.record(z.string(), passageSchema),
     protectionZones: z.record(

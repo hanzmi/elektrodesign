@@ -20,6 +20,7 @@ import {
 import {
   ArrowRoutingRegular,
   ArrowUploadRegular,
+  BoxRegular,
   ClipboardTaskListLtrRegular,
   CursorRegular,
   DocumentAddRegular,
@@ -83,6 +84,9 @@ const EnergyDialog = lazy(() =>
 );
 const EarthingDialog = lazy(() =>
   import('./editor/EarthingDialog').then((m) => ({ default: m.EarthingDialog })),
+);
+const FoundationDialog = lazy(() =>
+  import('./editor/FoundationDialog').then((m) => ({ default: m.FoundationDialog })),
 );
 const FinishDialog = lazy(() =>
   import('./editor/FinishDialog').then((m) => ({ default: m.FinishDialog })),
@@ -594,6 +598,15 @@ export function Ribbon(props: {
   const finishes = (
     <>
       <Divider vertical className="ribbon-sep" />
+      <Group label={t('foundation.group')}>
+        <Big
+          icon={<BoxRegular />}
+          label={t('foundation.title')}
+          onClick={() => runFunction('plan.foundation')}
+          testId="open-foundation"
+        />
+      </Group>
+      <Divider vertical className="ribbon-sep" />
       <Group label={t('finish.group')}>
         <Big
           icon={<PaintBrushRegular />}
@@ -949,6 +962,11 @@ export function Ribbon(props: {
         {dialog === 'earthing' && (
           <Suspense fallback={null}>
             <EarthingDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'foundation' && (
+          <Suspense fallback={null}>
+            <FoundationDialog onClose={closeDialog} />
           </Suspense>
         )}
         {dialog === 'finishes' && (

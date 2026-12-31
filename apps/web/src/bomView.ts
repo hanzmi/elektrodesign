@@ -148,6 +148,15 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
       return t('budget.layer', { name: spec.material }) + ' · ' + mm(spec.thickness);
     case 'finish':
       return t(`finish.kind.${spec.kind}`) + ' · ' + spec.name;
+    case 'foundation':
+      return join(
+        [
+          t(`foundation.kind.${spec.kind}`),
+          spec.name,
+          spec.thickness !== undefined && mm(spec.thickness),
+        ],
+        ' · ',
+      );
     case 'drywall':
       return t('finish.kind.drywall') + ' · ' + mm(spec.thickness);
     case 'work':

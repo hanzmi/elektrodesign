@@ -172,6 +172,7 @@ it('od řádku ke zdroji a od prvku výkresu k jeho řádkům', () => {
       expect(
         {
           device: p.devices,
+          floor: p.floors,
           wall: p.walls,
           opening: p.openings,
           routeEdge: p.routeEdges,
