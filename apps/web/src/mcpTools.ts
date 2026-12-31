@@ -263,7 +263,7 @@ export const editorTools = {
   read_private_section: {
     mode: 'read',
     description:
-      'Deník, faktury, karta stavby (site), etapy (siteStages), poptávky a došlé nabídky se stavem, cenou v haléřích a historií (tenders), smlouvy s platebním kalendářem a změnami (contracts), vady a nedodělky mimo kontroly (defects), adresář firem a lidí (contacts, s ostatními záznamy ho spojuje jméno nebo některá z aliases), kontroly před zakrytím (inspections) a výdaje (siteCosts) bez souborů příloh. siteSpending spočítá skutečné výdaje, vlastní práci, odhad dokončení a zůstatek materiálu v Kč. invoicePlan porovná faktury s plánem v Kč (vatIncluded = s DPH), id je místnost (none = společné položky), bez id celá stavba. sharedCzk je poměrný podíl faktur bez určené místnosti. Vyžaduje zvláštní souhlas pro tuto relaci.',
+      'Deník, faktury, karta stavby (site), etapy (siteStages), poptávky a došlé nabídky se stavem, cenou v haléřích a historií (tenders), smlouvy s platebním kalendářem a změnami (contracts), vady a nedodělky mimo kontroly (defects), údržba domu s intervalem v měsících a historií (care), měřiče s odečty (meters), adresář firem a lidí (contacts, s ostatními záznamy ho spojuje jméno nebo některá z aliases), kontroly před zakrytím (inspections) a výdaje (siteCosts) bez souborů příloh. siteSpending spočítá skutečné výdaje, vlastní práci, odhad dokončení a zůstatek materiálu v Kč. invoicePlan porovná faktury s plánem v Kč (vatIncluded = s DPH), id je místnost (none = společné položky), bez id celá stavba. sharedCzk je poměrný podíl faktur bez určené místnosti. Vyžaduje zvláštní souhlas pro tuto relaci.',
     inputSchema: obj(
       {
         section: {
@@ -279,6 +279,8 @@ export const editorTools = {
             'contracts',
             'contacts',
             'defects',
+            'care',
+            'meters',
             'siteSpending',
             'invoicePlan',
           ],

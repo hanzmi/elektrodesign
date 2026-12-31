@@ -292,6 +292,7 @@ export const SITE_TABS = [
   'photos',
   'inspections',
   'defects',
+  'care',
   'labels',
 ] as const;
 export type SiteTab = (typeof SITE_TABS)[number];

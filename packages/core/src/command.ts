@@ -58,7 +58,7 @@ const registry = new Map<string, CommandDefinition<never>>();
 
 const inputs = new Map<string, z.ZodType>();
 export function privateCommand(type: string) {
-  return /^(project\.(save|delete)(DiaryEntry|Invoice)|(site|tender|contract|contact|defect)\..+)$/.test(
+  return /^(project\.(save|delete)(DiaryEntry|Invoice)|(site|tender|contract|contact|defect|care|meter)\..+)$/.test(
     type,
   );
 }

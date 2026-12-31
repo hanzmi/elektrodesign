@@ -59,7 +59,9 @@ import {
   tenderSchema,
   contactSchema,
   contractSchema,
+  careSchema,
   defectSchema,
+  meterSchema,
   stageSchema,
   siteSchema,
   energySettingsSchema,
@@ -1161,6 +1163,14 @@ export const projectSchema = z
       .optional(),
     defects: z
       .array(defectSchema)
+      .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
+      .optional(),
+    care: z
+      .array(careSchema)
+      .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
+      .optional(),
+    meters: z
+      .array(meterSchema)
       .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
       .optional(),
     contracts: z

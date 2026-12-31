@@ -213,6 +213,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('site.manage', 'manage.title', () => openArea({ kind: 'site' }), BOTH),
   f('site.tenders', 'tender.title', () => openArea({ kind: 'site', tab: 'tenders' }), BOTH),
   f('site.defects', 'defect.title', () => openArea({ kind: 'site', tab: 'defects' }), BOTH),
+  f('site.care', 'care.title', () => openArea({ kind: 'site', tab: 'care' }), BOTH),
   f('site.contacts', 'contact.title', () => openArea({ kind: 'site', tab: 'contacts' }), BOTH),
   f('site.contracts', 'contract.title', () => openArea({ kind: 'site', tab: 'contracts' }), BOTH),
   f('site.diary', 'diary.window', () => openArea({ kind: 'site', tab: 'entries' }), BOTH),
