@@ -26,6 +26,7 @@ export * from './contacts';
 export * from './contracts';
 export * from './defects';
 export * from './site-schedule';
+export * from './site-board';
 export * from './site-tasks';
 export * from './weather';
 export * from './item-records';

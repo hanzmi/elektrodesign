@@ -8,7 +8,7 @@ Nahrazuje dosavadní okno Stavební deník. Deník je jednou z částí, dosavad
 | ----------- | ---------------------------------------------------------------------------------- | ---------- |
 | Přehled     | aktuální etapa, výdaje, nabídky k rozhodnutí, co se blíží                          | 1. dodávka |
 | Nabídky     | poptávky, oslovení dodavatelé, došlé nabídky, stav, porovnání, výběr               | 1. dodávka |
-| Harmonogram | etapy a úkoly na časové ose, návaznosti a milníky                                  | 2. dodávka |
+| Harmonogram | etapy a úkoly na časové ose, návaznosti a milníky                                  | hotovo     |
 | Rozpočet    | soupis, ceny, plnění a faktury; výdaje a vlastní práce v části Výdaje              | hotovo     |
 | Smlouvy     | z přijaté nabídky smlouva, platební kalendář, vícepráce, pozastávka                | hotovo     |
 | Náklady     | plán × zasmluvněno × fakturováno × zaplaceno po etapách, výhled plateb po měsících | hotovo     |
@@ -39,12 +39,12 @@ Model je v `packages/core/src/tenders.ts`, verze schématu 50.
 ## 2. dodávka: harmonogram a stránka
 
 - **Návaznost:** etapa začne po konci předchozí, s volitelným odstupem ve dnech. Kruh ani odkaz na neexistující etapu nejde uložit. Obvyklé etapy žádné návaznosti předem nemají, zadává je uživatel.
-- **Kolize** se jen ukáže. Termíny se samy nemění, posune je až tlačítko **Posunout navazující etapy**, vypíše předem které a o kolik, a vrátí se jedním krokem zpět.
+- **Kolize** se jen ukáže. Termíny se samy nemění, posune je až tlačítko **Posunout navazující etapy a úkoly**, vypíše předem které a o kolik, a vrátí se jedním krokem zpět.
 - **Posun** hýbe jen plánovanými etapami, vždy na později a se stejnou délkou. Nesplněné úkoly etapy se posunou s ní. Probíhající a hotové etapy zůstávají.
 - **Úkoly mají podúkoly** v libovolné hloubce, po vzoru MS Planneru. U úkolu je kdo, začátek, termín, postup v procentech, priorita a milník.
 - **Nadřazený úkol** má termíny, splnění a postup spočítané z podúkolů. Postup je průměr koncových podúkolů, bez vážení délkou.
 - **Milník** je úkol s termínem označený jako milník.
-- Zatím chybí návaznosti mezi jednotlivými úkoly a nástěnka se sloupci.
+- Návaznosti mezi úkoly a nástěnku popisuje [krok 6](kontakty-vady.md).
 - Dny jsou kalendářní, víkendy a svátky se nepřeskakují.
 
 Úkoly jsou v `packages/core/src/site-tasks.ts`, výpočet termínů v `packages/core/src/site-schedule.ts`, verze schématu 51.

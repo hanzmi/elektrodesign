@@ -5,6 +5,7 @@ import {
   planShift,
   rescheduleStages,
   scheduleConflicts,
+  taskConflicts,
   timeline,
 } from '@ed/core';
 import { type CSSProperties, useState } from 'react';
@@ -59,7 +60,15 @@ export function Timeline({
       : [];
   const name = (id: string) => stages.find((s) => s.id === id)?.name ?? '';
   const conflicts = scheduleConflicts(stages);
-  const { moves } = planShift(stages);
+  const taskIssues = taskConflicts(stages);
+  const plan = planShift(stages);
+  const taskName = (id: string) =>
+    stages.flatMap((s) => s.tasks).find((x) => x.id === id)?.text ?? '';
+  const changes = [
+    ...plan.moves.map((m) => t('timeline.move', { name: name(m.stageId), count: m.days })),
+    ...plan.tasks.map((m) => t('timeline.move', { name: taskName(m.taskId), count: m.days })),
+    ...plan.extended.map((m) => t('timeline.extend', { name: name(m.stageId), count: m.days })),
+  ];
   const span = (s: { from?: string | undefined; to: string }) => {
     const from = s.from || s.to,
       to = s.to || from;
@@ -73,27 +82,49 @@ export function Timeline({
   ]);
   const height = HEAD + lines.length * ROW;
   const lineOf = (id: string) => lines.findIndex((l) => !l.task && l.stage.id === id);
-  const arrows = data.rows.flatMap(({ stage }) =>
-    (stage.after ?? []).flatMap((a) => {
-      const row = lineOf(stage.id);
-      const from = lineOf(a.id);
-      const before = lines[from] && span(lines[from].stage);
-      const own = span(stage);
-      if (!before || !own || !lines[from]!.stage.to || !stage.from) return [];
-      const x1 = before.left + before.width,
-        y1 = HEAD + from * ROW + ROW / 2,
-        x2 = own.left,
-        y2 = HEAD + row * ROW + ROW / 2;
-      const down = y2 > y1 ? 1 : -1;
-      // dost místa: svisle hned za koncem; jinak obejít mezi řádky
-      const path =
-        x2 - x1 >= 12
-          ? `M${x1} ${y1}H${x1 + 6}V${y2}H${x2 - 1}`
-          : `M${x1} ${y1}h6V${y1 + (down * ROW) / 2}H${x2 - 10}V${y2}H${x2 - 1}`;
-      const bad = conflicts.some((c) => c.stageId === stage.id && c.afterId === a.id);
-      return [{ key: stage.id + ' ' + a.id, path, tip: `M${x2 - 6} ${y2 - 4}l6 4l-6 4z`, bad }];
-    }),
+  const taskLine = (id: string) => lines.findIndex((l) => l.task?.task.id === id);
+  /** Návaznosti mezi viditelnými řádky; etapa na etapu, úkol na úkol. */
+  const links = lines.flatMap(({ stage, task }, row) =>
+    task
+      ? (task.task.after ?? []).map((a) => {
+          const from = taskLine(a.id);
+          const x = lines[from]?.task?.task;
+          return {
+            key: `${task.task.id} ${a.id}`,
+            row,
+            from,
+            before: x?.due ? span({ from: x.from, to: x.due }) : null,
+            own: span({ from: task.task.from, to: task.task.due }),
+            bad: taskIssues.some((c) => c.taskId === task.task.id && c.afterId === a.id),
+          };
+        })
+      : (stage.after ?? []).map((a) => {
+          const from = lineOf(a.id);
+          const x = lines[from]?.stage;
+          return {
+            key: `${stage.id} ${a.id}`,
+            row,
+            from,
+            before: x?.to ? span(x) : null,
+            own: stage.from ? span(stage) : null,
+            bad: conflicts.some((c) => c.stageId === stage.id && c.afterId === a.id),
+          };
+        }),
   );
+  const arrows = links.flatMap(({ key, row, from, before, own, bad }) => {
+    if (!before || !own) return [];
+    const x1 = before.left + before.width,
+      y1 = HEAD + from * ROW + ROW / 2,
+      x2 = own.left,
+      y2 = HEAD + row * ROW + ROW / 2;
+    const down = y2 > y1 ? 1 : -1;
+    // dost místa: svisle hned za koncem; jinak obejít mezi řádky
+    const path =
+      x2 - x1 >= 12
+        ? `M${x1} ${y1}H${x1 + 6}V${y2}H${x2 - 1}`
+        : `M${x1} ${y1}h6V${y1 + (down * ROW) / 2}H${x2 - 10}V${y2}H${x2 - 1}`;
+    return [{ key, path, tip: `M${x2 - 6} ${y2 - 4}l6 4l-6 4z`, bad }];
+  });
   return (
     <section className="timeline" aria-label={t('timeline.title')}>
       <div className="diary-bar">
@@ -104,7 +135,7 @@ export function Timeline({
           onChange={pick}
         />
       </div>
-      {conflicts.length > 0 && (
+      {conflicts.length + taskIssues.length > 0 && (
         <Notice kind="warning">
           <ul className="timeline-conflicts">
             {conflicts.map((c) => (
@@ -116,15 +147,20 @@ export function Timeline({
                 })}
               </li>
             ))}
+            {taskIssues.map((c) => (
+              <li key={c.taskId + c.afterId}>
+                {t('timeline.taskConflict', {
+                  name: taskName(c.taskId),
+                  before: taskName(c.afterId),
+                  date: shortDay(c.earliest),
+                })}
+              </li>
+            ))}
           </ul>
-          {moves.length > 0 ? (
+          {changes.length > 0 ? (
             <>
               <p>
-                {t('timeline.moves')}{' '}
-                {moves
-                  .map((m) => t('timeline.move', { name: name(m.stageId), count: m.days }))
-                  .join(', ')}
-                .
+                {t('timeline.moves')} {changes.join(', ')}.
               </p>
               <Action small onClick={() => onShift(rescheduleStages({}))}>
                 {t('timeline.shift')}

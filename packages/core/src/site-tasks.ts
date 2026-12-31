@@ -22,6 +22,11 @@ export const taskSchema = z.strictObject({
   priority: z.enum(TASK_PRIORITIES).optional(),
   /** Důležitý termín, ukáže se na časové ose. */
   milestone: z.boolean().optional(),
+  /** Úkoly z kterékoli etapy, po kterých může začít, a odstup ve dnech. */
+  after: z
+    .array(z.strictObject({ id: z.string().min(1).max(64), lagDays: z.int().min(0).max(3650) }))
+    .max(50)
+    .optional(),
 });
 export type SiteTask = z.infer<typeof taskSchema>;
 

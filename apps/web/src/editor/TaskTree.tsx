@@ -9,6 +9,7 @@ import {
   setTaskDone,
   taskBranch,
   taskRows,
+  waitingFor,
 } from '@ed/core';
 import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,7 +17,7 @@ import { ids } from '../store';
 import { Action } from '../ui/controls';
 import { NameField } from './Contacts';
 import { today } from './DiaryForm';
-import { Check, Choice, Num, Text } from './diaryRows';
+import { Check, Choice, Num, Rows, Text } from './diaryRows';
 import { shortDay } from './siteText';
 
 /** Otevřený úkol. S `add` se píše nový podúkol, bez `taskId` nový úkol přímo v etapě. */
@@ -33,17 +34,21 @@ const KEYS: Record<string, TaskMove> = {
   ArrowUp: 'up',
   ArrowDown: 'down',
 };
+type After = NonNullable<SiteTask['after']>[number];
 const depth = (n: number) => ({ '--depth': n }) as CSSProperties;
 
 /** Úkoly etapy jako rozbalovací struktura s podúkoly v libovolné hloubce. */
 export function TaskTree({
   stage,
+  stages,
   active,
   onActivate,
   onDirty,
   onChange,
 }: {
   stage: SiteStage;
+  /** Všechny etapy; úkol může navazovat i na úkol z jiné. */
+  stages: readonly SiteStage[];
   active: ActiveTask | null;
   /** S `saved` je změna uložená, na zahození se neptat. */
   onActivate: (next: ActiveTask | null, saved?: boolean) => void;
@@ -55,6 +60,7 @@ export function TaskTree({
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const list = useRef<HTMLUListElement>(null);
   const rows = taskRows(stage.tasks);
+  const waits = waitingFor(stages);
   const opened = rows.find((r) => r.task.id === active?.taskId);
   // otevřený úkol je vidět, i když je nadřazený sbalený
   const shown = rows.filter(
@@ -125,6 +131,13 @@ export function TaskTree({
               `${x.from && x.from !== x.due ? `${shortDay(x.from)} – ` : ''}${x.due ? shortDay(x.due) : '…'}`,
             x.priority && t(`task.priorities.${x.priority}`),
             !x.done && x.due && x.due < today() && t('overview.late'),
+            waits.has(x.id) &&
+              t('task.waits', {
+                names: waits
+                  .get(x.id)!
+                  .map((w) => w.text)
+                  .join(', '),
+              }),
           ].filter(Boolean);
           return (
             <li key={x.id} data-done={x.done || undefined} data-parent={r.parent || undefined}>
@@ -176,6 +189,7 @@ export function TaskTree({
                 <TaskForm
                   key={x.id}
                   row={r}
+                  before={linkable(stages, stage, r)}
                   computed={stage.tasks.some((y) => y.parentId === x.id && (y.from || y.due))}
                   onDirty={onDirty}
                   onSave={(next) => {
@@ -264,8 +278,19 @@ function NewTask({
   );
 }
 
+/** Úkoly, na které jde navázat: všechny kromě vlastní větve a nadřazených. */
+function linkable(stages: readonly SiteStage[], stage: SiteStage, row: TaskRow) {
+  const own = new Set([...taskBranch(stage.tasks, row.task.id), ...row.path]);
+  return stages.flatMap((s) =>
+    taskRows(s.tasks)
+      .filter((r) => !own.has(r.task.id))
+      .map((r) => [r.task.id, `${s.name} · ${r.number} ${r.task.text}`] as const),
+  );
+}
+
 function TaskForm({
   row,
+  before,
   computed,
   onSave,
   onDirty,
@@ -275,6 +300,8 @@ function TaskForm({
   onRemove,
 }: {
   row: TaskRow;
+  /** Úkoly, po kterých může začít: číslo a název s etapou. */
+  before: readonly (readonly [string, string])[];
   /** Termíny určují podúkoly. */
   computed: boolean;
   onSave: (task: SiteTask) => void;
@@ -303,7 +330,8 @@ function TaskForm({
       onSubmit={(e) => {
         e.preventDefault();
         // prázdné nepovinné údaje se neukládají
-        const { from, who, priority, progress, milestone, ...rest } = v;
+        const { from, who, priority, progress, milestone, after, ...rest } = v;
+        const links = after?.filter((a) => before.some(([id]) => id === a.id));
         onSave({
           ...rest,
           ...(from && { from }),
@@ -311,6 +339,7 @@ function TaskForm({
           ...(priority && { priority }),
           ...(progress && !rest.done && { progress }),
           ...(milestone && { milestone }),
+          ...(links?.length && { after: links }),
         });
       }}
     >
@@ -371,6 +400,32 @@ function TaskForm({
         />
       </div>
       {row.parent && <small>{t('task.computed')}</small>}
+      {(before.length > 0 || !!v.after?.length) && (
+        <Rows<After>
+          label={t('task.after')}
+          add={t('task.addAfter')}
+          items={v.after ?? []}
+          blank={() => ({ lagDays: 0 })}
+          onChange={(after) => set({ after })}
+        >
+          {(a, change) => (
+            <>
+              <Choice<string>
+                label={t('task.afterTask')}
+                value={before.some(([id]) => id === a.id) ? a.id : ''}
+                options={[['', t('task.pick')], ...before]}
+                onChange={(id) => change({ id })}
+              />
+              <Num
+                label={t('stage.lag')}
+                value={a.lagDays}
+                max={3650}
+                onChange={(n) => change({ lagDays: Math.round(n ?? 0) })}
+              />
+            </>
+          )}
+        </Rows>
+      )}
       <div className="task-moves" role="group" aria-label={t('task.move')}>
         {MOVES.map((way) => (
           <Action

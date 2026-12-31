@@ -2,8 +2,8 @@ import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import type { Id } from './ids';
 import type { Project } from './model';
-import { stageOrder } from './site-schedule';
-import { leafTasks, normalizeTasks, taskSchema } from './site-tasks';
+import { linksInOrder, stageOrder } from './site-schedule';
+import { type SiteTask, leafTasks, normalizeTasks, taskSchema } from './site-tasks';
 import { DOC_NOTICE_DAYS, contractDates } from './contracts';
 import { tenderDates } from './tenders';
 import { type DiaryEntry, diaryHours, siteDocSchema } from './site';
@@ -53,22 +53,44 @@ export const saveStages = defineCommand<{ stages: SiteStage[] }>(
     if (!parsed.success) throw new CommandError('Neplatná etapa');
     const ids = new Set(parsed.data.map((s) => s.id));
     const old = new Set(draft.siteStages?.map((s) => s.id));
+    const taskIds = parsed.data.flatMap((s) => s.tasks.map((x) => x.id));
+    const known = new Set(taskIds);
+    const oldTasks = new Set(draft.siteStages?.flatMap((s) => s.tasks.map((x) => x.id)));
+    let links = 0;
+    const linkTask = ({ after, ...x }: SiteTask): SiteTask => {
+      // s odebraným úkolem zanikne i návaznost na něj
+      const kept = after?.filter((a) => known.has(a.id) || !oldTasks.has(a.id));
+      if (!kept?.length) return x;
+      if (kept.some((a) => !known.has(a.id))) throw new CommandError('Neznámý předchozí úkol');
+      if (new Set(kept.map((a) => a.id)).size !== kept.length)
+        throw new CommandError('Předchozí úkol je u úkolu dvakrát');
+      links += kept.length;
+      return { ...x, after: kept };
+    };
     // s odebranou etapou zanikne i návaznost na ni
     const next = parsed.data.map(({ after, ...s }) => {
       const kept = after?.filter((a) => ids.has(a.id) || !old.has(a.id));
-      const tasks = normalizeTasks(s.tasks);
+      const tasks = normalizeTasks(s.tasks.map(linkTask));
       if (!tasks) throw new CommandError('Neplatná struktura nebo termíny úkolů');
       return { ...s, tasks, ...(kept?.length && { after: kept }) };
     });
     if (ids.size !== next.length || next.some((s) => s.from && s.to && s.from > s.to))
       throw new CommandError('Neplatná etapa');
     for (const s of next) {
-      const links = s.after?.map((a) => a.id) ?? [];
-      if (links.some((id) => !ids.has(id))) throw new CommandError('Neznámá předchozí etapa');
-      if (new Set(links).size !== links.length)
+      const before = s.after?.map((a) => a.id) ?? [];
+      if (before.some((id) => !ids.has(id))) throw new CommandError('Neznámá předchozí etapa');
+      if (new Set(before).size !== before.length)
         throw new CommandError('Předchozí etapa je u etapy dvakrát');
     }
     if (!stageOrder(next)) throw new CommandError('Návaznosti etap vedou do kruhu');
+    if (links) {
+      if (known.size !== taskIds.length)
+        throw new CommandError('Stejný úkol je v harmonogramu dvakrát');
+      if (!linksInOrder(next))
+        throw new CommandError(
+          'Návaznosti úkolů vedou do kruhu nebo jdou proti návaznosti etap a nadřazených úkolů',
+        );
+    }
     if (
       draft.siteStages?.some((s) => !ids.has(s.id) && draft.diary?.some((e) => e.stageId === s.id))
     )

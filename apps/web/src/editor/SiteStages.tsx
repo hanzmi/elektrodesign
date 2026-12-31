@@ -16,7 +16,8 @@ import { Timeline } from './Timeline';
 import { SiteDocs } from './SiteDocs';
 import { Choice, Num, Rows, Text } from './diaryRows';
 import { money } from './InvoiceBudget';
-import { Action } from '../ui/controls';
+import { Action, Switcher } from '../ui/controls';
+import { TaskBoard } from './TaskBoard';
 
 const blank = (name: string): SiteStage => ({
   id: ids.next(),
@@ -50,6 +51,7 @@ export function SiteStages({
     return now && { stageId: now.id, taskId: null, add: true };
   });
   const [draft, setDraft] = useState(false);
+  const [view, setView] = useState<'list' | 'board'>('list');
   const mark = (on: boolean) => {
     setDraft(on);
     onDirty(on);
@@ -119,85 +121,113 @@ export function SiteStages({
           </button>
         )}
       </div>
-      {error && <p role="alert">{error}</p>}
-      {!list.length && <p>{t('stage.none')}</p>}
-      <Timeline
-        stages={list}
-        onEdit={edit}
-        onTask={(stageId, taskId) => activate({ stageId, taskId, add: false })}
-        onShift={(command) => setError(attempt(command) ?? '')}
-      />
-      {stages.map((s, at) => (
-        <article key={s.stage.id}>
-          <div className="diary-bar">
-            <strong>
-              {s.stage.name} · {t(`stage.state.${s.stage.state}`)}
-            </strong>
-            <div>
-              <button
-                disabled={!at}
-                aria-label={t('stage.up', { name: s.stage.name })}
-                onClick={() => move(at, -1)}
-              >
-                ↑
-              </button>{' '}
-              <button
-                disabled={at === list.length - 1}
-                aria-label={t('stage.down', { name: s.stage.name })}
-                onClick={() => move(at, 1)}
-              >
-                ↓
-              </button>{' '}
-              <button onClick={() => edit(s.stage)}>{t('inspection.edit')}</button>{' '}
-              <Action
-                kind="danger"
-                onClick={() => {
-                  if (window.confirm(t('stage.removeAsk', { name: s.stage.name })))
-                    save(list.filter((x) => x.id !== s.stage.id));
-                }}
-              >
-                {t('action.delete')}
-              </Action>
-            </div>
-          </div>
-          <small>
-            {[
-              (s.stage.from || s.stage.to) &&
-                `${s.stage.from ? shortDay(s.stage.from) : '…'} – ${s.stage.to ? shortDay(s.stage.to) : '…'}`,
-              t('stage.tasks', { done: s.done, total: s.total }),
-              t('stage.records', { entries: s.entries, photos: s.photos }),
-              s.ownHours > 0 && `${s.ownHours.toLocaleString('cs-CZ')} h`,
-              `${t('stage.spent')} ${money(spent(s))}` +
-                (s.stage.budgetCents === null ? '' : ` / ${money(s.stage.budgetCents)}`),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </small>
-          {s.stage.note && <p style={{ whiteSpace: 'pre-wrap' }}>{s.stage.note}</p>}
-          <TaskTree
-            stage={s.stage}
-            active={active?.stageId === s.stage.id ? active : null}
-            onActivate={activate}
-            onDirty={mark}
-            onChange={(tasks) => change({ ...s.stage, tasks })}
+      {list.length > 0 && (
+        <div className="diary-bar">
+          <Switcher
+            label={t('board.view')}
+            value={view}
+            options={(['list', 'board'] as const).map((k) => [k, t(`board.views.${k}`)] as const)}
+            onChange={(next) => {
+              if (!leave()) return;
+              setActive(null);
+              setView(next);
+            }}
           />
-          {s.stage.docs.map((d) => (
-            <div key={d.id}>
-              {d.name}
-              {/^https:\/\//.test(d.where) ? (
-                <>
-                  {' '}
-                  <a href={d.where} target="_blank" rel="noopener noreferrer">
-                    {t('site.openDoc')}
-                  </a>
-                </>
-              ) : (
-                d.where && `: ${d.where}`
-              )}
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {view === 'board' && list.length > 0 && (
+        <TaskBoard
+          stages={list}
+          onSave={save}
+          onOpen={(stageId, taskId) => {
+            setView('list');
+            activate({ stageId, taskId, add: false });
+          }}
+        />
+      )}
+      {!list.length && <p>{t('stage.none')}</p>}
+      {view === 'list' && (
+        <Timeline
+          stages={list}
+          onEdit={edit}
+          onTask={(stageId, taskId) => activate({ stageId, taskId, add: false })}
+          onShift={(command) => setError(attempt(command) ?? '')}
+        />
+      )}
+      {view === 'list' &&
+        stages.map((s, at) => (
+          <article key={s.stage.id}>
+            <div className="diary-bar">
+              <strong>
+                {s.stage.name} · {t(`stage.state.${s.stage.state}`)}
+              </strong>
+              <div>
+                <button
+                  disabled={!at}
+                  aria-label={t('stage.up', { name: s.stage.name })}
+                  onClick={() => move(at, -1)}
+                >
+                  ↑
+                </button>{' '}
+                <button
+                  disabled={at === list.length - 1}
+                  aria-label={t('stage.down', { name: s.stage.name })}
+                  onClick={() => move(at, 1)}
+                >
+                  ↓
+                </button>{' '}
+                <button onClick={() => edit(s.stage)}>{t('inspection.edit')}</button>{' '}
+                <Action
+                  kind="danger"
+                  onClick={() => {
+                    if (window.confirm(t('stage.removeAsk', { name: s.stage.name })))
+                      save(list.filter((x) => x.id !== s.stage.id));
+                  }}
+                >
+                  {t('action.delete')}
+                </Action>
+              </div>
             </div>
-          ))}
-        </article>
-      ))}
+            <small>
+              {[
+                (s.stage.from || s.stage.to) &&
+                  `${s.stage.from ? shortDay(s.stage.from) : '…'} – ${s.stage.to ? shortDay(s.stage.to) : '…'}`,
+                t('stage.tasks', { done: s.done, total: s.total }),
+                t('stage.records', { entries: s.entries, photos: s.photos }),
+                s.ownHours > 0 && `${s.ownHours.toLocaleString('cs-CZ')} h`,
+                `${t('stage.spent')} ${money(spent(s))}` +
+                  (s.stage.budgetCents === null ? '' : ` / ${money(s.stage.budgetCents)}`),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </small>
+            {s.stage.note && <p style={{ whiteSpace: 'pre-wrap' }}>{s.stage.note}</p>}
+            <TaskTree
+              stage={s.stage}
+              stages={list}
+              active={active?.stageId === s.stage.id ? active : null}
+              onActivate={activate}
+              onDirty={mark}
+              onChange={(tasks) => change({ ...s.stage, tasks })}
+            />
+            {s.stage.docs.map((d) => (
+              <div key={d.id}>
+                {d.name}
+                {/^https:\/\//.test(d.where) ? (
+                  <>
+                    {' '}
+                    <a href={d.where} target="_blank" rel="noopener noreferrer">
+                      {t('site.openDoc')}
+                    </a>
+                  </>
+                ) : (
+                  d.where && `: ${d.where}`
+                )}
+              </div>
+            ))}
+          </article>
+        ))}
       {sharedBillIds.length > 0 && (
         <p className="diary-missing">{t('stage.shared', { n: sharedBillIds.length })}</p>
       )}

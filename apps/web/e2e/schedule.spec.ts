@@ -53,7 +53,7 @@ test('harmonogram: návaznost, posun etap jedním krokem zpět, milník a rozeps
   await expect(d.getByLabel('Rozpočet etapy')).toHaveValue(/120.?000/);
   await d.getByRole('button', { name: 'Uložit etapu' }).click();
 
-  await line.getByRole('button', { name: 'Posunout navazující etapy' }).click();
+  await line.getByRole('button', { name: 'Posunout navazující etapy a úkoly' }).click();
   await expect(bar).toHaveAccessibleName(/21\. 3\..*15\. 4\./);
   await expect(line.getByRole('img', { name: /Převzetí základů · 15\. 4\./ })).toBeVisible();
   await expect(line).not.toContainText('začíná dřív');
