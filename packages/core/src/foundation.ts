@@ -88,7 +88,53 @@ export const foundationSlabSchema = z.strictObject({
   /** Označení sítě; prázdné = deska bez sítě. */
   mesh: name,
   meshLayers: z.int().min(1).max(4),
+  /** Jiný přesah na straně obrysu, která leží u této stěny. */
+  overhangs: z
+    .array(z.strictObject({ wallId: id, overhangMm: z.number().min(-2000).max(5000) }))
+    .max(500)
+    .optional(),
 });
+/** Tvar v souřadnicích nejnižšího podlaží; x a y je střed. */
+export const foundationShapeSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('rect'),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    widthMm: mm.max(100_000),
+    lengthMm: mm.max(100_000),
+    rotationDeg: z.number().min(-360).max(360),
+  }),
+  z.strictObject({
+    kind: z.literal('circle'),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    diameterMm: mm,
+  }),
+  z.strictObject({ kind: z.literal('polygon'), points: z.array(point).min(3).max(500) }),
+]);
+export const FOUNDATION_FEATURE_KINDS = ['opening', 'pocket', 'thickening', 'raise'] as const;
+const featureFields = {
+  /** opening = otvor skrz, pocket = kapsa shora, thickening = zesílení dolů, raise = zvýšení. */
+  kind: z.enum(FOUNDATION_FEATURE_KINDS),
+  name,
+  shape: foundationShapeSchema,
+  /** Hloubka kapsy, nebo o kolik je deska silnější; u otvoru null. */
+  depthMm: mm.nullable(),
+  /** Vynechat v místě otvoru i vrstvy pod deskou a síť; null = zatím neurčeno. */
+  cutsLayers: z.boolean().nullable(),
+  cutsMesh: z.boolean().nullable(),
+};
+export const foundationFeatureSchema = z
+  .strictObject({ id, ...featureFields })
+  .refine((v) => (v.kind === 'opening') === (v.depthMm === null), 'Chybí hloubka.');
+/** Obrys desky a vrstev: podle pasů, nebo vlastní mnohoúhelníky v nejnižším podlaží. */
+export const foundationOutlineSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('strips') }),
+  z.strictObject({
+    kind: z.literal('own'),
+    polygons: z.array(z.array(point).min(3).max(500)).min(1).max(50),
+  }),
+]);
 export const foundationSchema = z.strictObject({
   strips: z.array(foundationStripSchema).max(500),
   slab: foundationSlabSchema.nullable(),
@@ -98,12 +144,20 @@ export const foundationSchema = z.strictObject({
   groundMm: level.nullable(),
   /** Obvodové a nosné stěny, které uživatel vědomě nechal bez pasu. */
   skippedWallIds: z.array(id).max(2000),
+  /** null = vnější obvod stěn nejnižšího podlaží. */
+  outline: foundationOutlineSchema.nullable(),
+  /** Otvory, kapsy, zesílení a zvýšené části desky. */
+  features: z.array(foundationFeatureSchema).max(500),
 });
 export type FoundationFormwork = z.infer<typeof foundationFormworkSchema>;
 export type FoundationSegment = z.infer<typeof foundationSegmentSchema>;
 export type FoundationBlocks = z.infer<typeof foundationBlocksSchema>;
 export type FoundationStrip = z.infer<typeof foundationStripSchema>;
 export type FoundationSlab = z.infer<typeof foundationSlabSchema>;
+export type FoundationShape = z.infer<typeof foundationShapeSchema>;
+export type FoundationFeature = z.infer<typeof foundationFeatureSchema>;
+export type FoundationFeatureKind = FoundationFeature['kind'];
+export type FoundationOutline = z.infer<typeof foundationOutlineSchema>;
 export type Foundation = z.infer<typeof foundationSchema>;
 
 const span = (v: { a: { x: number; y: number }; b: { x: number; y: number } }) =>
@@ -114,13 +168,17 @@ const empty = (): Foundation => ({
   layers: [],
   groundMm: null,
   skippedWallIds: [],
+  outline: null,
+  features: [],
 });
 const isEmpty = (f: Foundation) =>
   !f.strips.length &&
   !f.slab &&
   !f.layers.length &&
   f.groundMm === null &&
-  !f.skippedWallIds.length;
+  !f.skippedWallIds.length &&
+  !f.outline &&
+  !f.features.length;
 /** Úsek přesně podle typu pasu. */
 export const plainSegment = (
   id: Id,
@@ -382,8 +440,8 @@ export const cleanFoundationStrip = defineCommand<{ id: Id }>(
   z.strictObject({ id }),
 );
 
-const setInput = foundationSchema.omit({ strips: true }).partial();
-/** Nastaví desku, vrstvy pod ní, úroveň výkopu nebo stěny vědomě bez pasu. Mění jen poslaná pole. */
+const setInput = foundationSchema.omit({ strips: true, features: true }).partial();
+/** Nastaví desku, její obrys, vrstvy pod ní, úroveň výkopu nebo stěny vědomě bez pasu. Mění jen poslaná pole. */
 export const setFoundation = defineCommand<z.infer<typeof setInput>>(
   'foundation.set',
   (draft, payload) => {
@@ -397,4 +455,48 @@ export const setFoundation = defineCommand<z.infer<typeof setInput>>(
     else draft.foundation = next;
   },
   setInput,
+);
+
+const featureInput = z.strictObject({
+  id: id.optional(),
+  ...z.strictObject(featureFields).partial().shape,
+});
+/** Založí otvor, kapsu, zesílení nebo zvýšení desky, nebo změní poslaná pole. */
+export const saveFoundationFeature = defineCommand<z.infer<typeof featureInput>>(
+  'foundation.saveFeature',
+  (draft, { id: featureId, ...changes }, ctx) => {
+    const features = draft.foundation?.features ?? [];
+    const old = features.find((x) => x.id === featureId);
+    if (featureId && !old) throw new CommandError('Tvar v desce neexistuje.');
+    const parsed = foundationFeatureSchema.safeParse({
+      name: '',
+      depthMm: null,
+      cutsLayers: null,
+      cutsMesh: null,
+      ...old,
+      ...defined(changes),
+      ...(changes.kind === 'opening' && { depthMm: null }),
+      id: old?.id ?? ctx.ids.next(),
+    });
+    if (!parsed.success)
+      throw new CommandError(
+        'Zkontrolujte rozměry a hloubku. Otvor vede skrz, ostatní mají hloubku.',
+      );
+    draft.foundation ??= empty();
+    if (old) draft.foundation.features = features.map((x) => (x.id === old.id ? parsed.data : x));
+    else draft.foundation.features.push(parsed.data);
+  },
+  featureInput,
+);
+
+export const removeFoundationFeature = defineCommand<{ id: Id }>(
+  'foundation.removeFeature',
+  (draft, payload) => {
+    const f = draft.foundation;
+    if (!f?.features.some((x) => x.id === payload.id))
+      throw new CommandError('Tvar v desce neexistuje.');
+    f.features = f.features.filter((x) => x.id !== payload.id);
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ id }),
 );

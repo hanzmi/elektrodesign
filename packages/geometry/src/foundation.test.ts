@@ -16,7 +16,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { buildingModel, placedBuildingModel, buildingSection } from './building-model';
 import { foundationLevels, foundationPlan, foundationProbe } from './foundation-plan';
 import { addWalls, setFloorPlacement } from './commands';
-import { foundationGaps, foundationTakeoff, offsetPolygon } from './foundation';
+import { foundationGaps, foundationTakeoff } from './foundation';
+import { offsetSides } from './foundation-slab';
 import { regionAreaM2 } from './region';
 import type { Vec2 } from './vec2';
 
@@ -397,14 +398,18 @@ it('offset a ořez zvládnou lomený obrys', () => {
   const clippedAreaM2 = (a: Vec2[], b: Vec2[]) => regionAreaM2([a, b], ([x, y]) => x! && y!);
   expect(clippedAreaM2(L, square(1000, 3000))).toBeCloseTo(3, 6);
   expect(clippedAreaM2(L, square(1000, 3000).reverse())).toBeCloseTo(3, 6);
-  expect(clippedAreaM2(offsetPolygon(L, 100), square(-9000, 9000))).toBeCloseTo(
-    4.2 * 2.2 + 2.2 * 2,
-    6,
-  );
-  expect(clippedAreaM2(offsetPolygon(L.reverse(), 100), square(-9000, 9000))).toBeCloseTo(
-    4.2 * 2.2 + 2.2 * 2,
-    6,
-  );
+  expect(
+    clippedAreaM2(
+      offsetSides(L, () => 100)!,
+      square(-9000, 9000),
+    ),
+  ).toBeCloseTo(4.2 * 2.2 + 2.2 * 2, 6);
+  expect(
+    clippedAreaM2(
+      offsetSides(L.reverse(), () => 100)!,
+      square(-9000, 9000),
+    ),
+  ).toBeCloseTo(4.2 * 2.2 + 2.2 * 2, 6);
 });
 
 it('pohledy jsou řazené výškou, suterén je základnou, data podlaží se nemění', () => {

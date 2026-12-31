@@ -327,23 +327,71 @@ function stairSolids(p: Project, solids: Solid[]) {
 }
 
 function foundationSolids(p: Project, solids: Solid[]) {
-  const { floorId, slab, layers, pieces, polygons } = foundationTakeoff(p);
+  const { floorId, slab, layers, pieces, polygons, features } = foundationTakeoff(p);
   if (!floorId) return;
   const names = new Map(p.foundation?.strips.map((s) => [s.id, s.name]));
-  const plates = [
-    ...(slab ? [{ kind: 'baseSlab' as const, name: '', z0: slab.z0, z1: slab.z1 }] : []),
-    ...layers.map((l) => ({ kind: 'baseLayer' as const, name: l.name, z0: l.z0, z1: l.z1 })),
-  ];
-  plates.forEach((plate, i) =>
+  const shapes = features.map((x) => ({
+    ...x,
+    ...p.foundation!.features.find((y) => y.id === x.id)!,
+  }));
+  /** Těleso umí jen otvor celý uvnitř, který se nedotýká jiného; výměry počítají všechny. */
+  const holesIn = (polygon: Vec2[], list: { polygon: Vec2[] }[]) =>
+    list.reduce<Vec2[][]>((holes, { polygon: h }) => {
+      const inside = h.every((q) => pointInPolygon(q, polygon));
+      const free = !holes.some(
+        (o) => o.some((q) => pointInPolygon(q, h)) || h.some((q) => pointInPolygon(q, o)),
+      );
+      return inside && free ? [...holes, h] : holes;
+    }, []);
+  const plate = (
+    part: Pick<Solid, 'kind' | 'name' | 'z0' | 'z1'>,
+    key: string | number,
+    cuts: { polygon: Vec2[] }[],
+  ) =>
     polygons.forEach((polygon, k) =>
       solids.push({
-        ...plate,
-        id: `${floorId}:${plate.kind}:${i}:${k}`,
+        ...part,
+        id: `${floorId}:${part.kind}:${key}:${k}`,
         floorId,
         sourceId: floorId,
         polygon,
-        holes: [],
+        holes: holesIn(polygon, cuts),
       }),
+    );
+  if (slab) {
+    // deska se dělí ve dnech kapes
+    const { z0, z1 } = slab;
+    const floors = shapes.flatMap((x) =>
+      x.kind === 'pocket' && x.depthMm! < z1 - z0 ? [z1 - x.depthMm!] : [],
+    );
+    const levels = [...new Set([z0, ...floors, z1])].sort((a, b) => a - b);
+    levels.slice(1).forEach((top, i) => {
+      const cuts = shapes.filter(
+        (x) => x.kind === 'opening' || (x.kind === 'pocket' && z1 - x.depthMm! < top),
+      );
+      plate({ kind: 'baseSlab', name: '', z0: levels[i]!, z1: top }, i, cuts);
+    });
+    for (const x of shapes) {
+      if (x.kind !== 'thickening' && x.kind !== 'raise') continue;
+      const down = x.kind === 'thickening';
+      solids.push({
+        id: `${floorId}:baseSlab:${x.id}`,
+        kind: 'baseSlab',
+        floorId,
+        sourceId: floorId,
+        name: x.name,
+        polygon: x.polygon,
+        holes: [],
+        z0: down ? z0 - x.depthMm! : z1,
+        z1: down ? z0 : z1 + x.depthMm!,
+      });
+    }
+  }
+  layers.forEach((l, i) =>
+    plate(
+      { kind: 'baseLayer', name: l.name, z0: l.z0, z1: l.z1 },
+      slab ? i + 1 : i,
+      shapes.filter((x) => x.kind === 'opening' && x.cutsLayers),
     ),
   );
   for (const x of pieces)

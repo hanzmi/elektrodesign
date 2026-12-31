@@ -20,6 +20,17 @@ const routeColor = (type: string) =>
         ? '#1672c5'
         : '#7855ad';
 
+export type MapTool =
+  | { kind: 'axis'; onDone: (a: Point, b: Point) => void }
+  | { kind: 'point'; onDone: (at: Point) => void }
+  | { kind: 'polygon'; onDone: (points: Point[]) => void };
+const FEATURE_FILL = {
+  opening: 'white',
+  pocket: '#e6eff4',
+  thickening: '#5f93b3a0',
+  raise: '#c9b6e0a0',
+};
+
 // Při oddálení ponecháme čitelné číslo. Celý název se ukáže po přiblížení.
 function RoomLabel({
   room: r,
@@ -62,6 +73,7 @@ function Drawing({
   px,
   selected,
   run = null,
+  feature = null,
   earth = false,
 }: {
   plan: FoundationPlan;
@@ -69,6 +81,7 @@ function Drawing({
   px: number;
   selected: Id | null;
   run?: Id | null;
+  feature?: Id | null;
   earth?: boolean;
 }) {
   const floor = plan.floors.find((f) => f.floorId === level.floorId);
@@ -92,6 +105,20 @@ function Drawing({
             stroke="#55788d"
             strokeWidth={px * 2}
           />
+        ))}
+      {(level.kind === 'slab' || level.kind === 'layers') &&
+        plan.features.map((x) => (
+          <polygon
+            key={x.id}
+            points={points(x.polygon)}
+            data-feature-id={x.id}
+            fill={FEATURE_FILL[x.kind]}
+            stroke={feature === x.id ? '#c65302' : '#33465d'}
+            strokeWidth={px * (feature === x.id ? 3 : 1.25)}
+            {...(x.kind !== 'opening' && { strokeDasharray: `${px * 6} ${px * 3}` })}
+          >
+            <title>{x.name}</title>
+          </polygon>
         ))}
       {strips &&
         plan.pieces.map((piece, i) => (
@@ -193,7 +220,10 @@ export function FoundationMap({
   opacity,
   run,
   axes,
-  onAxis,
+  tool,
+  feature,
+  side,
+  onFeature,
   onStop,
 }: {
   plan: FoundationPlan;
@@ -207,8 +237,12 @@ export function FoundationMap({
   run: Id | null;
   /** Nakreslené a zatím neuložené osy. */
   axes: { a: Point; b: Point }[];
-  /** Nastavené = kreslí se osa pasu. */
-  onAxis: ((a: Point, b: Point) => void) | null;
+  /** Nastavené = kreslí se osa pasu, obrys, nebo se umisťuje bod. */
+  tool: MapTool | null;
+  /** Vybraný tvar v desce a strana obrysu. */
+  feature: Id | null;
+  side: number | null;
+  onFeature: (id: Id | null) => void;
   onStop: () => void;
   earth: boolean;
   draft: Id[] | null;
@@ -221,7 +255,8 @@ export function FoundationMap({
   const [picking, setPicking] = useState(false);
   const [from, setFrom] = useState<Point | null>(null);
   const [cursor, setCursor] = useState<Point | null>(null);
-  const drawing = !!onAxis;
+  const [outline, setOutline] = useState<Point[]>([]);
+  const drawing = !!tool;
   useEffect(() => {
     if (!drawing) return;
     setPicking(false);
@@ -237,6 +272,7 @@ export function FoundationMap({
     if (drawing) return;
     setFrom(null);
     setCursor(null);
+    setOutline([]);
   }, [drawing]);
   const drag = useRef<{
     start: Point;
@@ -244,6 +280,7 @@ export function FoundationMap({
     id: number;
     strip: Id | null;
     run: Id | null;
+    feature: Id | null;
     wall: Id | null;
     moved: boolean;
   } | null>(null);
@@ -273,8 +310,14 @@ export function FoundationMap({
   const fit = useMemo(() => fitView(bounds, size.width, size.height, 36), [bounds, size]);
   const view = manual ?? fit;
   const px = 1 / view.scale;
-  const snap = (at: Point) =>
-    snapFoundationPoint(plan, level.floorId, toWorld(view, at), from, px * 12);
+  const snap = (at: Point) => {
+    const v = toWorld(view, at);
+    const [first] = outline;
+    // první bod obrysu ho uzavře
+    if (first && outline.length >= 3 && Math.hypot(v.x - first.x, v.y - first.y) <= px * 12)
+      return first;
+    return snapFoundationPoint(plan, level.floorId, v, from, px * 12);
+  };
   const chosen = currentRun(plan.runs, run);
   const position = (ev: { clientX: number; clientY: number }) => {
     const rect = svg.current!.getBoundingClientRect();
@@ -311,6 +354,7 @@ export function FoundationMap({
             start: position(e),
             view,
             strip: strip ?? null,
+            feature: ((e.target as SVGElement).dataset['featureId'] as Id | undefined) ?? null,
             run: ((e.target as SVGElement).dataset['runId'] as Id | undefined) ?? null,
             moved: false,
           };
@@ -335,9 +379,21 @@ export function FoundationMap({
           if (!d || d.id !== e.pointerId) return;
           drag.current = null;
           if (d.moved) return;
-          if (onAxis) {
+          if (tool) {
             const at = snap(position(e));
-            if (from && Math.hypot(at.x - from.x, at.y - from.y) >= 1) onAxis(from, at);
+            if (tool.kind === 'point') {
+              tool.onDone(at);
+              return;
+            }
+            if (tool.kind === 'polygon') {
+              const [first] = outline;
+              if (first && Math.hypot(at.x - first.x, at.y - first.y) <= px * 12) {
+                if (outline.length >= 3) tool.onDone(outline);
+                return;
+              }
+              if (from && Math.hypot(at.x - from.x, at.y - from.y) < 1) return;
+              setOutline([...outline, at]);
+            } else if (from && Math.hypot(at.x - from.x, at.y - from.y) >= 1) tool.onDone(from, at);
             setFrom(at);
           } else if (picking) {
             onPin(toWorld(view, position(e)));
@@ -345,6 +401,7 @@ export function FoundationMap({
           } else if (draft !== null) {
             if (d.wall) toggleWall(d.wall);
           } else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
+          else if (level.kind === 'slab') onFeature(d.feature);
         }}
       >
         <defs>
@@ -366,8 +423,21 @@ export function FoundationMap({
             px={px}
             selected={selected}
             run={chosen?.id ?? null}
+            feature={feature}
             earth={earth}
           />
+          {level.kind === 'slab' && side !== null && plan.sides[side] && (
+            <line
+              data-testid="base-side"
+              pointerEvents="none"
+              x1={plan.sides[side].a.x}
+              y1={plan.sides[side].a.y}
+              x2={plan.sides[side].b.x}
+              y2={plan.sides[side].b.y}
+              stroke="#c65302"
+              strokeWidth={px * 4}
+            />
+          )}
           {level.kind === 'strips' && !earth && draft === null && (
             <>
               {plan.floors
@@ -427,7 +497,11 @@ export function FoundationMap({
                       strokeWidth={px}
                     />
                   ))}
-              {[...axes, ...(from && cursor ? [{ a: from, b: cursor }] : [])].map((x, i) => (
+              {[
+                ...axes,
+                ...outline.slice(1).map((b, i) => ({ a: outline[i]!, b })),
+                ...(from && cursor ? [{ a: from, b: cursor }] : []),
+              ].map((x, i) => (
                 <line key={i} x1={x.a.x} y1={x.a.y} x2={x.b.x} y2={x.b.y} />
               ))}
               {(cursor ?? from) && (

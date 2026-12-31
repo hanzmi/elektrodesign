@@ -228,7 +228,7 @@
 .base-map > svg:active {
   cursor: grabbing;
 }
-.base-map > svg:not(.pick) :is([data-strip-id], [data-wall-id]) {
+.base-map > svg:not(.pick) :is([data-strip-id], [data-wall-id], [data-feature-id]) {
   cursor: pointer;
 }
 .base-map > svg.pick {

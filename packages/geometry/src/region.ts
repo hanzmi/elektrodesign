@@ -69,3 +69,17 @@ export function sharedAreasM2(shapes: readonly (readonly Vec2[])[]): number[] {
   });
   return sums.map((s) => s / 1e6);
 }
+
+/** Plocha rozdělená podle toho, komu díl patří: `owner` vrátí pořadí vlastníka nebo -1, m². */
+export function ownedAreasM2(
+  shapes: readonly (readonly Vec2[])[],
+  count: number,
+  owner: (inside: readonly boolean[]) => number,
+): number[] {
+  const sums = new Array<number>(count).fill(0);
+  sweep(shapes, (inside, mm2) => {
+    const k = owner(inside);
+    if (k >= 0) sums[k]! += mm2;
+  });
+  return sums.map((s) => s / 1e6);
+}

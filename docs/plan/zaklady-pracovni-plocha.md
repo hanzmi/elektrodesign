@@ -77,6 +77,28 @@ zachová. Starší soubor dostane prázdné úseky a dá stejný výkaz.
 Převzetí posledního tvaru po smazání stěny (před smazáním jde úsek odpojit od stěny), pracovní
 rozšíření výkopu a místní kóty terénu, odečet prostupů a kapes (část 4), průvodce „Upřesnit skladbu“.
 
+## Část 4a: obrys desky, otvory a zesílení
+
+### Data (verze 68)
+
+`outline` určuje zdroj obrysu: stěny (výchozí, jako dosud), pasy, nebo vlastní mnohoúhelníky. Přesah
+jedné strany se váže na stěnu, u které strana leží, takže přežije změnu tvaru. `features` jsou otvory,
+kapsy, zesílení a zvýšené části s vlastním ID a tvarem (obdélník, kruh, mnohoúhelník).
+
+### Výpočet
+
+- V každém výškovém pásmu je beton tam, kde je deska nebo zesílení a není otvor ani kapsa. Překryv se
+  odečte jednou, část mimo obrys se nepočítá a ohlásí se.
+- Kruh je 96úhelník se shodnou plochou, obvod se liší nejvýš o 0,06 % poloměru.
+- Zesílení vytlačí vrstvy pod deskou. Otvor je vynechá, jen když to uživatel určí. Stejně tak síť.
+- Překřížený nebo přesahem zrušený obrys výpočet desky zastaví.
+
+### Zbývá z #281 a #291
+
+Tažení hran myší, kóty diagonál, zobrazení volných konců u neuzavřeného půdorysu, vlastní obrys a
+odsazení pro jednotlivé vrstvy (část 4b). Ve 3D a v řezu není vidět otvor, který sahá do okraje desky
+nebo se dotýká jiného; výměry ho počítají.
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a

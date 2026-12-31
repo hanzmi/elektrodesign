@@ -2,8 +2,16 @@ import type { FoundationFormwork, FoundationSegment, FoundationStrip, Id, Projec
 import { exposedEdgeMm } from './exposed-edge';
 import { wallHalves, wallJointsByNode, wallOutlines } from './outline';
 import { type WallAxis, floorWalls } from './plan';
-import { areaM2, signedArea } from './polygon';
-import { regionAreaM2, sharedAreasM2 } from './region';
+import { areaM2 } from './polygon';
+import { ownedAreasM2, regionAreaM2, sharedAreasM2 } from './region';
+import { detectRooms } from './rooms';
+import {
+  type SlabSide,
+  crossesItself,
+  featureRange,
+  shapePolygon,
+  slabOutline,
+} from './foundation-slab';
 import { roomFloors } from './resolve';
 import { lineIntersection } from './segment';
 import {
@@ -41,7 +49,10 @@ export interface FoundationIssue {
    * délce; duplicate = stěna má víc pasů se stejnou horní hranou, počítá se první; uncovered =
    * obvodová nebo nosná stěna nejnižšího podlaží bez pasu; blockHeight = výška pasu není násobkem
    * výšky tvarovky; sharpJoint = pasy se stýkají v tak ostrém úhlu, že roh zůstal otevřený; overlap
-   * = pas zabírá stejné místo jako pas z jiného betonu, etapy, tvarovky nebo deska.
+   * = pas zabírá stejné místo jako pas z jiného betonu, etapy, tvarovky nebo deska; noStripOutline =
+   * pasy netvoří uzavřený obvod; outlineBroken = obrys desky se kříží nebo ho přesah zrušil;
+   * featureOutside = část tvaru areaM2 leží mimo desku a nepočítá se; featureCross = tvar se kříží;
+   * featureImpact = u otvoru není určeno, zda vynechá vrstvy a síť.
    */
   code:
     | 'noOutline'
@@ -52,7 +63,14 @@ export interface FoundationIssue {
     | 'uncovered'
     | 'blockHeight'
     | 'sharpJoint'
-    | 'overlap';
+    | 'overlap'
+    | 'noStripOutline'
+    | 'outlineBroken'
+    | 'featureOutside'
+    | 'featureCross'
+    | 'featureImpact';
+  featureId?: Id;
+  areaM2?: number;
   stripId?: Id;
   runId?: Id;
   wallIds?: Id[];
@@ -108,10 +126,12 @@ export interface FoundationLayerTakeoff {
   thicknessMm: number;
   /** Ekvivalentní plocha při plné tloušťce: čistý objem dělený tloušťkou. */
   areaM2: number;
-  /** Čistý objem bez pasů, které do vrstvy zasahují; bez nákupní rezervy a nakypření. */
+  /** Čistý objem bez pasů a zesílení, které do vrstvy zasahují; bez rezervy a nakypření. */
   volumeM3: number;
   grossM3: number;
   displacedM3: number;
+  /** Odečty podle zdroje, m³. */
+  displaced: { openings: number; slab: number; strips: number };
   z0: number;
   z1: number;
 }
@@ -121,7 +141,20 @@ export interface FoundationTakeoff {
   strips: StripTakeoff[];
   /** Obrys desky a vrstev pod ní. */
   polygons: Vec2[][];
-  slab: { areaM2: number; concreteM3: number; z0: number; z1: number } | null;
+  /** Strany obrysu desky; přesah u stěny jde změnit. */
+  sides: SlabSide[];
+  features: { id: Id; polygon: Vec2[] }[];
+  slab: {
+    /** Plocha obrysu bez odečtů. */
+    grossM2: number;
+    /** Čistá plocha bez otvorů. */
+    areaM2: number;
+    /** Plocha sítě: vynechá jen otvory, u kterých to uživatel určil. */
+    meshM2: number;
+    concreteM3: number;
+    z0: number;
+    z1: number;
+  } | null;
   layers: FoundationLayerTakeoff[];
   /** null = chybí úroveň výkopu nebo není co kopat. */
   excavationM3: number | null;
@@ -163,6 +196,8 @@ function compute(p: Project): FoundationTakeoff {
     pieces: [],
     strips: [],
     polygons: [],
+    sides: [],
+    features: [],
     slab: null,
     layers: [],
     excavationM3: null,
@@ -347,10 +382,41 @@ function compute(p: Project): FoundationTakeoff {
 
   // ---- obrys desky a objemy po pásmech výšky
   const needsOutline = !!f.slab || f.layers.length > 0;
-  if (needsOutline && !floor.outlines.length) issues.push({ code: 'noOutline' });
-  const polygons = needsOutline
-    ? floor.outlines.map((o) => offsetPolygon(o, f.slab?.overhangMm ?? 0))
-    : [];
+  const stripAxes = runs
+    .filter((r) => r.floorId === floorId)
+    .map(({ axis }) => {
+      if (!axis.shiftMm) return axis;
+      const by = scale(perpLeft(normalize(sub(axis.b, axis.a))), axis.shiftMm);
+      return { ...axis, a: add2(axis.a, by), b: add2(axis.b, by), shiftMm: 0 };
+    });
+  const source =
+    f.outline?.kind === 'own'
+      ? f.outline.polygons
+      : f.outline?.kind === 'strips'
+        ? detectRooms(stripAxes).outlines
+        : floor.outlines;
+  const crossed = source.some(crossesItself);
+  const { polygons, sides, lost } =
+    needsOutline && !crossed
+      ? slabOutline(
+          source,
+          f.slab,
+          f.outline?.kind === 'strips' ? stripAxes : f.outline ? [] : floorWalls(p, floorId),
+          (id) => (f.outline ? (runs.find((r) => r.axis.id === id)?.wallId ?? null) : id),
+        )
+      : { polygons: [], sides: [], lost: false };
+  if (needsOutline) {
+    if (crossed || lost) issues.push({ code: 'outlineBroken' });
+    else if (!source.length) issues.push({ code: f.outline ? 'noStripOutline' : 'noOutline' });
+  }
+  const slabZ = { z0: slabBottom, z1: slabTop };
+  // bez desky má smysl jen otvor, který vynechá vrstvy
+  const features = f.features
+    .filter((x) => f.slab || x.kind === 'opening')
+    .map((x) => ({ ...x, ...featureRange(x, slabZ), polygon: shapePolygon(x.shape) }));
+  const [nOut, nFeat] = [polygons.length, features.length];
+  /** Tvary obrysu a prvků desky; za ně se přidávají pasy. */
+  const plateShapes = [...polygons, ...features.map((x) => x.polygon)];
   const bands = (z0: number, z1: number, own: readonly { z0: number; z1: number }[]) => {
     const cuts = [z0, z1, ...own.flatMap((x) => [x.z0, x.z1])]
       .filter((z) => z >= z0 && z <= z1)
@@ -359,6 +425,18 @@ function compute(p: Project): FoundationTakeoff {
   };
   const inBand = (b: { from: number; to: number }) => (x: { z0: number; z1: number }) =>
     x.z0 < b.to && x.z1 > b.from;
+  /** Je v pásmu a místě beton desky? */
+  const concreteIn = (b: { from: number; to: number }) => {
+    const slabHere = !!f.slab && inBand(b)(slabZ);
+    const here = features.map(inBand(b));
+    const at = (inside: readonly boolean[], kinds: readonly string[]) =>
+      features.some((x, i) => here[i] && inside[nOut + i] && kinds.includes(x.kind));
+    return (inside: readonly boolean[]) =>
+      inside.indexOf(true) >= 0 &&
+      inside.indexOf(true) < nOut &&
+      !at(inside, ['opening', 'pocket']) &&
+      (slabHere || at(inside, ['thickening', 'raise']));
+  };
   const shared = new Map<string, { stripId: Id; otherId: Id | null; volumeM3: number }>();
   const mix = new Map(
     f.strips.map((s) => [s.id, s.blocks ? `blocks:${s.id}` : `concrete:${s.concrete}`]),
@@ -368,16 +446,23 @@ function compute(p: Project): FoundationTakeoff {
   for (const b of bands(
     Math.min(...pieces.map((x) => x.z0)),
     Math.max(...pieces.map((x) => x.z1)),
-    [...pieces, ...(f.slab ? [{ z0: slabBottom, z1: slabTop }] : [])],
+    [...pieces, ...features, ...(f.slab ? [slabZ] : [])],
   )) {
     const h = (b.to - b.from) / 1000;
     const own = pieces.filter(inBand(b));
-    const plate = f.slab && slabBottom < b.to && slabTop > b.from ? polygons : [];
-    sharedAreasM2([...plate, ...own.map((x) => x.polygon)])
-      .slice(plate.length)
-      .forEach((m2, i) => {
-        own[i]!.run.volumeM3 += m2 * h;
-      });
+    const inSlab = concreteIn(b);
+    const plate = [
+      ...(f.slab && inBand(b)(slabZ) ? polygons : []),
+      ...features
+        .filter((x) => inBand(b)(x) && (x.kind === 'thickening' || x.kind === 'raise'))
+        .map((x) => x.polygon),
+    ];
+    // co leží v desce, patří desce; v otvoru a kapse zůstane beton pasu
+    ownedAreasM2([...plateShapes, ...own.map((x) => x.polygon)], own.length, (inside) =>
+      inSlab(inside) ? -1 : Math.max(-1, inside.indexOf(true, nOut + nFeat) - nOut - nFeat),
+    ).forEach((m2, i) => {
+      own[i]!.run.volumeM3 += m2 * h;
+    });
     for (const x of own) {
       const { formwork } = x.run;
       if (!formwork) continue;
@@ -404,11 +489,17 @@ function compute(p: Project): FoundationTakeoff {
         x.run.formworkM2! += (edge / 1000) * h;
       });
     }
-    const clash = (stripId: Id, otherId: Id | null, a: Vec2[][], c: Vec2[][]) => {
-      const m2 = regionAreaM2([...a, ...c], (inside) => {
-        const first = inside.indexOf(true);
-        return first < a.length && inside.indexOf(true, a.length) >= 0;
-      });
+    const clash = (
+      stripId: Id,
+      otherId: Id | null,
+      a: Vec2[][],
+      c: Vec2[][],
+      inA = (inside: readonly boolean[]) => inside.indexOf(true) < a.length,
+    ) => {
+      const m2 = regionAreaM2(
+        [...a, ...c],
+        (inside) => inside.indexOf(true, a.length) >= 0 && inA(inside),
+      );
       if (m2 * h < 1e-6) return;
       const key = `${stripId}/${otherId}`;
       const old = shared.get(key);
@@ -424,7 +515,7 @@ function compute(p: Project): FoundationTakeoff {
     const shapes = (g: Piece[]) => g.map((x) => x.polygon);
     list.forEach((g, i) => {
       const { stripId } = g[0]!;
-      if (plate.length) clash(stripId, null, plate, shapes(g));
+      if (plate.length) clash(stripId, null, plateShapes, shapes(g), inSlab);
       for (const other of list.slice(0, i))
         if (pour(other[0]!) !== pour(g[0]!))
           clash(stripId, other[0]!.stripId, shapes(other), shapes(g));
@@ -484,39 +575,89 @@ function compute(p: Project): FoundationTakeoff {
     if (bare.length) issues.push({ code: 'uncovered', wallIds: bare.map((a) => a.id) });
   }
 
-  // ---- vrstvy a výkop
+  // ---- deska, vrstvy a výkop
+  const inOutline = (inside: readonly boolean[]) => {
+    const first = inside.indexOf(true);
+    return first >= 0 && first < nOut;
+  };
+  const inOpening = (inside: readonly boolean[], cuts: 'cutsLayers' | 'cutsMesh' | null) =>
+    features.some((x, i) => x.kind === 'opening' && inside[nOut + i] && (!cuts || x[cuts]));
   const slabArea = polygons.reduce((s, o) => s + areaM2(o), 0);
+  for (const x of features) {
+    const { id: featureId } = x;
+    if (polygons.length) {
+      const outsideM2 = regionAreaM2(
+        [x.polygon, ...polygons],
+        (inside) => inside[0]! && inside.indexOf(true, 1) < 0,
+      );
+      if (outsideM2 > 1e-4) issues.push({ code: 'featureOutside', featureId, areaM2: outsideM2 });
+    }
+    if (crossesItself(x.polygon)) issues.push({ code: 'featureCross', featureId });
+    const unclear =
+      x.kind === 'opening' &&
+      ((f.layers.length && x.cutsLayers === null) || (f.slab?.mesh && x.cutsMesh === null));
+    if (unclear) issues.push({ code: 'featureImpact', featureId });
+  }
   let z = slabBottom;
   const layers = polygons.length
     ? f.layers.map((l): FoundationLayerTakeoff => {
         const z1 = z;
         z -= l.thicknessMm;
-        const volumeM3 = bands(z, z1, pieces).reduce((sum, b) => {
-          const shapes = [...polygons, ...pieces.filter(inBand(b)).map((x) => x.polygon)];
-          const free = regionAreaM2(shapes, (inside) => {
-            const at = inside.lastIndexOf(true);
-            return at >= 0 && at < polygons.length;
-          });
-          return sum + (free * (b.to - b.from)) / 1000;
-        }, 0);
+        const displaced = { openings: 0, slab: 0, strips: 0 };
+        let volumeM3 = 0;
+        for (const b of bands(z, z1, [...pieces, ...features])) {
+          const inSlab = concreteIn(b);
+          const shapes = [...plateShapes, ...pieces.filter(inBand(b)).map((x) => x.polygon)];
+          const m3 = ownedAreasM2(shapes, 4, (inside) => {
+            if (!inOutline(inside)) return -1;
+            if (inOpening(inside, 'cutsLayers')) return 1;
+            if (inSlab(inside)) return 2;
+            return inside.indexOf(true, nOut + nFeat) >= 0 ? 3 : 0;
+          }).map((m2) => (m2 * (b.to - b.from)) / 1000);
+          volumeM3 += m3[0]!;
+          displaced.openings += m3[1]!;
+          displaced.slab += m3[2]!;
+          displaced.strips += m3[3]!;
+        }
         const grossM3 = (slabArea * l.thicknessMm) / 1000;
         return {
           ...l,
           z0: z,
           z1,
           grossM3,
+          displaced,
           displacedM3: Math.max(0, grossM3 - volumeM3),
           volumeM3,
           areaM2: (volumeM3 * 1000) / l.thicknessMm,
         };
       })
     : [];
+  let slab: FoundationTakeoff['slab'] = null;
+  if (f.slab && polygons.length) {
+    const zs = features.flatMap((x) => (x.kind === 'opening' ? [] : [x.z0, x.z1]));
+    slab = {
+      grossM2: slabArea,
+      areaM2: regionAreaM2(plateShapes, (inside) => inOutline(inside) && !inOpening(inside, null)),
+      meshM2: regionAreaM2(
+        plateShapes,
+        (inside) => inOutline(inside) && !inOpening(inside, 'cutsMesh'),
+      ),
+      concreteM3: sum(
+        bands(Math.min(slabBottom, ...zs), Math.max(slabTop, ...zs), [slabZ, ...features]),
+        (b) => (regionAreaM2(plateShapes, concreteIn(b)) * (b.to - b.from)) / 1000,
+      ),
+      ...slabZ,
+    };
+  }
   let dug = 0;
   if (f.groundMm !== null) {
     // jáma sahá od dna až k povrchu
     const pits = [
       ...pieces.map(({ polygon, z0 }) => ({ polygon, z0, z1: f.groundMm! })),
       ...polygons.map((polygon) => ({ polygon, z0: z, z1: f.groundMm! })),
+      ...(polygons.length ? features : [])
+        .filter((x) => x.kind === 'thickening')
+        .map(({ polygon, z0 }) => ({ polygon, z0, z1: f.groundMm! })),
     ].filter((x) => x.z0 < x.z1);
     for (const b of bands(Math.min(...pits.map((x) => x.z0)), f.groundMm, pits))
       dug +=
@@ -532,15 +673,9 @@ function compute(p: Project): FoundationTakeoff {
     pieces: pieces.map(({ run: _run, joint: _joint, ...x }) => x),
     strips,
     polygons,
-    slab:
-      f.slab && polygons.length
-        ? {
-            areaM2: slabArea,
-            concreteM3: (slabArea * f.slab.thicknessMm) / 1000,
-            z0: slabBottom,
-            z1: slabTop,
-          }
-        : null,
+    sides,
+    features: features.map(({ id, polygon }) => ({ id, polygon })),
+    slab,
     layers,
     excavationM3: dug > 0 ? dug : null,
     issues,
@@ -595,23 +730,6 @@ function joinAxes(axes: WallAxis[]): WallAxis[] {
     a: shorten(a, a.startNode, a.a, a.b),
     b: shorten(a, a.endNode, a.b, a.a),
   }));
-}
-
-/** Posune strany mnohoúhelníku ven (záporně dovnitř) a znovu je protne. */
-export function offsetPolygon(polygon: readonly Vec2[], mm: number): Vec2[] {
-  if (!mm) return [...polygon];
-  const out = signedArea(polygon) > 0 ? -1 : 1;
-  const n = polygon.length;
-  const sides = polygon.flatMap((a, i) => {
-    const b = polygon[(i + 1) % n]!;
-    if (distance(a, b) < 0.5) return [];
-    const u = normalize(sub(b, a));
-    return [{ at: add2(a, scale(perpLeft(u), out * mm)), u }];
-  });
-  return sides.map((s, i) => {
-    const prev = sides[(i + sides.length - 1) % sides.length]!;
-    return lineIntersection(prev.at, prev.u, s.at, s.u)?.point ?? s.at;
-  });
 }
 
 export interface FoundationGap {
