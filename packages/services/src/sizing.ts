@@ -6,9 +6,9 @@ import {
   type SizingGroup,
   effectiveRouteNodes,
 } from '@ed/core';
-import { waterDensity, waterViscosity } from './floor-heating';
 import { type EdgeResult, type ServiceReport, serviceReport } from './network';
 import { flowM3s, isAir, portSpec, sizingGroup, unitsOf } from './units';
+import { waterDensity, waterViscosity } from './water';
 
 /**
  * Dimenzování potrubí vody, závlahy a vzduchu: nejmenší trubka ze zadané řady podle rychlosti a

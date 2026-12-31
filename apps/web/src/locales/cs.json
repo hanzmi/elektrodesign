@@ -4649,6 +4649,8 @@
       "sprinkler": "Postřikovač",
       "dripLine": "Kapková závlaha",
       "manifold": "Rozdělovač podlahového vytápění",
+      "radiator": "Radiátor",
+      "heatSource": "Zdroj tepla",
       "airRod": "Jímač",
       "earthRod": "Zemnicí tyč",
       "testJoint": "Zkušební svorka svodu"
@@ -4675,6 +4677,8 @@
       "sprinkler": "PS",
       "dripLine": "KZ",
       "manifold": "R",
+      "radiator": "RAD",
+      "heatSource": "ZDR",
       "airRod": "J",
       "earthRod": "ZT",
       "testJoint": "ZS"
@@ -4773,7 +4777,7 @@
   },
   "heat": {
     "open": "Tepelné ztráty",
-    "title": "Tepelné ztráty a podlahové vytápění",
+    "title": "Tepelné ztráty a vytápění",
     "inputs": "Společné vstupy",
     "outdoor": "Venkovní návrhová teplota (°C)",
     "bridge": "Přirážka na tepelné mosty (W/m²K)",
@@ -4861,7 +4865,93 @@
     "manualWins": "Platí ručně zadané U. Až ho smažete, použije se hodnota ze skladby.",
     "materials": "Materiály",
     "lambda": "Vodivost λ (W/mK)",
-    "lambdaHint": "Vodivost opište z technického listu nebo prohlášení o vlastnostech a uveďte zdroj. Aplikace žádnou hodnotu nedoplňuje."
+    "lambdaHint": "Vodivost opište z technického listu nebo prohlášení o vlastnostech a uveďte zdroj. Aplikace žádnou hodnotu nedoplňuje.",
+    "tab": {
+      "loss": "Ztráty a podlaha",
+      "radiators": "Radiátory",
+      "source": "Zdroj tepla"
+    }
+  },
+  "radiators": {
+    "hint": "Typy, jmenovité teploty a teplotní exponent opište z katalogu výrobce. Aplikace žádné nedoplňuje.",
+    "field": {
+      "supplyC": "Přívod soustavy (°C)",
+      "returnC": "Zpátečka soustavy (°C)",
+      "ratedSupplyC": "Jmenovitý přívod (°C)",
+      "ratedReturnC": "Jmenovitá zpátečka (°C)",
+      "ratedRoomC": "Jmenovitá teplota místnosti (°C)"
+    },
+    "typesTitle": "Typy radiátorů",
+    "type": "Typ radiátoru",
+    "rated": "Jmenovitý výkon (W)",
+    "exponent": "Teplotní exponent",
+    "addType": "Přidat typ",
+    "inDrawing": "Radiátory ve výkresu",
+    "none": "Do výkresu vložte radiátory nástrojem Zařízení TZB.",
+    "output": "Výkon (W)",
+    "load": "Potřeba (W)",
+    "propose": "Navrhnout typy ({{n}})",
+    "proposeStep": "Návrh radiátorů",
+    "rooms": "Pokrytí ztráty",
+    "need": "Ztráta (W)",
+    "floor": "Podlaha (W)",
+    "radiators": "Radiátory (W)",
+    "spare": "Rezerva (W)",
+    "short": "nestačí",
+    "issue": {
+      "noRoom": "Neleží v uzavřené místnosti.",
+      "noType": "Chybí typ.",
+      "noInput": "Chybí teploty soustavy, jmenovité teploty nebo teplota místnosti."
+    },
+    "scope": "Výkon se přepočítá aritmetickým rozdílem teplot, při velkém ochlazení vody logaritmickým. Návrh vybere nejmenší typ, který pokryje zbývající ztrátu, a mění jen radiátory bez typu. Potrubí k radiátorům, ventily a délku pod oknem neposuzuje.",
+    "flow": "Průtok (l/min)"
+  },
+  "heatSource": {
+    "hint": "Výkon zdroje, topný faktor a délku topné sezony opište z podkladů výrobce a projektu. Aplikace žádné nedoplňuje.",
+    "power": "Výkon podle venkovní teploty",
+    "outdoor": "Venkovní teplota (°C)",
+    "kw": "Výkon (kW)",
+    "addPoint": "Přidat bod",
+    "year": "Topná sezona",
+    "water": "Teplá voda",
+    "buffer": "Akumulační nádrž topení",
+    "results": "Výsledek",
+    "field": {
+      "backupKw": "Záložní zdroj (kW)",
+      "seasonDays": "Délka topné sezony (dny)",
+      "seasonMeanC": "Střední venkovní teplota sezony (°C)",
+      "correction": "Opravný součinitel (bez zadání 1)",
+      "seasonFactor": "Roční topný faktor nebo účinnost (1 = 100 %)",
+      "waterLitres": "Teplá voda za den (l)",
+      "hotC": "Teplota teplé vody (°C)",
+      "coldC": "Teplota studené vody (°C)",
+      "tankL": "Zásobník teplé vody (l)",
+      "bufferL": "Objem nádrže (l)",
+      "bufferK": "Využitelný rozdíl teplot (°C)"
+    },
+    "result": {
+      "load": "Ztráta domu při návrhové teplotě",
+      "capacity": "Výkon zdroje při návrhové teplotě",
+      "short": "Chybí výkon",
+      "bivalence": "Zdroj sám stačí nad venkovní teplotou",
+      "heating": "Teplo na vytápění za rok",
+      "hotWater": "Teplo na teplou vodu za rok",
+      "input": "Spotřeba zdroje za rok",
+      "tank": "Ohřev celého zásobníku",
+      "bufferTime": "Nádrž pokryje ztrátu po dobu"
+    },
+    "backupOk": "pokryje záložní zdroj",
+    "backupLow": "záložní zdroj nestačí",
+    "noBivalence": "stačí i při návrhové teplotě",
+    "missing": {
+      "loss": "Chybí ztráta některé místnosti nebo venkovní návrhová teplota.",
+      "points": "Chybí výkon zdroje.",
+      "range": "Body výkonu nepokrývají venkovní návrhovou teplotu.",
+      "season": "Chybí délka nebo střední teplota topné sezony.",
+      "factor": "Chybí roční topný faktor nebo účinnost.",
+      "water": "Chybí denní potřeba teplé vody nebo její teploty. Když ji zdroj neohřívá, zadejte 0 l."
+    },
+    "scope": "Jediný bod znamená stálý výkon, mezi body se výkon dopočítá přímkou a mimo ně se neodhaduje. Roční teplo je denostupňovou metodou bez solárních a vnitřních zisků. Ohřev vody se k potřebnému výkonu nepřičítá, odmrazování a cirkulaci výpočet neřeší."
   },
   "energy": {
     "group": "Energie",
@@ -6161,7 +6251,7 @@
         "floor": "podlaží výška strop podklad měřítko skladba",
         "fit": "přiblížit celý půdorys",
         "services": "TZB potrubí voda kanalizace vzduch průměr dimenzování tlaková ztráta",
-        "heat": "podlahové topení teplo výkon",
+        "heat": "podlahové topení teplo výkon radiátor tepelné čerpadlo kotel akumulace",
         "energy": "fotovoltaika baterie spotřeba",
         "drawing": "výkresy podlaží export půdorys tisk",
         "earthing": "hromosvod LPS zemnič svod jímač pospojování MET zemnění",

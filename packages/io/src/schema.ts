@@ -337,6 +337,46 @@ export const heatSettingsSchema = z.strictObject({
       source: z.string().optional(),
     })
     .optional(),
+  radiators: z
+    .strictObject({
+      supplyC: z.number().positive().max(110).optional(),
+      returnC: z.number().positive().max(110).optional(),
+      ratedSupplyC: z.number().positive().max(110).optional(),
+      ratedReturnC: z.number().positive().max(110).optional(),
+      ratedRoomC: z.number().min(0).max(40).optional(),
+      types: z
+        .array(
+          z.strictObject({
+            name: z.string().trim().min(1).max(100),
+            watts: z.number().positive().max(100_000),
+            exponent: z.number().min(1).max(2),
+          }),
+        )
+        .max(200)
+        .optional(),
+      source: z.string().optional(),
+    })
+    .optional(),
+  source: z
+    .strictObject({
+      points: z
+        .array(z.strictObject({ outdoorC: z.number().min(-60).max(40), kw: z.number().positive() }))
+        .max(50)
+        .optional(),
+      backupKw: z.number().nonnegative().optional(),
+      seasonFactor: z.number().positive().max(20).optional(),
+      seasonDays: z.number().positive().max(366).optional(),
+      seasonMeanC: z.number().min(-60).max(40).optional(),
+      correction: z.number().positive().max(2).optional(),
+      waterLitres: z.number().nonnegative().optional(),
+      hotC: z.number().positive().max(100).optional(),
+      coldC: z.number().min(0).max(60).optional(),
+      tankL: z.number().positive().optional(),
+      bufferL: z.number().positive().optional(),
+      bufferK: z.number().positive().max(80).optional(),
+      source: z.string().optional(),
+    })
+    .optional(),
 });
 export const roomHeatSchema = z.strictObject({
   tempC: z.number().min(-30).max(60).optional(),
@@ -855,6 +895,7 @@ export const serviceUnitSchema = z.strictObject({
     }),
   ),
   controlDeviceId: id.optional(),
+  radiator: z.string().min(1).max(100).optional(),
 });
 
 export const routeEdgeSchema = z.strictObject({

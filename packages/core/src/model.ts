@@ -17,7 +17,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 56;
+export const SCHEMA_VERSION = 57;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -858,6 +858,8 @@ export const UNIT_KINDS = [
   'sprinkler',
   'dripLine',
   'manifold',
+  'radiator',
+  'heatSource',
   'airRod',
   'earthRod',
   'testJoint',
@@ -880,6 +882,8 @@ export interface ServiceUnit extends EntityBase {
   ports: ServicePort[];
   /** Prvek, který ovládá ventil závlahy (výstup aktoru, relé). */
   controlDeviceId?: Id;
+  /** Typ radiátoru, název z `HeatSettings.radiators.types`. */
+  radiator?: string;
 }
 /** Součinitel prostupu tepla konstrukce s doloženým zdrojem. */
 export interface HeatSurfaceInput {
@@ -933,6 +937,49 @@ export interface HeatSettings {
         source?: string | undefined;
       }
     | undefined;
+  radiators?: RadiatorSettings | undefined;
+  source?: HeatSourceSettings | undefined;
+}
+/** Typ radiátoru z katalogu výrobce. */
+export interface RadiatorType {
+  name: string;
+  /** Výkon při jmenovitých teplotách, W. */
+  watts: number;
+  /** Teplotní exponent. */
+  exponent: number;
+}
+export interface RadiatorSettings {
+  supplyC?: number | undefined;
+  returnC?: number | undefined;
+  /** Jmenovité teploty, pro které výrobce udává výkon. */
+  ratedSupplyC?: number | undefined;
+  ratedReturnC?: number | undefined;
+  ratedRoomC?: number | undefined;
+  types?: RadiatorType[] | undefined;
+  source?: string | undefined;
+}
+/** Zdroj tepla podle podkladů výrobce a provozu domu. */
+export interface HeatSourceSettings {
+  /** Výkon podle venkovní teploty; jediný bod = stálý výkon. */
+  points?: { outdoorC: number; kw: number }[] | undefined;
+  backupKw?: number | undefined;
+  /** Teplo vyrobené za rok z 1 kWh energie: roční topný faktor nebo účinnost. */
+  seasonFactor?: number | undefined;
+  /** Délka topné sezony a její střední venkovní teplota. */
+  seasonDays?: number | undefined;
+  seasonMeanC?: number | undefined;
+  /** Opravný součinitel roční potřeby tepla. */
+  correction?: number | undefined;
+  /** Denní potřeba teplé vody v litrech a její teploty. */
+  waterLitres?: number | undefined;
+  hotC?: number | undefined;
+  coldC?: number | undefined;
+  /** Zásobník teplé vody, l. */
+  tankL?: number | undefined;
+  /** Akumulační nádrž topení, l, a využitelný rozdíl teplot, K. */
+  bufferL?: number | undefined;
+  bufferK?: number | undefined;
+  source?: string | undefined;
 }
 export interface RoomHeat {
   tempC?: number | undefined;

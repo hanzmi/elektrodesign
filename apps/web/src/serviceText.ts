@@ -6,7 +6,8 @@ export function quantityName(
   q: Pick<ServiceQuantity, 'item' | 'medium' | 'kind' | 'sizes' | 'angle' | 'material'>,
   t: TFunction,
 ): string {
-  if (q.item === 'unit') return t(`services.kind.${q.kind}`);
+  if (q.item === 'unit')
+    return [t(`services.kind.${q.kind}`), q.material].filter(Boolean).join(' · ');
   if (q.kind === 'conductor')
     return `${t(`services.medium.${q.medium}`)} · ${q.material ?? t('earthing.noMaterial')}`;
   const sizes = q.sizes.map((s) => s?.toLocaleString('cs-CZ') ?? '?').join('/');

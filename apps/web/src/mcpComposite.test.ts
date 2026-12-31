@@ -1825,6 +1825,41 @@ describe('propojení přístrojů ve dvou racích', () => {
       rooms: { ...state.rooms, [room.id]: { ...state.rooms[room.id]!, locked: true } },
     });
     await expect(edit([change])).rejects.toThrow(/[Zz]amčen/);
+
+    // radiátor bez typu dostane návrh jako běžný příkaz
+    await edit([
+      command('project.setHeat', {
+        heat: {
+          ...project().heat,
+          // podlaha ztrátu nepokryje, zbytek zůstane na radiátoru
+          floor: { ...project().heat!.floor, output: [{ spacingMm: 100, wPerM2: 5 }] },
+          radiators: {
+            supplyC: 55,
+            returnC: 45,
+            ratedSupplyC: 75,
+            ratedReturnC: 65,
+            ratedRoomC: 20,
+            types: [{ name: 'T22', watts: 3000, exponent: 1.3 }],
+          },
+          source: { points: [{ outdoorC: 0, kw: 8 }] },
+        },
+      }),
+      command('unit.save', { floorId, x: 5500, y: 500, kind: 'radiator', name: 'RAD1' }),
+    ]);
+    session.approve(pending!);
+    const radiators = async () =>
+      (await read<{ rows: { type: string | null; issue: string | null }[] }>('radiators')).rows;
+    expect(await radiators()).toMatchObject([{ type: null, issue: 'noType' }]);
+    const plan = await read<{ commands: { type: string; payload: { radiator?: string } }[] }>(
+      'proposal',
+    );
+    const typed = plan.commands.filter((x) => x.type === 'unit.save');
+    expect(typed).toMatchObject([{ payload: { radiator: 'T22' } }]);
+    await edit(typed.map((x) => command(x.type, x.payload)));
+    session.approve(pending!);
+    expect(await radiators()).toMatchObject([{ type: 'T22', issue: null }]);
+    expect(await read('source')).toMatchObject({ capacityKw: 8 });
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
   });
 
   it('energie: letní a zimní den s wallboxem a výpadkem, schválení, .edc, vrácení a zastarání', async () => {

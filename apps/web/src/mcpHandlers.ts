@@ -82,7 +82,11 @@ import {
   airBalance,
   irrigationZones,
   serviceQuantities,
+  heatSource,
   pipeSizing,
+  proposeRadiators,
+  radiatorReport,
+  saveUnit,
   serviceReport,
 } from '@ed/services';
 import {
@@ -1035,9 +1039,17 @@ const handlers: Handlers = {
         ),
       };
     if (view === 'floor') return floorHeating(p, loss.rooms);
+    if (view === 'radiators') return radiatorReport(p, loss.rooms);
+    if (view === 'source') return heatSource(p, loss.rooms);
     if (view === 'proposal')
       return {
-        commands: proposeFloorHeating(p).map((payload) => ({ type: 'heat.setRoom', payload })),
+        commands: [
+          ...proposeFloorHeating(p).map((payload) => ({ type: 'heat.setRoom', payload })),
+          ...proposeRadiators(p, loss.rooms).map(({ id, radiator }) => {
+            const { floorId, x, y, kind, name } = p.units[id]!;
+            return saveUnit({ id, floorId, x, y, kind, name, radiator });
+          }),
+        ],
       };
     return { ...page(loss.rooms, { offset, limit }), issues: loss.issues };
   },

@@ -686,9 +686,11 @@ export const features = {
   heat_check: {
     mode: 'read',
     description:
-      'Tepelné ztráty a podlahové vytápění. view: rooms = ztráta místností prostupem a větráním po konstrukcích, inputs = zadané hodnoty a klíče konstrukcí bez U, floor = rozteče, okruhy, průtoky, tlakové ztráty a přiškrcení na rozdělovačích, proposal = návrh roztečí a rozdělovačů pro místnosti bez zadání jako příkazy heat.setRoom k předložení přes edit_project. Hodnoty zadávají příkazy project.setHeat (U s uvedeným zdrojem, teploty, tabulka výkonů výrobce, materials = vodivosti s doloženým zdrojem podle názvu, assemblies = skladby vrstev od interiéru, ze kterých se U spočítá, když není zadané ručně; příkaz nahrazuje celé nastavení) a heat.setRoom. Chybějící vstup dá null a issues, nic se nedoplňuje. Rozdělovač je zařízení unit.save kind manifold.',
+      'Tepelné ztráty, podlahové vytápění, radiátory a zdroj tepla. view: rooms = ztráta místností prostupem a větráním po konstrukcích, inputs = zadané hodnoty a klíče konstrukcí bez U, floor = rozteče, okruhy, průtoky, tlakové ztráty a přiškrcení na rozdělovačích, radiators = výkon radiátorů při teplotách soustavy, průtok a pokrytí ztráty místností, source = výkon zdroje proti ztrátě, teplota bivalence, roční potřeba tepla a energie, zásobník a akumulace, proposal = návrh roztečí, rozdělovačů a typů radiátorů tam, kde zadání chybí, jako příkazy heat.setRoom a unit.save k předložení přes edit_project. Hodnoty zadávají příkazy project.setHeat (U s uvedeným zdrojem, teploty, tabulka výkonů výrobce, materials = vodivosti s doloženým zdrojem podle názvu, assemblies = skladby vrstev od interiéru, ze kterých se U spočítá, když není zadané ručně; radiators = teploty a typy z katalogu, source = zdroj tepla; příkaz nahrazuje celé nastavení) a heat.setRoom. Chybějící vstup dá null a issues, nic se nedoplňuje. Rozdělovač, radiátor a zdroj jsou zařízení unit.save kind manifold, radiator (radiator = název typu) a heatSource.',
     schema: z.strictObject({
-      view: z.enum(['rooms', 'inputs', 'floor', 'proposal']).default('rooms'),
+      view: z
+        .enum(['rooms', 'inputs', 'floor', 'radiators', 'source', 'proposal'])
+        .default('rooms'),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
     }),

@@ -52,6 +52,23 @@ export function UnitProperties({ id }: { id: Id }) {
           testId="unit-name"
           onCommit={(name) => save({ name })}
         />
+        {u.kind === 'radiator' && (
+          <SelectField
+            label={t('radiators.type')}
+            value={u.radiator ?? ''}
+            testId="unit-radiator"
+            options={[
+              ['', '—'],
+              ...[
+                ...new Set([
+                  ...(p.heat?.radiators?.types ?? []).map((x) => x.name),
+                  ...(u.radiator ? [u.radiator] : []),
+                ]),
+              ].map((x) => [x, x] as [string, string]),
+            ]}
+            onChange={(v) => save({ radiator: v || null })}
+          />
+        )}
       </Section>
       <Section id="wiring">
         {u.ports.map((q) => {
