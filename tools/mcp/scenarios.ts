@@ -690,6 +690,7 @@ export const scenarios: Scenario[] = [
       'editor/EarthingJoints.tsx',
       'editor/EarthingCut.tsx',
       'editor/EarthingCutMap.tsx',
+      'editor/EarthingLeads.tsx',
     ],
     tools: ['earthing_check', 'space_check', 'bill_of_materials'],
     commands: ['project.setEarthing', 'earthing.'],

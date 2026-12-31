@@ -26,6 +26,10 @@ export interface EarthMarks {
   list: { nodeId: Id; at: Point; ready: boolean; title: string }[];
   selected: Id | null;
   onPick: (nodeId: Id | null) => void;
+  /** Konce vývodů; vybraný má kóty ke dvěma hranám. */
+  leads: { id: Id; name: string; at: Point; ready: boolean; dims: { mm: number; to: Point }[] }[];
+  lead: Id | null;
+  onLead: (id: Id | null) => void;
 }
 export type MapTool =
   | { kind: 'axis'; onDone: (a: Point, b: Point) => void }
@@ -299,6 +303,7 @@ export function FoundationMap({
     feature: Id | null;
     piece: number | null;
     joint: Id | null;
+    lead: Id | null;
     wall: Id | null;
     moved: boolean;
   } | null>(null);
@@ -373,6 +378,7 @@ export function FoundationMap({
             view,
             strip: strip ?? null,
             feature: ((e.target as SVGElement).dataset['featureId'] as Id | undefined) ?? null,
+            lead: ((e.target as SVGElement).dataset['leadId'] as Id | undefined) ?? null,
             joint: ((e.target as SVGElement).dataset['nodeId'] as Id | undefined) ?? null,
             piece: (([v]) => (v ? Number(v) : null))([(e.target as SVGElement).dataset['piece']]),
             run: ((e.target as SVGElement).dataset['runId'] as Id | undefined) ?? null,
@@ -421,6 +427,7 @@ export function FoundationMap({
           } else if (draft !== null) {
             if (d.wall) toggleWall(d.wall);
           } else if (mesh) mesh.onPiece(d.piece);
+          else if (joints && d.lead) joints.onLead(d.lead);
           else if (joints) joints.onPick(d.joint);
           else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
           else if (level.kind === 'slab') onFeature(d.feature);
@@ -465,6 +472,61 @@ export function FoundationMap({
             >
               <title>{x.title}</title>
             </rect>
+          ))}
+          {joints?.leads.map((x) => (
+            <g key={x.id}>
+              {x.dims.map((v, i) => (
+                <g key={i} pointerEvents="none" data-testid="earth-lead-dim">
+                  <line
+                    x1={x.at.x}
+                    y1={x.at.y}
+                    x2={v.to.x}
+                    y2={v.to.y}
+                    stroke="#33465d"
+                    strokeWidth={px * 1.5}
+                    strokeDasharray={`${px * 5} ${px * 3}`}
+                  />
+                  <text
+                    x={(x.at.x + v.to.x) / 2}
+                    y={(x.at.y + v.to.y) / 2}
+                    textAnchor="middle"
+                    fontSize={px * 12}
+                    fill="#16232f"
+                    stroke="white"
+                    strokeWidth={px * 3}
+                    paintOrder="stroke"
+                  >
+                    {Math.round(v.mm)}
+                  </text>
+                </g>
+              ))}
+              <circle
+                cx={x.at.x}
+                cy={x.at.y}
+                r={px * 8}
+                data-lead-id={x.id}
+                data-testid="earth-lead-mark"
+                fill={joints.lead === x.id ? '#c65302' : x.ready ? '#1672c5' : '#fff'}
+                stroke={x.ready ? '#0d4c86' : '#c65302'}
+                strokeWidth={px * 2.5}
+              >
+                <title>{x.name}</title>
+              </circle>
+              <text
+                x={x.at.x}
+                y={x.at.y - px * 13}
+                textAnchor="middle"
+                fontSize={px * 13}
+                fontWeight="700"
+                fill="#16232f"
+                stroke="white"
+                strokeWidth={px * 3}
+                paintOrder="stroke"
+                pointerEvents="none"
+              >
+                {x.name}
+              </text>
+            </g>
           ))}
           {mesh && <MeshShapes value={mesh} px={px} />}
           {level.kind === 'slab' && side !== null && plan.sides[side] && (

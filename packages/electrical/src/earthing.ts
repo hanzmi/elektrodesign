@@ -7,7 +7,7 @@ import {
   type RouteEdge,
   effectiveRouteNodes,
 } from '@ed/core';
-import { CONNECT_MM } from '@ed/services';
+import { CONNECT_MM, earthingNetwork } from '@ed/services';
 import { resolveDevice, resolveFloorRooms } from '@ed/geometry';
 import { downSpacing } from './earthing-spacing';
 import type { ItemOf } from './led';
@@ -137,13 +137,20 @@ export function earthingReport(p: Project, itemOf: ItemOf): EarthingReport {
   const nodesOf = (...media: PipeMedium[]) =>
     new Set(media.flatMap((m) => of(m).flatMap((e) => [key(e.a), key(e.b)])));
 
+  // připravená rezerva není připojení, i když končí u prvku
+  const spare = new Set(
+    earthingNetwork(p).leads.flatMap((x) => {
+      const lead = p.earthwork!.leads.find((v) => v.id === x.id)!;
+      return lead.purpose === 'spare' ? x.edges.map((e) => e.id) : [];
+    }),
+  );
   /** Nejbližší uzel daného účelu ve stejném podlaží, jako u přípojek TZB. */
   const nearest = (floorId: Id, at: Point, ...media: PipeMedium[]): Id | null => {
     let found: Id | null = null;
     let best = CONNECT_MM + 0.01;
     for (const m of media)
       for (const e of of(m))
-        for (const id of [e.a, e.b]) {
+        for (const id of spare.has(e.id) ? [] : [e.a, e.b]) {
           const n = nodes[id]!;
           const gap = Math.hypot(n.x - at.x, n.y - at.y);
           if (n.floorId === floorId && gap < best) [best, found] = [gap, key(id)];

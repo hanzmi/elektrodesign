@@ -11,6 +11,7 @@ import { useProjectStore } from '../store';
 import { EarthingCut } from './EarthingCut';
 import type { EarthCutDrawing } from './EarthingCutMap';
 import { EarthingJoints } from './EarthingJoints';
+import { EarthingLeads, type LeadView } from './EarthingLeads';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
 
@@ -26,12 +27,14 @@ export function EarthingPanel({
   joint = null,
   onJoint,
   onCut,
+  leads,
 }: {
   onDraw: () => void;
   /** Spoj zvýrazněný v nákresu základů. */
   joint?: Id | null;
   onJoint?: (nodeId: Id | null) => void;
   onCut?: (v: EarthCutDrawing | null) => void;
+  leads?: LeadView;
 }) {
   const { t } = useTranslation();
   const { byCode } = useCatalog();
@@ -140,6 +143,7 @@ export function EarthingPanel({
       </div>
 
       <EarthingJoints joint={joint} onJoint={onJoint} jump={jump} />
+      <EarthingLeads view={leads} jump={jump} />
       <EarthingCut jump={jump} onDraw={onCut} />
 
       <h4>{t('earthing.inputs')}</h4>

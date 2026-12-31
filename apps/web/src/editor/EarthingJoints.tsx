@@ -18,7 +18,7 @@ import {
   moveEarthJoint,
   stripPaths,
 } from '@ed/geometry';
-import { type EarthPoint, earthingNetwork } from '@ed/services';
+import { type EarthJoint, type EarthPoint, earthingNetwork } from '@ed/services';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -47,6 +47,7 @@ export function EarthingJoints({
   const lengthM = net.edges.reduce((s, e) => s + (e.medium === 'electrode' ? e.lengthM : 0), 0);
   const open = net.joints.filter((x) => x.issues.length).length;
   const { lines } = earthingPurchase(p);
+  const chosen = net.joints.find((x) => x.nodeId === joint);
   const bend = net.bends.find((x) => x.nodeId === joint);
   return (
     <div className="foundation" data-testid="earthing-joints">
@@ -136,62 +137,10 @@ export function EarthingJoints({
                         .join(' · ')}
                     </small>
                   </button>
-                  {x.nodeId === joint && (
-                    <div data-testid="earth-joint-form">
-                      <p>{x.materials.map((m) => m ?? '?').join(' + ')}</p>
-                      <SelectField
-                        label={t('earthwork.detail')}
-                        value={x.own ? x.detail!.id : ''}
-                        testId="earth-joint-detail"
-                        options={[
-                          [
-                            '',
-                            t('earthwork.byDefault', {
-                              name:
-                                p.earthwork?.details.find(
-                                  (d) => d.id === p.earthwork!.defaults[x.kind],
-                                )?.name ?? t('earthwork.unset'),
-                            }),
-                          ],
-                          ...(p.earthwork?.details ?? [])
-                            .filter((d) => d.kinds.includes(x.kind))
-                            .map((d): [string, string] => [d.id, d.name]),
-                        ]}
-                        onChange={(v) =>
-                          dispatch(
-                            setEarthJoint({ nodeId: x.nodeId, detailId: (v || null) as Id | null }),
-                          )
-                        }
-                      />
-                      {x.own && <p className="hint">{t('earthwork.ownNote')}</p>}
-                      {x.issues.length > 0 && (
-                        <ul data-testid="earth-joint-issues">
-                          {x.issues.map((k) => (
-                            <li key={k}>{t(`earthwork.issue.${k}`)}</li>
-                          ))}
-                        </ul>
-                      )}
-                      {x.kind === 'splice' && <SplicePlace key={x.nodeId} nodeId={x.nodeId} />}
-                      <div className="foundation-picks">
-                        <Action small onClick={() => jump(x.at, { edgeId: x.edgeIds[0]! })}>
-                          {t('earthwork.show')}
-                        </Action>
-                        {x.kind === 'splice' && (
-                          <Action
-                            small
-                            onClick={() =>
-                              dispatch(setEarthJoint({ nodeId: x.nodeId, split: false }))
-                            }
-                          >
-                            {t('earthwork.unsplit')}
-                          </Action>
-                        )}
-                      </div>
-                    </div>
-                  )}
                 </li>
               ))}
             </ul>
+            {chosen && <JointForm value={chosen} jump={jump} />}
           </Disclosure>
           {net.bends.length > 0 && (
             <Disclosure
@@ -254,6 +203,62 @@ export function EarthingJoints({
           </table>
         </>
       )}
+    </div>
+  );
+}
+
+function JointForm({
+  value: x,
+  jump,
+}: {
+  value: EarthJoint;
+  jump: (at: EarthPoint, x?: { edgeId?: Id }) => void;
+}) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  return (
+    <div data-testid="earth-joint-form">
+      <p>{x.materials.map((m) => m ?? '?').join(' + ')}</p>
+      <SelectField
+        label={t('earthwork.detail')}
+        value={x.own ? x.detail!.id : ''}
+        testId="earth-joint-detail"
+        options={[
+          [
+            '',
+            t('earthwork.byDefault', {
+              name:
+                p.earthwork?.details.find((d) => d.id === p.earthwork!.defaults[x.kind])?.name ??
+                t('earthwork.unset'),
+            }),
+          ],
+          ...(p.earthwork?.details ?? [])
+            .filter((d) => d.kinds.includes(x.kind))
+            .map((d): [string, string] => [d.id, d.name]),
+        ]}
+        onChange={(v) =>
+          dispatch(setEarthJoint({ nodeId: x.nodeId, detailId: (v || null) as Id | null }))
+        }
+      />
+      {x.own && <p className="hint">{t('earthwork.ownNote')}</p>}
+      {x.issues.length > 0 && (
+        <ul data-testid="earth-joint-issues">
+          {x.issues.map((k) => (
+            <li key={k}>{t(`earthwork.issue.${k}`)}</li>
+          ))}
+        </ul>
+      )}
+      {x.kind === 'splice' && <SplicePlace key={x.nodeId} nodeId={x.nodeId} />}
+      <div className="foundation-picks">
+        <Action small onClick={() => jump(x.at, { edgeId: x.edgeIds[0]! })}>
+          {t('earthwork.show')}
+        </Action>
+        {x.kind === 'splice' && (
+          <Action small onClick={() => dispatch(setEarthJoint({ nodeId: x.nodeId, split: false }))}>
+            {t('earthwork.unsplit')}
+          </Action>
+        )}
+      </div>
     </div>
   );
 }

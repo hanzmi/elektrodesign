@@ -1,6 +1,8 @@
+import type { Draft } from 'immer';
 import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import { type Id, isId } from './ids';
+import type { Project } from './model';
 
 /**
  * Provedení spojů uzemnění. Druh spoje vychází z nakreslené sítě, svorku a ochranu určuje uživatel
@@ -111,6 +113,53 @@ export const earthStockFields = {
 export const earthStockSchema = z.strictObject({ material: name.min(1), ...earthStockFields });
 export type EarthStockItem = z.infer<typeof earthStockItemSchema>;
 export type EarthStock = z.infer<typeof earthStockSchema>;
+/**
+ * met = hlavní přípojnice, down = svod, bonding = pospojování, test = zkušební místo,
+ * device = technologické zařízení, spare = připravená rezerva s volným koncem.
+ */
+export const EARTH_LEAD_PURPOSES = ['met', 'down', 'bonding', 'test', 'device', 'spare'] as const;
+export type EarthLeadPurpose = (typeof EARTH_LEAD_PURPOSES)[number];
+/** sleeve = chránička, guard = návlek na souvislém vodiči, seal = těsnicí díl, label = štítek. */
+export const EARTH_LEAD_ITEMS = ['sleeve', 'guard', 'seal', 'label'] as const;
+export type EarthLeadItemKind = (typeof EARTH_LEAD_ITEMS)[number];
+export const EARTH_FINISHES = ['bare', 'insulated'] as const;
+export type EarthFinish = (typeof EARTH_FINISHES)[number];
+export const earthLeadItemSchema = z.strictObject({
+  id,
+  kind: z.enum(EARTH_LEAD_ITEMS),
+  name,
+  code: name,
+  /** Vzdálenost začátku od napojení na zemnič, po vodiči. */
+  fromMm: z.number().min(0).max(1_000_000),
+  /** Délka chráničky nebo návleku; u kusových dílů null. */
+  lengthMm: z.number().positive().max(1_000_000).nullable(),
+  count: z.int().min(1).max(1000),
+});
+export const earthLeadFields = {
+  name: name.min(1),
+  purpose: z.enum(EARTH_LEAD_PURPOSES),
+  /** Uzel, kde vývod končí. Cesta k zemniči se bere z nakreslených úseků. */
+  endNodeId: id,
+  target: z.strictObject({ kind: z.enum(['device', 'unit']), id }).nullable(),
+  /** Od čeho se udává výška konce: podlaha podlaží, nebo terén. */
+  heightFrom: z.enum(['floor', 'ground']),
+  /** Přídavky na zakončení a servisní délku. */
+  startExtraMm: z.number().min(0).max(100_000),
+  endExtraMm: z.number().min(0).max(100_000),
+  /** Přídavky už jsou v nakreslené nebo zaměřené délce, znovu se nepřičtou. */
+  extraIncluded: z.boolean(),
+  /** Odizolování konce podle výrobce; délku nemění. */
+  stripMm: z.number().min(0).max(10_000).nullable(),
+  /** Holý nebo izolovaný vodič podle trasy; bez záznamu neurčeno. */
+  finish: z.record(z.string(), z.enum(EARTH_FINISHES)),
+  items: z.array(earthLeadItemSchema).max(50),
+  note: text,
+};
+/** Vývod ze zemniče: popis nad skutečnou trasou, délky a materiál se nezapisují podruhé. */
+export const earthLeadSchema = z.strictObject({ id, ...earthLeadFields });
+export type EarthLeadItem = z.infer<typeof earthLeadItemSchema>;
+export type EarthLead = z.infer<typeof earthLeadSchema>;
+
 export const earthworkSchema = z.strictObject({
   details: z.array(earthDetailSchema).max(200),
   /** Výchozí detail podle druhu spoje. */
@@ -121,18 +170,27 @@ export const earthworkSchema = z.strictObject({
   stock: z.array(earthStockSchema).max(100),
   /** Úseky tras, na kterých spoj být nesmí. */
   noJoint: z.array(id).max(10_000),
+  leads: z.array(earthLeadSchema).max(1000),
 });
 export type EarthDetail = z.infer<typeof earthDetailSchema>;
 export type EarthJointSetting = z.infer<typeof earthJointSchema>;
 export type Earthwork = z.infer<typeof earthworkSchema>;
 
-const empty = (): Earthwork => ({ details: [], defaults: {}, joints: {}, stock: [], noJoint: [] });
+export const emptyEarthwork = (): Earthwork => ({
+  details: [],
+  defaults: {},
+  joints: {},
+  stock: [],
+  noJoint: [],
+  leads: [],
+});
 const isEmpty = (v: Earthwork) =>
   !v.details.length &&
   !Object.keys(v.defaults).length &&
   !Object.keys(v.joints).length &&
   !v.stock.length &&
-  !v.noJoint.length;
+  !v.noJoint.length &&
+  !v.leads.length;
 
 const detailInput = z.strictObject({
   id: id.optional(),
@@ -159,7 +217,7 @@ export const saveEarthDetail = defineCommand<z.infer<typeof detailInput>>(
     });
     if (!parsed.success) throw new CommandError('Zkontrolujte název, svorku a ochranu spoje.');
     const next = parsed.data;
-    const work = (d.earthwork ??= empty());
+    const work = (d.earthwork ??= emptyEarthwork());
     if (old) work.details = work.details.map((x) => (x.id === old.id ? next : x));
     else work.details.push(next);
     if (asDefault) for (const k of next.kinds) work.defaults[k] = next.id;
@@ -192,7 +250,7 @@ export const removeEarthDetail = defineCommand<{ id: Id }>(
 export const setEarthDefault = defineCommand<{ kind: EarthJointKind; detailId: Id | null }>(
   'earthing.setDefault',
   (d, { kind, detailId }) => {
-    const work = (d.earthwork ??= empty());
+    const work = (d.earthwork ??= emptyEarthwork());
     if (detailId) {
       const detail = work.details.find((x) => x.id === detailId);
       if (!detail) throw new CommandError('Detail spoje neexistuje.');
@@ -216,7 +274,7 @@ export const setEarthJoint = defineCommand<{
   'earthing.setJoint',
   (d, { nodeId, ...changes }) => {
     if (!d.routeNodes[nodeId]) throw new CommandError(`Uzel trasy ${nodeId} neexistuje.`);
-    const work = (d.earthwork ??= empty());
+    const work = (d.earthwork ??= emptyEarthwork());
     const old = work.joints[nodeId] ?? { detailId: null, split: false };
     const split = changes.split ?? old.split;
     // co uživatel rozdělí nebo zamkne, návrh nemění
@@ -257,7 +315,7 @@ const stockInput = z.strictObject({
 export const saveEarthStock = defineCommand<z.infer<typeof stockInput>>(
   'earthing.saveStock',
   (d, { material, items, ...changes }, ctx) => {
-    const work = (d.earthwork ??= empty());
+    const work = (d.earthwork ??= emptyEarthwork());
     const key = earthMaterialKey(material);
     const old = work.stock.find((x) => earthMaterialKey(x.material) === key);
     const parsed = earthStockSchema.safeParse({
@@ -290,11 +348,102 @@ export const setEarthNoJoint = defineCommand<{ edgeId: Id; on: boolean }>(
   (d, { edgeId, on }) => {
     if (d.routes[d.routeEdges[edgeId]?.routeId ?? ('' as Id)]?.discipline !== 'earthing')
       throw new CommandError('Úsek vedení uzemnění neexistuje.');
-    const work = (d.earthwork ??= empty());
+    const work = (d.earthwork ??= emptyEarthwork());
     // smazané úseky v seznamu nezůstanou
     work.noJoint = work.noJoint.filter((x) => x !== edgeId && d.routeEdges[x]);
     if (on) work.noJoint.push(edgeId);
     if (isEmpty(work)) delete d.earthwork;
   },
   z.strictObject({ edgeId: id, on: z.boolean() }),
+);
+
+const leadItemInput = z.strictObject({
+  ...earthLeadItemSchema.shape,
+  id: id.optional(),
+  code: name.optional(),
+  fromMm: earthLeadItemSchema.shape.fromMm.optional(),
+  lengthMm: earthLeadItemSchema.shape.lengthMm.optional(),
+  count: earthLeadItemSchema.shape.count.optional(),
+});
+export const earthLeadInputFields = {
+  ...z.strictObject(earthLeadFields).omit({ endNodeId: true, items: true }).partial().shape,
+  items: z.array(leadItemInput).max(50).optional(),
+};
+type Loose<T> = { [K in keyof T]?: T[K] | undefined };
+export type EarthLeadInput = Loose<Omit<EarthLead, 'id' | 'endNodeId' | 'items'>> & {
+  items?: z.infer<typeof leadItemInput>[] | undefined;
+};
+export type SaveEarthLead = EarthLeadInput & {
+  id?: Id | undefined;
+  endNodeId?: Id | undefined;
+};
+
+/** Založí nebo změní vývod v rozpracovaném projektu; používá i příkaz, který vývod nakreslí. */
+export function putEarthLead(
+  d: Draft<Project>,
+  nextId: () => Id,
+  { id: leadId, endNodeId, items, ...changes }: SaveEarthLead,
+) {
+  const work = (d.earthwork ??= emptyEarthwork());
+  const old = work.leads.find((x) => x.id === leadId);
+  if (leadId && !old) throw new CommandError('Vývod neexistuje.');
+  const end = endNodeId ?? old?.endNodeId;
+  if (!end || (endNodeId && !d.routeNodes[endNodeId]))
+    throw new CommandError('Vyberte konec vývodu.');
+  if (work.leads.some((x) => x !== old && x.endNodeId === end))
+    throw new CommandError('Na tomto konci už vývod je.');
+  const numbers = work.leads.map((x) => Number(/^V(\d+)$/.exec(x.name)?.[1] ?? 0));
+  const parsed = earthLeadSchema.safeParse({
+    name: `V${String(Math.max(0, ...numbers) + 1).padStart(2, '0')}`,
+    purpose: 'spare',
+    target: null,
+    heightFrom: 'floor',
+    startExtraMm: 0,
+    endExtraMm: 0,
+    extraIncluded: false,
+    stripMm: null,
+    finish: {},
+    items: [],
+    note: '',
+    ...old,
+    ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)),
+    ...(items && {
+      items: items.map((x) => ({
+        code: '',
+        fromMm: 0,
+        lengthMm: null,
+        count: 1,
+        ...x,
+        id: x.id ?? nextId(),
+      })),
+    }),
+    endNodeId: end,
+    id: old?.id ?? nextId(),
+  });
+  if (!parsed.success) throw new CommandError('Zkontrolujte název, přídavky a díly vývodu.');
+  const lead = parsed.data;
+  if (work.leads.some((x) => x !== old && x.name === lead.name))
+    throw new CommandError(`Vývod ${lead.name} už existuje.`);
+  if (lead.items.some((x) => (x.kind === 'sleeve' || x.kind === 'guard') === (x.lengthMm === null)))
+    throw new CommandError('Délku mají jen chránička a návlek.');
+  if (old) work.leads = work.leads.map((x) => (x === old ? lead : x));
+  else work.leads.push(lead);
+}
+
+/** Popíše stávající vedení jako vývod, nebo změní poslaná pole. Trasu ani materiál nepřidává. */
+export const saveEarthLead = defineCommand<SaveEarthLead>(
+  'earthing.saveLead',
+  (d, x, ctx) => putEarthLead(d, () => ctx.ids.next(), x),
+  z.strictObject({ id: id.optional(), endNodeId: id.optional(), ...earthLeadInputFields }),
+);
+/** Odebere jen popis vývodu; nakreslené vedení zůstane. */
+export const removeEarthLead = defineCommand<{ id: Id }>(
+  'earthing.removeLead',
+  (d, payload) => {
+    const work = d.earthwork;
+    if (!work?.leads.some((x) => x.id === payload.id)) throw new CommandError('Vývod neexistuje.');
+    work.leads = work.leads.filter((x) => x.id !== payload.id);
+    if (isEmpty(work)) delete d.earthwork;
+  },
+  z.strictObject({ id }),
 );

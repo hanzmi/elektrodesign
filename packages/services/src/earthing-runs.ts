@@ -1,5 +1,5 @@
 import { type Id, type Project, effectiveRouteNodes } from '@ed/core';
-import { type EarthEdge, type EarthNetwork, earthingNetwork } from './earthing-network';
+import { type EarthEdge, earthingNetwork } from './earthing-network';
 
 /** Jeden souvislý vodič od spoje ke spoji. */
 export interface EarthRun {
@@ -29,9 +29,19 @@ interface End {
  * Přesahy podle provedení spojů, každý právě jednou: na konci odbočky, u spoje bez průběžného
  * vodiče na všech koncích kromě prvního.
  */
-function lapEnds(net: EarthNetwork): End[] {
+function lapEnds(p: Project): End[] {
+  const net = earthingNetwork(p);
   const through = new Set(net.passes.flatMap((x) => x.edgeIds.map((e) => x.nodeId + e)));
-  return net.joints.flatMap((j) => {
+  // přídavky vývodů na zakončení a servisní délku
+  const extras = net.leads.flatMap((path): End[] => {
+    const lead = p.earthwork!.leads.find((x) => x.id === path.id)!;
+    if (lead.extraIncluded) return [];
+    return [
+      { edgeId: path.edges[0]!.id, nodeId: path.startNodeId, mm: lead.startExtraMm },
+      { edgeId: path.edges.at(-1)!.id, nodeId: path.endNodeId, mm: lead.endExtraMm },
+    ].filter((x) => x.mm > 0);
+  });
+  const laps = net.joints.flatMap((j) => {
     const mm = j.detail?.lapMm ?? 0;
     if (!mm) return [];
     const ends = [...j.edgeIds].sort().filter((e) => !through.has(j.nodeId + e));
@@ -39,11 +49,12 @@ function lapEnds(net: EarthNetwork): End[] {
     const extra = ends.length < j.edgeIds.length || ends.length === 1 ? ends : ends.slice(1);
     return extra.map((edgeId) => ({ edgeId, nodeId: j.nodeId, mm }));
   });
+  return [...laps, ...extras];
 }
-/** Přesahy v mm přičtené k úsekům. */
-export function earthLaps(net: EarthNetwork): Map<Id, number> {
+/** Přesahy a přídavky v mm přičtené k úsekům. */
+export function earthLaps(p: Project): Map<Id, number> {
   const out = new Map<Id, number>();
-  for (const x of lapEnds(net)) out.set(x.edgeId, (out.get(x.edgeId) ?? 0) + x.mm);
+  for (const x of lapEnds(p)) out.set(x.edgeId, (out.get(x.edgeId) ?? 0) + x.mm);
   return out;
 }
 
@@ -56,7 +67,11 @@ export function earthRuns(p: Project): EarthRun[] {
     next.set(edgeIds[0] + nodeId, { edgeId: edgeIds[1], deg });
     next.set(edgeIds[1] + nodeId, { edgeId: edgeIds[0], deg });
   }
-  const laps = new Map(lapEnds(net).map((x) => [x.edgeId + x.nodeId, x.mm]));
+  const laps = new Map<string, number>();
+  for (const x of lapEnds(p)) {
+    const key = x.edgeId + x.nodeId;
+    laps.set(key, (laps.get(key) ?? 0) + x.mm);
+  }
   const used = new Set<Id>();
   const runs: EarthRun[] = [];
   const walk = (first: EarthEdge, from: Id) => {
