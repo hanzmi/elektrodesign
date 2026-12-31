@@ -16,6 +16,10 @@ test('režim na stavbě: výkres jen ke čtení, údaje prvku, vada z výkresu a
     if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-${name}.png` });
   };
   await openHouse(page);
+  // v horní liště je jen na úzké obrazovce, na velké by ubrala místo oblastem
+  await page.setViewportSize(SIZES.notebook);
+  await expect(page.getByTestId('onsite-enter')).toBeHidden();
+  await page.setViewportSize(SIZES.telefon);
   await page.getByTestId('onsite-enter').click();
   const view = page.getByTestId('onsite-view');
   await expect(view.locator('svg')).toBeVisible();
