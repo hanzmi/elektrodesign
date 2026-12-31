@@ -1,5 +1,6 @@
 import {
   GA_ROLES,
+  type ControlLink,
   type ControlTarget,
   type GaRole,
   type GroupAddress,
@@ -10,7 +11,7 @@ import {
 import type { CatalogItem } from '@ed/catalog';
 import { type Finding, type FindingEntity, type RulesProfile } from '@ed/rules';
 import { channelName, terminalLabel } from './connections';
-import { knxIndex } from './knx-elements';
+import { controlTargetExists, knxIndex } from './knx-elements';
 import { gaDpt, roleDpt } from './knx-export';
 import { knxFunctionReport } from './knx-functions';
 import { knxSchemeOf } from './knx-plan';
@@ -56,16 +57,6 @@ export function knxFindings(
   const functionName = (id: Id) => {
     const f = p.knxFunctions[id];
     return f && 'name' in f ? f.name : '?';
-  };
-  const exists = (t: ControlTarget) => {
-    if (t.kind === 'device') return !!p.devices[t.deviceId];
-    if (t.kind === 'function') return !!p.knxFunctions[t.functionId];
-    const pd = p.panelDevices[t.panelDeviceId];
-    return (
-      pd?.kind === 'knxActuator' &&
-      (pd.channels === null || t.channel <= pd.channels) &&
-      index.channelUsed(pd.id, t.channel)
-    );
   };
   const targetText = (t: ControlTarget) =>
     t.kind === 'device'
@@ -138,40 +129,48 @@ export function knxFindings(
       );
   }
 
-  for (const l of Object.values(p.controlLinks))
-    if (!exists(l.target))
-      add(
-        'linkNoTarget',
-        'error',
-        {
-          label: labelOf(l.controllerId),
-          key: l.binding?.key ?? '–',
-          target: targetText(l.target),
-        },
-        { kind: 'device', id: l.controllerId },
-      );
+  // jeden nález na cíl: opravuje se místo, ne každý ovladač zvlášť
+  const idle = new Map<string, ControlLink[]>();
+  for (const l of Object.values(p.controlLinks)) {
+    if (controlTargetExists(p, l.target, index)) continue;
+    const key = JSON.stringify(l.target);
+    idle.set(key, [...(idle.get(key) ?? []), l]);
+  }
+  for (const links of idle.values())
+    add(
+      'linkNoTarget',
+      'error',
+      {
+        target: targetText(links[0]!.target),
+        controls: [
+          ...new Set(
+            links.map((l) =>
+              l.binding ? `${labelOf(l.controllerId)} (${l.binding.key})` : labelOf(l.controllerId),
+            ),
+          ),
+        ].join(', '),
+      },
+      { kind: 'device', id: links[0]!.controllerId },
+    );
 
-  // CCT pásek je jedno světlo: teplou a studenou bílou nemají ovládat dvě klávesy zvlášť
+  // CCT pásek je jedno světlo: teplou a studenou bílou nemají ovládat dvě klávesy zvlášť.
+  // Vazba bez přiřazené klávesy ještě žádná klávesa není.
   for (const e of index.elements) {
     if (!e.cct) continue;
     const links = Object.values(p.controlLinks).filter(
-      (l) => l.target.kind === 'channel' && index.elementOf(l.target)?.key === e.key,
+      (l) => l.binding && l.target.kind === 'channel' && index.elementOf(l.target)?.key === e.key,
     );
     const channelOf = (l: (typeof links)[number]) =>
       l.target.kind === 'channel' ? l.target.channel : 0;
     if (new Set(links.map(channelOf)).size < 2) continue;
-    links.sort(
-      (a, b) => channelOf(a) - channelOf(b) || (a.binding?.key ?? 0) - (b.binding?.key ?? 0),
-    );
+    links.sort((a, b) => channelOf(a) - channelOf(b) || a.binding!.key - b.binding!.key);
     add(
       'cctSplitKeys',
       'warning',
       {
         label: targetText(e.target),
         strip: labelOf(e.deviceId),
-        keys: links
-          .map((l) => `${l.binding?.key ?? '–'} → ${channelName(channelOf(l))}`)
-          .join(', '),
+        keys: links.map((l) => `${l.binding!.key} → ${channelName(channelOf(l))}`).join(', '),
       },
       { kind: 'device', id: links[0]!.controllerId },
     );

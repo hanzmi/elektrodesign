@@ -102,6 +102,7 @@ import {
   placedBuildingModel,
   masonryPlan,
   finishQuantities,
+  foundationGaps,
   foundationTakeoff,
   foundationLevels,
   foundationPlan,
@@ -1082,6 +1083,7 @@ const handlers: Handlers = {
         return { key: l.key, name, unit, qty: l.qty };
       }),
       issues: t.issues,
+      gaps: foundationGaps(p),
     };
   },
   roof_check(p) {

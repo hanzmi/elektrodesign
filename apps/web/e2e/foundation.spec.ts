@@ -47,7 +47,10 @@ test('základy: pas, ztracené bednění, deska, vrstva a výkop až do rozpočt
   // osa obvodu 18 m
   await expect(strip.getByTestId('strip-result')).toHaveText('délka 18 m · beton 7,2 m³');
   await strip.getByTestId('strip-concrete').fill('C16/20');
+  const gaps = dialog.getByTestId('foundation-gaps');
+  await expect(gaps).toContainText('Obvodový pas: označení betonu, výztuž');
   await strip.getByTestId('strip-concrete').press('Enter');
+  await expect(gaps).toContainText('Obvodový pas: výztuž');
 
   await dialog.getByTestId('level-slab').click();
   await dialog.getByTestId('slab-thickness').fill('150');

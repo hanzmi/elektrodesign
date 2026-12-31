@@ -22,6 +22,8 @@ import {
   addPanelDevice,
   connectDevice,
   createPanel,
+  disconnectDevice,
+  removeControlLink,
   setConnectionLocked,
   updatePanelDevice,
 } from './connection-commands';
@@ -470,6 +472,65 @@ describe('KNX: aktory, vazby, linie a adresy (M3b B8, B9)', () => {
       expect.arrayContaining(['supplyUnknown', 'currentUnknown', 'tp1Unknown']),
     );
     expect(r0.issues).not.toContain('tooManyDevices');
+  });
+
+  describe('KNX tlačítko po přepojení prvku na jiný kanál', () => {
+    const channelOf = (s: Setup, key: string) => {
+      const to = Object.values(s.p.connections).find((c) => c.deviceId === s.k(key))!.to;
+      if (to.kind !== 'panelDevice') throw Error('není na kanálu');
+      return { kind: 'channel' as const, panelDeviceId: to.panelDeviceId, channel: to.channel };
+    };
+    const targetsOf = (s: Setup) =>
+      Object.values(s.p.controlLinks)
+        .filter((l) => l.controllerId === s.k('T1') && l.target.kind === 'channel')
+        .map((l) => l.target);
+    /** Motor odpojený a jeho kanál zamčený jiným prvkem: návrh ho musí dát jinam. */
+    const moved = () => {
+      const s = build('knx');
+      s.apply();
+      const from = channelOf(s, 'M1');
+      s.run(disconnectDevice({ deviceId: s.k('M1') }));
+      s.run(updatePanelDevice({ id: from.panelDeviceId, channels: 1, channelType: 'switch' }));
+      return { s, from };
+    };
+    const only = (s: Setup) =>
+      s.apply(proposeWiring(s.p, { itemOf, profile, ids: s.ids, only: new Set([s.k('M1')]) }));
+
+    it('navržená vazba jde za prvkem, na prázdný kanál žádná nezbyde', () => {
+      const { s, from } = moved();
+      expect(targetsOf(s)).toContainEqual(from);
+      only(s);
+      const to = channelOf(s, 'M1');
+      expect(to).not.toEqual(from);
+      expect(targetsOf(s)).toContainEqual(to);
+      expect(targetsOf(s)).not.toContainEqual(from);
+    });
+
+    it('ruční a zamčená vazba zůstane a ohlásí se jednou za cíl', () => {
+      const { s, from } = moved();
+      const other = s.place('GEN-KNX-TL6', [900, 4700]);
+      s.run(
+        addControlLink({
+          controllerId: other,
+          target: from,
+          function: 'blind',
+          binding: { key: 3, long: false, action: 'up' },
+        }),
+      );
+      const auto = Object.values(s.p.controlLinks).find(
+        (l) => l.controllerId === s.k('T1') && JSON.stringify(l.target) === JSON.stringify(from),
+      )!;
+      s.run(removeControlLink({ id: auto.id }));
+      s.run(addControlLink({ controllerId: s.k('T1'), target: from, function: 'blind' }));
+      only(s);
+      expect(targetsOf(s)).toContainEqual(from);
+      const idle = collectFindings(s.p, { itemOf, profile }).filter(
+        (f) => f.code === 'linkNoTarget',
+      );
+      expect(idle).toHaveLength(1);
+      expect(idle[0]!.params['controls']).toMatch(/\(3\)/);
+      expect(idle[0]!.params['controls']).not.toContain('–');
+    });
   });
 
   it('ETS popíše oba stisky klávesy ve společné adrese jen jednou', () => {

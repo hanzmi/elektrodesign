@@ -23,6 +23,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CABLE_SIZING } from '../navigate';
 import { CableRemedyPanel } from './CableRemedy';
+import { sizingGaps } from '../sizingText';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { useCableTable, useRoutingOptions } from './routing';
@@ -90,7 +91,7 @@ export function CableSizing() {
     [p, itemOf, profile, cables],
   );
   const set = cableSizingSettings(p);
-  const badge = (status: SizingStatus | null, missing: SizingGap[]) =>
+  const badge = (status: SizingStatus | null, missing: SizingGap[], upstream: string[] = []) =>
     status === null ? (
       t('sizing.atStrip')
     ) : (
@@ -98,7 +99,7 @@ export function CableSizing() {
         <strong className={`sizing-${status}`}>{t(`sizing.status.${status}`)}</strong>
         {missing.length > 0 && (
           <div className="meta">
-            {t('sizing.missing')} {missing.map((g) => t(`sizing.gap.${g}`)).join(', ')}
+            {t('sizing.missing')} {sizingGaps(t, missing, upstream)}
           </div>
         )}
       </>
@@ -198,7 +199,7 @@ export function CableSizing() {
                   </td>
                   <td className="num">{num(r.drop.segmentPct, 2)}</td>
                   <td className="num">{num(r.drop.totalPct, 2)}</td>
-                  <td>{badge(r.drop.status, r.drop.missing)}</td>
+                  <td>{badge(r.drop.status, r.drop.missing, r.drop.upstream)}</td>
                   <td className="num">
                     {num(r.ibA)} / {r.kind === 'led' ? '–' : num(r.inA)} / {num(r.load.izA)}
                   </td>
