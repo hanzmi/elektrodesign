@@ -1,0 +1,586 @@
+import type { Id, Point } from '@ed/core';
+import {
+  foundationPlan,
+  placedBuildingModel,
+  foundationProbe,
+  foundationTakeoff,
+  type FoundationLevel,
+} from '@ed/geometry';
+import {
+  ChevronDownRegular,
+  ChevronUpRegular,
+  EyeRegular,
+  DismissRegular,
+  PanelLeftContractRegular,
+  PanelLeftExpandRegular,
+} from '@fluentui/react-icons';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavStore } from '../navigate';
+import { useModules } from '../professions';
+import { useProjectStore } from '../store';
+import { toNumber } from '../ui/number';
+import { worldToLocal } from './view';
+import { FoundationMap } from './FoundationMap';
+import { BuildingSection } from './BuildingSection';
+import { EarthingPanel } from './EarthingPanel';
+import { FoundationPanel } from './FoundationPanel';
+import './foundation-workspace.css';
+
+const fmt = (n: number, digits = 3) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
+const depth = (l: FoundationLevel) =>
+  l.elevationMm === null
+    ? {
+        services: 'Mezi pasy',
+        strips: 'Pod stěnami',
+        slab: 'Tloušťka',
+        layers: 'Skladba',
+        floor: '',
+      }[l.kind]
+    : (l.elevationMm === 0 ? '±' : l.elevationMm > 0 ? '+' : '') +
+      (l.elevationMm / 1000).toLocaleString('cs-CZ', { minimumFractionDigits: 3 }) +
+      ' m';
+
+const shapes = {
+  floor: 'M8 0V50H13V0M62 0V50H57V0M8 45H62V50H8ZM22 45V15H34V45M41 14H51V30H41Z',
+  slab: 'M8 0H62V50H8ZM8 14H62M8 36H62M22 14V36M36 14V36M50 14V36',
+  layers:
+    'M8 0V50H13V0M62 0V50H57V0M13 1H57M17 15L22 7L28 17ZM39 20L47 10L50 22ZM24 33L33 24L39 35ZM42 40L46 31L53 42Z',
+  services: 'M8 0V50H13V0M62 0V50H57V0M13 39H57M22 0V17L35 30H57M28 0V14L38 24H57',
+  strips: 'M8 0V20H2V44H19V20H13V0M57 0V20H51V44H68V20H62V0M2 20H19M51 20H68M19 33H51M2 44H68',
+};
+function Navigator({
+  levels,
+  current,
+  overlay,
+  onChoose,
+  onOverlay,
+  compact,
+  onCompact,
+}: {
+  levels: FoundationLevel[];
+  current: FoundationLevel;
+  overlay: FoundationLevel | undefined;
+  onChoose: (l: FoundationLevel) => void;
+  onOverlay: (l: FoundationLevel) => void;
+  compact: boolean;
+  onCompact: () => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const index = levels.indexOf(current);
+  const change = (l: FoundationLevel | undefined) => {
+    if (l) onChoose(l);
+    setExpanded(false);
+  };
+  useEffect(() => {
+    const el = ref.current!;
+    let last = 0;
+    function wheel(e: WheelEvent) {
+      if (e.ctrlKey || e.metaKey || !e.deltaY || e.target instanceof HTMLSelectElement) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - last < 165) return;
+      last = now;
+      const i = Number(el.dataset['index']) + Math.sign(e.deltaY);
+      el.querySelector<HTMLButtonElement>(`[data-order="${i}"]`)?.click();
+    }
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
+  useEffect(() => {
+    ref.current
+      ?.querySelector('[data-order][aria-pressed=true]')
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [index, expanded]);
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (
+        e.defaultPrevented ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.shiftKey ||
+        !['PageUp', 'PageDown'].includes(e.key)
+      )
+        return;
+      if (
+        document.querySelector('dialog[open]') ||
+        (e.target instanceof Element &&
+          e.target.closest('input,textarea,select,table,[contenteditable=true],[role=combobox]'))
+      )
+        return;
+      if (
+        e.target !== document.body &&
+        !ref.current?.closest('.base-workspace')?.contains(e.target as Node)
+      )
+        return;
+      e.preventDefault();
+      const next = levels[index + (e.key === 'PageUp' ? -1 : 1)];
+      if (next) onChoose(next);
+    };
+    document.addEventListener('keydown', keys);
+    return () => document.removeEventListener('keydown', keys);
+  }, [index, levels, onChoose]);
+  return (
+    <nav className="base-nav" ref={ref} data-index={index} aria-label="Řez domem">
+      <div className="base-mobile">
+        <button
+          aria-label="O úroveň níž"
+          disabled={index === levels.length - 1}
+          onClick={() => change(levels[index + 1])}
+        >
+          <ChevronDownRegular />
+        </button>
+        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {current.name}
+          <ChevronDownRegular />
+        </button>
+        <button
+          aria-label="O úroveň výš"
+          disabled={!index}
+          onClick={() => change(levels[index - 1])}
+        >
+          <ChevronUpRegular />
+        </button>
+      </div>
+      <div className="base-stack" data-open={expanded}>
+        <div className="base-caption">
+          <h3>Řez domem</h3>
+          <button
+            aria-expanded={!compact}
+            aria-label={compact ? 'Rozbalit řez' : 'Sbalit řez'}
+            onClick={onCompact}
+          >
+            {compact ? <PanelLeftExpandRegular /> : <PanelLeftContractRegular />}
+          </button>
+        </div>
+        <div className="base-levels">
+          {levels.map((l, i) => (
+            <div key={l.id} className="base-level">
+              <button
+                className="base-choose"
+                data-testid={'level-' + l.id}
+                data-order={i}
+                aria-pressed={l === current}
+                title={l.name}
+                aria-label={l.name}
+                onClick={() => change(l)}
+              >
+                <svg viewBox="0 0 70 50" preserveAspectRatio="none" aria-hidden="true">
+                  <path
+                    d={shapes[l.kind]}
+                    stroke="currentColor"
+                    fill="currentColor"
+                    fillOpacity=".1"
+                    strokeWidth="1.5"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                <span>
+                  {l.name}
+                  <small>{depth(l)}</small>
+                </span>
+              </button>
+              <button
+                className="base-eye"
+                disabled={l === current}
+                aria-label={'Prosvítit ' + l.name}
+                title={'Prosvítit ' + l.name}
+                data-testid={'overlay-' + l.id}
+                aria-pressed={l === overlay}
+                onClick={() => {
+                  onOverlay(l);
+                  setExpanded(false);
+                }}
+              >
+                <EyeRegular />
+              </button>
+            </div>
+          ))}
+        </div>
+        <small>Kolečkem nad řezem změníte úroveň. Okem prosvítíte podklad.</small>
+      </div>
+    </nav>
+  );
+}
+
+export function FoundationWorkspace() {
+  const store = useProjectStore();
+  const { project: p, commandError, mainView } = store;
+  const { t } = useTranslation();
+  const disabled = useModules((s) => s.disabled);
+  const plan = useMemo(() => foundationPlan(p), [p]);
+  const totals = foundationTakeoff(p);
+  const [pipeDepth, setPipeDepth] = useState('');
+  const [active, setActive] = useState('strips');
+  const [draft, setDraft] = useState<Id[] | null>(null);
+  const [compact, setCompact] = useState(false);
+  const [opacity, setOpacity] = useState(28);
+  const [overlayId, setOverlay] = useState<string | null>(totals.floorId);
+  const [cut, setCut] = useState(false);
+  const [axis, setAxis] = useState<'x' | 'y'>('x');
+  const model = useMemo(() => (cut ? placedBuildingModel(p) : null), [cut, p]);
+  const [pin, setPin] = useState<Point | null>(null);
+  const [selected, setSelected] = useState<Id | null>(null);
+  const [panel, setPanel] = useState<'edit' | 'bill' | 'earth'>(
+    mainView === 'earthing' ? 'earth' : 'edit',
+  );
+  const inspector = useRef<HTMLDivElement>(null);
+  const level = plan.levels.find((l) => l.id === active) ?? plan.levels.at(-1);
+  const overlay = plan.levels.find((l) => l.id === overlayId && l !== level);
+  const onlyEarth = disabled.includes('plan');
+  const part = onlyEarth
+    ? 'earth'
+    : panel === 'edit' || (panel === 'earth' && disabled.includes('wiring'))
+      ? level?.kind
+      : panel;
+  const probe = pin && foundationProbe(plan, pin, 25);
+  const earth = part === 'earth' && !disabled.includes('wiring');
+  useEffect(() => {
+    if (inspector.current) inspector.current.scrollTop = 0;
+  }, [part, active]);
+  const close = () => store.setMainView('plan');
+  if (!level)
+    return (
+      <div className="workspace-view-status">
+        Nejprve přidejte podlaží. <button onClick={close}>Půdorys</button>
+      </div>
+    );
+  const choose = (l: FoundationLevel) => {
+    setCut(false);
+    if (l === overlay) setOverlay(level.id);
+    setActive(l.id);
+    setPanel('edit');
+  };
+  const drawing = () => {
+    close();
+    if (level.floorId !== store.floorId) store.setFloor(level.floorId);
+    if (pin) store.requestFocus([worldToLocal(pin, p.floors[level.floorId]!.placement)]);
+  };
+  const pipeZ =
+    plan.lowerFaceMm !== null && toNumber(pipeDepth) > 0
+      ? plan.lowerFaceMm - toNumber(pipeDepth)
+      : null;
+  const editingWalls = part === 'strips' && draft !== null;
+  const base = plan.floors.find((f) => f.floorId === level.floorId)!;
+  const floorHit = probe?.floors.find((f) => f.floorId === level.floorId);
+  const hitNames =
+    probe &&
+    [
+      ...(floorHit?.rooms.map((r) => r.name) ?? []),
+      ...(floorHit?.wallIds.length ? ['stěna'] : []),
+      ...probe.strips.map((r) => p.foundation?.strips.find((s) => s.id === r.stripId)?.name),
+      ...probe.routes.map((r) => p.routes[r.routeId]?.label || 'trasa'),
+    ].filter(Boolean);
+  const lines = plan.routes.filter((r) => r.below && r.discipline !== 'earthing');
+  const amount = level.kind === 'strips' ? totals.strips.reduce((a, s) => a + s.lengthM, 0) : 0;
+  const concrete = totals.strips.some((s) => s.concreteM3 === null)
+    ? null
+    : totals.strips.reduce((a, s) => a + (s.concreteM3 ?? 0), 0);
+  const summary = earth
+    ? t('earthing.title')
+    : level.kind === 'strips'
+      ? !totals.strips.length
+        ? p.foundation
+          ? 'Zatím nejsou zadané žádné pasy.'
+          : t('foundation.nothing')
+        : `${fmt(amount)} m · ${concrete === null ? 'Neúplný objem betonu' : fmt(concrete) + ' m³ betonu'}`
+      : level.kind === 'slab'
+        ? totals.slab
+          ? `${fmt(totals.slab.areaM2)} m² · ${fmt(totals.slab.concreteM3)} m³ betonu`
+          : 'Deska není spočítaná'
+        : level.kind === 'layers'
+          ? totals.layers.length
+            ? `${fmt(totals.layers.reduce((n, x) => n + x.volumeM3, 0))} m³ ve skladbě`
+            : 'Vrstvy nejsou spočítané'
+          : level.kind === 'services'
+            ? `Úseky pod deskou a prostupy · ${lines.length}`
+            : `Stěny · ${base.walls.length}   Místnosti · ${base.rooms.length}`;
+  return (
+    <section
+      className="base-workspace"
+      aria-label="Základy"
+      data-testid="foundation-page"
+      data-compact={compact}
+      data-earth-only={onlyEarth}
+    >
+      {!onlyEarth && (
+        <Navigator
+          compact={compact}
+          onCompact={() => setCompact(!compact)}
+          levels={plan.levels}
+          current={level}
+          overlay={overlay}
+          onChoose={choose}
+          onOverlay={(l) => setOverlay(overlay === l ? null : l.id)}
+        />
+      )}
+      <div className="base-drawing">
+        <div className="base-top">
+          <div>
+            <h2>{earth ? 'Uzemnění' : level.name}</h2>
+            <span data-testid="base-summary">{summary}</span>
+          </div>
+          {overlay && (
+            <div className="base-overlay-tools">
+              <input
+                type="range"
+                min={10}
+                max={90}
+                step={1}
+                value={opacity}
+                aria-label="Viditelnost podkladu"
+                title={opacity + ' %'}
+                onChange={(e) => setOpacity(e.target.valueAsNumber)}
+              />
+              <button
+                className="base-chip"
+                onClick={() => setOverlay(null)}
+                title="Skrýt podklad"
+                aria-label={'Skrýt podklad ' + overlay.name}
+              >
+                <EyeRegular />
+                {overlay.name}
+                <DismissRegular />
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="base-stage">
+          <FoundationMap
+            plan={plan}
+            level={level}
+            overlay={overlay}
+            pin={pin}
+            onPin={(v) => {
+              setPin(v);
+              setCut(false);
+            }}
+            selected={selected}
+            onSelect={(id) => {
+              if (id) {
+                setSelected(id);
+                setPanel('edit');
+              }
+            }}
+            earth={earth}
+            opacity={opacity / 100}
+            draft={editingWalls ? draft : null}
+            toggleWall={(id) =>
+              setDraft((ids) =>
+                !ids ? null : ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id],
+              )
+            }
+          />
+          {pin && model && model.solids.length > 0 && (
+            <div className="base-section">
+              <BuildingSection
+                project={p}
+                model={model}
+                cables={[]}
+                items={[]}
+                focus={null}
+                pin={{
+                  at: pin,
+                  axis,
+                  setAxis,
+                  onPick: (s) => {
+                    if (s.kind === 'footing') {
+                      const piece = plan.pieces.find(
+                        (x) => x.wallId === s.sourceId && x.z0 === s.z0 && x.z1 === s.z1,
+                      );
+                      setActive('strips');
+                      setSelected(piece?.stripId ?? null);
+                    } else if (s.kind === 'baseSlab') setActive('slab');
+                    else if (s.kind === 'baseLayer') setActive('layers');
+                    else setActive(s.floorId);
+                    setPanel('edit');
+                  },
+                }}
+              />
+            </div>
+          )}
+        </div>
+        {pin && (
+          <div className="base-probe" data-testid="base-probe" role="status">
+            <b>
+              X {fmt(pin.x, 0)} · Y {fmt(pin.y, 0)} mm
+            </b>{' '}
+            {hitNames?.length
+              ? [...new Set(hitNames)].join(' · ')
+              : 'Bez stěny, pasu či trasy v místě'}
+            <small>Půdorysný průmět · osy tras do 25 mm</small>
+            {!onlyEarth && plan.floors.some((f) => f.walls.length) && (
+              <button data-testid="base-cut" aria-pressed={cut} onClick={() => setCut(!cut)}>
+                {cut ? 'Zpět na plán' : 'Řez místem'}
+              </button>
+            )}
+          </div>
+        )}
+        <div className="base-bottom">
+          {!base.walls.length && !onlyEarth ? (
+            <button
+              onClick={() => {
+                drawing();
+                store.setTool('wall');
+                store.updateSettings({ wallType: 'exterior' });
+                store.setWallDrawing(true);
+              }}
+            >
+              Nakreslit obrys
+            </button>
+          ) : (
+            <button onClick={drawing}>Otevřít půdorys</button>
+          )}
+          {p.foundation && (
+            <button
+              onClick={() => {
+                close();
+                useNavStore.setState({ model3: { floorId: level.floorId, focus: null } });
+              }}
+            >
+              {t('foundation.show3d')}
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="base-inspector">
+        {!onlyEarth && (
+          <div className="base-tabs">
+            <button
+              aria-pressed={part === level.kind}
+              data-testid="base-edit"
+              onClick={() => setPanel('edit')}
+            >
+              {level.kind === 'floor' ? 'Podlaží' : 'Zadání'}
+            </button>
+            {level.kind === 'strips' && !disabled.includes('wiring') && (
+              <button
+                aria-pressed={earth}
+                data-testid="base-earth"
+                onClick={() => setPanel('earth')}
+              >
+                Uzemnění
+              </button>
+            )}
+            {!disabled.includes('plan') && (
+              <button
+                aria-pressed={panel === 'bill'}
+                data-testid="base-bill"
+                onClick={() => setPanel('bill')}
+              >
+                Výkaz
+              </button>
+            )}
+          </div>
+        )}
+        <div className="base-fields" ref={inspector}>
+          {commandError && (
+            <p role="alert">{t('editor.commandRejected', { message: commandError })}</p>
+          )}
+          {earth && <EarthingPanel onDraw={drawing} />}
+          {part === 'floor' && (
+            <>
+              <h4>{level.name}</h4>
+              <p>
+                Výška podlahy {depth(level)} · světlá výška{' '}
+                {fmt(p.floors[level.floorId]!.clearHeightMm)} mm
+              </p>
+              <p>
+                Prosvětlete další úroveň okem v řezu. Pro úpravu stěn nebo zarovnání podlaží
+                otevřete půdorys.
+              </p>
+              <button
+                onClick={() => {
+                  drawing();
+                  useNavStore.setState({ floorSettings: true });
+                }}
+              >
+                Nastavení podlaží
+              </button>
+            </>
+          )}
+          {part === 'services' && (
+            <>
+              <h4>Instalace v základech</h4>
+              <p>
+                Trasy zasahující pod spodní hranu desky. Bez zadané desky se používá úroveň pod
+                skladbou podlahy. Výšky os jsou v mm vůči ±0.
+              </p>
+              {!disabled.includes('water') && (
+                <div className="base-waste">
+                  <label>
+                    {p.foundation?.slab
+                      ? 'Hloubka osy pod spodním lícem desky (mm)'
+                      : 'Hloubka osy pod skladbou podlahy (mm)'}
+                    <input
+                      value={pipeDepth}
+                      inputMode="decimal"
+                      data-testid="base-pipe-depth"
+                      onChange={(e) => setPipeDepth(e.target.value)}
+                    />
+                  </label>
+                  {pipeZ !== null ? (
+                    <p>Výška osy {fmt(pipeZ)} mm vůči ±0. Spád upravte v půdorysu.</p>
+                  ) : (
+                    <p>Zadejte kladnou hloubku podle projektu.</p>
+                  )}
+                  <button
+                    disabled={pipeZ === null}
+                    className="primary"
+                    data-testid="base-draw-waste"
+                    onClick={() => {
+                      if (pipeZ === null) return;
+                      drawing();
+                      store.updateSettings({
+                        routeTargetId: null,
+                        routeLaying: 'floorConduit',
+                        routeZMm: pipeZ - p.floors[level.floorId]!.elevationMm,
+                        routePipe: { discipline: 'waste', medium: null },
+                        showRoutes: true,
+                      });
+                      store.setTool('route');
+                    }}
+                  >
+                    Nakreslit kanalizaci
+                  </button>
+                </div>
+              )}
+              {lines.map((r) => (
+                <button
+                  key={r.id}
+                  className="base-line"
+                  onClick={() => {
+                    const a = p.routeNodes[p.routeEdges[r.id]!.a]!;
+                    close();
+                    store.setFloor(a.floorId);
+                    store.setTool('select');
+                    store.updateSettings({ showRoutes: true });
+                    store.select({ kind: 'routeEdge', id: r.id });
+                    store.requestFocus([{ x: a.x, y: a.y }]);
+                  }}
+                >
+                  {r.label} · {fmt(r.a.zMm)} → {fmt(r.b.zMm)} mm
+                </button>
+              ))}
+            </>
+          )}
+          {!disabled.includes('plan') && (
+            <FoundationPanel
+              draft={draft}
+              setDraft={(ids) => {
+                setDraft(ids);
+                setCut(false);
+                setSelected(null);
+              }}
+              selected={selected}
+              part={part ?? ''}
+              onClose={close}
+            />
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

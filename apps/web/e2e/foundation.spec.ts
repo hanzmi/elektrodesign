@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drawPolyline, newProject, startWalls } from './helpers';
+import { clickMm, drawPolyline, newProject, startWalls } from './helpers';
 
 const shot = process.env['SHOT'];
 
@@ -24,31 +24,47 @@ test('základy: pas, ztracené bednění, deska, vrstva a výkop až do rozpočt
   await page.keyboard.press('Escape');
   await page.getByTestId('area-plan').click();
   await page.getByTestId('open-foundation').click();
-  const dialog = page.getByRole('dialog', { name: 'Základy' });
-  await expect(dialog.getByText('Zatím nejsou zadané žádné základy.')).toBeVisible();
+  const dialog = page.getByRole('region', { name: 'Základy' });
+  await expect(dialog.getByTestId('base-summary')).toHaveText('Zatím nejsou zadané žádné základy.');
 
   await dialog.getByTestId('strip-new-name').fill('Obvodový pas');
   await dialog.getByTestId('strip-new-widthMm').fill('500');
   await dialog.getByTestId('strip-new-heightMm').fill('800');
   await dialog.getByTestId('strip-new-pick').selectOption('both');
+  await dialog.getByTestId('base-import').click();
+  const map = dialog.getByTestId('base-map');
+  const chosen = map.locator('[data-picked=true]');
+  await expect(chosen).toHaveCount(4);
+  const wall = map.locator('[data-wall-id]').first();
+  await wall.click();
+  await expect(chosen).toHaveCount(3);
+  await wall.click();
+  await expect(chosen).toHaveCount(4);
+  await expect(dialog.getByTestId('foundation-strip')).toHaveCount(0);
   await dialog.getByTestId('strip-add').click();
+  await expect(chosen).toHaveCount(0);
   const strip = dialog.getByTestId('foundation-strip');
   // osa obvodu 18 m
   await expect(strip.getByTestId('strip-result')).toHaveText('délka 18 m · beton 7,2 m³');
   await strip.getByTestId('strip-concrete').fill('C16/20');
   await strip.getByTestId('strip-concrete').press('Enter');
 
+  await dialog.getByTestId('level-slab').click();
   await dialog.getByTestId('slab-thickness').fill('150');
   await dialog.getByTestId('slab-thickness').press('Enter');
   await expect(dialog.getByTestId('foundation-slab-result')).toContainText('m²');
   await dialog.getByTestId('slab-mesh').fill('KARI 6/150');
   await dialog.getByTestId('slab-mesh').press('Enter');
+  await dialog.getByTestId('level-layers').click();
   await dialog.getByTestId('foundation-layers-new-name').fill('Štěrkový podsyp');
   await dialog.getByTestId('foundation-layers-new-thicknessMm').fill('150');
   await dialog.getByTestId('foundation-layers-add').click();
+  await expect(dialog.getByTestId('layer-volume')).toContainText('Štěrkový podsyp · 2,063 m³');
+  await dialog.getByTestId('level-strips').click();
   await dialog.getByTestId('foundation-ground').fill('-100');
   await dialog.getByTestId('foundation-ground').press('Enter');
 
+  await dialog.getByTestId('base-bill').click();
   const table = dialog.getByTestId('foundation-materials');
   await expect(table).toContainText('Beton základů · C16/20');
   await expect(table).toContainText('Síť do desky · KARI 6/150');
@@ -56,6 +72,20 @@ test('základy: pas, ztracené bednění, deska, vrstva a výkop až do rozpočt
   await expect(table).toContainText('Výkop základů');
   if (shot) await page.screenshot({ path: `${shot}-foundation.png` });
 
+  await dialog.getByTestId('base-edit').click();
+  await dialog.getByTestId('base-pin').click();
+  await map.click();
+  await dialog.getByTestId('base-cut').click();
+  const cut = dialog.getByTestId('building-section');
+  await expect(cut.getByTestId('section-footing').first()).toBeVisible();
+  await cut.getByTestId('section-axis').selectOption('y');
+  await cut.getByTestId('section-baseSlab').first().click();
+  await expect(dialog.getByTestId('slab-thickness')).toBeVisible();
+  await expect(cut.getByTestId('section-picked')).toContainText('150 mm');
+  await cut.getByTestId('section-footing').first().click();
+  await expect(strip).toHaveAttribute('data-current', 'true');
+  await dialog.getByTestId('base-cut').click();
+  await dialog.getByTestId('base-pin').click();
   // ztracené bednění nahradí beton pasu tvarovkami s výplní
   await strip.getByRole('button', { name: 'Pas ze ztraceného bednění' }).click();
   await strip.getByTestId('block-name').fill('Tvarovka 50');
@@ -83,4 +113,114 @@ test('základy: pas, ztracené bednění, deska, vrstva a výkop až do rozpočt
   await expect(page.getByTestId('section-footing').first()).toBeVisible();
   await expect(page.getByTestId('section-baseSlab').first()).toBeVisible();
   if (shot) await page.screenshot({ path: `${shot}-section.png` });
+});
+
+test('řez drží místo mezi podlažími, instalační prostor nevytváří další podlaží', async ({
+  page,
+}) => {
+  await newProject(page);
+  await startWalls(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Přidat podlaží' }).click();
+  const floors = page.getByTestId('floors');
+  await expect(floors).toContainText('2. podlaží');
+  const floorCount = await floors.getByRole('button').count();
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const view = page.getByTestId('foundation-page');
+  await expect(view).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(view.locator('.base-choose')).toHaveCount(6);
+  await view.getByRole('button', { name: 'Sbalit řez' }).click();
+  await expect(view.getByRole('button', { name: 'Rozbalit řez' })).toBeVisible();
+  await view.getByRole('button', { name: 'Rozbalit řez' }).click();
+  const map = view.getByTestId('base-map');
+  await view.getByRole('slider', { name: 'Viditelnost podkladu' }).press('ArrowRight');
+  await expect(view.getByTestId('base-overlay')).toHaveAttribute('opacity', '0.29');
+  await view.getByRole('button', { name: 'Přiblížit', exact: true }).click();
+  await view.getByTestId('base-pin').click();
+  await map.click({ position: { x: 140, y: 145 } });
+  const marker = view.getByTestId('base-marker');
+  await expect(marker).toBeVisible();
+  const xy = await view.getByTestId('base-probe').locator('b').textContent();
+  const transform = await map.locator(':scope > g').getAttribute('transform');
+  await view.getByTestId('level-services').click();
+  await expect(view.getByTestId('base-draw-waste')).toBeVisible();
+  await view.getByTestId('overlay-strips').click();
+  await expect(view.getByTestId('base-overlay')).toHaveCount(1);
+  await view.getByTestId('overlay-strips').click();
+  await expect(view.getByTestId('base-overlay')).toHaveCount(0);
+  await page.keyboard.press('PageUp');
+  await expect(view.getByTestId('level-layers')).toHaveAttribute('aria-pressed', 'true');
+  await view.getByTestId('level-slab').click();
+  await view.getByTestId('slab-thickness').press('PageDown');
+  await expect(view.getByTestId('level-slab')).toHaveAttribute('aria-pressed', 'true');
+  await view.getByRole('button', { name: /^1\. podlaží/ }).click();
+  await expect(map.locator(':scope > g')).toHaveAttribute('transform', transform!);
+  await expect(view.getByTestId('base-probe').locator('b')).toHaveText(xy!);
+  await expect(marker).toBeVisible();
+  await view.getByRole('button', { name: 'Otevřít půdorys' }).click();
+  await expect(floors.getByRole('button')).toHaveCount(floorCount);
+  await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 4');
+});
+
+test('nový projekt a kanalizace v zadané hloubce pod deskou', async ({ page }) => {
+  await newProject(page);
+  const base = page.getByTestId('foundation-page');
+  const open = async () => {
+    await page.getByTestId('area-plan').click();
+    await page.getByTestId('open-foundation').click();
+    await expect(base).toBeVisible();
+  };
+  await open();
+  await base.getByRole('button', { name: 'Nakreslit obrys' }).click();
+  await expect(page.getByTestId('wall-draw-exit')).toBeVisible();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await open();
+  await base.getByTestId('level-slab').click();
+  await base.getByTestId('slab-thickness').fill('150');
+  await base.getByTestId('slab-thickness').press('Enter');
+  await base.getByTestId('level-services').click();
+  const pipe = base.getByTestId('base-pipe-depth');
+  await pipe.fill('-300');
+  await expect(base.getByTestId('base-draw-waste')).toBeDisabled();
+  await pipe.fill('300');
+  await base.getByTestId('base-draw-waste').click();
+  await expect(page.getByTestId('route-tool-carries')).toHaveValue('waste');
+  await expect(page.getByTestId('route-tool-height')).toHaveValue('-450');
+  await clickMm(page, 500, 700);
+  await clickMm(page, 3500, 700);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await open();
+  await base.getByTestId('level-services').click();
+  await expect(base.locator('.base-line')).toContainText('-450 → -450 mm');
+  await page.setViewportSize({ width: 390, height: 820 });
+  await base.getByRole('button', { name: 'O úroveň výš' }).click();
+  await expect(base.locator('.base-mobile')).toContainText('Pod deskou');
+  await base.locator('.base-mobile').getByText('Pod deskou').click();
+  await base.getByTestId('level-strips').click();
+  await expect(base.getByTestId('base-earth')).toBeVisible();
 });

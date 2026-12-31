@@ -2287,3 +2287,55 @@ describe('propojení přístrojů ve dvou racích', () => {
     await expect(link(fiber)).rejects.toThrow('zamčený');
   });
 });
+
+it('základy bez GUI – společný řez, průběh zemniče a vrácení návrhu', async () => {
+  const floorId = project().floorOrder[0]!;
+  const before = project();
+  const query = { installations: true, probe: { x: -19500, y: -19980, toleranceMm: 25 } };
+  await edit([
+    command('foundation.set', { layers: [{ name: 'Podsyp', thicknessMm: 150 }] }),
+    command('route.addPath', {
+      floorId,
+      points: [
+        { x: -20000, y: -20000 },
+        { x: -19000, y: -20000 },
+      ],
+      laying: 'floorConduit',
+      zMm: -800,
+      pipe: { discipline: 'earthing', medium: 'electrode', material: 'FeZn' },
+    }),
+  ]);
+  expect(project()).toBe(before);
+  expect(pending).toBeTruthy();
+  session.approve(pending!);
+  const saved = project();
+  const result = await call('foundation_check', query);
+  expect(result.levels.slice(-4).map((l: { kind: string }) => l.kind)).toEqual([
+    'slab',
+    'layers',
+    'services',
+    'strips',
+  ]);
+  expect(result.probe.routes).toMatchObject([{ distanceMm: 20 }]);
+  expect(result.installations).toContainEqual(
+    expect.objectContaining({
+      medium: 'electrode',
+      a: expect.objectContaining({ zMm: project().floors[floorId]!.elevationMm - 800 }),
+    }),
+  );
+  const cut = await call('space_check', {
+    section: {
+      projectCoordinates: true,
+      from: { x: -20500, y: -20000 },
+      to: { x: -18500, y: -20000 },
+    },
+  });
+  expect(Array.isArray(cut.section)).toBe(true);
+  expect(
+    (await call('foundation_check', { probe: { ...query.probe, toleranceMm: 10 } })).probe.routes,
+  ).toEqual([]);
+  expect(project()).toBe(saved);
+  expect(loadEdc(saveEdc(saved)).project.foundation).toEqual(saved.foundation);
+  store().undo();
+  expect(project()).toEqual(before);
+});

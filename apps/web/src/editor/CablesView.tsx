@@ -204,7 +204,7 @@ export function CablesView() {
           </details>
         </div>
         <div className="electro-links">
-          <button onClick={() => useNavStore.setState({ dialog: 'earthing' })}>
+          <button onClick={() => useProjectStore.getState().setMainView('earthing')}>
             {t('earthing.title')}
           </button>
           <button onClick={() => useNavStore.setState({ dialog: 'energy' })}>

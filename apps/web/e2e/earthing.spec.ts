@@ -14,7 +14,7 @@ test('uzemnění: zemnič, přípojnice, podklady, nález se skokem a soupis', a
     true,
   );
   await page.keyboard.press('Escape');
-  const dialog = page.getByRole('dialog', { name: 'Uzemnění, hromosvod a pospojování' });
+  const dialog = page.getByRole('region', { name: 'Uzemnění, hromosvod a pospojování' });
   const open = async () => {
     await selectMode(page);
     await ribbonTab(page, 'Elektro');

@@ -982,12 +982,14 @@ export const actions: Action[] = [
   ),
   a(
     'foundation.edit',
-    'Zadat základové pasy a desku a spočítat beton a výkop',
+    'Přepínat vrstvy v řezu, ověřit místo ve výkresu a spočítat pasy, desku, podsyp a výkop',
     'Stavba → Základy',
     '',
     {
       'Ribbon.tsx': ['foundation.title'],
-      'editor/FoundationDialog.tsx': ['*'],
+      'editor/FoundationPanel.tsx': ['*'],
+      'editor/FoundationWorkspace.tsx': ['*'],
+      'editor/FoundationMap.tsx': ['*'],
     },
     'foundation',
     'Základy',
@@ -1053,7 +1055,7 @@ export const actions: Action[] = [
     '',
     {
       'Ribbon.tsx': ['earthing.open'],
-      'editor/EarthingDialog.tsx': ['*'],
+      'editor/EarthingPanel.tsx': ['*'],
       'editor/Panels.tsx': ['route-tool-material'],
     },
     'earthing',

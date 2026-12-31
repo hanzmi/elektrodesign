@@ -99,9 +99,13 @@ import {
   masonryCorners,
   buildingModel,
   buildingSection,
+  placedBuildingModel,
   masonryPlan,
   finishQuantities,
   foundationTakeoff,
+  foundationLevels,
+  foundationPlan,
+  foundationProbe,
   faceTilt,
   pvSurfaces,
   roofSites,
@@ -943,7 +947,11 @@ const handlers: Handlers = {
       issues: model.issues,
       ...(section
         ? {
-            section: buildingSection(model, section.from, section.to).map((x) => ({
+            section: buildingSection(
+              section.projectCoordinates ? placedBuildingModel(p) : model,
+              section.from,
+              section.to,
+            ).map((x) => ({
               kind: x.solid.kind,
               floorId: x.solid.floorId,
               sourceId: x.solid.sourceId,
@@ -1049,11 +1057,22 @@ const handlers: Handlers = {
       year: energyYear(p),
     };
   },
-  foundation_check(p) {
+  foundation_check(p, _item, { probe, installations }) {
     const t = foundationTakeoff(p);
+    const plan = probe || installations ? foundationPlan(p) : null;
     return {
       foundation: p.foundation ?? null,
       lowestFloorId: t.floorId,
+      levels: plan?.levels ?? foundationLevels(p),
+      ...(plan &&
+        installations && {
+          lowerFaceMm: plan.lowerFaceMm,
+          installations: plan.routes.filter((r) => r.below),
+        }),
+      ...(probe &&
+        plan && {
+          probe: foundationProbe(plan, { x: probe.x, y: probe.y }, probe.toleranceMm),
+        }),
       strips: t.strips.map(({ strip, walls: _walls, ...x }) => ({ id: strip.id, ...x })),
       slab: t.slab,
       layers: t.layers,
