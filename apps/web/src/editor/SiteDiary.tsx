@@ -39,6 +39,7 @@ import {
   openArea,
   useNavStore,
 } from '../navigate';
+import { Contacts } from './Contacts';
 import { Contracts } from './Contracts';
 import { Tenders } from './Tenders';
 import { EntryLinks } from './EntryLinks';
@@ -266,7 +267,7 @@ function Diary({
   /** Kde je otevřený rozpočet; nové číslo ho otevře znovu. */
   const [budget, setBudget] = useState({ n: visit, at: at.kind === 'budget' ? at : WHOLE });
   /** Části s penězi: zápis deníku ani karta stavby k nim nepatří. */
-  const money = ['tenders', 'contracts', 'budget', 'costs'].includes(tab);
+  const money = ['tenders', 'contracts', 'contacts', 'budget', 'costs'].includes(tab);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
     const next = tabOf(at);
@@ -440,6 +441,7 @@ function Diary({
               onStarted={() => setContractFrom(null)}
             />
           )}
+          {tab === 'contacts' && <Contacts onDirty={setDirty} onOpen={setTab} />}
           {tab === 'photos' && (
             <DiaryPhotos
               place={place}

@@ -11,6 +11,7 @@ import {
 import { compareOffers, type BomLine } from '@ed/electrical';
 import { bomRow } from '../bomView';
 import { useProjectStore } from '../store';
+import { NameOptions } from './Contacts';
 import { Decimal } from './CostViews';
 import { money } from './InvoiceBudget';
 import { Action } from '../ui/controls';
@@ -286,8 +287,10 @@ function OfferForm({
             required
             maxLength={150}
             readOnly={newVersion}
+            list="offer-names"
             defaultValue={offer?.supplier}
           />
+          <NameOptions id="offer-names" />
         </label>
         <label>
           {t('offer.number')}

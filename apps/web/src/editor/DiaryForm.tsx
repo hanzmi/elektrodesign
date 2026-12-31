@@ -27,6 +27,7 @@ import { bomFor, bomRow } from '../bomView';
 import { useCatalog } from '../catalog';
 import { ids, useProjectStore } from '../store';
 import { manualWeather } from '../weather';
+import { NameField } from './Contacts';
 import { attempt } from './attempt';
 import { DiaryPhoto } from './DiaryPhoto';
 import { DiaryWeather } from './DiaryWeather';
@@ -307,7 +308,11 @@ export function DiaryForm({
                 value={p.surname}
                 onChange={(surname) => change({ surname })}
               />
-              <Text label={t('diary.firm')} value={p.firm} onChange={(firm) => change({ firm })} />
+              <NameField
+                label={t('diary.firm')}
+                value={p.firm}
+                onChange={(firm) => change({ firm })}
+              />
               <Choice
                 label={t('diary.kind')}
                 value={p.kind}

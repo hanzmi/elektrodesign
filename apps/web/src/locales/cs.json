@@ -6319,7 +6319,8 @@
         "diary": "realizace zápis fotografie kontroly etapy úkoly štítky",
         "manage": "realizace řízení projektu přehled stavby harmonogram časová osa milníky úkoly podúkoly",
         "tenders": "poptávky dodavatelé cenové nabídky cena výběr",
-        "contracts": "dohoda objednávka platební kalendář vícepráce méněpráce záloha pozastávka splatnost platby"
+        "contracts": "dohoda objednávka platební kalendář vícepráce méněpráce záloha pozastávka splatnost platby",
+        "contacts": "adresář firmy lidé řemeslníci telefon e-mail IČO dodavatel"
       },
       "help": {
         "findings": "nálezy chyby upozornění",
@@ -6653,6 +6654,10 @@
       },
       "finish": {
         "set": "Změnit povrchy místností"
+      },
+      "contact": {
+        "save": "Uložit kontakt",
+        "remove": "Smazat kontakt"
       }
     }
   },
@@ -6771,6 +6776,7 @@
       "overview": "Přehled",
       "tenders": "Nabídky",
       "contracts": "Smlouvy",
+      "contacts": "Kontakty",
       "stages": "Harmonogram",
       "budget": "Rozpočet",
       "costs": "Výdaje",
@@ -6984,6 +6990,55 @@
     "contracted": "zasmluvněno {{amount}}",
     "pendingCount": "změny k rozhodnutí: {{n}}",
     "unknown": "bez sazby DPH, v součtu chybí: {{n}}"
+  },
+  "contact": {
+    "title": "Kontakty",
+    "add": "+ Kontakt",
+    "new": "Nový kontakt",
+    "edit": "Upravit kontakt",
+    "save": "Uložit kontakt",
+    "remove": "Smazat kontakt",
+    "removeAsk": "Smazat kontakt {{name}}? Doklady a úkoly s tímto jménem zůstanou.",
+    "none": "Adresář je prázdný. Přidejte firmu nebo člověka, nebo vyberte z jmen, která už v projektu jsou.",
+    "search": "Hledat kontakt",
+    "searchHint": "jméno, obor, telefon, poznámka",
+    "name": "Jméno nebo název firmy",
+    "kind": "Druh",
+    "kinds": {
+      "company": "Firma",
+      "person": "Osoba"
+    },
+    "person": "Kontaktní osoba",
+    "trade": "Obor nebo role",
+    "phone": "Telefon",
+    "email": "E-mail",
+    "address": "Adresa",
+    "companyNo": "IČO",
+    "vatNo": "DIČ",
+    "licence": "Oprávnění",
+    "note": "Poznámka",
+    "aliases": "Také jako",
+    "aliasesField": "Další podoby jména, oddělené středníkem",
+    "badCompanyNo": "IČO nemá správný tvar. Zkontrolujte ho.",
+    "loose": "Jména mimo adresář",
+    "looseHint": "Firmy a lidé z nabídek, smluv, faktur, úkolů, kontrol a deníku.",
+    "addLoose": "Přidat",
+    "join": "Připojit ke kontaktu…",
+    "joinTo": "Připojit {{name}} ke kontaktu",
+    "open": "nedokončené {{n}}",
+    "isOpen": "nedokončeno",
+    "more": "Zobrazit další ({{n}})",
+    "mention": {
+      "bid": "Nabídky",
+      "contract": "Smlouvy",
+      "invoice": "Faktury",
+      "offer": "Nabídky k položkám",
+      "task": "Úkoly",
+      "inspection": "Kontroly",
+      "defect": "Vady",
+      "party": "Účastník stavby",
+      "diary": "Deník"
+    }
   },
   "siteMoney": {
     "stages": "Peníze po etapách",

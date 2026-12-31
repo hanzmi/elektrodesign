@@ -1,3 +1,4 @@
+import { NameOptions } from './Contacts';
 import {
   money,
   parse,
@@ -381,7 +382,14 @@ export function Invoices({
           </div>
           <label>
             {t('invoice.supplier')}
-            <input name="supplier" maxLength={150} required defaultValue={current?.supplier} />
+            <input
+              name="supplier"
+              maxLength={150}
+              required
+              list="invoice-names"
+              defaultValue={current?.supplier}
+            />
+            <NameOptions id="invoice-names" />
           </label>
           <label>
             {t('invoice.number')}

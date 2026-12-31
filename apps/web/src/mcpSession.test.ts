@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
-import { type Id, type Project, emptySite, renameProject } from '@ed/core';
+import { type Id, type Project, emptySite, renameProject, emptyContact } from '@ed/core';
 import { setDeviceFlags } from '@ed/geometry';
 import { loadEdc } from '@ed/io';
 import { loadBuiltinProfile } from '@ed/rules';
@@ -388,6 +388,8 @@ describe('soukromá data a konec relace', () => {
       note: '',
     };
     await expect(edit([command('contract.save', contract)])).rejects.toThrow('souhlas');
+    const contact = { ...emptyContact(), name: 'Tesař Novák' };
+    await expect(edit([command('contact.save', contact)])).rejects.toThrow('souhlas');
     await expect(call('read_project_section', { section: 'contracts' }, true)).rejects.toThrow(
       'Nedostupná',
     );

@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { NameField } from './Contacts';
 import { attempt } from './attempt';
 import { today } from './DiaryForm';
 import { DiaryPhoto } from './DiaryPhoto';
@@ -158,7 +159,7 @@ function InspectionForm({ value, done }: { value: InspectionInput; done: () => v
           value={v.date}
           onChange={(date) => set({ date })}
         />
-        <Text
+        <NameField
           label={t('inspection.responsible')}
           value={v.responsible}
           onChange={(responsible) => set({ responsible })}
@@ -192,7 +193,7 @@ function InspectionForm({ value, done }: { value: InspectionInput; done: () => v
               value={d.text}
               onChange={(text) => change({ text })}
             />
-            <Text
+            <NameField
               label={t('inspection.fixer')}
               value={d.responsible}
               onChange={(responsible) => change({ responsible })}

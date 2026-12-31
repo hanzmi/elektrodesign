@@ -2230,6 +2230,15 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
+    'site.contacts',
+    'Vést adresář firem a lidí',
+    'Řízení → Kontakty',
+    '',
+    { 'editor/Contacts.tsx': ['*'] },
+    'directory',
+    DIARY,
+  ),
+  a(
     'diary.stages',
     'Vést harmonogram: etapy, návaznosti, milníky, úkoly s podúkoly, rozpočet a dokumenty',
     'Řízení → Harmonogram',

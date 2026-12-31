@@ -12,7 +12,7 @@ Nahrazuje dosavadní okno Stavební deník. Deník je jednou z částí, dosavad
 | Rozpočet    | soupis, ceny, plnění a faktury; výdaje a vlastní práce v části Výdaje              | hotovo     |
 | Smlouvy     | z přijaté nabídky smlouva, platební kalendář, vícepráce, pozastávka                | hotovo     |
 | Náklady     | plán × zasmluvněno × fakturováno × zaplaceno po etapách, výhled plateb po měsících | hotovo     |
-| Kontakty    | adresář firem a osob společný pro nabídky, smlouvy a deník                         | 4. dodávka |
+| Kontakty    | adresář firem a osob společný pro nabídky, smlouvy a deník                         | hotovo     |
 | Vady        | vady a nedodělky mimo kontroly před zakrytím, předání, záruky a reklamace          | 4. dodávka |
 | Deník       | zápisy, fotografie, kontroly před zakrytím, štítky, PDF                            | hotovo     |
 

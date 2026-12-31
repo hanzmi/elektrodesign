@@ -27,6 +27,16 @@ Model je v `packages/core/src/tenders.ts`.
 
 Model je v `packages/core/src/contracts.ts`, součty po etapách v `packages/electrical/src/site-cost.ts`.
 
+## Kontakty
+
+Část **Kontakty** v Řízení je jeden adresář firem a lidí.
+
+- Kontakt má telefon, e-mail, adresu, IČO, obor a poznámku. Telefon a e-mail jdou otevřít klepnutím.
+- Záznamy v projektu si kontakt najde **podle jména**: nabídky, smlouvy, faktury, úkoly, kontroly, vady a deník. Na velikosti písmen a mezerách nezáleží. Ukáže i kolik jich není dokončených.
+- **Jména mimo adresář** jsou firmy a lidé, které už v projektu jsou. Přidáte je jako kontakt, nebo připojíte k existujícímu, když je stejná firma zapsaná dvakrát jinak.
+- Přejmenování kontaktu doklady nemění. Dřívější jméno mu zůstane mezi dalšími podobami, takže se vazba neztratí.
+- Pole s dodavatelem, řemeslníkem nebo odpovědnou osobou jména z adresáře napovídají. U nabídky a smlouvy se doplní i spojení, pokud je prázdné.
+
 ## Deník
 
 Pracovní evidence stavby v projektu. **Není to zákonný elektronický stavební deník.** Podmínky pro takový režim jsou v #57 a nikdo je zatím neověřil.

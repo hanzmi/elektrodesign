@@ -10,6 +10,7 @@ import {
   type Id,
   PAYMENT_KINDS,
   acceptedBid,
+  contactOf,
   contractSummary,
   isCompany,
   removeContract,
@@ -26,6 +27,7 @@ import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
 import { Action, Switcher } from '../ui/controls';
 import { FilterBar, matches } from '../ui/filter';
+import { NameField, contactLine } from './Contacts';
 import { attempt } from './attempt';
 import { today } from './DiaryForm';
 import { Choice, Num, Text } from './diaryRows';
@@ -508,11 +510,13 @@ function ContractForm({
           value={v.name}
           onChange={(name) => set({ name })}
         />
-        <Text
+        <NameField
           label={t('bid.supplier')}
           required
           value={v.supplier}
-          onChange={(supplier) => set({ supplier })}
+          onChange={(supplier) =>
+            set({ supplier, contact: v.contact || contactLine(contactOf(p, supplier)) })
+          }
         />
         <Text label={t('bid.contact')} value={v.contact} onChange={(contact) => set({ contact })} />
         <Text
