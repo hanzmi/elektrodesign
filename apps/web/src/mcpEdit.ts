@@ -23,6 +23,8 @@ type JsonPayload<T> = T extends string | number | boolean | null
 function payload<T>(value: T): JsonPayload<T> {
   return JSON.parse(JSON.stringify(value));
 }
+/** Jeden zdroj ID, ať kusy z jednoho volání drží pořadí. */
+const ids = C.createUlidGenerator();
 const tables = {
   floor: 'floors',
   wall: 'walls',
@@ -279,7 +281,7 @@ function commands(
     );
     const item = opts.itemOf(catalogCode);
     if (!item || item.mounting === 'din') throw Error('Neplatný půdorysný prvek ' + catalogCode);
-    const newId = C.createUlidGenerator().next();
+    const newId = ids.next();
     if (item.stripProfile && !copy) {
       const defaults = stripSettings(item, 1);
       extra.led = { ...defaults.led, ...extra.led };
@@ -314,7 +316,7 @@ function commands(
     if (copy && !('deviceIds' in data)) {
       const frame = p.assemblies[id]!;
       const { placement } = z.strictObject({ placement: anchor }).parse(data);
-      const deviceIds = frame.members.map(() => C.createUlidGenerator().next());
+      const deviceIds = frame.members.map(() => ids.next());
       const clones = frame.members.map((member, index) => {
         const d = p.devices[member]!;
         return G.placeDevice({

@@ -32,14 +32,19 @@ export function foundationMarks(p: Project): FoundationMarks {
   for (const { strip, runs: own } of foundationTakeoff(p).strips)
     own.forEach((r, i) => runs.set(`${strip.id}/${r.id}`, `${strips.get(strip.id)}.${i + 1}`));
   const walls = order(f?.blockWalls.map((x) => x.id) ?? [], 'B');
-  const blocks = new Map<string, string>();
-  const rows = new Map<string, number>();
-  for (const x of [...blockLayout(p).pieces].sort((a, b) => a.atMm - b.atMm)) {
-    const row = `${walls.get(x.wallId)}-R${x.row}`;
-    const n = (rows.get(row) ?? 0) + 1;
-    rows.set(row, n);
-    blocks.set(x.id, `${row}-${n}`);
-  }
+  // kladečský plán se počítá, až když je značka kusu potřeba
+  let blocks: Map<string, string> | null = null;
+  const pieces = () => {
+    const out = new Map<string, string>();
+    const rows = new Map<string, number>();
+    for (const x of [...blockLayout(p).pieces].sort((a, b) => a.atMm - b.atMm)) {
+      const row = `${walls.get(x.wallId)}-R${x.row}`;
+      const n = (rows.get(row) ?? 0) + 1;
+      rows.set(row, n);
+      out.set(x.id, `${row}-${n}`);
+    }
+    return out;
+  };
   const meshes = order(f?.meshes.map((x) => x.id) ?? [], 'S');
   const materials = order(earthMaterials(p).map(earthMaterialKey), 'Z');
   const joints = order(
@@ -51,7 +56,7 @@ export function foundationMarks(p: Project): FoundationMarks {
     strip: (id) => strips.get(id) ?? '',
     run: (stripId, runId) => runs.get(`${stripId}/${runId}`) ?? strips.get(stripId) ?? '',
     wall: (id) => walls.get(id) ?? '',
-    block: (x) => blocks.get(x.id) ?? '',
+    block: (x) => (blocks ??= pieces()).get(x.id) ?? '',
     mesh: (id) => meshes.get(id) ?? '',
     conductor: (material) => materials.get(earthMaterialKey(material)) ?? '',
     joint: (id) => joints.get(id) ?? '',

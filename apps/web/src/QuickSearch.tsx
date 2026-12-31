@@ -18,7 +18,7 @@ import {
   SearchRegular,
 } from '@fluentui/react-icons';
 import { searchText, textMatcher } from '@ed/catalog';
-import { type SearchObject, findObjects, searchRank } from '@ed/electrical';
+import { type SearchObject, findObjects, markedParts, searchRank } from '@ed/electrical';
 import { type KeyboardEvent, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -177,9 +177,10 @@ function Results(props: SearchProps & { edit: () => void }) {
   }, [query, t, hidden, props.planOnly]);
   const objects = useMemo(
     () =>
-      findObjects(index, query).filter(({ kind, id }) => {
+      findObjects(index, query).filter(({ kind, id, part }) => {
         if (props.planOnly && !IN_PLAN.includes(kind)) return false;
         if (kind === 'unit') return !hidden.includes(unitProfession(project.units[id]!.kind));
+        if (kind === 'foundation' && part?.kind !== 'earthing') return !hidden.includes('plan');
         return !hidden.includes(
           kind === 'room' || kind === 'wall' || kind === 'opening' ? 'plan' : 'wiring',
         );
@@ -347,6 +348,7 @@ function Results(props: SearchProps & { edit: () => void }) {
 /** Projekt se mohl změnit i pod otevřeným hledáním (návrat změny, MCP). */
 function stillThere({ kind, id }: SearchObject) {
   const p = useProjectStore.getState().project;
+  if (kind === 'foundation') return markedParts(p).some((x) => x.id === id);
   const list = {
     room: p.rooms,
     panel: p.panels,

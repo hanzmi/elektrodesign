@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
-import { type Id, type Project, addFloor, isBomKey, renameProject } from '@ed/core';
+import { type Id, type Project, addFloor, createProject, isBomKey, renameProject } from '@ed/core';
 import { type BomTrade, cableTable, projectBom, projectCatalogItems } from '@ed/electrical';
 import {
   addOpening,
@@ -25,7 +25,12 @@ import { loadBuiltinProfile } from '@ed/rules';
 import { saveUnit, setServiceSettings } from '@ed/services';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readXlsx } from '@ed/io';
-import { buildHouseA } from '../../../fixtures/foundation/house-a';
+import {
+  buildHouseA,
+  houseA,
+  houseAEarth,
+  houseALeads,
+} from '../../../fixtures/foundation/house-a';
 import { foundationSheets } from './export/foundation-xlsx';
 import i18n from './i18n';
 import type { Proposal } from './mcpData';
@@ -947,6 +952,43 @@ describe('export dokumentace', () => {
     await expect(call('export_document', { document: 'floor', stage: 1 })).rejects.toThrow(
       'nepatří',
     );
+  });
+
+  it('značku z montážního listu najde i s číslem kusu a řekne, kam patří', async () => {
+    store().replace(buildHouseA());
+    reopen();
+    const find = async (query: string) =>
+      ((await call('find_objects', { query })) as { items: Record<string, unknown>[] }).items[0];
+    const { foundation } = project();
+    const [strip] = foundation!.strips;
+    expect(await find('P1.2')).toMatchObject({
+      ...{ kind: 'foundation', label: 'P1.2' },
+      part: { kind: 'strip', id: strip!.id, runId: expect.any(String) },
+    });
+    const [wall] = foundation!.blockWalls;
+    expect(await find('b1-r2-3')).toMatchObject({ label: 'B1', part: { id: wall!.id } });
+    expect(await find('S1-T2')).toMatchObject({ label: 'S1', part: { kind: 'mesh' } });
+    expect(await find('U1')).toMatchObject({ label: 'U1', part: { kind: 'earthing' } });
+    expect(await find('V1')).toMatchObject({ detail: expect.stringMatching(/^Vývod/) });
+  });
+
+  it('dům A postavený po krocích přes MCP má stejný výkaz jako přes příkazy', async () => {
+    store().replace(createProject({ name: 'Dům A' }, ids));
+    reopen();
+    for (const steps of [houseA, houseAEarth, houseALeads])
+      for (const { type, payload } of steps(project)) {
+        await edit([command(type, payload as object)]);
+        session.approve(pending!);
+      }
+    const direct = buildHouseA();
+    const list = (p: Project) =>
+      foundationSheets(p, { stage: null, prices: true }, i18n.t)
+        .slice(1)
+        .map((x) => [x.name, x.rows]);
+    expect(list(project())).toEqual(list(direct));
+    // po uložení a otevření totéž
+    const { project: again } = loadEdc(saveEdc(project(), { assets: {} }));
+    expect(list(again)).toEqual(list(direct));
   });
 
   it('montážní listy vydá jako SVG i PDF pro vybranou část', async () => {

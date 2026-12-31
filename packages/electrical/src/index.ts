@@ -5,6 +5,7 @@ export * from './bom';
 export * from './bom-groups';
 export * from './project-bom';
 export * from './foundation-marks';
+export * from './foundation-search';
 export * from './foundation-report';
 export * from './assembly/groups';
 export * from './assembly/parts';

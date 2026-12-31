@@ -6248,7 +6248,7 @@
     "open": "Hledat",
     "hint": "Hledat funkci nebo objekt ({{key}})",
     "title": "Hledat funkci nebo objekt",
-    "placeholder": "Funkce, místnost, obvod, prvek nebo ID",
+    "placeholder": "Funkce, místnost, obvod, prvek, značka P1.2 nebo ID",
     "results": "Výsledky",
     "functions": "Funkce",
     "objects": "Objekty v projektu",
@@ -6295,7 +6295,8 @@
       "address": "Skupinová adresa",
       "cable": "Kabel",
       "wall": "Stěna",
-      "opening": "Otvor"
+      "opening": "Otvor",
+      "foundation": "Základy a uzemnění"
     },
     "words": {
       "home": {
@@ -6369,6 +6370,20 @@
         "findings": "nálezy chyby upozornění",
         "help": "normy pravidla klávesové zkratky"
       }
+    },
+    "foundation": {
+      "strip": "Pas",
+      "run": "Úsek pasu",
+      "blocks": "Ztracené bednění",
+      "mesh": "Vrstva sítě",
+      "conductor": "Vodič uzemnění",
+      "lead": "Vývod",
+      "splice": "Podélný spoj",
+      "tee": "Odbočka T",
+      "cross": "Kříž",
+      "transition": "Přechod vodičů",
+      "rod": "Tyč nebo jímač",
+      "multi": "Víc vodičů"
     }
   },
   "history": {
@@ -8008,7 +8023,8 @@
         "source": "Díl {{piece}} se nedá vyříznout z tabule {{sheet}}, místo je mimo nebo už použité.",
         "cut": "Díl {{piece}} je řezaný, řezání není povolené.",
         "turn": "Díl {{piece}} je otočený, otočení není povolené.",
-        "over": "Díl {{piece}} přečnívá přes okraj plochy o {{size}} mm. Zkraťte ho, nebo navrhněte pokládku znovu."
+        "over": "Díl {{piece}} přečnívá přes okraj plochy o {{size}} mm. Zkraťte ho, nebo navrhněte pokládku znovu.",
+        "stock": "Tabule {{sheet}} je zbytek ze skladu, který už používá jiná vrstva, nebo jich na skladě tolik není. Navrhněte pokládku znovu."
       },
       "nearNone": "žádných",
       "show": "Ukázat",
@@ -8718,7 +8734,7 @@
         "layer": "Tloušťka {{mm}} mm, výška {{from}} až {{to}}, objem {{m3}} m³ po zhutnění.",
         "supply": "Objednat {{t}} t.",
         "slab": "Plocha {{m2}} m², objem {{m3}} m³, výška {{from}} až {{to}}.",
-        "mesh": "{{name}}: {{sheets}} tabulí, z toho ze skladu {{stock}}. Řezů {{cuts}}.",
+        "mesh": "{{name}}: nových tabulí {{sheets}}, ze skladu {{stock}}. Řezů {{cuts}}.",
         "laps": "Nejmenší přesah po délce tabule {{l}} mm, po šířce {{w}} mm (měřeno mezi okraji dílů).",
         "bottom": "Spodní síť.",
         "top": "Horní síť.",

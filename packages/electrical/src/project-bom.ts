@@ -181,6 +181,8 @@ export interface FoundationPart {
   /** Pas, úsek bednění, položka výztuže, vrstva sítě; ostatní části ID nemají. */
   id: Id | null;
   stage: number | null;
+  /** Jeden úsek pasu; u uzemnění je `id` uzel spoje nebo vývod. */
+  runId?: Id;
 }
 
 /** Podíl jedné entity na řádku. Součet přes všechny zdroje dává množství řádku. */

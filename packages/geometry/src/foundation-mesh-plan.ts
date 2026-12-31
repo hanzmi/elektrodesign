@@ -8,6 +8,7 @@ import {
   checkMesh,
   foundationMeshes,
   otherJoints,
+  stockTaken,
   pieceBox,
   wireEnds,
 } from './foundation-mesh';
@@ -278,11 +279,12 @@ function pack(
   items: readonly Item[],
   fixed: readonly MeshPlace[],
   order: (a: Item, b: Item) => number,
+  taken: readonly number[],
 ): Packing | null {
   const sheet = s.sheet!;
   const loss = sheet.cutLossMm;
   const bins: Bin[] = [];
-  const left = sheet.stock.map((x) => x.count);
+  const left = sheet.stock.map((x, k) => Math.max(0, x.count - (taken[k] ?? 0)));
   const open = (number: number, stock: number | null): Bin => {
     const size = stock === null ? sheet : sheet.stock[stock]!;
     if (stock !== null) left[stock]!--;
@@ -431,10 +433,12 @@ export function proposeMesh(
   s: MeshSetup,
   others: readonly MeshJoint[] = [],
   locked: readonly MeshPiece[] = s.layer.pieces.filter((x) => x.locked),
+  /** Zbytky ze skladu, které už používají jiné vrstvy. */
+  taken: readonly number[] = [],
 ): MeshProposal {
   const { layer, laps, sheet } = s;
   const stockM2 = sheet?.stock.reduce(
-    (sum, x) => sum + (x.count * x.lengthMm * x.widthMm) / 1e6,
+    (sum, x, k) => sum + (Math.max(0, x.count - (taken[k] ?? 0)) * x.lengthMm * x.widthMm) / 1e6,
     0,
   );
   const lowerBound = sheet
@@ -520,7 +524,7 @@ export function proposeMesh(
     const items = cells.map((c) => toItem(s, c)).sort(byPlace);
     let best: Packing | null = null;
     for (const order of ORDERS) {
-      const x = pack(s, items, locked, order);
+      const x = pack(s, items, locked, order, taken);
       if (
         x &&
         (!best || x.sheets < best.sheets || (x.sheets === best.sheets && x.cuts < best.cuts))
@@ -608,7 +612,7 @@ export function proposeMesh(
         const v: MeshVariant = {
           goal,
           pieces,
-          check: checkMesh(s, pieces, others),
+          check: checkMesh(s, pieces, others, taken),
           cuts: cutsOf(s, pieces),
         };
         if (!best || less(score(v), score(best)) < 0) best = v;
@@ -625,7 +629,9 @@ export function proposeMesh(
 /** Návrh pokládky uložené vrstvy s ohledem na styky ostatních vrstev. */
 export function proposeLayer(p: Project, layerId: Id): MeshProposal {
   const setup = foundationMeshes(p).find((x) => x.layer.id === layerId);
-  return setup ? proposeMesh(setup, otherJoints(p, layerId)) : { variants: [], lowerBound: 0 };
+  return setup
+    ? proposeMesh(setup, otherJoints(p, layerId), undefined, stockTaken(p, setup.layer))
+    : { variants: [], lowerBound: 0 };
 }
 
 /** Rovné řezy: strany dílu, které neleží na okraji tabule; společný řez se počítá jednou. */

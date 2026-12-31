@@ -552,7 +552,10 @@ function restore({ floorId, selection, multi, camera }: Origin): boolean {
  * Přejde na objekt z hledání a zapamatuje si, odkud. false = objekt už v projektu není nebo
  * přechod čeká na rozhodnutí o návrhu.
  */
-export function openFound({ kind, id }: Pick<SearchObject, 'kind' | 'id'>, itemOf: ItemOf) {
+export function openFound(
+  { kind, id, part }: Pick<SearchObject, 'kind' | 'id' | 'part'>,
+  itemOf: ItemOf,
+) {
   const s = useProjectStore.getState();
   const p = s.project;
   const from: FoundFrom = {
@@ -590,6 +593,13 @@ export function openFound({ kind, id }: Pick<SearchObject, 'kind' | 'id'>, itemO
         return !!p.groupAddresses[id] && go('knx', `ga:${id}`);
       case 'cable':
         return !!p.devices[id] && go('circuits', id, { every: true });
+      case 'foundation': {
+        if (!part) return false;
+        const view = part.kind === 'earthing' ? 'earthing' : 'foundation';
+        if (!go(view, null)) return false;
+        useNavStore.setState({ foundationPart: part });
+        return true;
+      }
       default:
         return foundInPlan({ kind, id }, itemOf);
     }

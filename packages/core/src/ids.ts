@@ -59,12 +59,41 @@ export interface UlidSources {
   randomBytes: (n: number) => Uint8Array;
 }
 
+/** O jedna větší náhodná část; null, když už větší není. */
+function increment(tail: string): string | null {
+  const chars = [...tail];
+  for (let i = chars.length - 1; i >= 0; i--) {
+    const n = ALPHABET.indexOf(chars[i]!) + 1;
+    chars[i] = ALPHABET[n % 32]!;
+    if (n < 32) return chars.join('');
+  }
+  return null;
+}
+
+/**
+ * ID jdou vždy v pořadí vzniku, i když jich víc vznikne v jedné milisekundě nebo se hodiny vrátí.
+ * Bez toho by dva stejně postavené projekty řadily a číslovaly části různě.
+ */
 export function createUlidGenerator(sources?: Partial<UlidSources>): IdGenerator {
   const now = sources?.now ?? (() => Date.now());
   const randomBytes =
     sources?.randomBytes ?? ((n: number) => webCrypto().getRandomValues(new Uint8Array(n)));
+  let time = -Infinity;
+  let tail = '';
   return {
-    next: () => (encodeTime(now()) + encodeRandom(randomBytes(10))) as Id,
+    next: () => {
+      const at = now();
+      const more = at <= time ? increment(tail) : null;
+      if (more === null) {
+        // při vyčerpání náhodné části pokračuje další milisekundou
+        const next = at <= time ? time + 1 : at;
+        const head = encodeTime(next);
+        [time, tail] = [next, encodeRandom(randomBytes(10))];
+        return (head + tail) as Id;
+      }
+      tail = more;
+      return (encodeTime(time) + tail) as Id;
+    },
   };
 }
 
