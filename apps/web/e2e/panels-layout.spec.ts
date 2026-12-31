@@ -48,6 +48,7 @@ test('panely jdou sbalit, roztáhnout a vrátit, volba přežije obnovení strá
 
   await page.getByTestId('panel-hide-right').click();
   await expect(page.locator('.sidebar.right')).toBeHidden();
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await expect(page.getByTestId('plan-stats')).toContainText('Stěny: 7');
   await expect.poll(() => width(page, left)).toBe(348);
@@ -118,6 +119,19 @@ for (const size of [390, 1024, 1280])
     await drawTwoRooms(page);
     await selectMode(page);
     await page.setViewportSize({ width: size, height: size === 390 ? 844 : 768 });
+    // výkres se po změně okna přeskládá, klik má přijít až na ustálenou polohu
+    let last = '';
+    await expect
+      .poll(
+        async () => {
+          const now = JSON.stringify([await canvas(page), await view(page)]);
+          const same = now === last;
+          last = now;
+          return same;
+        },
+        { intervals: [150] },
+      )
+      .toBe(true);
     await clickMm(page, 3000, 0);
     await noPageScroll(page);
     const ids = ['zoom-in', 'zoom-out', 'zoom-fit', 'floor-settings-toggle'];

@@ -57,21 +57,20 @@ test('3D náhled jde otevřít na celou obrazovku a Esc ho jen zmenší', async 
   const canvas = dialog.locator('canvas');
   await expect(canvas).toBeVisible();
   const viewport = dialog.locator('.model-viewport');
-  // podíl výšky okna: skutečná celá obrazovka může změnit i velikost okna prohlížeče
-  const share = async () =>
-    (await viewport.boundingBox())!.height / (await page.evaluate(() => window.innerHeight));
-  const before = await share();
+  const height = async () => (await viewport.boundingBox())!.height;
+  const before = await height();
   const toggle = dialog.getByTestId('model3-full');
   await toggle.click();
   await expect(toggle).toHaveText('Zmenšit');
-  await expect.poll(share).toBeGreaterThan(before + 0.05);
+  // o kolik, záleží na zalomení ovládání nad náhledem podle písma
+  await expect.poll(height).toBeGreaterThan(before + 10);
   const win = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
   const box = (await dialog.boundingBox())!;
   expect([Math.round(box.width), Math.round(box.height)]).toEqual(win);
   if (process.env.SHOT3) await page.screenshot({ path: `${process.env.SHOT3}/full3d.png` });
   await toggle.click();
   await expect(toggle).toHaveText('Celá obrazovka');
-  await expect.poll(share).toBeLessThan(before + 0.01);
+  await expect.poll(height).toBeLessThan(before + 5);
   // bez celé obrazovky prohlížeče zůstane náhled přes okno a Esc ho zmenší
   await page.evaluate(() => {
     Element.prototype.requestFullscreen = () => Promise.reject(new Error('zakázáno'));
