@@ -3,6 +3,7 @@ import { exposedEdgeMm } from './exposed-edge';
 import { blockFill } from './block-fill';
 import { blockLayout } from './block-laying';
 import { type BlockWallShape, blockWallShapes } from './foundation-blocks';
+import { foundationRebar } from './rebar';
 import { joinAxes } from './join-axes';
 import { wallJointsByNode, wallOutlines } from './outline';
 import { type WallAxis, floorWalls } from './plan';
@@ -83,6 +84,8 @@ export interface FoundationRun {
   a: Vec2;
   b: Vec2;
   axisM: number;
+  /** Konce osy s přesahy úseku. */
+  ends: { a: Vec2; b: Vec2 };
   widthMm: number;
   heightMm: number;
   topMm: number;
@@ -253,6 +256,7 @@ function compute(p: Project): FoundationTakeoff {
         a,
         b,
         axisM: (to - from + s0 + s1) / 1000,
+        ends: { a: s0 ? sub(a, scale(u, s0)) : a, b: s1 ? add2(b, scale(u, s1)) : b },
         widthMm,
         heightMm,
         topMm,
@@ -717,7 +721,8 @@ export interface FoundationGap {
     | 'mesh'
     | 'blockRules'
     | 'blockIssues'
-    | 'blockFill';
+    | 'blockFill'
+    | 'rebar';
   stripId?: Id;
 }
 /** Nezadané údaje, bez kterých výkaz není úplný. */
@@ -725,8 +730,10 @@ export function foundationGaps(p: Project): FoundationGap[] {
   const f = p.foundation;
   if (!f) return [];
   const { slab } = f;
+  const bars = foundationRebar(p);
   const laid = f.blockWalls.length ? blockLayout(p) : null;
   return [
+    ...(bars.issues.length ? [{ part: 'strips', field: 'rebar' } as const] : []),
     ...(laid?.missing.length ? [{ part: 'strips', field: 'blockRules' } as const] : []),
     ...(laid && blockFill(p).total.missing
       ? [{ part: 'strips', field: 'blockFill' } as const]
@@ -739,7 +746,9 @@ export function foundationGaps(p: Project): FoundationGap[] {
         ...(s.blocks && s.blocks.concreteM3 === null
           ? [{ ...own, field: 'concreteM3' } as const]
           : []),
-        ...(s.rebarKgPerM === null ? [{ ...own, field: 'rebarKgPerM' } as const] : []),
+        ...(s.rebarKgPerM === null && !bars.strips.has(s.id)
+          ? [{ ...own, field: 'rebarKgPerM' } as const]
+          : []),
       ];
     }),
     ...(f.groundMm === null && (f.strips.length || f.layers.length)

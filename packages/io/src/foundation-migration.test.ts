@@ -50,6 +50,8 @@ it('verze 66: pasy ze staršího souboru dají stejný výkaz', () => {
     'meshes',
     'blockTypes',
     'blockWalls',
+    'barTypes',
+    'bars',
   ])
     delete old.foundation[k];
   for (const s of old.foundation.strips) {

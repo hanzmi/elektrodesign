@@ -27,6 +27,8 @@ import {
   finishQuantities,
   type LaidBlock,
   blockFill,
+  blockRebarKg,
+  foundationRebar,
   blockLayout,
   foundationMeshes,
   foundationTakeoff,
@@ -694,6 +696,7 @@ function constructionLines() {
 /** Základy: materiál a k němu řádky práce. Bez zadaných základů prázdné. */
 export function foundationLines(p: Project): BomLine[] {
   const t = foundationTakeoff(p);
+  const rebar = foundationRebar(p);
   const { lines, add } = constructionLines();
   const material = (
     kind: FoundationKind,
@@ -734,7 +737,8 @@ export function foundationLines(p: Project): BomLine[] {
         material('blocks', strip.blocks.name, 'ks', at(pieces));
         job('blockwork', 'ks', at(pieces));
       }
-      material('rebar', '', 'kg', at((rebarKg ?? 0) * w.share));
+      // odhad se s pruty nesčítá
+      if (!rebar.strips.has(strip.id)) material('rebar', '', 'kg', at((rebarKg ?? 0) * w.share));
     }
     for (const r of runs)
       job('formwork', 'm²', { ...source(r.wallId), roomId: null, qty: r.formworkM2 ?? 0 });
@@ -768,7 +772,21 @@ export function foundationLines(p: Project): BomLine[] {
       material('concrete', wall.concrete, 'm³', at);
       job('concreting', 'm³', at);
     }
+    for (const [wallId, qty] of blockRebarKg(p)) {
+      const x = layout.pieces.find((v) => v.wallId === wallId);
+      if (x) material('rebar', '', 'kg', { ...sourceOf(x), roomId: null, qty });
+    }
   }
+  // pruty podle položek; bez hmotnosti na metr zůstanou metry
+  for (const { group, type, floorId, metres, kg } of rebar.items)
+    if (floorId)
+      material('rebar', `${type.name} ⌀${type.diameterMm}`, kg === null ? 'm' : 'kg', {
+        id: group.id,
+        at: { kind: 'floor', id: floorId },
+        label: [group.mark, group.name].filter(Boolean).join(' · '),
+        roomId: null,
+        qty: kg ?? metres,
+      });
   if (t.floorId) {
     const floorId = t.floorId;
     const at = (qty: number) => ({

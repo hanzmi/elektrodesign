@@ -6,6 +6,7 @@ import {
   foundationPlan,
   placedBuildingModel,
   foundationProbe,
+  foundationRebar,
   foundationTakeoff,
   type FoundationLevel,
 } from '@ed/geometry';
@@ -30,6 +31,7 @@ import { FoundationBlocks, toggleBlock } from './FoundationBlocks';
 import { type BlockDrawing, type BlockView, NO_BLOCK_VIEW } from './FoundationBlocksMap';
 import { courseLevels } from './FoundationLaying';
 import { FoundationMesh } from './FoundationMesh';
+import { FoundationRebar } from './FoundationRebar';
 import { type MeshView, NO_MESH_VIEW } from './FoundationMeshMap';
 import { FoundationMap, type MapTool } from './FoundationMap';
 import type { SlabTool } from './FoundationSlab';
@@ -245,11 +247,12 @@ export function FoundationWorkspace() {
   const model = useMemo(() => (cut ? placedBuildingModel(p) : null), [cut, p]);
   const [pin, setPin] = useState<Point | null>(null);
   const [selected, setSelected] = useState<Id | null>(null);
-  const [panel, setPanel] = useState<'edit' | 'mesh' | 'blocks' | 'bill' | 'earth'>(
+  const [panel, setPanel] = useState<'edit' | 'mesh' | 'blocks' | 'rebar' | 'bill' | 'earth'>(
     mainView === 'earthing' ? 'earth' : 'edit',
   );
   const [mesh, setMesh] = useState<MeshView>(NO_MESH_VIEW);
   const [blockView, setBlockView] = useState<BlockView>(NO_BLOCK_VIEW);
+  const [bars, setBars] = useState<Id | null>(null);
   const [joint, setJoint] = useState<Id | null>(null);
   const [lead, setLead] = useState<Id | null>(null);
   const [leadPick, setLeadPick] = useState<{ done: (at: Point) => void } | null>(null);
@@ -262,7 +265,7 @@ export function FoundationWorkspace() {
     ? 'earth'
     : panel === 'edit' ||
         (panel === 'mesh' && level?.kind !== 'slab') ||
-        (panel === 'blocks' && level?.kind !== 'strips') ||
+        ((panel === 'blocks' || panel === 'rebar') && level?.kind !== 'strips') ||
         (panel === 'earth' && disabled.includes('wiring'))
       ? level?.kind
       : panel;
@@ -527,6 +530,17 @@ export function FoundationWorkspace() {
                 : null
             }
             blocks={blocks}
+            rebar={
+              part === 'rebar'
+                ? {
+                    items: foundationRebar(p).items,
+                    floors: p.floors,
+                    floorId: level.floorId,
+                    selected: bars,
+                    onPick: setBars,
+                  }
+                : null
+            }
             earth={earth}
             joints={earth ? earthMarks : null}
             cut={earth ? earthCut : null}
@@ -646,6 +660,19 @@ export function FoundationWorkspace() {
                 }}
               >
                 {t('foundation.blocks.tab')}
+              </button>
+            )}
+            {level.kind === 'strips' && !disabled.includes('plan') && (
+              <button
+                aria-pressed={part === 'rebar'}
+                data-testid="base-rebar"
+                onClick={() => {
+                  setDraft(null);
+                  setAxes(null);
+                  setPanel('rebar');
+                }}
+              >
+                {t('foundation.rebar.tab')}
               </button>
             )}
             {level.kind === 'slab' && !disabled.includes('plan') && (
@@ -781,6 +808,11 @@ export function FoundationWorkspace() {
           {part === 'blocks' && layout && (
             <div className="foundation">
               <FoundationBlocks layout={layout} view={blockView} setView={setBlockView} />
+            </div>
+          )}
+          {part === 'rebar' && (
+            <div className="foundation">
+              <FoundationRebar selected={bars} onSelect={setBars} />
             </div>
           )}
           {part === 'mesh' && (

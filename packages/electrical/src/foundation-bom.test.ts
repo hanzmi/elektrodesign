@@ -6,6 +6,8 @@ import {
   createProject,
   createSeededIdGenerator,
   execute,
+  saveBarType,
+  saveBars,
   saveBlockType,
   saveFoundationStrip,
   saveMeshLayer,
@@ -195,4 +197,50 @@ it('tvárnice nad pasem: dořezy z jednoho kusu se koupí jednou, práce je po p
   expect(filled['foundation:["concrete",""]']).toBeCloseTo(0.585, 9);
   expect(filled['work:concreting']).toBeCloseTo(0.585, 9);
   expect(foundationGaps(p).map((g) => g.field)).toContain('blockFill');
+});
+
+it('pas s pruty nemá odhad kg/m; bez hmotnosti na metr zůstanou metry', () => {
+  const ids = createSeededIdGenerator(1);
+  let p: Project = createProject({ name: 'Dům' }, ids);
+  const run = (c: Command) => (p = execute(p, c, { ids, actor: 'user' }).state);
+  run(addFloor({ name: 'Přízemí', elevationMm: 0, clearHeightMm: 2600 }));
+  const axis = (y: number) => ({
+    floorId: p.floorOrder[0]!,
+    a: { x: 0, y },
+    b: { x: 6000, y },
+  });
+  for (const [i, name] of ['A', 'B'].entries())
+    run(
+      saveFoundationStrip({
+        name,
+        widthMm: 500,
+        heightMm: 500,
+        axes: [axis(i * 3000)],
+        rebarKgPerM: 3,
+      }),
+    );
+  run(saveBarType({ name: 'B500B', diameterMm: 12, lengthsMm: [6000] }));
+  const f = () => p.foundation!;
+  run(
+    saveBars({
+      mark: '1',
+      typeId: f().barTypes[0]!.id,
+      targets: [{ kind: 'strip', stripId: f().strips[0]!.id, runId: null }],
+      placing: {
+        ...{ kind: 'along', levels: [{ fromBottomMm: 50, count: 4 }], rows: [] },
+        ...{ startAddMm: 0, endAddMm: 0, lapZones: null, staggerMm: null },
+      },
+    }),
+  );
+  const rebar = () =>
+    foundationLines(p)
+      .filter((l) => l.key.includes('rebar'))
+      .map((l) => [l.spec.group === 'foundation' && l.spec.name, l.unit, l.qty]);
+  expect(rebar()).toEqual([
+    ['', 'kg', 18],
+    ['B500B ⌀12', 'm', 24],
+  ]);
+  run(saveBarType({ id: f().barTypes[0]!.id, kgPerM: 0.5 }));
+  expect(rebar()[1]).toEqual(['B500B ⌀12', 'kg', 12]);
+  expect(foundationGaps(p).filter((g) => g.field === 'rebar')).toEqual([]);
 });

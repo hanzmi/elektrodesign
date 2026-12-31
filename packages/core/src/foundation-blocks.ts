@@ -146,6 +146,8 @@ export const blockWallFields = {
         .refine((v) => v.to >= v.from, 'Poslední řada je před první.'),
     )
     .max(100),
+  /** Orientační výztuž, kg na metr běhu; položka po prutech ji nahradí. */
+  rebarKgPerM: z.number().positive().max(1000).nullable(),
   /** Ruční opravy výplně v litrech, kladné přidávají; bez důvodu nejdou. */
   fillFixes: z
     .array(

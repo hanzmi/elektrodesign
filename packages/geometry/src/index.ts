@@ -52,6 +52,8 @@ export * from './foundation-earth';
 export * from './foundation-blocks';
 export * from './block-laying';
 export * from './block-fill';
+export * from './cut-stock';
+export * from './rebar';
 export * from './earth-cut-commands';
 export * from './foundation-mesh';
 export * from './foundation-mesh-plan';
