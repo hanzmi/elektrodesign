@@ -990,6 +990,7 @@ export const actions: Action[] = [
       'Ribbon.tsx': ['foundation.title'],
       'editor/FoundationPanel.tsx': ['*'],
       'editor/FoundationWorkspace.tsx': ['*'],
+      'editor/FoundationTrace.tsx': ['*'],
       'editor/FoundationMap.tsx': ['*'],
       'editor/FoundationRuns.tsx': ['*'],
       'editor/FoundationSlab.tsx': ['*'],

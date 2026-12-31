@@ -5938,7 +5938,8 @@
       "budget": "Zpět do Rozpočtu",
       "site": "Zpět do Řízení",
       "search": "Zpět na předchozí místo"
-    }
+    },
+    "trace": "Sledovat trasu do základů"
   },
   "picker": {
     "titlePlan": "Výrobky a ceny",
@@ -8773,6 +8774,28 @@
         "mesh": "síť",
         "earthing": "zemnič"
       }
+    },
+    "trace": {
+      "title": "Sledovaná trasa {{name}}",
+      "route": "bez označení",
+      "hint": "Jde po skutečném spojení úseků. Výšky jsou osa trasy nad ±0, značka ve výkresu zůstává na začátku.",
+      "vertical": "svisle {{mm}} mm",
+      "falls": "{{m}} m, klesá {{pct}} %",
+      "rises": "{{m}} m, stoupá {{pct}} %",
+      "flat": "{{m}} m, vodorovně",
+      "branch": "větev",
+      "place": "navazuje jen polohou",
+      "axis": "osa {{from}} → {{to}} mm",
+      "offset": "odskok {{mm}} mm",
+      "opening": "Prochází otvorem v desce: {{name}}",
+      "noOpening": "V desce chybí otvor pro tuto trasu ({{n}}).",
+      "toSlab": "Otvory v desce",
+      "strip": "Prochází pasem {{mark}} ve výšce {{low}} až {{high}} mm.",
+      "near": "Ve stejném místě jen prochází, spojené není: {{list}}",
+      "stop": "Ukončit sledování",
+      "follow": "Sledovat {{name}}",
+      "short": "Sledovat",
+      "hit": "v označeném místě tu něco je"
     }
   },
   "roof": {

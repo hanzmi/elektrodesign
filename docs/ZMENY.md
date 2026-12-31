@@ -95,6 +95,8 @@
 
 **Hledání podle značky z listu.** Ctrl+K najde část základů podle značky z montážního listu nebo nákupního sešitu: pas P1 a úsek P1.2, bednění B1, síť S1, vodič Z1, spoj U2 a vývod V1. Značka kusu, třeba B1-R2-3, vede na úsek, do kterého patří. Dvě vrstvy sítě už nepočítají se stejným zbytkem ze skladu, takže nákup může vyjít o tabuli vyšší než dřív.
 
+**Sledování odpadu a stoupaček do základů.** Vyberte v půdorysu potrubí, vývod uzemnění nebo napojené zařízení a klepněte na Sledovat trasu do základů. Základy ukážou celou navázanou trasu úsek po úseku: výšku osy, spád, odskok od původního místa a úrovně, kterými prochází. Když pro ni v desce chybí otvor nebo potrubí vede pasem, je to vypsané. Tečky v řezu domem ukazují, na kterých úrovních pod značkou něco je.
+
 **Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
 
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.

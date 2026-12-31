@@ -1,4 +1,4 @@
-import type { CableKind, Id, PathPoint, Project } from '@ed/core';
+import { type CableKind, type Id, type PathPoint, type Project, isPipe } from '@ed/core';
 import {
   type CablePath,
   type FoundationPart,
@@ -9,6 +9,7 @@ import {
 } from '@ed/electrical';
 import { catalogGroupOf } from './catalog-groups';
 import { resolveDevice, roomChoices, roomFinder, wallRoomIds } from '@ed/geometry';
+import { serviceReport } from '@ed/services';
 import { disciplineOf } from '@ed/lowvoltage';
 import type { CatalogItem } from '@ed/catalog';
 import type { TFunction } from 'i18next';
@@ -34,7 +35,9 @@ export type Related =
   | { kind: 'panel'; panelId: Id }
   | { kind: 'cables'; deviceId: Id; cable: CableKind | null }
   | { kind: 'knx'; deviceId: Id }
-  | { kind: 'port'; deviceId: Id; rackDeviceId: Id };
+  | { kind: 'port'; deviceId: Id; rackDeviceId: Id }
+  /** Potrubí nebo uzemnění přes všechny úrovně až do základů. */
+  | { kind: 'trace'; edgeId: Id };
 
 export type ItemOf = (code: string) => CatalogItem | null | undefined;
 
@@ -61,6 +64,17 @@ export function relatedOf(p: Project, s: Selection, itemOf: ItemOf): Related[] {
           deviceId: null,
         }))
       : [];
+  }
+  if (s.kind === 'routeEdge') {
+    const r = p.routes[p.routeEdges[s.id]?.routeId ?? ('' as Id)];
+    return r && isPipe(r.discipline) ? [{ kind: 'trace', edgeId: s.id }] : [];
+  }
+  if (s.kind === 'unit') {
+    const ports = serviceReport(p).ports.filter((x) => x.unitId === s.id && x.nodeId);
+    // u WC a umyvadla se jde za odpadem
+    const node = (ports.find((x) => x.medium === 'sewage') ?? ports[0])?.nodeId;
+    const e = node && Object.values(p.routeEdges).find((x) => x.a === node || x.b === node);
+    return e ? [{ kind: 'trace', edgeId: e.id }] : [];
   }
   if (s.kind !== 'device' && s.kind !== 'cable') return [];
   const cable = s.kind === 'cable' ? s.cable : null;
@@ -205,6 +219,8 @@ interface NavStore {
   model3: { floorId: Id; focus: Id | null } | null;
   /** Část základů, kterou má pracovní plocha po otevření ukázat. */
   foundationPart: FoundationPart | null;
+  /** Úsek trasy, který má pracovní plocha začít sledovat. */
+  foundationTrace: Id | null;
 }
 
 /** Ceny, které má soupis ukázat. */
@@ -237,6 +253,7 @@ export const useNavStore = create<NavStore>((set) => ({
   floorSettings: false,
   model3: null,
   foundationPart: null,
+  foundationTrace: null,
 }));
 
 export const filterCables = (patch: Partial<CableFilter>) =>
@@ -531,6 +548,9 @@ export function openRelated(r: Related) {
       return goTo('knx', r.deviceId);
     case 'port':
       return goTo('rack', r.deviceId);
+    case 'trace':
+      goTo('foundation', null);
+      return useNavStore.setState({ foundationTrace: r.edgeId });
   }
 }
 
