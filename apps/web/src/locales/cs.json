@@ -1449,10 +1449,28 @@
   "led": {
     "title": "LED pásek",
     "colors": {
-      "2": ["teplá bílá", "studená bílá"],
-      "3": ["červená", "zelená", "modrá"],
-      "4": ["červená", "zelená", "modrá", "bílá"],
-      "5": ["červená", "zelená", "modrá", "teplá bílá", "studená bílá"]
+      "2": [
+        "teplá bílá",
+        "studená bílá"
+      ],
+      "3": [
+        "červená",
+        "zelená",
+        "modrá"
+      ],
+      "4": [
+        "červená",
+        "zelená",
+        "modrá",
+        "bílá"
+      ],
+      "5": [
+        "červená",
+        "zelená",
+        "modrá",
+        "teplá bílá",
+        "studená bílá"
+      ]
     },
     "wattsPerM": "Spotřeba (W/m)",
     "colorWatts": "{{color}} – spotřeba (W/m)",
@@ -5834,6 +5852,10 @@
       "layout": {
         "title": "Panely výkresu",
         "text": "Šířka a sbalení platí jen v tomto prohlížeči."
+      },
+      "onsite": {
+        "title": "Na stavbě",
+        "text": "Jednoduché zobrazení pro telefon: výkres jen ke čtení, úkoly, vady a deník. Platí jen pro toto zařízení."
       }
     },
     "part": {
@@ -7769,5 +7791,26 @@
       "concrete": "beton {{v}} m³"
     },
     "note": "Ve výkresu schodiště přetáhnete, ke stěnám se přichytí. Klepnutím na něj otevřete toto okno. Zábradlí se počítá po délce ramen, podesty přidejte sami. Do výkazu jdou jen pojmenované povrchy a beton."
+  },
+  "onsite": {
+    "title": "Na stavbě",
+    "leave": "Celá aplikace",
+    "plan": "Výkres",
+    "canvas": "Výkres podlaží. Šipky posouvají, plus a minus mění přiblížení.",
+    "content": "Obsah výkresu",
+    "fit": "Celé podlaží",
+    "close": "Zavřít údaje",
+    "defect": "Nahlásit vadu",
+    "height": "{{mm}} mm nad podlahou",
+    "circuit": "Obvod {{label}}",
+    "area": "{{m2}} m²",
+    "thickness": "tloušťka {{mm}} mm",
+    "tab": {
+      "overview": "Přehled",
+      "stages": "Úkoly",
+      "defects": "Vady",
+      "entries": "Deník"
+    },
+    "start": "Zapnout"
   }
 }

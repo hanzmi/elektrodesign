@@ -175,6 +175,19 @@ export const actions: Action[] = [
     { key: 'Ctrl+Y, Ctrl+Shift+Z', when: 'Existuje krok vpřed.' },
   ),
   a(
+    'onsite.view',
+    'Přepnout na zobrazení pro telefon, prohlédnout výkres a nahlásit z něj vadu',
+    'Horní lišta na úzké obrazovce → Na stavbě, Domů → Nastavení → Na stavbě',
+    '',
+    {
+      'App.tsx': ['onsite-enter'],
+      'HomePage.tsx': ['home-onsite'],
+      'editor/OnSite.tsx': ['*'],
+    },
+    'on-site',
+    'Zobrazení na stavbě',
+  ),
+  a(
     'project.modules',
     'Zapnout nebo vypnout moduly v prohlížeči',
     'Domů → Nastavení → Aktivní moduly',

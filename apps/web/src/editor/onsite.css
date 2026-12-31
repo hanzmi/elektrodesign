@@ -1,0 +1,186 @@
+/* Režim na stavbě: výkres přes celou obrazovku, ovládání na dosah palce */
+.onsite-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+}
+.onsite-bar > div {
+  flex: 1;
+  min-width: 0;
+}
+.onsite-bar :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.onsite-bar small {
+  color: var(--ui-muted);
+}
+.onsite-bar small[data-state='unsaved'] {
+  color: var(--ui-danger);
+}
+.onsite-bar kbd {
+  display: none;
+}
+.onsite-bar .quick-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  font: 600 var(--ui-text) / 1.3 var(--ui-font);
+}
+.onsite-nav {
+  display: flex;
+  border-top: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+}
+.app .onsite-nav button {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 2px;
+  border: 0;
+  border-top: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--ui-ink);
+  font: 600 var(--ui-text-s) / 1.3 var(--ui-font);
+}
+.app .onsite-nav button[aria-current] {
+  border-top-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-strong);
+}
+.onsite-nav svg {
+  font-size: 22px;
+}
+.onsite-plan {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.onsite-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+}
+.onsite-tools > div {
+  flex: 1;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 3px;
+}
+.onsite-tools .ui-btn.ui-btn.ui-btn {
+  flex: none;
+}
+.onsite-tools .ui-btn.ui-btn.ui-btn[aria-pressed='true'] {
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+}
+.onsite-tools select {
+  width: auto;
+  max-width: 45%;
+  min-height: 44px;
+}
+.onsite-view {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+  touch-action: none;
+  user-select: none;
+}
+.onsite-view:focus-visible {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+.onsite-view svg {
+  display: block;
+}
+.onsite-area {
+  fill: var(--ui-accent-soft);
+}
+.onsite-mark {
+  fill: none;
+  stroke: #c2410c;
+  stroke-width: 0.8;
+}
+line.onsite-mark {
+  stroke-width: 6;
+  stroke-opacity: 0.6;
+}
+.onsite-zoom {
+  position: absolute;
+  right: 10px;
+  top: 70px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.onsite-sheet {
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--ui-line);
+  background: var(--ui-surface);
+}
+.onsite-sheet > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.onsite-sheet strong {
+  font-size: var(--ui-text-l);
+  overflow-wrap: anywhere;
+}
+.onsite-sheet ul {
+  list-style: none;
+  margin: 2px 0 10px;
+  padding: 0;
+  color: var(--ui-muted);
+}
+.onsite-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.onsite-actions > button {
+  min-height: 44px;
+}
+/* na velké obrazovce nabídku drží Domů → Nastavení */
+.app .titlebar .onsite-enter {
+  display: none;
+}
+@media (max-width: 899px) {
+  .app .titlebar .onsite-enter {
+    display: inline-flex;
+  }
+}
+/* záložky Řízení v jednom řádku, hlavní čtyři jsou dole */
+[data-onsite='true'] .site-page .ui-switch.tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+[data-onsite='true'] .site-page .ui-switch.tabs button {
+  flex: none;
+}
+/* dvě rychlá klepnutí na tlačítko nepřibližují stránku */
+[data-onsite='true'] :is(button, select, label, input) {
+  touch-action: manipulation;
+}

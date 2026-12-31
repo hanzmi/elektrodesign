@@ -75,8 +75,17 @@ export interface FloorDrawingSheet {
   items: DrawingItem[];
 }
 
+/** Kde na listu stojí značka prvku nebo jednotky, mm papíru. */
+export interface FloorMark {
+  kind: 'device' | 'unit';
+  id: Id;
+  x: number;
+  y: number;
+}
+
 export interface FloorDrawing {
   sheet: FloorDrawingSheet;
+  marks: FloorMark[];
   /** Obsah se do kreslicí plochy vešel; jinak přetéká a UI nabídne jiné měřítko nebo formát. */
   fits: boolean;
   /** Převod listu zpět do modelu: model = c + (papír − o) · scale (pro DXF). */
@@ -95,7 +104,10 @@ const SYMBOL = 5;
 const PAD = 8;
 const STAMP_H = 44;
 
-function drawArea(o: FloorDrawingOptions) {
+/** Na obrazovce smí být měřítko libovolné, na papíře jen `FloorScale`. */
+type AnyScale = Omit<FloorDrawingOptions, 'scale'> & { scale: number };
+
+function drawArea(o: Pick<FloorDrawingOptions, 'format'>) {
   const { width, height } = FLOOR_SHEETS[o.format];
   const x0 = MARGIN + 5;
   const y0 = MARGIN + TOP;
@@ -142,7 +154,7 @@ function extentOf(pts: readonly Vec2[]) {
   return { minX, minY, maxX, maxY };
 }
 
-function fitsArea(ext: ReturnType<typeof extentOf>, o: FloorDrawingOptions): boolean {
+function fitsArea(ext: ReturnType<typeof extentOf>, o: AnyScale): boolean {
   if (!ext) return true;
   const a = drawArea(o);
   return (
@@ -162,7 +174,7 @@ const area2 = (m2: number) => m2.toFixed(2).replace('.', ',');
 export function floorDrawing(
   p: Project,
   floorId: Id,
-  o: FloorDrawingOptions,
+  o: AnyScale,
   itemOf: (catalogCode: string) => FloorItemInfo | null,
   circuitLabels: ReadonlyMap<Id, string>,
   tr: DrawingTranslate,
@@ -188,6 +200,7 @@ export function floorDrawing(
   const title = `floorDrawing.title.${trade}`;
   const pipes = planPipes(p, floorId, trade, P, tr);
   const items: DrawingItem[] = [];
+  const marks: FloorMark[] = [];
   /** Položkám od indexu `from` bez vrstvy přiřadí vrstvu. */
   let mark = 0;
   const tag = (layer: FloorLayer) => {
@@ -327,6 +340,11 @@ export function floorDrawing(
 
   tag('routes');
   items.push(...pipes.items);
+  for (const u of Object.values(p.units))
+    if (u.floorId === floorId && unitInDrawing(u.kind, trade)) {
+      const [x, y] = P(u);
+      marks.push({ kind: 'unit', id: u.id, x, y });
+    }
   // ---- prvky
   type Legend = { key: string; symbol: SymbolId | null; heights: Set<number | null> };
   const legend = new Map<string, Legend>();
@@ -367,6 +385,13 @@ export function floorDrawing(
     }
     const centered = r.pose.wallId === null;
     const shapes = sym ? symbolShapes(sym, SYMBOL, centered) : genericShapes(centered);
+    const half = centered ? 0 : (sym ? symbolDepthMm(sym, SYMBOL) : SYMBOL * 0.6) / 2;
+    marks.push({
+      kind: 'device',
+      id: d.id,
+      x: r2(at[0] + facing.x * half),
+      y: r2(at[1] + facing.y * half),
+    });
     tag('labels'); // popisky předchozího prvku
     placeShapes(shapes, at, rot, items);
     tag('devices');
@@ -524,7 +549,23 @@ export function floorDrawing(
   text(stx + 3, sty + 42, tr('panelDrawing.legalNote'), 2, { bold: true });
 
   tag('sheet');
-  return { sheet: { width, height, items }, fits, toModel: { ox, oy, cx, cy, scale: o.scale } };
+  return {
+    sheet: { width, height, items },
+    marks,
+    fits,
+    toModel: { ox, oy, cx, cy, scale: o.scale },
+  };
+}
+
+/** Značka nejblíž bodu listu, nejvýš `reach` mm papíru daleko. */
+export function nearestMark(d: FloorDrawing, x: number, y: number, reach: number) {
+  let best: FloorMark | null = null;
+  let gap = reach;
+  for (const m of d.marks) {
+    const far = Math.hypot(m.x - x, m.y - y);
+    if (far <= gap) [best, gap] = [m, far];
+  }
+  return best;
 }
 
 /** Prvky elektro ve výkresu podle obsahu; u uzemnění jen přípojnice a vývody pospojování. */

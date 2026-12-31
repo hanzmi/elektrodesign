@@ -28,7 +28,7 @@ export const FLOOR_OPTIONS: readonly FloorDrawingOptions[] = [
 export function floorDrawingOf(
   p: Project,
   floorId: Id,
-  opts: FloorDrawingOptions,
+  opts: Omit<FloorDrawingOptions, 'scale'> & { scale: number },
   byCode: Pick<ReadonlyMap<string, CatalogItem>, 'get'>,
   circuitLabels: ReadonlyMap<Id, string>,
   t: TFunction,

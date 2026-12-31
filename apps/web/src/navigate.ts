@@ -13,6 +13,7 @@ import type { CatalogItem } from '@ed/catalog';
 import type { TFunction } from 'i18next';
 import { create } from 'zustand';
 import type { BudgetTab } from './budgetView';
+import type { Place } from './editor/PlaceFields';
 import type { View } from './editor/view';
 import {
   type HomeView,
@@ -191,6 +192,8 @@ interface NavStore {
   };
   /** Stránka Řízení: naposledy vyžádaná část. null = ještě se neotevřela. */
   sitePage: { n: number; at: AreaAt } | null;
+  /** Část, kterou stránka Řízení právě ukazuje. */
+  siteTab: SiteTab | null;
   /** Okno nebo místo, ze kterého se přešlo do výkresu či k nalezenému objektu. */
   backTo: AreaAt | FoundFrom | null;
   /** Okno otevřené z lišty nad výkresem. */
@@ -235,6 +238,7 @@ export const useNavStore = create<NavStore>((set) => ({
   budget: ALL_ITEMS,
   areas: { budget: null, site: null },
   sitePage: null,
+  siteTab: null,
   backTo: null,
   dialog: null,
   floorSettings: false,
@@ -296,6 +300,8 @@ export interface SiteAt {
   kind: 'site';
   tab?: SiteTab | undefined;
   entryId?: Id | undefined;
+  /** Založit vadu na tomto místě. */
+  defect?: Place | undefined;
 }
 export type AreaAt = BudgetAt | SiteAt;
 export const filterBudget = (patch: Partial<BudgetNav>) =>

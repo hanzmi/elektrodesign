@@ -128,6 +128,7 @@ export function SitePage({ hidden }: { hidden: boolean }) {
   const form = useDraft();
   // rozepsaný zápis se ukládá průběžně, karta stavby ani ostatní formuláře ne
   const [tab, setTab] = useState<SiteTab>((open && tabOf(open.at)) ?? 'overview');
+  useEffect(() => useNavStore.setState({ siteTab: tab }), [tab]);
   // rozpočet smí ovládat i klient MCP, zbytek stránky ne
   const secret = tab !== 'budget' || !!form.editing;
   const unsaved = form.dirty || form.editing === 'site';
@@ -482,7 +483,14 @@ function Diary({
           {tab === 'labels' && <SiteLabels />}
           {tab === 'stages' && <SiteStages newTask={newTask} onDirty={setDirty} />}
           {tab === 'inspections' && <Inspections place={place} />}
-          {tab === 'defects' && <Defects place={place} onDirty={setDirty} onOpen={setTab} />}
+          {tab === 'defects' && (
+            <Defects
+              place={place}
+              onDirty={setDirty}
+              onOpen={setTab}
+              start={at.kind === 'site' && !dirty ? at.defect : undefined}
+            />
+          )}
           {tab === 'entries' && (
             <>
               <div className="diary-bar">

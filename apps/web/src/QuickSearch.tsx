@@ -60,7 +60,16 @@ function useRefusal(simple: boolean) {
 }
 
 /** Tlačítko a zkratka rychlého hledání (#151). */
-export function useQuickSearch({ simple, disabled }: { simple: boolean; disabled: boolean }) {
+export function useQuickSearch({
+  simple,
+  disabled,
+  planOnly,
+}: {
+  simple: boolean;
+  disabled: boolean;
+  /** Jen objekty ve výkresu, žádné funkce (režim na stavbě). */
+  planOnly?: boolean;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -89,11 +98,18 @@ export function useQuickSearch({ simple, disabled }: { simple: boolean; disabled
         <kbd aria-hidden>{SHORTCUT}</kbd>
       </button>
     ),
-    dialog: open && <SearchWindow simple={simple} onClose={() => setOpen(false)} />,
+    dialog: open && (
+      <SearchWindow simple={simple} planOnly={planOnly} onClose={() => setOpen(false)} />
+    ),
   };
 }
 
-function SearchWindow({ simple, onClose }: { simple: boolean; onClose: () => void }) {
+interface SearchProps {
+  simple: boolean;
+  planOnly: boolean | undefined;
+  onClose: () => void;
+}
+function SearchWindow({ simple, planOnly, onClose }: SearchProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   return (
@@ -111,7 +127,12 @@ function SearchWindow({ simple, onClose }: { simple: boolean; onClose: () => voi
       {editing ? (
         <PinEditor back={() => setEditing(false)} />
       ) : (
-        <Results simple={simple} onClose={onClose} edit={() => setEditing(true)} />
+        <Results
+          simple={simple}
+          planOnly={planOnly}
+          onClose={onClose}
+          edit={() => setEditing(true)}
+        />
       )}
     </Window>
   );
@@ -121,7 +142,8 @@ type Option =
   | { key: string; fn: AppFunction; object?: undefined }
   | { key: string; object: SearchObject; fn?: undefined };
 
-function Results(props: { simple: boolean; onClose: () => void; edit: () => void }) {
+const IN_PLAN = ['room', 'wall', 'device', 'unit'];
+function Results(props: SearchProps & { edit: () => void }) {
   const { t } = useTranslation();
   const id = useId();
   const project = useProjectStore((s) => s.project);
@@ -140,6 +162,7 @@ function Results(props: { simple: boolean; onClose: () => void; edit: () => void
     [project, byCode, t],
   );
   const functions = useMemo(() => {
+    if (props.planOnly) return [];
     const match = textMatcher(query);
     const q = searchText(query.trim());
     const text = (x: AppFunction) => [
@@ -151,16 +174,17 @@ function Results(props: { simple: boolean; onClose: () => void; edit: () => void
     const found = FUNCTIONS.filter((x) => availableFunction(x, hidden) && match(text(x)));
     // bez dotazu přehled funkcí v pořadí oblastí
     return q ? found.sort((a, b) => rank(a) - rank(b)) : found;
-  }, [query, t, hidden]);
+  }, [query, t, hidden, props.planOnly]);
   const objects = useMemo(
     () =>
       findObjects(index, query).filter(({ kind, id }) => {
+        if (props.planOnly && !IN_PLAN.includes(kind)) return false;
         if (kind === 'unit') return !hidden.includes(unitProfession(project.units[id]!.kind));
         return !hidden.includes(
           kind === 'room' || kind === 'wall' || kind === 'opening' ? 'plan' : 'wiring',
         );
       }),
-    [index, query, hidden, project],
+    [index, query, hidden, project, props.planOnly],
   );
   const fns: Option[] = functions.map((fn) => ({ key: fn.id, fn }));
   const found: Option[] = objects.slice(0, SHOWN).map((object) => ({
@@ -310,9 +334,11 @@ function Results(props: { simple: boolean; onClose: () => void; edit: () => void
             })}
           </Action>
         )}
-        <Action small data-testid="search-edit-pins" onClick={props.edit}>
-          {t('search.edit')}
-        </Action>
+        {!props.planOnly && (
+          <Action small data-testid="search-edit-pins" onClick={props.edit}>
+            {t('search.edit')}
+          </Action>
+        )}
       </div>
     </>
   );
