@@ -593,4 +593,22 @@ test('zemnič podle pasů: obvod, spoje, provedení a nákup', async ({ page }) 
   await expect(base.getByTestId('earthwork-buy')).toContainText('2 ks');
   await expect(base.getByTestId('earthwork-buy')).toContainText('1 × 2 m, zbude 1,2');
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-earth-joint.png' });
+
+  // dělení: 18 m obvodu s jedním zamčeným spojem v rohu
+  await base.getByTestId('earth-stock-m').fill('10');
+  await base.getByTestId('earth-stock-add').click();
+  await base.getByTestId('earth-cut-propose').click();
+  await expect(base.getByTestId('earth-cut-blocked')).toContainText('zadejte přesah');
+  await commit('earth-lap', '200');
+  await base.getByTestId('earth-cut-propose').click();
+  await expect(base.getByTestId('earth-cut-variant')).toContainText('dílů 2, spojů 2, koupit 2 ks');
+  await expect(base.getByTestId('earth-cut-variants')).toContainText('Prokázané minimum');
+  // ukázka se zatím neukládá
+  await expect(base.getByTestId('earth-joint-mark')).toHaveCount(1);
+  await base.getByTestId('earth-cut-use').click();
+  await expect(base.getByTestId('earth-joint-mark')).toHaveCount(2);
+  await expect(base.getByTestId('earth-cut-pieces').locator('tbody tr')).toHaveCount(2);
+  await expect(base.getByTestId('earthwork-buy')).toContainText('4 ks');
+  await base.getByTestId('earth-cut-pieces').scrollIntoViewIfNeeded();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-earth-cut.png' });
 });

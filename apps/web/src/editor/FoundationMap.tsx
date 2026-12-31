@@ -7,6 +7,7 @@ import {
   TargetRegular,
   FullScreenMaximizeRegular,
 } from '@fluentui/react-icons';
+import { type EarthCutDrawing, EarthCutShapes } from './EarthingCutMap';
 import { type MeshDrawing, MeshShapes } from './FoundationMeshMap';
 import { currentRun } from './FoundationRuns';
 import { fitView, toWorld, zoomAt, type View } from './view';
@@ -233,6 +234,7 @@ export function FoundationMap({
   onStop,
   mesh,
   joints,
+  cut,
 }: {
   plan: FoundationPlan;
   level: FoundationLevel;
@@ -252,6 +254,8 @@ export function FoundationMap({
   side: number | null;
   onFeature: (id: Id | null) => void;
   onStop: () => void;
+  /** Díly zemniče podle dělení. */
+  cut: EarthCutDrawing | null;
   /** Spoje uzemnění. */
   joints: EarthMarks | null;
   /** Pokládka sítě přes desku. */
@@ -444,6 +448,7 @@ export function FoundationMap({
             feature={feature}
             earth={earth}
           />
+          {cut && <EarthCutShapes value={cut} px={px} />}
           {joints?.list.map((x) => (
             <rect
               key={x.nodeId}

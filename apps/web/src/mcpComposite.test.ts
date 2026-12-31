@@ -2016,6 +2016,27 @@ describe('propojení přístrojů ve dvou racích', () => {
       { kind: 'splice', detail: { name: 'Podélný' }, own: false },
     ]);
     expect((await check('purchase')).items).toMatchObject([{ name: 'SR 02', qty: 2, joints: 1 }]);
+
+    // dělení 36 m smyčky s jedním zamčeným spojem na role po 20 m
+    const { id: detailId } = project().earthwork!.details[0]!;
+    await edit([
+      command('earthing.saveDetail', { id: detailId, lapMm: 200 }),
+      command('earthing.saveStock', {
+        material,
+        items: [{ name: '', kind: 'pack', mm: 20_000, count: null, priceCzk: null, on: true }],
+      }),
+    ]);
+    session.approve(pending!);
+    const plan = (await call('earthing_check', { layCut: material })) as {
+      variants: { joints: object[]; goals: string[]; proven: string }[];
+    };
+    expect(plan.variants[0]).toMatchObject({ proven: 'all' });
+    const { joints, goals } = plan.variants[0]!;
+    await edit([command('earthing.applyCut', { material, joints, goal: goals[0] })]);
+    session.approve(pending!);
+    expect((await check('cut')).items).toMatchObject([
+      { totals: { pieces: 2, joints: 2, bought: 2, boughtMm: 40_000 }, issues: [] },
+    ]);
     expect(loadEdc(saveEdc(project())).project).toEqual(project());
   });
 

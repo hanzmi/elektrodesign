@@ -73,6 +73,8 @@
 
 **Zemnič podle pasů a spoje.** V Základech pod Uzemněním vedete zemnič jedním tlačítkem po obvodu pasů, po ose nebo v zadané vzdálenosti od líce, ve výšce nad dolní hranou pasu i přes výškové stupně. Aplikace sama pozná podélné spoje, odbočky, kříže a přechody vodičů a ukáže je v nákresu. Křížení bez spojení a volné konce vypíše, křížení ve stejné výšce spojíte tlačítkem. Pro každý druh spoje zadáte provedení se svorkou a ochranou proti korozi, u jednotlivého spoje můžete zvolit výjimku. Svorky a páska se sečtou podle balení a jsou ve výkazu i v rozpočtu.
 
+**Dělení pásoviny na role a tyče.** U zemniče zadáte délky, které se dodávají, a zbytky ze skladu. Tlačítko Navrhnout dělení najde místa spojů, očísluje díly v nákresu a ukáže, z které role se který díl uřízne a kolik zbude. Vybrat jde nejméně dílů, nejméně nakoupit, nebo nejnižší cena. Aplikace řekne, jestli je počet dílů prokázané minimum. Přesahy se počítají i do výkazu, spoj můžete posunout a zamknout a na vybraných úsecích ho zakázat.
+
 **Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
 
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.

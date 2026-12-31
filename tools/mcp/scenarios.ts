@@ -685,9 +685,20 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Uzemnění, hromosvod a pospojování',
-    files: ['editor/EarthingPanel.tsx', 'editor/EarthingJoints.tsx'],
+    files: [
+      'editor/EarthingPanel.tsx',
+      'editor/EarthingJoints.tsx',
+      'editor/EarthingCut.tsx',
+      'editor/EarthingCutMap.tsx',
+    ],
     tools: ['earthing_check', 'space_check', 'bill_of_materials'],
     commands: ['project.setEarthing', 'earthing.'],
+    automation: {
+      proposeEarthCut: {
+        mcp: ['earthing_check'],
+        note: 'Dělení vodiče: layCut = označení vodiče, variantu uloží earthing.applyCut.',
+      },
+    },
     ribbon: ['earthing.open'],
   },
   {

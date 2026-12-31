@@ -6741,7 +6741,11 @@
         "saveDetail": "Uložit provedení spoje uzemnění",
         "removeDetail": "Smazat provedení spoje uzemnění",
         "setDefault": "Změnit výchozí provedení spojů",
-        "setJoint": "Změnit spoj uzemnění"
+        "setJoint": "Změnit spoj uzemnění",
+        "saveStock": "Změnit délky a pravidla dělení vodiče",
+        "setNoJoint": "Změnit úsek bez spoje",
+        "applyCut": "Použít dělení vodiče",
+        "moveJoint": "Posunout spoj uzemnění"
       }
     }
   },
@@ -8580,6 +8584,90 @@
     "bom": {
       "clamp": "Svorka uzemnění",
       "protection": "Ochrana spoje"
+    },
+    "cut": {
+      "title": "Dělení na role a tyče",
+      "material": "Vodič",
+      "noMaterial": "Nejdřív u vedení zadejte vodič.",
+      "items": "Dodávané délky",
+      "item": "Kus {{n}}",
+      "kind": "Druh",
+      "kinds": {
+        "pack": "role nebo tyč",
+        "metre": "na míru",
+        "rest": "zbytek na skladě"
+      },
+      "name": "Označení",
+      "lengthM": "Délka (m)",
+      "maxLengthM": "Nejdelší délka (m)",
+      "count": "Kusů na skladě",
+      "price": "Cena za kus (Kč)",
+      "pricePerM": "Cena za metr (Kč)",
+      "on": "použít",
+      "add": "Přidat délku",
+      "remove": "Odebrat délku",
+      "rules": "Pravidla dělení",
+      "kerf": "Ztráta řezem (mm)",
+      "minRest": "Využitelný zbytek od (m)",
+      "minPiece": "Nejkratší díl (m)",
+      "maxPiece": "Nejdelší díl (m)",
+      "maxBend": "Ohýbat nejvýš o (°)",
+      "clear": "Spoj od ohybu a odbočky (mm)",
+      "kgPerM": "Hmotnost (kg/m)",
+      "noJoint": "Úseky bez spoje: {{n}}",
+      "noJointHint": "Zaškrtněte úseky, na kterých podélný spoj být nesmí.",
+      "propose": "Navrhnout dělení",
+      "cancel": "Zrušit výpočet",
+      "computing": "Hledám nejlepší dělení…",
+      "use": "Použít dělení",
+      "goal": {
+        "parts": "Nejméně dílů",
+        "buy": "Nejméně nakoupit",
+        "price": "Nejnižší cena"
+      },
+      "facts": "dílů {{pieces}}, spojů {{joints}}, koupit {{bought}} ks ({{m}} m)",
+      "rest": "zbude {{v}} m",
+      "waste": "odpad {{v}} m",
+      "kerfLoss": "řezy {{v}} m",
+      "fromStock": "ze skladu {{v}} m",
+      "kg": "{{v}} kg",
+      "czk": "{{v}} Kč bez spojů",
+      "czkAll": "{{v}} Kč se spoji",
+      "proven": {
+        "none": "Nejlepší nalezená varianta. Menší počet dílů není vyloučený.",
+        "pieces": "Méně dílů při těchto délkách a pravidlech nejde. Počet kupovaných kusů je nejlepší nalezený.",
+        "all": "Prokázané minimum dílů i kupovaných kusů pro tyto délky a pravidla."
+      },
+      "noPrice": {
+        "items": "Nejnižší cenu nabídnu, až budou mít cenu všechny vybrané délky.",
+        "joints": "Nejnižší cenu nabídnu, až bude mít cenu svorka a ochrana podélného spoje (Výkaz materiálu)."
+      },
+      "blocked": {
+        "stock": "Vyberte aspoň jednu dodávanou délku.",
+        "lap": "U výchozího provedení podélného spoje zadejte přesah vodičů.",
+        "reach": "Dál už díl nedosáhne a spoj tu být nesmí. Chybí {{v}} m.",
+        "rests": "Zbytky na skladě nestačí. Přidejte délku k nákupu."
+      },
+      "piece": "Díl",
+      "length": "Délka",
+      "from": "Z kusu",
+      "pieceLap": "s přesahem {{v}} mm",
+      "none": "žádná délka nestačí",
+      "bins": "Nářez",
+      "binRest": "zbude {{v}} m",
+      "binWaste": "odpad {{v}} m",
+      "cuts": "díly {{list}}",
+      "issue": {
+        "tooLong": "Díl {{n}} je o {{v}} m delší než povolená délka.",
+        "bend": "Díl {{n}} má ohyb přes zadanou mez.",
+        "short": "Díl {{n}} je kratší než nejkratší povolený."
+      },
+      "noLap": "U {{n}} spojů chybí přesah, počítají se bez něj.",
+      "auto": "Místo určil návrh dělení.",
+      "lock": "Zamknout místo spoje",
+      "move": "Posunout o (mm)",
+      "moveDo": "Posunout",
+      "drop": "Zrušit navržené spoje"
     }
   }
 }

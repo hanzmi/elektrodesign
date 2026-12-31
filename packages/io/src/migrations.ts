@@ -549,6 +549,15 @@ export const migrations: Readonly<Record<number, Migration>> = {
   },
   // provedení spojů uzemnění je nepovinné, starší projekt ho nemá
   70: (raw) => ({ ...raw, schemaVersion: 71 }),
+  // dělení vodičů uzemnění na dodávané délky
+  71: (raw) => {
+    const work = raw['earthwork'] as object | undefined;
+    return {
+      ...raw,
+      ...(work && { earthwork: { ...work, stock: [], noJoint: [] } }),
+      schemaVersion: 72,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

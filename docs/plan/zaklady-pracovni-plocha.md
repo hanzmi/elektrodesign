@@ -150,8 +150,24 @@ detail napojení různých sítí, oblasti s povolenými styky, tažení dílů 
 - Páska na spoj je jeden nepřerušený kus, počet rolí je proto ze skutečného dělení, ne z délky.
 - Zkušební svorka je samostatný prvek a jako další spoj se nepočítá.
 
-Verze 71 nic nepřevádí, provedení spojů je nové nepovinné pole. Zbývá dělení pásoviny (#284) a vývody
-(#285).
+Verze 71 nic nepřevádí, provedení spojů je nové nepovinné pole.
+
+## Část 6b: dělení pásoviny (#284)
+
+- Díl je souvislý vodič od spoje ke spoji. Rohem a odbočkou prochází vcelku, pokud ohyb nepřesahuje
+  zadanou mez. Přesah nese vždy jeden z obou dílů a je i ve výkazu metrů.
+- Délky jsou role nebo tyče, dělení na míru a zbytky na skladě s počtem. Pravidla: ztráta řezem,
+  nejkratší a nejdelší díl, využitelný zbytek, volná délka u ohybu, úseky bez spoje. Zamčené úseky trasy
+  spoj nedostanou.
+- Návrh hledá místa spojů i přiřazení délkám najednou, omezeným úplným hledáním. Dolní mez počtu dílů je
+  přesná (nejdelší dosah, u smyčky ze všech rozhodujících začátků), mez kupovaných kusů je z délky.
+  „Prokázané minimum“ se píše jen tehdy, když návrh meze dosáhne.
+- Použití uloží jen spoje, tvar vedení se nemění. Díly a nářez se z nich vždy počítají znovu. Spoje
+  z návrhu nahradí další návrh, posunuté a zamčené zůstanou.
+- Bilance: koupené a skladové délky = díly s přesahy + řezy + zbytky + odpad.
+
+Verze 72 přidává k uzemnění prázdné délky a zakázané úseky. Zbývá: spotřeba skladového zbytku se neodečítá
+ze skladu v Řízení, výkaz materiálu má dál metry a ne role, spoj nejde táhnout myší. Dál vývody (#285).
 
 ## Otázky pro uživatele
 

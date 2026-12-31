@@ -124,7 +124,10 @@ import {
   rowBalance,
 } from '@ed/geometry';
 import {
+  earthMaterials,
+  earthingCut,
   earthingPurchase,
+  proposeEarthCut,
   earthingReport,
   dcBalance,
   ledChannelLoads,
@@ -1025,7 +1028,7 @@ const handlers: Handlers = {
       }),
     };
   },
-  earthing_check(p, item, { view, strips, offset, limit }) {
+  earthing_check(p, item, { view, strips, layCut, offset, limit }) {
     if (strips) return { stripPaths: stripPaths(p, strips as StripPathOptions) };
     if (view === 'inputs') return { earthing: p.earthing ?? {}, earthwork: p.earthwork ?? null };
     if (view === 'joints' || view === 'crossings' || view === 'openEnds' || view === 'bends') {
@@ -1036,6 +1039,12 @@ const handlers: Handlers = {
         counts: earthingPurchase(p).counts,
       };
     }
+    if (layCut !== undefined) return { ...proposeEarthCut(p, layCut) };
+    if (view === 'cut')
+      return page<object>(
+        earthMaterials(p).map((material) => earthingCut(p, material)),
+        { offset, limit },
+      );
     if (view === 'purchase')
       return page<object>(
         earthingPurchase(p).lines.map(({ nodeIds: _nodeIds, ...x }) => x),

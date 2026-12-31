@@ -334,6 +334,15 @@ export const setRouteEdgeHeight = defineCommand<{ id: Id; zMm: number }>(
   },
 );
 
+/** Po rozdělení úseku zdědí nová část zákaz spojů a přesah spoje na původním konci. */
+export function splitEarthwork(d: D, edgeId: Id, restId: Id, end: Id) {
+  const work = d.earthwork;
+  if (!work) return;
+  if (work.noJoint.includes(edgeId)) work.noJoint.push(restId);
+  const joint = work.joints[end];
+  if (joint?.over === edgeId) joint.over = restId;
+}
+
 /**
  * Zalomení trasy (M4b): nový uzel v bodě rozdělí hranu na dvě. Původní hrana vede k novému uzlu
  * (zamčené cesty kabelů ji dál najdou), druhá část zdědí trasu, uložení a kapacitu. Výška nového
@@ -366,6 +375,7 @@ export const splitRouteEdge = defineCommand<{ edgeId: Id; x: number; y: number }
       wallId: wallAlong(d as Project, a.floorId, m, b),
       maxCables: e.maxCables,
     };
+    splitEarthwork(d, e.id, id, oldB);
   },
 );
 
