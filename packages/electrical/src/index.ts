@@ -4,6 +4,7 @@ export * from './placement';
 export * from './bom';
 export * from './bom-groups';
 export * from './project-bom';
+export * from './foundation-report';
 export * from './cost';
 export * from './site-cost';
 export * from './trades';

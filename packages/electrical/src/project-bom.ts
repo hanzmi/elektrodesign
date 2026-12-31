@@ -9,7 +9,9 @@ import {
 } from '@ed/catalog';
 import {
   type EarthLeadItemKind,
+  type BarType,
   FINISH_SLOTS,
+  earthMaterialKey,
   ROOF_EDGES,
   isCompany,
   type FinishSlot,
@@ -31,7 +33,9 @@ import {
   foundationRebar,
   blockLayout,
   foundationMeshes,
+  foundationOrders,
   foundationTakeoff,
+  supplyOf,
   pvLayout,
   roofTakeoff,
   stairTakeoff,
@@ -54,6 +58,7 @@ import {
   type BomPanelDeviceRow,
   type BomSource,
 } from './bom';
+import { earthMaterials, earthingCut } from './earthing-cut';
 import { earthLeadItems } from './earthing-leads';
 import { earthJointKey, earthingPurchase } from './earthing-purchase';
 import { stripParts } from './led-run';
@@ -170,6 +175,14 @@ export type RoofJob = (typeof ROOF_JOBS)[number];
 export const STAIR_PARTS = ['concrete', 'tread', 'riser', 'railing'] as const;
 export type StairPart = (typeof STAIR_PARTS)[number];
 
+/** Část základů, ke které zdroj patří; vede na správnou úroveň pracovní plochy. */
+export interface FoundationPart {
+  kind: 'strip' | 'blocks' | 'rebar' | 'slab' | 'mesh' | 'layer' | 'excavation' | 'earthing';
+  /** Pas, úsek bednění, položka výztuže, vrstva sítě; ostatní části ID nemají. */
+  id: Id | null;
+  stage: number | null;
+}
+
 /** Podíl jedné entity na řádku. Součet přes všechny zdroje dává množství řádku. */
 export interface BomLineSource {
   id: Id;
@@ -183,6 +196,7 @@ export interface BomLineSource {
   missing: number;
   cuts?: number;
   label?: string;
+  part?: FoundationPart;
 }
 
 export interface BomLine {
@@ -197,6 +211,15 @@ export interface BomLine {
   priceCzk: number | null;
   spec: BomSpec;
   sources: BomLineSource[];
+  /** Nákup podle nářezu, kladečského plánu nebo objednávky, v jednotce řádku. */
+  buy?: BomPurchase;
+}
+export interface BomPurchase {
+  /** Čisté množství, které plán pokrývá; na zbytek řádku platí běžný prořez. */
+  net: number;
+  qty: number;
+  /** plan = prořez vyšel z plánu, order = objednávka už obsahuje vlastní rezervu. */
+  basis: 'plan' | 'order';
 }
 
 export interface ProjectBom {
@@ -279,7 +302,7 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     return row;
   }
   function add(row: BomLine, source: BomLineSource) {
-    const key = [row.key, source.id, source.label].join('\n');
+    const key = [row.key, source.id, source.label, partKey(source.part)].join('\n');
     const same = bySource.get(key);
     if (same) {
       same.qty += source.qty;
@@ -503,57 +526,22 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
   }
 
   // ------------------------------------------------------------------ potrubí, zařízení TZB a uzemnění
-  const earthing = earthingQuantities(p);
-  for (const x of [...serviceQuantities(p), ...floorPipe(p), ...earthing]) {
+  for (const x of [...serviceQuantities(p), ...floorPipe(p)]) {
     const { key, sources, ...q } = x;
     const row = line(
       `${q.item}:${key}`,
       { group: q.item, ...omit(q, 'qty') },
-      earthing.includes(x) ? 'electrical' : 'services',
+      'services',
       q.item === 'pipe' ? 'm' : 'ks',
     );
     for (const s of sources) add(row, { ...s, roomId: null, missing: 0 });
   }
-
-  for (const x of earthingPurchase(p).lines) {
-    if (x.qty === null) continue;
-    const { kind, name, code } = x;
-    // gramy se kupují po balení, ve výkazu jsou v kg
-    const scale = x.unit === 'g' ? 0.001 : 1;
-    const row = line(
-      earthJointKey(kind, name, code, x.unit),
-      { group: 'earthJoint', kind, name, code },
-      'electrical',
-      x.unit === 'g' ? 'kg' : x.unit,
-    );
-    for (const id of x.nodeIds) {
-      const edge = Object.values(p.routeEdges).find((e) => e.a === id || e.b === id)!;
-      add(row, {
-        id,
-        at: { kind: 'routeEdge', id: edge.id },
-        roomId: null,
-        qty: (x.qty * scale) / x.nodeIds.length,
-        missing: 0,
-      });
-    }
-  }
-
-  for (const { kind, name, code, unit, sources } of earthLeadItems(p)) {
-    const row = line(
-      earthJointKey(kind, name, code, unit),
-      { group: 'earthJoint', kind, name, code },
-      'electrical',
-      unit,
-    );
-    for (const x of sources)
-      add(row, {
-        id: x.leadId,
-        at: { kind: 'routeEdge', id: x.edgeId },
-        roomId: null,
-        qty: x.qty,
-        missing: 0,
-      });
-  }
+  const copy = (l: BomLine) => {
+    const row = line(l.key, l.spec, l.trade, l.unit);
+    if (l.buy) row.buy = l.buy;
+    for (const source of l.sources) add(row, source);
+  };
+  for (const l of earthingLines(p)) copy(l);
 
   // ------------------------------------------------------------------ zdivo
   const { quantities, issues } = masonryQuantities(p);
@@ -607,9 +595,7 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     ...finishLines(p),
   ];
   const addFinishes = (work: boolean) => {
-    for (const l of surfaces)
-      if ((l.spec.group === 'work') === work)
-        for (const source of l.sources) add(line(l.key, l.spec, l.trade, l.unit), source);
+    for (const l of surfaces) if ((l.spec.group === 'work') === work) copy(l);
   };
   addFinishes(false);
 
@@ -663,8 +649,74 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
   };
 }
 
+const partKey = (x: FoundationPart | undefined) => x && [x.kind, x.id, x.stage].join('/');
+
+/** Vodiče, spoje, ochrana a díly vývodů uzemnění; nákup podle rolí, tyčí a balení. */
+export function earthingLines(p: Project): BomLine[] {
+  const { lines, add } = constructionLines('electrical');
+  const part: FoundationPart = { kind: 'earthing', id: null, stage: null };
+  for (const x of earthingQuantities(p)) {
+    const { key, sources, ...q } = x;
+    for (const s of sources)
+      add(
+        `${q.item}:${key}`,
+        { group: q.item, ...omit(q, 'qty') },
+        q.item === 'pipe' ? 'm' : 'ks',
+        { ...s, roomId: null, part },
+      );
+  }
+  const joints = earthingPurchase(p).lines;
+  for (const x of joints) {
+    if (x.qty === null) continue;
+    const { kind, name, code } = x;
+    // gramy se kupují po balení, ve výkazu jsou v kg
+    const scale = x.unit === 'g' ? 0.001 : 1;
+    const key = earthJointKey(kind, name, code, x.unit);
+    for (const id of x.nodeIds) {
+      const edge = Object.values(p.routeEdges).find((e) => e.a === id || e.b === id)!;
+      add(key, { group: 'earthJoint', kind, name, code }, x.unit === 'g' ? 'kg' : x.unit, {
+        id,
+        at: { kind: 'routeEdge', id: edge.id },
+        roomId: null,
+        qty: (x.qty * scale) / x.nodeIds.length,
+        part,
+      });
+    }
+    if (x.packs)
+      addPurchase(lines.get(key)!, x.qty * scale, x.packs.count * x.packs.size * scale, 'plan');
+  }
+  for (const { kind, name, code, unit, sources } of earthLeadItems(p))
+    for (const x of sources)
+      add(earthJointKey(kind, name, code, unit), { group: 'earthJoint', kind, name, code }, unit, {
+        id: x.leadId,
+        at: { kind: 'routeEdge', id: x.edgeId },
+        roomId: null,
+        qty: x.qty,
+        part,
+      });
+  const rows = [...lines.values()].map((row) => withSources(row, row.sources));
+  for (const material of earthMaterials(p)) {
+    const { totals, issues, pieces } = earthingCut(p, material);
+    const own = rows.filter(
+      (l) =>
+        l.spec.group === 'pipe' &&
+        l.spec.material &&
+        earthMaterialKey(l.spec.material) === earthMaterialKey(material),
+    );
+    // různě psané označení téhož vodiče jsou dva řádky a nákup mezi ně nejde rozdělit
+    if (own.length !== 1 || issues.some((x) => x.code === 'tooLong')) continue;
+    if (!pieces.length || pieces.some((x) => x.bin === null)) continue;
+    addPurchase(own[0]!, own[0]!.qty, totals.boughtMm / 1000, 'plan');
+  }
+  return rows;
+}
+
+function addPurchase(row: BomLine, net: number, qty: number, basis: BomPurchase['basis']) {
+  row.buy = { net: (row.buy?.net ?? 0) + net, qty: (row.buy?.qty ?? 0) + qty, basis };
+}
+
 /** Řádky stavebních prací sčítané podle klíče a zdroje. */
-function constructionLines() {
+function constructionLines(trade: BomTrade = 'construction') {
   const lines = new Map<string, BomLine>();
   function add(
     key: string,
@@ -676,7 +728,7 @@ function constructionLines() {
     if (!row) {
       row = {
         key,
-        trade: 'construction',
+        trade,
         unit,
         qty: 0,
         missing: 0,
@@ -686,7 +738,9 @@ function constructionLines() {
       };
       lines.set(key, row);
     }
-    const same = row.sources.find((s) => s.id === source.id);
+    const same = row.sources.find(
+      (s) => s.id === source.id && partKey(s.part) === partKey(source.part),
+    );
     if (same) same.qty += source.qty;
     else row.sources.push({ ...source, missing: 0 });
   }
@@ -717,6 +771,13 @@ export function foundationLines(p: Project): BomLine[] {
     unit: BomLine['unit'],
     source: Omit<BomLineSource, 'missing'>,
   ) => source.qty > 0 && add('work:' + name, { group: 'work', job: name }, unit, source);
+  const part = (
+    kind: FoundationPart['kind'],
+    id: Id | null = null,
+    stage: number | null = null,
+  ) => ({
+    part: { kind, id, stage },
+  });
   for (const { strip, runs, concreteM3, blocks, rebarKg, walls } of t.strips) {
     let done = 0;
     let share = 0;
@@ -726,7 +787,12 @@ export function foundationLines(p: Project): BomLine[] {
       return { id: floorId, at: { kind: 'floor' as const, id: floorId } };
     };
     for (const w of walls) {
-      const at = (qty: number) => ({ ...source(w.wallId), roomId: null, qty });
+      const at = (qty: number) => ({
+        ...source(w.wallId),
+        ...part('strip', strip.id, strip.stage),
+        roomId: null,
+        qty,
+      });
       material('concrete', strip.concrete, 'm³', at((concreteM3 ?? 0) * w.share));
       job('concreting', 'm³', at((concreteM3 ?? 0) * w.share));
       // celé kusy: průběžné zaokrouhlení, aby součet stěn dal počet za pas
@@ -741,7 +807,12 @@ export function foundationLines(p: Project): BomLine[] {
       if (!rebar.strips.has(strip.id)) material('rebar', '', 'kg', at((rebarKg ?? 0) * w.share));
     }
     for (const r of runs)
-      job('formwork', 'm²', { ...source(r.wallId), roomId: null, qty: r.formworkM2 ?? 0 });
+      job('formwork', 'm²', {
+        ...source(r.wallId),
+        ...part('strip', strip.id, r.stage),
+        roomId: null,
+        qty: r.formworkM2 ?? 0,
+      });
   }
   // tvárnice nad pasem podle kladečského plánu; řezaný kus se kupuje jednou
   if (p.foundation?.blockWalls.length) {
@@ -760,7 +831,12 @@ export function foundationLines(p: Project): BomLine[] {
     };
     for (const x of layout.pieces) {
       const type = p.foundation.blockTypes.find((v) => v.id === x.typeId)!;
-      const at = { ...sourceOf(x), roomId: null, qty: shared.has(x.id) ? 0 : 1 };
+      const at = {
+        ...sourceOf(x),
+        ...part('blocks', x.wallId, x.stage),
+        roomId: null,
+        qty: shared.has(x.id) ? 0 : 1,
+      };
       material('blocks', blockName(type, x), 'ks', at);
       job('blockwork', 'ks', { ...at, qty: 1 });
     }
@@ -768,30 +844,43 @@ export function foundationLines(p: Project): BomLine[] {
     for (const g of blockFill(p).walls) {
       const wall = p.foundation.blockWalls.find((v) => v.id === g.wallId)!;
       const x = layout.pieces.find((v) => v.wallId === wall.id)!;
-      const at = { ...sourceOf(x), roomId: null, qty: g.litres / 1000 };
+      const at = {
+        ...sourceOf(x),
+        ...part('blocks', wall.id, wall.stage),
+        roomId: null,
+        qty: g.litres / 1000,
+      };
       material('concrete', wall.concrete, 'm³', at);
       job('concreting', 'm³', at);
     }
     for (const [wallId, qty] of blockRebarKg(p)) {
       const x = layout.pieces.find((v) => v.wallId === wallId);
-      if (x) material('rebar', '', 'kg', { ...sourceOf(x), roomId: null, qty });
+      if (x)
+        material('rebar', '', 'kg', {
+          ...sourceOf(x),
+          ...part('blocks', wallId),
+          roomId: null,
+          qty,
+        });
     }
   }
   // pruty podle položek; bez hmotnosti na metr zůstanou metry
   for (const { group, type, floorId, metres, kg } of rebar.items)
     if (floorId)
-      material('rebar', `${type.name} ⌀${type.diameterMm}`, kg === null ? 'm' : 'kg', {
+      material('rebar', barName(type), kg === null ? 'm' : 'kg', {
         id: group.id,
         at: { kind: 'floor', id: floorId },
         label: [group.mark, group.name].filter(Boolean).join(' · '),
+        ...part('rebar', group.id, group.stage),
         roomId: null,
         qty: kg ?? metres,
       });
   if (t.floorId) {
     const floorId = t.floorId;
-    const at = (qty: number) => ({
+    const at = (qty: number, kind: FoundationPart['kind'] = 'slab', id: Id | null = null) => ({
       id: floorId,
       at: { kind: 'floor' as const, id: floorId },
+      ...part(kind, id),
       roomId: null,
       qty,
     });
@@ -803,12 +892,12 @@ export function foundationLines(p: Project): BomLine[] {
         material('mesh', slab.mesh, 'm²', at(t.slab.meshM2 * slab.meshLayers));
     }
     // ověřená pokládka se kupuje po tabulích, jinak zůstává orientační plocha
-    for (const { sheet, check, done, areaM2 } of foundationMeshes(p)) {
-      if (done) material('sheet', sheetName(sheet!), 'ks', at(check!.sheets));
-      else material('mesh', sheet?.name ?? slab?.mesh ?? '', 'm²', at(areaM2));
+    for (const { layer, sheet, check, done, areaM2 } of foundationMeshes(p)) {
+      if (done) material('sheet', sheetName(sheet!), 'ks', at(check!.sheets, 'mesh', layer.id));
+      else material('mesh', sheet?.name ?? slab?.mesh ?? '', 'm²', at(areaM2, 'mesh', layer.id));
     }
-    for (const l of t.layers) material('layer', l.name, 'm²', at(l.areaM2), l.thicknessMm);
-    job('excavation', 'm³', at(t.excavationM3 ?? 0));
+    for (const l of t.layers) material('layer', l.name, 'm²', at(l.areaM2, 'layer'), l.thicknessMm);
+    job('excavation', 'm³', at(t.excavationM3 ?? 0, 'excavation'));
   }
   const order = ({ spec }: BomLine) =>
     spec.group === 'foundation'
@@ -817,18 +906,59 @@ export function foundationLines(p: Project): BomLine[] {
         ? 100 + FOUNDATION_JOBS.indexOf(spec.job as FoundationJob)
         : 50;
   return [...lines.values()]
-    .map((row) => withSources(row, row.sources))
+    .map((row) => withPurchase(p, withSources(row, row.sources)))
     .sort((a, b) => order(a) - order(b));
 }
 
+/** Nákup z kladečského plánu, nářezu, pokládky, objednávek betonu a dovozu vrstev. */
+function withPurchase(p: Project, row: BomLine): BomLine {
+  const { spec } = row;
+  const f = p.foundation;
+  if (spec.group !== 'foundation' || !f) return row;
+  const { name } = spec;
+  if (spec.kind === 'sheet') addPurchase(row, row.qty, row.qty, 'plan');
+  if (spec.kind === 'blocks')
+    for (const x of blockFill(p).purchase) {
+      const type = f.blockTypes.find((v) => v.id === x.typeId)!;
+      if (blockName(type, x) === name) addPurchase(row, x.bought, x.buy, 'plan');
+    }
+  if (spec.kind === 'concrete')
+    for (const x of foundationOrders(p).orders)
+      if (x.parts.length && !x.issues.length && x.parts[0]!.concrete === name)
+        addPurchase(row, x.baseM3, x.orderM3, 'order');
+  if (spec.kind === 'rebar') {
+    const { items, cuts } = foundationRebar(p);
+    for (const type of new Set(items.map((x) => x.type))) {
+      if (barName(type) !== name) continue;
+      const own = cuts.filter((x) => x.type === type);
+      if (!own.length || own.some((x) => x.tooLong)) continue;
+      const metres = own.reduce((n, x) => n + (x.plan.units * x.stockMm) / 1000, 0);
+      addPurchase(row, row.qty, metres * (type.kgPerM ?? 1), 'plan');
+    }
+  }
+  if (spec.kind === 'layer')
+    foundationTakeoff(p).layers.forEach((l, i) => {
+      const supply = f.layers[i]?.supply;
+      if (!supply || l.name !== name || l.thicknessMm !== spec.thickness) return;
+      const { tons, orderT } = supplyOf(l.volumeM3, supply);
+      if (tons && orderT !== null) addPurchase(row, l.areaM2, (l.areaM2 * orderT) / tons, 'order');
+    });
+  return row;
+}
+
+export const barName = (x: BarType) => `${x.name} ⌀${x.diameterMm}`;
+
 /** Běžný kus pod názvem typu, ostatní i se svým kódem nebo délkou. */
-const blockName = (t: FormBlockType, x: LaidBlock) =>
+export const blockName = (
+  t: FormBlockType,
+  x: Pick<LaidBlock, 'kind' | 'code'> & Partial<Pick<LaidBlock, 'lengthMm'>>,
+) =>
   x.kind === 'normal' && !x.code
     ? t.name
     : `${t.name} ${x.code || `${t.pieces.find((v) => v.kind === x.kind)?.lengthMm ?? x.lengthMm} mm`}`;
 
 /** Označení tabule i s rozměrem, ať se dva formáty téže sítě nesečtou. */
-const sheetName = (s: MeshSheet) => `${s.name} ${s.lengthMm} × ${s.widthMm} mm`;
+export const sheetName = (s: MeshSheet) => `${s.name} ${s.lengthMm} × ${s.widthMm} mm`;
 
 /** Panely rozložené na střeše; pole zadaná jen výkonem kusy nemají. */
 export function pvLines(p: Project): BomLine[] {
@@ -1012,7 +1142,11 @@ function withSources(row: BomLine, sources: BomLineSource[]): BomLine {
 export function filterBom(lines: readonly BomLine[], keep: (s: BomLineSource) => boolean) {
   return lines.flatMap((row) => {
     const sources = row.sources.filter(keep);
-    return sources.length ? [withSources(row, sources)] : [];
+    if (!sources.length) return [];
+    const part = withSources(row, sources);
+    // nákup platí pro celý řádek, na část ho rozdělit nejde
+    if (sources.length < row.sources.length) delete part.buy;
+    return [part];
   });
 }
 

@@ -247,6 +247,20 @@ Zbývá: objem výztuže se neodečítá, kus s prostupem má plnou spotřebu a 
 Verze 77 přidává oceli, položky výztuže a kg/m u bednění. Zbývá: výška svislého prutu se nekontroluje
 proti desce a výšce bednění, střet s jiným prutem a s vývodem zemniče, pruty ve 3D, hák ve směru kladení.
 
+## Část 8a: jediný výkaz a nákup (#296)
+
+- Výkaz základů má i řádky uzemnění. Je to tentýž výpočet, který používá rozpočet, kalkulace a MCP.
+- Řádek má čisté množství a nákup. Nákup určí nářez, kladečský plán, pokládka tabulí nebo objednávka
+  betonu. Skupinový prořez se pak nepřidá, platí jen na část, kterou plán nepokrývá.
+- Vlastní rezerva položky se přidá k plánu. U objednávky ne, ta má rezervu svou.
+- Tuny, palety, tyče, role a tabule jsou jiné pohledy na totéž množství a do ceny nevstupují.
+- Zdroj řádku ví, ke které části základů a etapě patří. Klepnutí ve výkazu i v rozpočtu ukáže správnou
+  úroveň a vybere ji.
+- Součet je jen z oceněných řádků, vedle něj je počet položek bez ceny a neúplných položek.
+
+Beze změny schématu. Zbývá: převod ceny při změně názvu výrobku, cena rolí z nářezu pásoviny se do ceny za
+metr nepřepočítává, dvě různě psaná označení téhož vodiče nemají nákup podle rolí.
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a

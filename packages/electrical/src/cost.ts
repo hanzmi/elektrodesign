@@ -26,7 +26,9 @@ export interface LineCost extends LinePrice {
   qty: number;
   wastePct: number | null;
   packQty: number | null;
-  /** Množství k nákupu: s prořezem, kusy celé, zaokrouhlené na balení. */
+  /** Co určilo nákup: plán nebo objednávka, vlastní či skupinový prořez; null = nic. */
+  buyFrom: 'plan' | 'order' | 'own' | 'group' | null;
+  /** Množství k nákupu: podle plánu nebo s prořezem, kusy celé, zaokrouhlené na balení. */
   buyQty: number;
   costCents: number | null;
   /** Prodejní cena za jednotku a zda je zadaná ručně. */
@@ -43,11 +45,17 @@ export function lineCost(
   const settings = p.costSettings;
   const item = p.costItems?.[row.key];
   const bought = linePrice(p, row);
-  const wastePct = work
-    ? null
-    : (item?.wastePct ?? settings?.wastePct?.[row.key.split(':', 1)[0]!] ?? null);
+  const { buy } = row;
+  // plán i vlastní hodnota nahrazují skupinový prořez; objednávka má rezervu už v sobě
+  const loose = buy ? Math.max(0, row.qty - buy.net) : row.qty;
+  const whole = loose < 0.0005;
+  const own = buy?.basis === 'order' && whole ? undefined : item?.wastePct;
+  const group = buy && whole ? undefined : settings?.wastePct?.[row.key.split(':', 1)[0]!];
+  const wastePct = work ? null : (own ?? group ?? null);
   const packQty = work ? null : (item?.packQty ?? bought.offerPack ?? null);
-  let amount = ceilTo(milli(row.qty) * (1 + (wastePct ?? 0) / 100), 1);
+  const pct = 1 + (wastePct ?? 0) / 100;
+  const planned = buy ? buy.qty * (buy.basis === 'plan' ? 1 + (own ?? 0) / 100 : 1) : 0;
+  let amount = ceilTo(milli(planned + loose * pct), 1);
   if (row.unit === 'ks') amount = ceilTo(amount, 1000);
   if (packQty) amount = ceilTo(amount, Math.max(1, milli(packQty)));
   const markup = work ? settings?.workMarkupPct : settings?.materialMarkupPct;
@@ -68,6 +76,7 @@ export function lineCost(
     qty: row.qty,
     wastePct,
     packQty,
+    buyFrom: buy?.basis ?? (wastePct === null ? null : own === undefined ? 'group' : 'own'),
     buyQty: amount / 1000,
     costCents: total(priceCents),
     sale,

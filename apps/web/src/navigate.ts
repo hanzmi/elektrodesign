@@ -1,6 +1,7 @@
 import type { CableKind, Id, PathPoint, Project } from '@ed/core';
 import {
   type CablePath,
+  type FoundationPart,
   type SearchObject,
   objectPoints,
   outputUsage,
@@ -202,6 +203,8 @@ interface NavStore {
   floorSettings: boolean;
   /** Otevřený 3D náhled a objekt, který v něm má být vidět. */
   model3: { floorId: Id; focus: Id | null } | null;
+  /** Část základů, kterou má pracovní plocha po otevření ukázat. */
+  foundationPart: FoundationPart | null;
 }
 
 /** Ceny, které má soupis ukázat. */
@@ -233,6 +236,7 @@ export const useNavStore = create<NavStore>((set) => ({
   dialog: null,
   floorSettings: false,
   model3: null,
+  foundationPart: null,
 }));
 
 export const filterCables = (patch: Partial<CableFilter>) =>
@@ -332,6 +336,14 @@ export function showFromArea(
   s.select(selection);
   if (points.length) s.requestFocus([...points]);
   useNavStore.setState({ fromView: null, backTo: back });
+}
+/** Z okna na část základů v jejich pracovní ploše. */
+export function showFoundationPart(part: FoundationPart, back: AreaAt) {
+  for (const d of document.querySelectorAll<HTMLDialogElement>('dialog[open]')) d.close();
+  const s = useProjectStore.getState();
+  s.setMainView('foundation');
+  s.setHome(null);
+  useNavStore.setState({ foundationPart: part, origin: null, fromView: null, backTo: back });
 }
 export function returnToArea() {
   const { backTo } = useNavStore.getState();

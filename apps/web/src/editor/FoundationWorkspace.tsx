@@ -18,7 +18,7 @@ import {
   PanelLeftContractRegular,
   PanelLeftExpandRegular,
 } from '@fluentui/react-icons';
-import { earthLeads } from '@ed/electrical';
+import { type FoundationPart, earthLeads } from '@ed/electrical';
 import { earthingNetwork } from '@ed/services';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -274,6 +274,38 @@ export function FoundationWorkspace() {
   useEffect(() => {
     if (inspector.current) inspector.current.scrollTop = 0;
   }, [part, active]);
+  const goTo = useCallback((x: FoundationPart) => {
+    const levels: Partial<Record<FoundationPart['kind'], string>> = {
+      slab: 'slab',
+      mesh: 'slab',
+      layer: 'layers',
+    };
+    setCut(false);
+    setSlabTool(null);
+    setDraft(null);
+    setAxes(null);
+    setActive(levels[x.kind] ?? 'strips');
+    if (x.kind === 'strip') {
+      setSelected(x.id);
+      setRun(null);
+    }
+    if (x.kind === 'blocks') setBlockView({ ...NO_BLOCK_VIEW, ids: x.id ? [x.id] : [] });
+    if (x.kind === 'rebar') setBars(x.id);
+    if (x.kind === 'mesh') setMesh({ ...NO_MESH_VIEW, layerId: x.id });
+    setPanel(
+      x.kind === 'blocks' || x.kind === 'rebar' || x.kind === 'mesh'
+        ? x.kind
+        : x.kind === 'earthing'
+          ? 'earth'
+          : 'edit',
+    );
+  }, []);
+  const target = useNavStore((s) => s.foundationPart);
+  useEffect(() => {
+    if (!target) return;
+    goTo(target);
+    useNavStore.setState({ foundationPart: null });
+  }, [target, goTo]);
   const close = () => store.setMainView('plan');
   if (!level)
     return (
@@ -866,6 +898,7 @@ export function FoundationWorkspace() {
               selected={selected}
               part={part ?? ''}
               onClose={close}
+              onShow={goTo}
             />
           )}
         </div>

@@ -254,7 +254,11 @@
     "buyQty": "K nákupu",
     "salePrice": "Prodejní cena za jednotku",
     "ownSale": "Ruční cena",
-    "byMarkup": "Přirážka {{pct}} %"
+    "byMarkup": "Přirážka {{pct}} %",
+    "buyFrom": {
+      "plan": "podle plánu",
+      "order": "podle objednávky"
+    }
   },
   "offer": {
     "note": "Nabídky se porovnávají nad stejným množstvím k nákupu. Vybraná nabídka určí nákupní cenu, ruční cena má vždy přednost. Přijatou nabídku zamkněte, další cenu uložte jako novou verzi.",
@@ -8398,6 +8402,80 @@
         "opening": "polohy v otvoru: {{n}}.",
         "noCorner": "vybrané konstrukce se nikde nepotkávají.",
         "positions": "nejsou zadané polohy nebo počty prutů."
+      }
+    },
+    "report": {
+      "kindFilter": "Druh položek",
+      "stageFilter": "Etapa",
+      "all": "Vše",
+      "onlyOpen": "Jen položky k doplnění",
+      "kind": {
+        "concrete": "Beton",
+        "blocks": "Tvárnice",
+        "rebar": "Výztuž",
+        "mesh": "Sítě",
+        "layer": "Vrstvy pod deskou",
+        "earthing": "Uzemnění",
+        "work": "Práce"
+      },
+      "material": "Materiál {{sum}}",
+      "work": "práce {{sum}}",
+      "unpriced": "Bez ceny je položek: {{n}}. V součtu nejsou.",
+      "openRows": "Neúplných položek: {{n}}. Zatím to není hotová objednávka.",
+      "net": "Čisté množství",
+      "buy": "K nákupu",
+      "noPrice": "bez ceny",
+      "empty": "Výběru neodpovídá žádná položka.",
+      "stageHint": "Čisté množství je jen za vybranou etapu. Nákup platí pro celou položku.",
+      "price": "Cena za {{unit}} (Kč)",
+      "waste": "Prořez (%)",
+      "reserve": "Rezerva navíc k plánu (%)",
+      "pack": "Zaokrouhleno na balení po {{n}} {{unit}}.",
+      "from": {
+        "plan": "Nákup vychází z plánu včetně prořezu, plošný prořez se nepřidává.",
+        "order": "Nákup určuje objednávka s vlastní rezervou, plošný prořez se nepřidává.",
+        "own": "Nákup zahrnuje vlastní prořez položky {{pct}} %.",
+        "group": "Nákup zahrnuje plošný prořez z rozpočtu {{pct}} %.",
+        "none": "Bez prořezu a rezervy."
+      },
+      "gap": {
+        "price": "Chybí cena.",
+        "mix": "Chybí označení betonu.",
+        "volume": "Objem některé části betonáže nejde určit.",
+        "order": "Objednávka betonu má nevyřešený nález.",
+        "estimate": "Výztuž je jen odhad v kg na metr.",
+        "rebar": "Pruty mají nevyřešený nález v záložce Výztuž.",
+        "weight": "Chybí hmotnost prutu na metr.",
+        "meshPlan": "Síť nemá hotovou pokládku, množství je jen plocha.",
+        "laying": "Kladečský plán má nezadaná pravidla nebo nevyřešená místa.",
+        "rolls": "Vodič není rozdělený na role a tyče.",
+        "packs": "Chybí spotřeba na spoj, nebo je kus delší než balení."
+      },
+      "fact": {
+        "order": "{{name}}: {{net}} m³, rezerva {{pct}} %, potřeba {{needed}} m³, objednat {{m3}} m³",
+        "trips": "Jízd: {{n}}",
+        "pallets": "Celých palet {{pallets}} a {{pieces}} ks",
+        "stock": "Z vlastních zásob: {{n}} {{unit}}",
+        "bars": "{{n}} × tyč {{mm}} mm",
+        "metres": "{{m}} m prutů",
+        "laps": "Styků přesahem: {{n}}",
+        "sheets": "Tabule {{m2}} m², přesahy {{lap}} m², odpad {{waste}} m²",
+        "volume": "{{m3}} m³ po zhutnění",
+        "tons": "Objednat {{t}} t",
+        "rolls": "{{n}} × {{name}} {{mm}} mm",
+        "rest": "Zbude {{m}} m",
+        "lapM": "V délce jsou přesahy {{m}} m",
+        "packs": "{{n}} balení po {{size}} {{unit}}, zbude {{rest}} {{unit}}"
+      },
+      "part": {
+        "strip": "Pas",
+        "blocks": "Ztracené bednění",
+        "rebar": "Výztuž",
+        "slab": "Deska",
+        "mesh": "Síť",
+        "layer": "Vrstvy pod deskou",
+        "excavation": "Výkop",
+        "earthing": "Uzemnění"
       }
     }
   },
