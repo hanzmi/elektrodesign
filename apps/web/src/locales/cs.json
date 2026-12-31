@@ -6725,7 +6725,11 @@
         "removeBlockType": "Smazat typ tvárnice",
         "addBlockWalls": "Přidat ztracené bednění",
         "saveBlockWalls": "Upravit ztracené bednění",
-        "removeBlockWalls": "Odebrat ztracené bednění"
+        "removeBlockWalls": "Odebrat ztracené bednění",
+        "saveBarType": "Uložit ocel",
+        "removeBarType": "Smazat ocel",
+        "saveBars": "Uložit položku výztuže",
+        "removeBars": "Smazat položku výztuže"
       },
       "roof": {
         "save": "Uložit část střechy",
@@ -7642,7 +7646,8 @@
       "mesh": "typ sítě",
       "blockRules": "pravidla kladení tvárnic",
       "blockIssues": "nevyřešená místa v kladečském plánu",
-      "blockFill": "výplň tvárnic"
+      "blockFill": "výplň tvárnic",
+      "rebar": "nevyřešená místa ve výztuži"
     },
     "underSlab": "pod deskou",
     "unset": "nezadáno",
@@ -8240,6 +8245,159 @@
         "noStage": "bez etapy",
         "pieces": "dílů {{n}}",
         "hint": "Kliknutím na řádek zvýrazníte započítané díly. Rezerva a zaokrouhlení se zadávají až v objednávce betonu."
+      }
+    },
+    "rebar": {
+      "tab": "Výztuž",
+      "title": "Výztuž po prutech",
+      "hint": "Průměry, krytí, rozteče, kotvení a přesahy opište z projektu statika. Aplikace počítá kusy, délky a nářez, únosnost neposuzuje.",
+      "nothing": "Nejdřív přidejte základový pas nebo ztracené bednění.",
+      "state": {
+        "none": "bez zadání",
+        "estimate": "orientačně {{kg}} kg/m",
+        "bars": "podle prutů",
+        "blocks": "Ztracené bednění (úseků {{n}})"
+      },
+      "steels": "Oceli ({{n}})",
+      "steelAdd": "Přidat ocel",
+      "steelRemove": "Smazat ocel",
+      "steel": {
+        "name": "Označení oceli",
+        "diameterMm": "Průměr (mm)",
+        "kgPerM": "Hmotnost (kg/m)",
+        "lengthMm": "Prodávaná délka (mm)",
+        "source": "Zdroj údajů",
+        "lapMm": "Přesah styku (mm)",
+        "minPieceMm": "Nejkratší díl (mm)",
+        "kerfMm": "Šířka řezu (mm)",
+        "lengths": "Prodávané délky",
+        "lengthAdd": "Přidat délku",
+        "stock": "Vlastní zbytky"
+      },
+      "stock": {
+        "lengthMm": "Délka (mm)",
+        "count": "Kusů",
+        "add": "Přidat zbytek"
+      },
+      "mark": "Značka položky",
+      "name": "Popis",
+      "type": "Ocel",
+      "placing": "Umístění",
+      "where": "Konstrukce",
+      "add": "Přidat položku",
+      "kind": {
+        "along": "Podélně",
+        "across": "Svisle nebo příčně",
+        "corner": "V rozích a napojeních",
+        "single": "Jednotlivé kusy"
+      },
+      "items": "Položky výztuže",
+      "total": "Celkem {{m}} m",
+      "kg": "{{kg}} kg",
+      "noKg": "hmotnost neznámá",
+      "pieces": "{{n}} × {{mm}} mm",
+      "metres": "{{m}} m",
+      "laps": "styků {{n}}",
+      "show": "Ukázat",
+      "edit": "Položka {{mark}}",
+      "remove": "Smazat položku",
+      "section": "Řez konstrukcí s podélnými pruty",
+      "cover": "Krytí (mm)",
+      "note": "Poznámka",
+      "target": {
+        "strip": "{{name}}, celý pas",
+        "part": "{{name}}, úsek {{n}} ({{length}})",
+        "blocks": "Ztracené bednění, vše",
+        "lost": "Smazaná konstrukce"
+      },
+      "targetAdd": "Další konstrukce",
+      "targetPick": "Vyberte",
+      "targetRemove": "Odebrat",
+      "perCorner": "Kusů na jedno napojení",
+      "count": "Počet kusů",
+      "perPosition": "Kusů v jedné poloze",
+      "every": "Každá kolikátá dutina",
+      "levels": "Pruty v pasu",
+      "level": {
+        "fromBottomMm": "Osa od spodku (mm)",
+        "count": "Prutů",
+        "add": "Přidat úroveň"
+      },
+      "rows": "Pruty v řadách bednění",
+      "row": {
+        "row": "Řada",
+        "count": "Prutů",
+        "add": "Přidat řadu"
+      },
+      "startAddMm": "Prodloužení na začátku (mm)",
+      "endAddMm": "Prodloužení na konci (mm)",
+      "staggerMm": "Posun sousedních styků (mm)",
+      "lapZones": "Povolená místa styků ({{n}})",
+      "lapHint": "Vzdálenosti od začátku běhu. Bez zadání smí být styk kdekoli. Záporné prodloužení znamená zkrácení, například o krytí.",
+      "zone": {
+        "fromMm": "Od (mm)",
+        "toMm": "Do (mm)",
+        "spacingMm": "Rozteč nejvýš (mm)",
+        "add": "Přidat zónu"
+      },
+      "positions": "Polohy",
+      "rule": {
+        "spacing": "Největší rozteč",
+        "zones": "Zóny s roztečí",
+        "cavities": "Dutiny tvárnic",
+        "manual": "Vlastní polohy"
+      },
+      "firstMm": "První osa od začátku (mm)",
+      "lastMm": "Poslední osa od konce (mm)",
+      "spacingMm": "Rozteč nejvýš (mm)",
+      "atMm": "Vzdálenost od začátku (mm)",
+      "atAdd": "Přidat polohu",
+      "allowed": "Dutin průchozích všemi řadami: {{n}}.",
+      "toCavities": "Přesunout do nejbližších dutin ({{n}})",
+      "shape": "Tvar jednoho kusu",
+      "shapeKind": "Tvar",
+      "shapes": {
+        "straight": "Přímý",
+        "l": "L",
+        "u": "U",
+        "stirrup": "Třmínek",
+        "other": "Jiný"
+      },
+      "developedMm": "Schválený rozvin (mm)",
+      "developedHint": "Rozvin se bere, jak je. Ohyby a háky se k němu nepřičítají.",
+      "ref": "Kóty ramen",
+      "refs": {
+        "sum": "Rozvin je součet ramen",
+        "outer": "K vnějším lícům",
+        "axis": "K průsečíkům os"
+      },
+      "bends": "Ohybů o 90°",
+      "radiusMm": "Vnitřní poloměr ohybu (mm)",
+      "hooksMm": "Háky a konce navíc (mm)",
+      "legMm": "Rameno (mm)",
+      "legAdd": "Přidat rameno",
+      "cuts": "Nářez a nákup (tyčí {{n}})",
+      "buy": "Koupit {{n}} × {{mm}} mm",
+      "notBest": "nejmenší počet není ověřený",
+      "notCut": "Kusů delších než prodávaná tyč: {{n}}. V nářezu nejsou.",
+      "bin": "{{n}} × tyč {{mm}} mm: {{pieces}}, zbude {{left}} mm",
+      "binStock": "{{n}} × zbytek {{mm}} mm: {{pieces}}, zbude {{left}} mm",
+      "issue": {
+        "lost": "konstrukce už neexistuje, vyberte jinou.",
+        "anchorage": "chybí ukončení prutu na začátku nebo na konci.",
+        "shape": "chybí rozvin nebo délky ramen a poloměr ohybu.",
+        "lapMissing": "běh je delší než tyč a není zadaný přesah styku.",
+        "lapPlace": "styk nevychází do povoleného místa.",
+        "minPiece": "díl vychází kratší než dovolený.",
+        "stagger": "styky sousedních prutů jsou blíž, než je dovoleno.",
+        "tooLong": "kus je delší než prodávaná tyč.",
+        "noLength": "u oceli chybí prodávaná délka, nářez nejde spočítat.",
+        "outside": "polohy mimo délku konstrukce: {{n}}.",
+        "cavity": "polohy, které neprochází dutinou ve všech řadách: {{n}}.",
+        "cavityData": "typ tvárnice nemá zadané dutiny.",
+        "opening": "polohy v otvoru: {{n}}.",
+        "noCorner": "vybrané konstrukce se nikde nepotkávají.",
+        "positions": "nejsou zadané polohy nebo počty prutů."
       }
     }
   },

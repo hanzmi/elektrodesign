@@ -210,3 +210,48 @@
 .foundation .block-elevation g {
   cursor: pointer;
 }
+
+.foundation .rebar-sketch {
+  display: block;
+  width: 100%;
+  max-width: 260px;
+  margin: 8px 0;
+}
+.foundation .rebar-sketch path {
+  fill: none;
+  stroke: #c62020;
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.foundation .rebar-sketch text {
+  fill: var(--ui-ink);
+  font-size: 11px;
+}
+.foundation .rebar-bins {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.foundation .rebar-bins li {
+  display: block;
+  border: 0;
+  margin-bottom: 8px;
+  padding: 0;
+}
+.foundation .rebar-bins div {
+  display: flex;
+  height: 20px;
+  background: var(--ui-surface-soft);
+}
+.foundation .rebar-bins span {
+  flex-basis: 0;
+  overflow: hidden;
+  border: 1px solid #8a5300;
+  background: #f6c98b;
+  color: #3d1f00;
+  font-size: 11px;
+  text-align: center;
+}
+.foundation .rebar-bins i {
+  flex-basis: 0;
+}

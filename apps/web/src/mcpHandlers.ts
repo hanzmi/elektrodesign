@@ -105,6 +105,8 @@ import {
   finishQuantities,
   foundationGaps,
   blockFill,
+  blockRebarKg,
+  foundationRebar,
   blockLayout,
   foundationBlocks,
   foundationMeshes,
@@ -1160,6 +1162,20 @@ const handlers: Handlers = {
         }))(blockFill(p)),
       }))(foundationBlocks(p)),
       excavationM3: t.excavationM3,
+      rebar: (({ items, issues, cuts }) => ({
+        items: items.map(({ group, type, points, lines: _lines, ...x }) => ({
+          ...{ id: group.id, mark: group.mark, typeId: type.id },
+          ...x,
+          points: points.length,
+        })),
+        issues,
+        cuts: cuts.map(({ type, plan: { bins, units, optimal }, ...x }) => ({
+          ...{ typeId: type.id, units, optimal },
+          ...x,
+          bins: bins.map((b) => ({ ...b, pieces: b.pieces.map((v) => [v.id, v.mm]) })),
+        })),
+        estimateKg: Object.fromEntries(blockRebarKg(p)),
+      }))(foundationRebar(p)),
       materials: foundationLines(p).map((l) => {
         const { name, unit } = bomRow(p, l, i18n.t);
         return { key: l.key, name, unit, qty: l.qty };

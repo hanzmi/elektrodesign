@@ -619,6 +619,22 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 76,
     };
   },
+  // výztuž po prutech; odhad kg/m zůstává
+  76: (raw) => {
+    const f = raw['foundation'] as { blockWalls?: object[] } | undefined;
+    return {
+      ...raw,
+      ...(f && {
+        foundation: {
+          ...f,
+          blockWalls: (f.blockWalls ?? []).map((x) => ({ ...x, rebarKgPerM: null })),
+          barTypes: [],
+          bars: [],
+        },
+      }),
+      schemaVersion: 77,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

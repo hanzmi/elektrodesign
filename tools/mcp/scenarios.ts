@@ -622,6 +622,8 @@ export const scenarios: Scenario[] = [
       'editor/FoundationBlocksMap.tsx',
       'editor/FoundationLaying.tsx',
       'editor/FoundationFill.tsx',
+      'editor/FoundationRebar.tsx',
+      'editor/FoundationRebarMap.tsx',
     ],
     tools: [
       'foundation_check',

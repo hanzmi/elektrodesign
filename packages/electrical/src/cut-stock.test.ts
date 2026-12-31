@@ -38,4 +38,14 @@ describe('dělení rolí a tyčí', () => {
     expect(plan.bins.flatMap((b) => b.pieces)).toHaveLength(80);
     expect(plan.units * 5000).toBeGreaterThanOrEqual(many.reduce((s, p) => s + p.mm, 0));
   });
+
+  it('tisíce kusů spočítá odhadem a řekne, že nejmenší počet není ověřený', () => {
+    const many = Array.from({ length: 10_000 }, (_, i) => ({
+      id: i,
+      mm: [1400, 1250, 2300][i % 3]!,
+    }));
+    const plan = cutStock(many, 6000);
+    expect(plan.bins.reduce((n, b) => n + b.pieces.length, 0)).toBe(10_000);
+    expect(plan.optimal).toBe(false);
+  });
 });

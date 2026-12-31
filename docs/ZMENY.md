@@ -83,6 +83,8 @@
 
 **Výplňový beton a palety.** Pod kladečským plánem je objem výplně po řadách, úsecích, typech i etapách. Počítá se z každého položeného dílu podle spotřeby od výrobce nebo z rozměrů dutin. Dokud chybí údaj třeba pro dořezy, ukáže se jen doložená část a počet dílů bez údaje. Vedle toho je počet palet a zbylých kusů po odečtení toho, co už máte. Etapu jde dát jen vybraným řadám a výplň jde vybrat do objednávky betonu.
 
+**Výztuž po prutech.** Základy → Základové pasy → Výztuž. Nahoře je u každého pasu a bednění vidět, jestli je bez zadání, jen orientačně v kg na metr, nebo podle prutů. Zadáte ocel a položky: podélné pruty, svislé pruty a třmínky v roztečích, zónách nebo dutinách tvárnic, rohové kusy a jednotlivé kusy. Aplikace spočítá kusy, délky, přesahy, hmotnost a nářez tyčí i s vlastními zbytky. Klepnutím na prut v plánu se vybere jeho položka. Upozorní na chybějící kotvení, styk na nedovoleném místě nebo prut mimo dutinu. Průměry, krytí a přesahy opište od statika, aplikace je nenavrhuje.
+
 **Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
 
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.

@@ -20,6 +20,7 @@ import {
   floorWalls,
   foundationGaps,
   foundationMeshes,
+  foundationRebar,
   foundationTakeoff,
   lowestFloorId,
 } from '@ed/geometry';
@@ -551,7 +552,7 @@ function Strip({
     walls: { id: Id; type: WallType; thicknessMm: number; lengthMm: number }[];
   }) {
   const { t } = useTranslation();
-  const { dispatch, batch } = useProjectStore();
+  const { project: p, dispatch, batch } = useProjectStore();
   const { strip } = x;
   const save = (c: Partial<Omit<FoundationStrip, 'id'>>) =>
     dispatch(saveFoundationStrip({ id: strip.id, ...c }));
@@ -683,7 +684,9 @@ function Strip({
             : t('foundation.result.noFill'),
           strip.blocks && t('foundation.result.blocks', { n: fmt(x.blocks), rows: x.rows }),
           x.formworkM2 !== null && t('foundation.result.formwork', { v: fmt(x.formworkM2) }),
-          x.rebarKg !== null && t('foundation.result.rebar', { v: fmt(x.rebarKg, 1) }),
+          x.rebarKg !== null &&
+            !foundationRebar(p).strips.has(strip.id) &&
+            t('foundation.result.rebar', { v: fmt(x.rebarKg, 1) }),
         ]
           .filter(Boolean)
           .join(' · ')}

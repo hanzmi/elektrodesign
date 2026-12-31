@@ -230,6 +230,23 @@ nesouosé dutiny nad sebou (část 7d s pruty), převzetí prostupů z nakreslen
 Verze 76 přesouvá počet na paletě z typu na běžný kus a přidává sklad, výplň dořezů, etapy řad a opravy.
 Zbývá: objem výztuže se neodečítá, kus s prostupem má plnou spotřebu a opraví se ručně.
 
+## Část 7d: výztuž po prutech (#289)
+
+- Položka má značku, ocel, konstrukce, umístění a tvar jednoho kusu. Umístění je podélné (úrovně v pasu,
+  řady bednění), v polohách (rozteč, zóny, dutiny, ručně), v rozích a napojeních, nebo jednotlivé kusy.
+- Režim konstrukce se neukládá: s položkou je „podle prutů“, s kg/m „orientačně“, jinak „bez zadání“.
+  Odhad kg/m se u konstrukce s položkou nepočítá, ani když položka pokrývá jen část pasu.
+- Navazující úseky v přímce jsou jeden běh. Prut ve společném rohu dvou běhů je jen jednou.
+- Prut delší než tyč se nastaví jen se zadaným přesahem. Styk mimo povolené místo, krátký díl nebo málo
+  posunuté sousední styky se ohlásí, náhradní řešení se nedosazuje.
+- Schválený rozvin se bere, jak je. Z ramen se počítá prostým součtem, nebo s odečtem oblouků podle toho,
+  k čemu jsou kóty.
+- Nářez je zvlášť pro každou ocel a etapu, vlastní zbytky se použijí jednou. Do výkazu jdou čisté kg i
+  s přesahy, bez hmotnosti na metr zůstanou metry. Nakoupené tyče jsou u nářezu.
+
+Verze 77 přidává oceli, položky výztuže a kg/m u bednění. Zbývá: výška svislého prutu se nekontroluje
+proti desce a výšce bednění, střet s jiným prutem a s vývodem zemniče, pruty ve 3D, hák ve směru kladení.
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a

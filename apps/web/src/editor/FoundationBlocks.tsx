@@ -322,6 +322,14 @@ function Walls({
           placeholder={t('foundation.unset')}
           onCommit={(stage) => save({ stage })}
         />
+        <OptionalNumberField
+          label={t('foundation.field.rebarKgPerM')}
+          min={0.01}
+          value={wall.rebarKgPerM}
+          placeholder={t('foundation.unset')}
+          testId="block-rebar"
+          onCommit={(rebarKgPerM) => save({ rebarKgPerM })}
+        />
       </div>
       {target && (
         <p data-testid="block-target-rows">

@@ -652,6 +652,103 @@ test('ztracené bednění nad pasem: typ, řady, cíl a kolize s deskou', async 
   await expect(base.getByTestId('foundation-materials')).toContainText('Tvárnice 30');
 });
 
+test('výztuž po prutech: podélné pruty, rohy, třmínky a nářez', async ({ page }) => {
+  test.setTimeout(90_000);
+  await newProject(page);
+  await startWalls(page);
+  await page.getByRole('button', { name: 'Obvodová', exact: true }).click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  const commit = async (id: string, value: string) => {
+    await base.getByTestId(id).fill(value);
+    await base.getByTestId(id).press('Enter');
+  };
+  await base.getByTestId('strip-new-name').fill('Pas');
+  await base.getByTestId('strip-new-widthMm').fill('500');
+  await base.getByTestId('strip-new-heightMm').fill('800');
+  await base.getByTestId('strip-new-pick').selectOption('both');
+  await base.getByTestId('strip-add').click();
+  await base.getByTestId('base-rebar').click();
+  await expect(base.getByTestId('rebar-states')).toContainText('Pas: bez zadání');
+  for (const [k, v] of Object.entries({
+    name: 'B500B',
+    diameterMm: '12',
+    kgPerM: '0,5',
+    lengthMm: '6000',
+  }))
+    await base.getByTestId(`steel-${k}`).fill(v);
+  await base.getByTestId('steel-add').click();
+
+  // podélné pruty: bez kotvení se hlásí chybějící detail
+  await base.getByTestId('rebar-mark').fill('1');
+  await base.getByTestId('rebar-add').click();
+  await base.getByTestId('rebar-level-new-fromBottomMm').fill('60');
+  await base.getByTestId('rebar-level-new-count').fill('4');
+  await base.getByTestId('rebar-level-add').click();
+  await expect(base.getByTestId('rebar-issues')).toContainText('chybí ukončení prutu');
+  await commit('rebar-startAddMm', '-50');
+  await commit('rebar-endAddMm', '-50');
+  await expect(base.getByTestId('rebar-issues')).toHaveCount(0);
+  await expect(base.getByTestId('rebar-line')).toHaveCount(4);
+  await commit('rebar-cover', '50');
+  await expect(base.getByTestId('rebar-section').locator('circle')).toHaveCount(4);
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-rebar-along.png' });
+
+  // rohové L jen jednou na roh
+  await base.getByTestId('rebar-mark').fill('R');
+  await base.getByTestId('rebar-kind').selectOption('corner');
+  await base.getByTestId('rebar-add').click();
+  await expect(base.getByTestId('rebar-point')).toHaveCount(4);
+  await base.getByTestId('rebar-shape').selectOption('l');
+  for (const leg of ['600', '600']) {
+    await base.getByTestId('rebar-leg-new-mm').fill(leg);
+    await base.getByTestId('rebar-leg-add').click();
+  }
+  await expect(base.getByTestId('rebar-result')).toContainText('4 × 1 200 mm · 4,8 m · 2,4 kg');
+  await expect(base.getByTestId('rebar-sketch')).toContainText('600');
+
+  // třmínky v rozteči; poloha se nedomýšlí
+  await base.getByTestId('rebar-mark').fill('T');
+  await base.getByTestId('rebar-kind').selectOption('across');
+  await base.getByTestId('rebar-add').click();
+  await expect(base.getByTestId('rebar-issues')).toContainText('nejsou zadané polohy');
+  await commit('rebar-firstMm', '0');
+  await commit('rebar-lastMm', '0');
+  await commit('rebar-spacingMm', '500');
+  await commit('rebar-developed', '1400');
+  await expect(base.getByTestId('rebar-issues')).toHaveCount(0);
+  await expect(base.getByTestId('rebar-result')).toContainText('36 × 1 400 mm');
+  await base.getByTestId('rebar-cuts').click();
+  await expect(base.getByTestId('rebar-cut')).toContainText('× 6 000 mm');
+  await base.getByTestId('rebar-cut').scrollIntoViewIfNeeded();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-rebar-cut.png' });
+
+  // klepnutí na prut v plánu vybere položku
+  await base.getByTestId('rebar-item').nth(2).click();
+  await expect(base.getByTestId('rebar-edit')).toHaveCount(0);
+  await base
+    .getByTestId('rebar-line')
+    .first()
+    .click({ force: true, position: { x: 60, y: 1 } });
+  await expect(base.locator('[data-testid=rebar-item][aria-pressed=true]')).toHaveCount(1);
+  await expect(base.getByTestId('rebar-states')).toContainText('Pas: podle prutů');
+  await base.getByTestId('base-bill').click();
+  await expect(base.getByTestId('foundation-materials')).toContainText('B500B ⌀12');
+});
+
 test('zemnič podle pasů: obvod, spoje, provedení a nákup', async ({ page }) => {
   test.setTimeout(90_000);
   await newProject(page);

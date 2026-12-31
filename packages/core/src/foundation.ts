@@ -17,6 +17,13 @@ import {
   meshSheetFields,
   meshSheetSchema,
 } from './foundation-mesh';
+import {
+  type BarGroup,
+  barGroupFields,
+  barGroupSchema,
+  barTypeFields,
+  barTypeSchema,
+} from './foundation-rebar';
 import { type Id, isId } from './ids';
 import type { Project } from './model';
 
@@ -228,6 +235,9 @@ export const foundationSchema = z.strictObject({
   /** Typy tvárnic ztraceného bednění a běhy postavené z nich. */
   blockTypes: z.array(blockTypeSchema).max(100),
   blockWalls: z.array(blockWallSchema).max(2000),
+  /** Oceli a položky výztuže po prutech; má-li pas položku, jeho odhad kg/m se nepočítá. */
+  barTypes: z.array(barTypeSchema).max(100),
+  bars: z.array(barGroupSchema).max(1000),
 });
 export type FoundationFormwork = z.infer<typeof foundationFormworkSchema>;
 export type FoundationSegment = z.infer<typeof foundationSegmentSchema>;
@@ -258,6 +268,8 @@ const empty = (): Foundation => ({
   meshes: [],
   blockTypes: [],
   blockWalls: [],
+  barTypes: [],
+  bars: [],
 });
 const isEmpty = (f: Foundation) =>
   !f.strips.length &&
@@ -271,7 +283,9 @@ const isEmpty = (f: Foundation) =>
   !f.sheets.length &&
   !f.meshes.length &&
   !f.blockTypes.length &&
-  !f.blockWalls.length;
+  !f.blockWalls.length &&
+  !f.barTypes.length &&
+  !f.bars.length;
 /** Úsek přesně podle typu pasu. */
 export const plainSegment = (
   id: Id,
@@ -305,12 +319,42 @@ const blocksOn = (d: D, stripId: Id, runId: Id) =>
   (d.foundation?.blockWalls ?? []).filter(
     ({ place }) => place.kind === 'strip' && place.stripId === stripId && place.runId === runId,
   );
-/** Úsek pasu dostal jiné ID, bednění na něm zůstává. */
+/** Výztuž přejde z úseku na úseky, které ho nahradily. */
+const moveBars = (d: D, stripId: Id, from: Id, to: Id[]) => {
+  for (const g of d.foundation?.bars ?? []) {
+    const hit = g.targets.some(
+      (x) => x.kind === 'strip' && x.stripId === stripId && x.runId === from,
+    );
+    if (!hit) continue;
+    const rest = g.targets.filter(
+      (x) =>
+        x.kind !== 'strip' ||
+        x.stripId !== stripId ||
+        x.runId === null ||
+        (x.runId !== from && !to.includes(x.runId)),
+    );
+    g.targets = [...rest, ...to.map((runId) => ({ kind: 'strip' as const, stripId, runId }))];
+  }
+};
+/** Výztuž na úseku bednění platí i pro jeho oddělenou část; zaniklý úsek vypadne. */
+const moveWallBars = (d: D, from: Id, to: Id[]) => {
+  for (const g of d.foundation?.bars ?? [])
+    if (g.targets.some((x) => x.kind === 'blocks' && x.wallId === from))
+      g.targets = [
+        ...g.targets.filter(
+          (x) => x.kind !== 'blocks' || !x.wallId || (x.wallId !== from && !to.includes(x.wallId)),
+        ),
+        ...to.map((wallId) => ({ kind: 'blocks' as const, wallId })),
+      ];
+};
+/** Úsek pasu dostal jiné ID, bednění i výztuž na něm zůstávají. */
 const moveBlocks = (d: D, stripId: Id, from: Id, runId: Id) => {
+  moveBars(d, stripId, from, [runId]);
   for (const w of blocksOn(d, stripId, from)) w.place = { kind: 'strip', stripId, runId };
 };
 /** Spojí bednění z navazujících úseků do jednoho; různé nastavení nesmí zmizet. */
 const joinBlocks = (d: D, stripId: Id, from: Id[], runId: Id, shifts: number[]) => {
+  for (const x of from) moveBars(d, stripId, x, [runId]);
   const lists = from.map((x) => blocksOn(d, stripId, x));
   if (!lists.some((x) => x.length)) return;
   const shape = (w: FormBlockWall) =>
@@ -344,6 +388,7 @@ const joinBlocks = (d: D, stripId: Id, from: Id[], runId: Id, shifts: number[]) 
   });
   first!.place = { kind: 'strip', stripId, runId };
   const gone = new Set(rest.map((x) => x!.id));
+  for (const x of gone) moveWallBars(d, x, [first!.id]);
   d.foundation!.blockWalls = d.foundation!.blockWalls.filter((x) => !gone.has(x.id));
 };
 const floorExists = (d: D, floorId: Id) => {
@@ -492,13 +537,16 @@ export const splitFoundationSegment = defineCommand<{
     }
     first.endExtMm = 0;
     if (!segmentId) moveBlocks(draft, stripId, wallId!, first.id);
+    moveBars(draft, stripId, first.id, [first.id, next.id]);
     for (const w of blocksOn(draft, stripId, first.id)) {
       const second = structuredClone(isDraft(w) ? current(w) : w);
       // místo dělení měřené od začátku bednění
       const cut = atMm + first.startExtMm + w.startExtMm;
+      const id = ctx.ids.next();
+      moveWallBars(draft, w.id, [w.id, id]);
       draft.foundation!.blockWalls.push({
         ...second,
-        id: ctx.ids.next(),
+        id,
         place: { kind: 'strip', stripId, runId: next.id },
         startExtMm: 0,
         startJoin: 'bond',
@@ -637,6 +685,8 @@ const setInput = foundationSchema
     meshes: true,
     blockTypes: true,
     blockWalls: true,
+    barTypes: true,
+    bars: true,
   })
   .partial();
 /** Nastaví desku, její obrys, vrstvy pod ní, úroveň výkopu nebo stěny vědomě bez pasu. Mění jen poslaná pole. */
@@ -963,6 +1013,7 @@ export const addBlockWalls = defineCommand<z.infer<typeof addBlocksInput>>(
         fixed: [],
         rowStages: [],
         fillFixes: [],
+        rebarKgPerM: null,
         ...defined(fields),
         place,
         id: ctx.ids.next(),
@@ -1003,4 +1054,100 @@ export const removeBlockWalls = defineCommand<{ ids: Id[] }>(
     if (isEmpty(f)) delete draft.foundation;
   },
   z.strictObject({ ids: z.array(id).min(1).max(2000) }),
+);
+
+const barTypeInput = z.strictObject({
+  id: id.optional(),
+  ...z.strictObject(barTypeFields).partial().shape,
+});
+/** Založí ocel s průměrem, nebo změní poslaná pole. */
+export const saveBarType = defineCommand<z.infer<typeof barTypeInput>>(
+  'foundation.saveBarType',
+  (draft, { id: typeId, ...changes }, ctx) => {
+    const types = draft.foundation?.barTypes ?? [];
+    const old = types.find((x) => x.id === typeId);
+    if (typeId && !old) throw new CommandError('Ocel neexistuje.');
+    const parsed = barTypeSchema.safeParse({
+      kgPerM: null,
+      source: '',
+      lengthsMm: [],
+      kerfMm: 0,
+      lapMm: null,
+      minPieceMm: null,
+      stock: [],
+      ...old,
+      ...defined(changes),
+      id: old?.id ?? ctx.ids.next(),
+    });
+    if (!parsed.success) throw new CommandError('Zkontrolujte označení, průměr a délky oceli.');
+    const next = parsed.data;
+    if (
+      types.some(
+        (x) => x.id !== next.id && x.name === next.name && x.diameterMm === next.diameterMm,
+      )
+    )
+      throw new CommandError('Ocel s tímto označením a průměrem už je zadaná.');
+    draft.foundation ??= empty();
+    if (old) draft.foundation.barTypes = types.map((x) => (x.id === old.id ? next : x));
+    else draft.foundation.barTypes.push(next);
+  },
+  barTypeInput,
+);
+
+export const removeBarType = defineCommand<{ id: Id }>(
+  'foundation.removeBarType',
+  (draft, payload) => {
+    const f = draft.foundation;
+    if (!f?.barTypes.some((x) => x.id === payload.id)) throw new CommandError('Ocel neexistuje.');
+    if (f.bars.some((x) => x.typeId === payload.id))
+      throw new CommandError('Ocel používá položka výztuže. Nejdřív u ní vyberte jinou.');
+    f.barTypes = f.barTypes.filter((x) => x.id !== payload.id);
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ id }),
+);
+
+const barsInput = z.strictObject({
+  id: id.optional(),
+  ...z.strictObject(barGroupFields).partial().shape,
+});
+/** Založí položku výztuže, nebo změní poslaná pole. */
+export const saveBars = defineCommand<z.infer<typeof barsInput>>(
+  'foundation.saveBars',
+  (draft, { id: groupId, ...changes }, ctx) => {
+    const f = draft.foundation;
+    const old = f?.bars.find((x) => x.id === groupId);
+    if (groupId && !old) throw new CommandError('Položka výztuže neexistuje.');
+    const parsed = barGroupSchema.safeParse({
+      name: '',
+      shape: null,
+      coverMm: null,
+      stage: null,
+      note: '',
+      ...old,
+      ...defined(changes),
+      id: old?.id ?? ctx.ids.next(),
+    });
+    if (!parsed.success)
+      throw new CommandError('Zkontrolujte značku, tvar, polohy a konstrukce výztuže.');
+    const next: BarGroup = parsed.data;
+    if (!f?.barTypes.some((x) => x.id === next.typeId)) throw new CommandError('Ocel neexistuje.');
+    if (f.bars.some((x) => x.id !== next.id && x.mark === next.mark))
+      throw new CommandError('Značka už patří jiné položce výztuže.');
+    if (old) f.bars = f.bars.map((x) => (x.id === old.id ? next : x));
+    else f.bars.push(next);
+  },
+  barsInput,
+);
+
+export const removeBars = defineCommand<{ id: Id }>(
+  'foundation.removeBars',
+  (draft, payload) => {
+    const f = draft.foundation;
+    if (!f?.bars.some((x) => x.id === payload.id))
+      throw new CommandError('Položka výztuže neexistuje.');
+    f.bars = f.bars.filter((x) => x.id !== payload.id);
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ id }),
 );
