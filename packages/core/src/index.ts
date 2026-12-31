@@ -35,4 +35,5 @@ export * from './site-board';
 export * from './site-tasks';
 export * from './weather';
 export * from './item-records';
-export * from './merge';
+export { type MergeConflict, type Merged, mergeProjects } from './merge';
+export * from './share-parts';

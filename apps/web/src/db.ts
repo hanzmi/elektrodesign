@@ -50,7 +50,7 @@ export interface ProposalRecord {
 class EdDb extends Dexie {
   proposals!: Table<ProposalRecord, string>;
   diaryDrafts!: Table<DiaryDraft, string>;
-  /** Sdílení staveb mezi zařízeními včetně klíče; bez něj nejde stavba na serveru přečíst. */
+  /** Přístup ke sdíleným stavbám včetně klíčů; bez nich nejde stavba na serveru přečíst. */
   shares!: Table<Share, string>;
   documents!: Table<DocumentData, string>;
   cards!: Table<ProjectCard, string>;

@@ -18,7 +18,7 @@ const isDict = (x: unknown): x is Dict => typeof x === 'object' && x !== null &&
 const isList = (x: unknown): x is ({ id: string } & Dict)[] =>
   Array.isArray(x) && x.every((v) => isDict(v) && typeof v['id'] === 'string');
 
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (Array.isArray(a) || Array.isArray(b))
     return (

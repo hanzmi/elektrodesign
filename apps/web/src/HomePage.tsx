@@ -18,7 +18,8 @@ import { useCableTable, useRoutingOptions } from './editor/routing';
 import { allPanelDocs, exportSheetsPdf } from './export/panel-docs';
 import { allPanelDrawings, exportSchemaPdf } from './export/panel-drawing';
 import { useLayoutStore } from './layout';
-import { ShareDevices } from './ShareDevices';
+import { SharePeople } from './SharePeople';
+import { useCanSee } from './access';
 import { setOnSite } from './onSite';
 import { type HomeView, useProjectStore } from './store';
 import { Action, Notice, Switcher } from './ui/controls';
@@ -77,7 +78,7 @@ export function HomePage(props: {
               <Action onClick={props.onBackups}>{t('backup.title')}</Action>
             </Item>
             <Item id="share">
-              <ShareDevices />
+              <SharePeople />
             </Item>
             <Item id="disk">
               <Action onClick={props.onSave}>{t('action.save')}</Action>
@@ -307,7 +308,8 @@ function Exports({ onSave }: { onSave: () => void }) {
   const table = useCableTable();
   const cables = table.rows.length;
   const assets = useProjectStore((s) => s.assets);
-  const siteOn = useEnabled('site');
+  const seesMoney = useCanSee('money');
+  const siteOn = useEnabled('site') && seesMoney;
   const wanted = useNavStore((s) => s.budget.scope);
   const rooms = roomLabels(project, t);
   // smazaná místnost se vrátí na celou stavbu

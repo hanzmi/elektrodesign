@@ -5842,8 +5842,8 @@
         "text": "Jednoduché zobrazení pro telefon: výkres jen ke čtení, úkoly, vady a deník. Platí jen pro toto zařízení."
       },
       "share": {
-        "title": "Další zařízení",
-        "text": "Stejná stavba v počítači i v telefonu. Přenáší se zašifrovaná, klíč je jen v odkazu."
+        "title": "Sdílení stavby",
+        "text": "Pozvěte ke stavbě další lidi nebo si ji otevřete i v telefonu. Přenáší se zašifrovaná, klíč je jen v odkazu."
       }
     },
     "part": {
@@ -8029,38 +8029,77 @@
     "days": "Změřených dní"
   },
   "share": {
-    "start": "Propojit další zařízení",
+    "start": "Začít sdílet",
+    "myName": "Vaše jméno, jak ho uvidí ostatní",
+    "name": "Jméno nebo firma",
+    "nameNeeded": "Nejdřív vyplňte jméno.",
     "sync": "Přenést teď",
     "load": "Načíst změny",
-    "show": "Ukázat odkaz",
-    "hide": "Skrýt odkaz",
+    "add": "Pozvat člověka",
+    "invite": "Vytvořit pozvánku",
+    "device": "Přidat moje zařízení",
+    "people": "Lidé na stavbě",
+    "me": "{{name}} (vy)",
+    "isAdmin": "Správce: vidí a upravuje vše, zve lidi",
+    "seen": "naposledy {{at}}",
+    "invitedUntil": "pozvánka platí do {{at}}",
+    "expired": "pozvánka propadla, pošlete novou",
+    "rights": "Změnit práva",
+    "saveRights": "Uložit práva",
+    "newLink": "Nový odkaz",
+    "remove": "Odebrat",
+    "removeAsk": "Odebrat přístup: {{name}}? Další změny už neuvidí. Co má ve svém zařízení, mu zůstane.",
+    "admin": "Správce: vidí a upravuje vše, zve lidi a mění práva",
+    "part": {
+      "plan": "Výkres a návrh",
+      "records": "Záznamy ze stavby",
+      "money": "Peníze a smlouvy"
+    },
+    "access": {
+      "none": "nevidí",
+      "read": "jen čte",
+      "write": "upravuje"
+    },
     "stop": "Ukončit sdílení",
-    "stopAsk": "Ukončit sdílení? Zašifrovaná kopie na serveru se smaže a zařízení se přestanou dorovnávat. Stavba v nich zůstane.",
+    "stopAsk": "Ukončit sdílení pro všechny? Zašifrovaná kopie na serveru se smaže. Každému zůstane stavba, jak ji má ve svém zařízení.",
+    "leave": "Odejít ze sdílení",
+    "leaveAsk": "Odejít ze sdílení? Skončí na všech vašich zařízeních. Stavba v nich zůstane, další změny už neuvidíte.",
     "syncedAt": "Naposledy přeneseno {{at}}",
     "link": "Odkaz ke sdílené stavbě",
-    "linkHint": "Načtěte kód telefonem nebo na druhém zařízení otevřete odkaz. Kdo ho má, může stavbu číst i měnit, včetně deníku a cen.",
+    "linkFor": "Pozvánka pro: {{name}}",
+    "linkMine": "Odkaz pro vaše další zařízení",
+    "linkHint": "Pošlete odkaz nebo nechte načíst kód telefonem. Platí 7 dní pro jedno zařízení. Nikomu dalšímu ho neposílejte, otevřel by stavbu místo něj.",
     "copy": "Zkopírovat odkaz",
     "copied": "Zkopírováno",
+    "hide": "Hotovo",
     "qr": "QR kód s odkazem ke stavbě",
-    "conflicts_one": "{{count}} údaj se změnil na obou zařízeních. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
-    "conflicts_few": "{{count}} údaje se změnily na obou zařízeních. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
-    "conflicts_other": "{{count}} údajů se změnilo na obou zařízeních. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
-    "invited": "Odkaz vede ke sdílené stavbě. Dosavadní stavba zůstane v Moje stavby.",
-    "news": "Na druhém zařízení jsou nové změny.",
+    "needLink": "Dostali jste právo na další část stavby. Uvidíte ji, až otevřete nový odkaz od správce.",
+    "conflicts_one": "{{count}} údaj změnil zároveň i někdo jiný. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
+    "conflicts_few": "{{count}} údaje změnil zároveň i někdo jiný. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
+    "conflicts_other": "{{count}} údajů změnil zároveň i někdo jiný. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
+    "invited": "Odkaz vás zve ke sdílené stavbě. Dosavadní stavba zůstane v Moje stavby.",
+    "news": "Ve sdílené stavbě jsou nové změny: {{what}}.",
+    "changedBy": "{{what}} ({{who}})",
     "open": "Otevřít stavbu",
     "later": "Později",
-    "forget": "Zapomenout odkaz",
+    "close": "Zavřít",
+    "forget": "Zapomenout sdílení",
     "problem": {
       "offline": "Není spojení. Změny se odešlou později.",
-      "gone": "Sdílená stavba na serveru už není. Sdílení někdo ukončil, nebo ji půl roku nikdo neotevřel.",
-      "clash": "Změny z obou zařízení nejdou spojit. Otevřete v Zálohách verzi, se kterou chcete pokračovat, a sdílení založte znovu.",
+      "gone": "Sdílená stavba na serveru už není. Správce sdílení ukončil, nebo ji půl roku nikdo neotevřel.",
+      "removed": "Přístup ke sdílené stavbě vám skončil. Stavba v tomto zařízení zůstala, změny ostatních už neuvidíte.",
+      "invite": "Pozvánka už neplatí: někdo ji použil, nebo uplynulo 7 dní. Požádejte správce o novou.",
+      "denied": "Na tohle nemáte ve sdílené stavbě právo.",
+      "other": "Odkaz je pro někoho jiného a tuhle stavbu už máte otevřenou pod svým jménem. Pošlete ho tomu, komu patří.",
+      "bad": "Odkaz ke sdílené stavbě je neúplný. Zkopírujte ho celý, nebo načtěte QR kód.",
+      "clash": "Vaše změny a změny ostatních nejdou spojit. Uložte si stavbu do souboru a otevřete ji znovu z nového odkazu.",
       "full": "Stavba je na přenos moc velká. Jedna příloha smí mít nejvýš 40 MB, celá stavba 500 MB.",
       "damaged": "Data na serveru nejdou přečíst.",
       "server": "Server teď neodpovídá správně. Zkuste to za chvíli.",
-      "version": "Druhé zařízení má novější verzi aplikace. Obnovte stránku.",
+      "version": "Někdo na stavbě má novější verzi aplikace. Obnovte stránku.",
       "local": "Přenos se nepovedl. Stavba v tomto zařízení zůstala beze změny."
     },
     "copies": "V tomto prohlížeči je víc kopií této stavby, třeba po obnovení zálohy. Změny se proto samy nepřenášejí.",
-    "copyAsk": "V Moje stavby je další kopie této stavby. Přenesením se podoba otevřené kopie pošle i do druhého zařízení. Přenést?"
+    "copyAsk": "V Moje stavby je další kopie této stavby. Přenesením se podoba otevřené kopie pošle i ostatním. Přenést?"
   }
 }

@@ -8,6 +8,7 @@ import {
 } from '@ed/core';
 import { siteSpending } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
+import { useCanSee } from '../access';
 import { type SiteTab, openArea } from '../navigate';
 import { useProjectStore } from '../store';
 import { today } from './DiaryForm';
@@ -39,6 +40,7 @@ export function SiteOverview({
 }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
+  const seesMoney = useCanSee('money');
   const now = currentStage(p);
   const stage = stageSummaries(p).stages.find((s) => s.stage.id === now?.id);
   const spent = siteSpending(p);
@@ -53,9 +55,11 @@ export function SiteOverview({
           {t('overview.addEntry')}
         </button>
         <button onClick={() => onEntry(true)}>{t('overview.addPhoto')}</button>
-        <button onClick={() => openArea({ kind: 'budget', tab: 'invoices', scope: 'all' })}>
-          {t('overview.addBill')}
-        </button>
+        {seesMoney && (
+          <button onClick={() => openArea({ kind: 'budget', tab: 'invoices', scope: 'all' })}>
+            {t('overview.addBill')}
+          </button>
+        )}
         <button onClick={onTask}>{t('overview.addTask')}</button>
       </div>
       <dl className="diary-facts">
@@ -68,10 +72,12 @@ export function SiteOverview({
               ` · ${t('stage.tasks', { done: stage.done, total: stage.total })}`}
           </dd>
         </div>
-        <div>
-          <dt>{t('siteCost.total')}</dt>
-          <dd>{money(spent.totalCents)}</dd>
-        </div>
+        {seesMoney && (
+          <div>
+            <dt>{t('siteCost.total')}</dt>
+            <dd>{money(spent.totalCents)}</dd>
+          </div>
+        )}
         {!!p.tenders?.length && (
           <div>
             <dt>{t('tender.title')}</dt>

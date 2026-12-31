@@ -18,21 +18,7 @@ omylem něco posunout. Stavba je navíc jen v prohlížeči, ve kterém vznikla.
 
 Mimo rozsah: kreslení a úpravy modelu na telefonu, 3D, okótování vzdáleností klepnutím.
 
-## Část 2: přenos mezi zařízeními
+## Část 2: sdílení
 
-Pro jednoho uživatele s více zařízeními, bez účtů.
-
-- **Šifrování v prohlížeči** (AES-GCM). Klíč je v odkazu za `#`, takže ho server nikdy nedostane.
-  Kdo má odkaz, může stavbu číst i měnit.
-- **Server** (`worker/share.ts`) drží zašifrovanou stavbu a zvlášť zašifrované přílohy. Zná jen
-  jejich velikost a čas. Meze: 40 MB na přílohu, 500 MB na stavbu, po 180 dnech bez použití se vše
-  smaže. Ukončení sdílení smaže kopii hned.
-- **Spojení verzí** (`mergeProjects`) je po prvcích proti poslednímu společnému stavu. Co se změnilo
-  jen na jedné straně, zůstane. U údaje změněného na obou stranách platí toto zařízení a aplikace to
-  řekne. Předchozí stav jde do záloh.
-- Změny se odešlou samy 15 s po poslední úpravě. Cizí změny aplikace jen ohlásí, načte je uživatel.
-- Je-li v prohlížeči víc kopií stejné stavby (obnovená záloha, znovu otevřený soubor), samo se
-  nepřenáší nic, aby starý stav nepřepsal novější. Ruční přenos se zeptá.
-- Bez zapnutého sdílení neodchází z prohlížeče nic.
-
-Mimo rozsah: účty, role, současné kreslení více lidí, odvolání přístupu jednomu zařízení.
+Přenos mezi zařízeními jednoho člověka nahradilo sdílení pro víc lidí, viz
+[sdileni-vice-lidi.md](sdileni-vice-lidi.md).

@@ -46,7 +46,7 @@ import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
 import { useNavStore } from './navigate';
 import { setOnSite, useOnSite } from './onSite';
-import { ShareBar } from './ShareDevices';
+import { ShareBar } from './SharePeople';
 import { useShareWatch } from './shareState';
 import { OnSiteBar, OnSiteNav, OnSitePlan } from './editor/OnSite';
 import { SitePage } from './editor/SiteDiary';
@@ -500,7 +500,8 @@ export function App() {
 
   const commitName = () => {
     if (nameDraft.trim() !== project.name) run(() => dispatch(renameProjectCmd(nameDraft)));
-    else setNameDraft(project.name);
+    // odmítnutý název se v poli vrátí na platný
+    setNameDraft(useProjectStore.getState().project.name);
   };
 
   const onOpen = async (event: ChangeEvent<HTMLInputElement>) => {

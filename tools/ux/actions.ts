@@ -217,13 +217,13 @@ export const actions: Action[] = [
     { key: 'Tab, Enter' },
   ),
   a(
-    'share.devices',
-    'Přenášet stavbu mezi počítačem a telefonem',
-    'Domů → Moje stavby → Další zařízení, na druhém zařízení odkaz → Otevřít stavbu',
+    'share.people',
+    'Sdílet stavbu s dalšími lidmi a zařízeními',
+    'Domů → Moje stavby → Sdílení stavby, pozvaný otevře odkaz → Otevřít stavbu',
     '',
-    { 'ShareDevices.tsx': ['*'] },
+    { 'SharePeople.tsx': ['*'] },
     'share',
-    'Přenos mezi zařízeními',
+    'Sdílení stavby',
   ),
   a(
     'backup.open',

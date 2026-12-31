@@ -90,10 +90,10 @@ export const scenarios: Scenario[] = [
     tools: ['list_history', 'undo_proposal', 'preview_edit'],
   },
   {
-    name: 'Přenos mezi zařízeními',
-    files: ['ShareDevices.tsx'],
+    name: 'Sdílení stavby',
+    files: ['SharePeople.tsx'],
     tools: [],
-    except: 'Odkaz obsahuje klíč ke stavbě. Zapíná ho a ukončuje jen uživatel.',
+    except: 'Pozvánka obsahuje klíč ke stavbě. Lidi zve a práva jim mění jen uživatel.',
   },
   {
     name: 'Zálohy a obnova',
