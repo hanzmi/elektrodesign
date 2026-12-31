@@ -232,6 +232,9 @@ test('3D zobrazí rozvaděč bez výšky a po jejím nastavení přepočítá p�
   await page.getByRole('button', { name: '3D', exact: true }).click();
   const pin = page.getByTestId('cabinet-pin');
   await expect(pin).toContainText('?');
+  // bílý popisek zůstane pod myší čitelný
+  await pin.hover();
+  await expect(pin).toHaveCSS('background-color', 'rgb(0, 120, 109)');
   await pin.click();
   await page.getByLabel('Výška středu rozvaděče').fill('1400');
   await page.getByText('Uložit výšku').click();
