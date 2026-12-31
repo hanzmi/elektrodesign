@@ -2230,6 +2230,15 @@ export const actions: Action[] = [
     DIARY,
   ),
   a(
+    'site.defects',
+    'Vést vady a nedodělky s fotkou, termínem a převzetím opravy',
+    'Řízení → Vady',
+    'Vybraná stěna nebo místnost → Fotky, kontroly a vady → Vady',
+    { 'editor/Defects.tsx': ['*'] },
+    'defects',
+    DIARY,
+  ),
+  a(
     'site.contacts',
     'Vést adresář firem a lidí',
     'Řízení → Kontakty',

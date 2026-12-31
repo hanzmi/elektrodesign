@@ -123,7 +123,7 @@ export function stageSummaries(p: Project): { stages: StageSummary[]; sharedBill
 }
 
 export interface Upcoming {
-  kind: 'task' | 'inspection' | 'document' | 'tender' | 'bid' | 'payment' | 'contract';
+  kind: 'task' | 'inspection' | 'document' | 'tender' | 'bid' | 'payment' | 'contract' | 'defect';
   id: string;
   name: string;
   date: string;
@@ -147,6 +147,9 @@ export function upcoming(p: Project, today: string): Upcoming[] {
     ...(p.inspections ?? [])
       .filter((i) => i.result === 'pending')
       .map((i) => ({ kind: 'inspection' as const, id: i.id, name: i.name, date: i.date })),
+    ...(p.defects ?? [])
+      .filter((x) => x.due && !x.fixedOn)
+      .map((x) => ({ kind: 'defect' as const, id: x.id, name: x.name, date: x.due })),
     ...docs
       .filter((d) => d.until && d.until <= limit)
       .map((d) => ({ kind: 'document' as const, id: d.id, name: d.name, date: d.until! })),

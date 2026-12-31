@@ -47,7 +47,7 @@ test('adresář: jméno z nabídky se přidá, napovídá ve smlouvě a po přej
   await expect(d.getByLabel('Kontakt (osoba, telefon, e-mail)')).toHaveValue('+420 777 123 456');
   await d.getByRole('button', { name: 'Zpět bez uložení' }).click();
 
-  await page.waitForTimeout(1200);
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
   await page.reload();
   await page.getByTestId('area-site').click();
   await tab('Kontakty');

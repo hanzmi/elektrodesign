@@ -24,6 +24,7 @@ export * from './site-stages';
 export * from './tenders';
 export * from './contacts';
 export * from './contracts';
+export * from './defects';
 export * from './site-schedule';
 export * from './site-tasks';
 export * from './weather';

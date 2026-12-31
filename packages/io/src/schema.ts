@@ -56,6 +56,7 @@ import {
   tenderSchema,
   contactSchema,
   contractSchema,
+  defectSchema,
   stageSchema,
   siteSchema,
 } from '@ed/core';
@@ -1222,6 +1223,10 @@ export const projectSchema = z
       .optional(),
     contacts: z
       .array(contactSchema)
+      .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
+      .optional(),
+    defects: z
+      .array(defectSchema)
       .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
       .optional(),
     contracts: z

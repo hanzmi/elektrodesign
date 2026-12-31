@@ -66,7 +66,7 @@ test('ze stěny k fotce před zakrytím, kontrole, souhlasu a zápisu, i po pře
   await page.keyboard.press('Escape');
   await clickMm(page, 3000, 0);
   const records = page.getByTestId('site-records');
-  await expect(records).toHaveText('Fotky a kontroly (2)');
+  await expect(records).toHaveText('Fotky, kontroly a vady (2)');
   await records.click();
   await expect(d.locator('.diary-pair img')).toHaveCount(2);
   await shot(page, 'pair');

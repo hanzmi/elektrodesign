@@ -34,6 +34,8 @@
 
 **Kontakty.** Řízení má část Kontakty, jeden adresář firem a lidí s telefonem, e-mailem a IČO. U každého kontaktu jsou jeho nabídky, smlouvy, faktury, úkoly, vady a zápisy v deníku, spojí je jméno. Jména, která už v projektu máte, přidáte jedním klepnutím. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Vady a nedodělky.** Řízení má část Vady. U každé je místo ve výkresu, fotky, kdo ji opraví a do kdy. Opravu nejdřív označíte jako hotovou a potom převezmete, nebo vrátíte. Zobrazené vady uložíte jako soupis PDF pro řemeslníka. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

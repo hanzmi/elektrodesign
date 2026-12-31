@@ -744,6 +744,8 @@ export const scenarios: Scenario[] = [
       'editor/Tenders.tsx',
       'editor/Contracts.tsx',
       'editor/Contacts.tsx',
+      'editor/Defects.tsx',
+      'export/defects-pdf.ts',
       'editor/siteForm.tsx',
       'editor/SiteMoney.tsx',
       'pdfFile.ts',
@@ -781,6 +783,8 @@ export const scenarios: Scenario[] = [
       'contract.removePayment',
       'contact.save',
       'contact.remove',
+      'defect.save',
+      'defect.remove',
       'site.setWeatherStation',
       'project.deleteDiaryEntry',
       'project.saveInvoice',
@@ -802,6 +806,12 @@ export const scenarios: Scenario[] = [
           way: { except: 'Obsahuje osobní údaje a fotografie. Stahuje ho uživatel.' },
         },
       ],
+      'export/defects-pdf.ts': [
+        {
+          what: 'soupis vad PDF',
+          way: { except: 'Obsahuje osobní údaje a fotografie. Stahuje ho uživatel.' },
+        },
+      ],
       'editor/SiteDiary.tsx': [
         { what: 'příloha faktury', way: { except: 'Přílohy MCP nikdy nevydá.' } },
       ],
@@ -817,6 +827,7 @@ export const scenarios: Scenario[] = [
     },
     inputs: {
       'editor/DiaryForm.tsx': [{ what: 'fotografie', way: { except: LOCAL_FILE } }],
+      'editor/Defects.tsx': [{ what: 'fotografie', way: { except: LOCAL_FILE } }],
       'editor/Invoices.tsx': [{ what: 'faktura PDF', way: { except: LOCAL_FILE } }],
       'editor/siteForm.tsx': [{ what: 'nabídka nebo smlouva PDF', way: { except: LOCAL_FILE } }],
     },
