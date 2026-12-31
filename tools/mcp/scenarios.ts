@@ -616,6 +616,8 @@ export const scenarios: Scenario[] = [
       'editor/FoundationRuns.tsx',
       'editor/FoundationSlab.tsx',
       'editor/FoundationOrders.tsx',
+      'editor/FoundationMesh.tsx',
+      'editor/FoundationMeshMap.tsx',
     ],
     tools: [
       'foundation_check',
@@ -625,6 +627,12 @@ export const scenarios: Scenario[] = [
       'earthing_check',
     ],
     commands: ['foundation.'],
+    automation: {
+      proposeLayer: {
+        mcp: ['foundation_check'],
+        note: 'Pokládka sítě: layMesh = ID vrstvy, vybranou variantu uloží foundation.saveMesh.',
+      },
+    },
   },
   {
     name: 'Střecha',

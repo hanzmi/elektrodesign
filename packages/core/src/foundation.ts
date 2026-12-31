@@ -1,6 +1,14 @@
 import { type Draft, current, isDraft } from 'immer';
 import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
+import {
+  type MeshLayer,
+  meshPieceSchema,
+  meshLayerFields,
+  meshLayerSchema,
+  meshSheetFields,
+  meshSheetSchema,
+} from './foundation-mesh';
 import { type Id, isId } from './ids';
 import type { Project } from './model';
 
@@ -206,6 +214,9 @@ export const foundationSchema = z.strictObject({
   features: z.array(foundationFeatureSchema).max(500),
   /** Objednávky betonu po betonážích. */
   orders: z.array(foundationOrderSchema).max(200),
+  /** Typy tabulí sítě a vrstvy výztuže; bez vrstev platí označení a počet u desky. */
+  sheets: z.array(meshSheetSchema).max(100),
+  meshes: z.array(meshLayerSchema).max(20),
 });
 export type FoundationFormwork = z.infer<typeof foundationFormworkSchema>;
 export type FoundationSegment = z.infer<typeof foundationSegmentSchema>;
@@ -232,6 +243,8 @@ const empty = (): Foundation => ({
   outline: null,
   features: [],
   orders: [],
+  sheets: [],
+  meshes: [],
 });
 const isEmpty = (f: Foundation) =>
   !f.strips.length &&
@@ -241,7 +254,9 @@ const isEmpty = (f: Foundation) =>
   !f.skippedWallIds.length &&
   !f.outline &&
   !f.features.length &&
-  !f.orders.length;
+  !f.orders.length &&
+  !f.sheets.length &&
+  !f.meshes.length;
 /** Úsek přesně podle typu pasu. */
 export const plainSegment = (
   id: Id,
@@ -503,7 +518,15 @@ export const cleanFoundationStrip = defineCommand<{ id: Id }>(
   z.strictObject({ id }),
 );
 
-const setInput = foundationSchema.omit({ strips: true, features: true, orders: true }).partial();
+const setInput = foundationSchema
+  .omit({
+    strips: true,
+    features: true,
+    orders: true,
+    sheets: true,
+    meshes: true,
+  })
+  .partial();
 /** Nastaví desku, její obrys, vrstvy pod ní, úroveň výkopu nebo stěny vědomě bez pasu. Mění jen poslaná pole. */
 export const setFoundation = defineCommand<z.infer<typeof setInput>>(
   'foundation.set',
@@ -609,6 +632,124 @@ export const removeFoundationOrder = defineCommand<{ id: Id }>(
     if (!f?.orders.some((x) => x.id === payload.id))
       throw new CommandError('Objednávka neexistuje.');
     f.orders = f.orders.filter((x) => x.id !== payload.id);
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ id }),
+);
+
+const sheetInput = z.strictObject({
+  id: id.optional(),
+  ...z.strictObject(meshSheetFields).partial().shape,
+});
+/** Založí typ tabule sítě, nebo změní poslaná pole. */
+export const saveMeshSheet = defineCommand<z.infer<typeof sheetInput>>(
+  'foundation.saveSheet',
+  (draft, { id: sheetId, ...changes }, ctx) => {
+    const sheets = draft.foundation?.sheets ?? [];
+    const old = sheets.find((x) => x.id === sheetId);
+    if (sheetId && !old) throw new CommandError('Typ tabule neexistuje.');
+    const parsed = meshSheetSchema.safeParse({
+      maker: '',
+      pitchLMm: null,
+      pitchWMm: null,
+      wireLMm: null,
+      wireWMm: null,
+      ends: null,
+      kgPerPiece: null,
+      perPack: null,
+      cutLossMm: 0,
+      source: '',
+      stock: [],
+      ...old,
+      ...defined(changes),
+      id: old?.id ?? ctx.ids.next(),
+    });
+    if (!parsed.success) throw new CommandError('Zkontrolujte název a rozměry tabule.');
+    draft.foundation ??= empty();
+    if (old) draft.foundation.sheets = sheets.map((x) => (x.id === old.id ? parsed.data : x));
+    else draft.foundation.sheets.push(parsed.data);
+  },
+  sheetInput,
+);
+
+export const removeMeshSheet = defineCommand<{ id: Id }>(
+  'foundation.removeSheet',
+  (draft, payload) => {
+    const f = draft.foundation;
+    if (!f?.sheets.some((x) => x.id === payload.id))
+      throw new CommandError('Typ tabule neexistuje.');
+    if (f.meshes.some((x) => x.sheetId === payload.id))
+      throw new CommandError('Tabuli používá vrstva sítě. Nejdřív ve vrstvě vyberte jinou.');
+    f.sheets = f.sheets.filter((x) => x.id !== payload.id);
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ id }),
+);
+
+const meshInput = z.strictObject({
+  id: id.optional(),
+  ...z.strictObject(meshLayerFields).partial().shape,
+  /** Díly návrhu; id nového dílu doplní příkaz. */
+  pieces: z
+    .array(meshPieceSchema.partial({ id: true, locked: true }))
+    .max(5000)
+    .optional(),
+});
+/** Pole, která mění tvar nebo význam položených dílů. */
+const LAYING = ['sheetId', 'angleDeg'] as const;
+/** Založí vrstvu sítě, změní poslaná pole nebo uloží pokládku. */
+export const saveMeshLayer = defineCommand<z.infer<typeof meshInput>>(
+  'foundation.saveMesh',
+  (draft, { id: layerId, pieces, ...changes }, ctx) => {
+    const f = draft.foundation;
+    const old = f?.meshes.find((x) => x.id === layerId);
+    if (layerId && !old) throw new CommandError('Vrstva sítě neexistuje.');
+    // jiná tabule nebo natočení: staré díly už nic neznamenají
+    const reset = !!old && LAYING.some((k) => changes[k] !== undefined && changes[k] !== old[k]);
+    if (reset && !pieces && old.pieces.some((x) => x.locked))
+      throw new CommandError('Ve vrstvě jsou zamčené díly. Nejdřív je odemkněte nebo smažte.');
+    const parsed = meshLayerSchema.safeParse({
+      sheetId: null,
+      position: 'bottom',
+      faceCoverMm: null,
+      edgeCoverMm: null,
+      angleDeg: 0,
+      allowRotate: false,
+      allowCuts: true,
+      overlap: null,
+      minCutMm: null,
+      maxStack: null,
+      jointShiftMm: null,
+      corner: null,
+      extent: null,
+      exclusions: [],
+      ...old,
+      ...defined(changes),
+      id: old?.id ?? ctx.ids.next(),
+      pieces:
+        pieces?.map((x) => ({ ...x, id: x.id ?? ctx.ids.next(), locked: x.locked ?? false })) ??
+        (reset ? [] : (old?.pieces ?? [])),
+    });
+    if (!parsed.success) throw new CommandError('Zkontrolujte název, přesahy a krytí vrstvy sítě.');
+    const next: MeshLayer = parsed.data;
+    if (new Set(next.pieces.map((x) => x.id)).size < next.pieces.length)
+      throw new CommandError('Díly sítě mají stejné ID.');
+    if (next.sheetId && !f?.sheets.some((x) => x.id === next.sheetId))
+      throw new CommandError('Typ tabule neexistuje.');
+    const target = (draft.foundation ??= empty());
+    if (old) target.meshes = target.meshes.map((x) => (x.id === old.id ? next : x));
+    else target.meshes.push(next);
+  },
+  meshInput,
+);
+
+export const removeMeshLayer = defineCommand<{ id: Id }>(
+  'foundation.removeMesh',
+  (draft, payload) => {
+    const f = draft.foundation;
+    if (!f?.meshes.some((x) => x.id === payload.id))
+      throw new CommandError('Vrstva sítě neexistuje.');
+    f.meshes = f.meshes.filter((x) => x.id !== payload.id);
     if (isEmpty(f)) delete draft.foundation;
   },
   z.strictObject({ id }),

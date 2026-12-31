@@ -2,6 +2,18 @@ import type { Vec2 } from './vec2';
 
 /** Pásy nižší než tohle (mm) vznikají jen zaokrouhlením souřadnic. */
 const THIN = 1e-7;
+/** Hrany bližší než tohle (mm) se dotýkají. */
+const TOUCH = 1e-4;
+
+/** Díl plochy mezi dvěma vodorovnými řezy: levá a pravá hrana u spodního (0) a horního (1). */
+export interface Trap {
+  v0: number;
+  v1: number;
+  l0: number;
+  l1: number;
+  r0: number;
+  r1: number;
+}
 
 /**
  * Projde plochu všech tvarů po dílech, uvnitř kterých se nic neláme, a u každého řekne, které tvary
@@ -9,7 +21,7 @@ const THIN = 1e-7;
  */
 function sweep(
   shapes: readonly (readonly Vec2[])[],
-  visit: (inside: readonly boolean[], mm2: number) => void,
+  visit: (inside: readonly boolean[], mm2: number, at: Trap) => void,
 ) {
   const edges = shapes.flatMap((shape, k) =>
     shape.flatMap((p, i) => {
@@ -37,13 +49,23 @@ function sweep(
     const y = (y0 + y1) / 2;
     const row = edges
       .filter((e) => e.a.y < y && e.b.y > y)
-      .map((e) => ({ k: e.k, x: e.a.x + (y - e.a.y) * e.dx }))
+      .map((e) => ({ ...e, x: e.a.x + (y - e.a.y) * e.dx }))
       .sort((a, b) => a.x - b.x);
     inside.fill(false);
     row.forEach((e, n) => {
       inside[e.k] = !inside[e.k];
       const next = row[n + 1];
-      if (next && next.x > e.x) visit(inside, (next.x - e.x) * (y1 - y0));
+      if (next && next.x > e.x) {
+        const at = (v: typeof e, w: number) => v.a.x + (w - v.a.y) * v.dx;
+        visit(inside, (next.x - e.x) * (y1 - y0), {
+          v0: y0,
+          v1: y1,
+          l0: at(e, y0),
+          l1: at(e, y1),
+          r0: at(next, y0),
+          r1: at(next, y1),
+        });
+      }
     });
   });
 }
@@ -82,4 +104,95 @@ export function ownedAreasM2(
     if (k >= 0) sums[k]! += mm2;
   });
   return sums.map((s) => s / 1e6);
+}
+
+/** Místa, která vyhoví podmínce, jako lichoběžníky; sousedy ve stejném pásu spojí. */
+export function regionTraps(
+  shapes: readonly (readonly Vec2[])[],
+  keep: (inside: readonly boolean[]) => boolean,
+): Trap[] {
+  const traps: Trap[] = [];
+  sweep(shapes, (inside, _mm2, at) => {
+    if (!keep(inside) || Math.max(at.r0 - at.l0, at.r1 - at.l1) < TOUCH) return;
+    const prev = traps.at(-1);
+    if (
+      prev?.v0 === at.v0 &&
+      Math.abs(prev.r0 - at.l0) < TOUCH &&
+      Math.abs(prev.r1 - at.l1) < TOUCH
+    ) {
+      prev.r0 = at.r0;
+      prev.r1 = at.r1;
+    } else traps.push({ ...at });
+  });
+  return traps;
+}
+
+export interface Box {
+  u0: number;
+  u1: number;
+  v0: number;
+  v1: number;
+}
+export interface RegionPart extends Box {
+  traps: Trap[];
+  areaMm2: number;
+}
+
+/** Část lichoběžníku v obdélníku; hrany jsou přímé, meze proto leží na koncích výšky. */
+function clip(t: Trap, box: Box): Trap | null {
+  let [v0, v1] = [Math.max(t.v0, box.v0), Math.min(t.v1, box.v1)];
+  const at = (a: number, b: number, v: number) => a + ((b - a) * (v - t.v0)) / (t.v1 - t.v0);
+  // výška, ve které je levá hrana před koncem a pravá za začátkem obdélníku
+  const above = (a: number, b: number, limit: number, sign: number) => {
+    const [p, q] = [sign * (a - limit), sign * (b - limit)];
+    if (p <= 0 && q <= 0) v1 = v0;
+    else if (p * q < 0) {
+      const v = t.v0 + ((t.v1 - t.v0) * p) / (p - q);
+      if (p > 0) v1 = Math.min(v1, v);
+      else v0 = Math.max(v0, v);
+    }
+  };
+  above(t.l0, t.l1, box.u1, -1);
+  above(t.r0, t.r1, box.u0, 1);
+  if (v1 - v0 < TOUCH) return null;
+  const cut = {
+    v0,
+    v1,
+    l0: Math.max(box.u0, at(t.l0, t.l1, v0)),
+    l1: Math.max(box.u0, at(t.l0, t.l1, v1)),
+    r0: Math.min(box.u1, at(t.r0, t.r1, v0)),
+    r1: Math.min(box.u1, at(t.r0, t.r1, v1)),
+  };
+  return Math.max(cut.r0 - cut.l0, cut.r1 - cut.l1) < TOUCH ? null : cut;
+}
+
+/** Souvislé části plochy, případně jen v obdélníku. Dotyk v bodě části nespojí. */
+export function regionParts(traps: readonly Trap[], box?: Box): RegionPart[] {
+  const list = (box ? traps.flatMap((t) => clip(t, box) ?? []) : [...traps]).sort(
+    (a, b) => a.v0 - b.v0,
+  );
+  const group = list.map((_, i) => i);
+  const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i]!)));
+  list.forEach((a, i) => {
+    for (let j = i + 1; j < list.length && list[j]!.v0 <= a.v1 + TOUCH; j++) {
+      const b = list[j]!;
+      if (Math.abs(b.v0 - a.v1) > TOUCH) continue;
+      if (Math.min(a.r1, b.r0) - Math.max(a.l1, b.l0) > TOUCH) group[root(j)] = root(i);
+    }
+  });
+  const parts = new Map<number, RegionPart>();
+  list.forEach((t, i) => {
+    const k = root(i);
+    const old = parts.get(k);
+    const areaMm2 = ((t.r0 - t.l0 + t.r1 - t.l1) / 2) * (t.v1 - t.v0);
+    const part = old ?? { u0: Infinity, u1: -Infinity, v0: t.v0, v1: t.v1, traps: [], areaMm2: 0 };
+    part.u0 = Math.min(part.u0, t.l0, t.l1);
+    part.u1 = Math.max(part.u1, t.r0, t.r1);
+    part.v0 = Math.min(part.v0, t.v0);
+    part.v1 = Math.max(part.v1, t.v1);
+    part.traps.push(t);
+    part.areaMm2 += areaMm2;
+    parts.set(k, part);
+  });
+  return [...parts.values()];
 }

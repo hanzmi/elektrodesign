@@ -7,6 +7,7 @@ import {
   TargetRegular,
   FullScreenMaximizeRegular,
 } from '@fluentui/react-icons';
+import { type MeshDrawing, MeshShapes } from './FoundationMeshMap';
 import { currentRun } from './FoundationRuns';
 import { fitView, toWorld, zoomAt, type View } from './view';
 
@@ -225,6 +226,7 @@ export function FoundationMap({
   side,
   onFeature,
   onStop,
+  mesh,
 }: {
   plan: FoundationPlan;
   level: FoundationLevel;
@@ -244,6 +246,8 @@ export function FoundationMap({
   side: number | null;
   onFeature: (id: Id | null) => void;
   onStop: () => void;
+  /** Pokládka sítě přes desku. */
+  mesh: MeshDrawing | null;
   earth: boolean;
   draft: Id[] | null;
   toggleWall: (id: Id) => void;
@@ -281,6 +285,7 @@ export function FoundationMap({
     strip: Id | null;
     run: Id | null;
     feature: Id | null;
+    piece: number | null;
     wall: Id | null;
     moved: boolean;
   } | null>(null);
@@ -355,6 +360,7 @@ export function FoundationMap({
             view,
             strip: strip ?? null,
             feature: ((e.target as SVGElement).dataset['featureId'] as Id | undefined) ?? null,
+            piece: (([v]) => (v ? Number(v) : null))([(e.target as SVGElement).dataset['piece']]),
             run: ((e.target as SVGElement).dataset['runId'] as Id | undefined) ?? null,
             moved: false,
           };
@@ -400,7 +406,8 @@ export function FoundationMap({
             setPicking(false);
           } else if (draft !== null) {
             if (d.wall) toggleWall(d.wall);
-          } else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
+          } else if (mesh) mesh.onPiece(d.piece);
+          else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
           else if (level.kind === 'slab') onFeature(d.feature);
         }}
       >
@@ -426,6 +433,7 @@ export function FoundationMap({
             feature={feature}
             earth={earth}
           />
+          {mesh && <MeshShapes value={mesh} px={px} />}
           {level.kind === 'slab' && side !== null && plan.sides[side] && (
             <line
               data-testid="base-side"

@@ -103,7 +103,9 @@ import {
   masonryPlan,
   finishQuantities,
   foundationGaps,
+  foundationMeshes,
   foundationOrders,
+  proposeLayer,
   foundationTakeoff,
   supplyOf,
   foundationLevels,
@@ -1060,7 +1062,7 @@ const handlers: Handlers = {
       year: energyYear(p),
     };
   },
-  foundation_check(p, _item, { probe, installations }) {
+  foundation_check(p, _item, { probe, installations, layMesh }) {
     const t = foundationTakeoff(p);
     const plan = probe || installations ? foundationPlan(p) : null;
     return {
@@ -1083,6 +1085,22 @@ const handlers: Handlers = {
         return supply ? { ...l, delivery: supplyOf(l.volumeM3, supply) } : l;
       }),
       pours: foundationOrders(p),
+      meshes: foundationMeshes(p).map(({ layer, sheet, shapes: _s, keep: _k, check, ...x }) => ({
+        id: layer.id,
+        name: layer.name,
+        sheet: sheet?.name ?? null,
+        ...x,
+        check: check && { ...check, joints: check.joints.length },
+      })),
+      ...(layMesh && {
+        meshProposal: (({ variants, lowerBound }) => ({
+          lowerBound,
+          variants: variants.map((v) => ({
+            ...v,
+            check: { ...v.check, joints: v.check.joints.length },
+          })),
+        }))(proposeLayer(p, layMesh as Id)),
+      }),
       excavationM3: t.excavationM3,
       materials: foundationLines(p).map((l) => {
         const { name, unit } = bomRow(p, l, i18n.t);

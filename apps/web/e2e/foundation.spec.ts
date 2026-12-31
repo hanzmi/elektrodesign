@@ -456,3 +456,79 @@ test('deska: otvor, zesílení, přesah strany a vlastní obrys', async ({ page 
   await commit('slab-side-overhang', '300');
   await expect(base.getByTestId('slab-side').first()).toContainText('přesah 300 mm');
 });
+
+test('síť: přesah v okách, návrh pokládky, nářez, ruční posun a výkaz v tabulích', async ({
+  page,
+}) => {
+  test.setTimeout(45_000);
+  await newProject(page);
+  await startWalls(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  const commit = async (id: string, value: string) => {
+    await base.getByTestId(id).fill(value);
+    await base.getByTestId(id).press('Enter');
+  };
+  await base.getByTestId('level-slab').click();
+  await commit('slab-thickness', '150');
+  await commit('slab-mesh', 'KARI');
+  await base.getByTestId('base-mesh').click();
+  await base.getByTestId('sheet-new-name').fill('Síť A');
+  await base.getByTestId('sheet-new-lengthMm').fill('3000');
+  await base.getByTestId('sheet-new-widthMm').fill('2000');
+  await base.getByTestId('sheet-add').click();
+  await base.getByTestId('mesh-sheet').locator('summary').click();
+  await commit('sheet-pitchLMm', '100');
+  await commit('sheet-pitchWMm', '150');
+
+  // z označení a počtu vrstev vznikne první vrstva, chybějící údaje se vypíšou
+  await base.getByTestId('mesh-add').click();
+  await expect(base.getByTestId('mesh-layer')).toHaveCount(1);
+  await expect(base.getByTestId('mesh-missing')).toContainText('přesahy, krytí u okrajů');
+  await commit('mesh-edgeCoverMm', '50');
+  await commit('mesh-lap-l', '2');
+  await expect(base.getByTestId('mesh-lap-l-mm')).toHaveText('hrany 200 mm');
+  await expect(base.getByTestId('mesh-lap-w-mm')).toHaveText('hrany 300 mm');
+
+  await base.getByTestId('mesh-propose').click();
+  await expect(base.getByTestId('mesh-variant').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(base.getByTestId('mesh-variant').first()).toContainText('nových tabulí');
+  // návrh se jen ukazuje, uloží ho až potvrzení
+  await expect(base.getByTestId('mesh-result')).toHaveCount(0);
+  await expect(base.getByTestId('mesh-piece').first()).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-mesh.png' });
+  await base.getByTestId('mesh-use').click();
+  await expect(base.getByTestId('mesh-ok')).toBeVisible();
+  await base.getByTestId('mesh-cut-plan').click();
+  await base.getByTestId('mesh-cut-sheet').first().click();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-mesh-cut.png' });
+
+  await base.getByTestId('base-bill').click();
+  await expect(base.getByTestId('foundation-materials')).toContainText('Síť A 3000 × 2000 mm');
+  await base.getByTestId('base-mesh').click();
+
+  // ruční posun díl zamkne a chybu hned ohlásí
+  await base.getByTestId('mesh-piece').last().click();
+  await base.getByTestId('mesh-move-u').fill('1200');
+  await base.getByTestId('mesh-move').click();
+  await expect(base.getByTestId('mesh-lock')).toBeChecked();
+  await expect(base.getByTestId('mesh-issues')).toContainText('mm');
+  await base.getByTestId('mesh-issues').getByRole('button', { name: 'Ukázat' }).first().click();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-mesh-bad.png' });
+  await base.getByTestId('base-bill').click();
+  await expect(base.getByTestId('mesh-bill-note')).toBeVisible();
+  await expect(base.getByTestId('foundation-materials')).toContainText('m²');
+});

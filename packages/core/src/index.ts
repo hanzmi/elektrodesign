@@ -10,6 +10,7 @@ export * from './cost-commands';
 export * from './finish-commands';
 export * from './energy';
 export * from './foundation';
+export * from './foundation-mesh';
 export * from './roof';
 export * from './stairs';
 export * from './history';

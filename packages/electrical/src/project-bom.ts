@@ -13,6 +13,7 @@ import {
   isCompany,
   type FinishSlot,
   type Id,
+  type MeshSheet,
   type PriceInfo,
   type Project,
   type RackDeviceKind,
@@ -22,6 +23,7 @@ import {
   MASONRY_AUX_UNIT,
   type FinishIssue,
   finishQuantities,
+  foundationMeshes,
   foundationTakeoff,
   pvLayout,
   roofTakeoff,
@@ -139,7 +141,7 @@ export type BomSpec =
     };
 
 /** Materiál a práce základů v pořadí, v jakém se staví. */
-export const FOUNDATION_KINDS = ['layer', 'blocks', 'concrete', 'rebar', 'mesh'] as const;
+export const FOUNDATION_KINDS = ['layer', 'blocks', 'concrete', 'rebar', 'mesh', 'sheet'] as const;
 export type FoundationKind = (typeof FOUNDATION_KINDS)[number];
 export const FOUNDATION_JOBS = ['excavation', 'formwork', 'blockwork', 'concreting'] as const;
 export type FoundationJob = (typeof FOUNDATION_JOBS)[number];
@@ -695,7 +697,13 @@ export function foundationLines(p: Project): BomLine[] {
     if (t.slab && slab) {
       material('concrete', slab.concrete, 'm³', at(t.slab.concreteM3));
       job('concreting', 'm³', at(t.slab.concreteM3));
-      if (slab.mesh) material('mesh', slab.mesh, 'm²', at(t.slab.meshM2 * slab.meshLayers));
+      if (slab.mesh && !p.foundation!.meshes.length)
+        material('mesh', slab.mesh, 'm²', at(t.slab.meshM2 * slab.meshLayers));
+    }
+    // ověřená pokládka se kupuje po tabulích, jinak zůstává orientační plocha
+    for (const { sheet, check, done, areaM2 } of foundationMeshes(p)) {
+      if (done) material('sheet', sheetName(sheet!), 'ks', at(check!.sheets));
+      else material('mesh', sheet?.name ?? slab?.mesh ?? '', 'm²', at(areaM2));
     }
     for (const l of t.layers) material('layer', l.name, 'm²', at(l.areaM2), l.thicknessMm);
     job('excavation', 'm³', at(t.excavationM3 ?? 0));
@@ -710,6 +718,9 @@ export function foundationLines(p: Project): BomLine[] {
     .map((row) => withSources(row, row.sources))
     .sort((a, b) => order(a) - order(b));
 }
+
+/** Označení tabule i s rozměrem, ať se dva formáty téže sítě nesečtou. */
+const sheetName = (s: MeshSheet) => `${s.name} ${s.lengthMm} × ${s.widthMm} mm`;
 
 /** Panely rozložené na střeše; pole zadaná jen výkonem kusy nemají. */
 export function pvLines(p: Project): BomLine[] {

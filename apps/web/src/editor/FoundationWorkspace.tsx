@@ -1,5 +1,6 @@
 import { type Id, type Point, saveFoundationStrip } from '@ed/core';
 import {
+  foundationMeshes,
   foundationPlan,
   placedBuildingModel,
   foundationProbe,
@@ -21,6 +22,8 @@ import { useModules } from '../professions';
 import { useProjectStore } from '../store';
 import { toNumber } from '../ui/number';
 import { localToWorld, worldToLocal } from './view';
+import { FoundationMesh } from './FoundationMesh';
+import { type MeshView, NO_MESH_VIEW } from './FoundationMeshMap';
 import { FoundationMap, type MapTool } from './FoundationMap';
 import type { SlabTool } from './FoundationSlab';
 import { BuildingSection } from './BuildingSection';
@@ -233,16 +236,19 @@ export function FoundationWorkspace() {
   const model = useMemo(() => (cut ? placedBuildingModel(p) : null), [cut, p]);
   const [pin, setPin] = useState<Point | null>(null);
   const [selected, setSelected] = useState<Id | null>(null);
-  const [panel, setPanel] = useState<'edit' | 'bill' | 'earth'>(
+  const [panel, setPanel] = useState<'edit' | 'mesh' | 'bill' | 'earth'>(
     mainView === 'earthing' ? 'earth' : 'edit',
   );
+  const [mesh, setMesh] = useState<MeshView>(NO_MESH_VIEW);
   const inspector = useRef<HTMLDivElement>(null);
   const level = plan.levels.find((l) => l.id === active) ?? plan.levels.at(-1);
   const overlay = plan.levels.find((l) => l.id === overlayId && l !== level);
   const onlyEarth = disabled.includes('plan');
   const part = onlyEarth
     ? 'earth'
-    : panel === 'edit' || (panel === 'earth' && disabled.includes('wiring'))
+    : panel === 'edit' ||
+        (panel === 'mesh' && level?.kind !== 'slab') ||
+        (panel === 'earth' && disabled.includes('wiring'))
       ? level?.kind
       : panel;
   const probe = pin && foundationProbe(plan, pin, 25);
@@ -289,7 +295,7 @@ export function FoundationWorkspace() {
   const base = plan.floors.find((f) => f.floorId === level.floorId)!;
   const mapTool: MapTool | null = drawingAxes
     ? { kind: 'axis', onDone: addAxis }
-    : part === 'slab' && slabTool
+    : (part === 'slab' || part === 'mesh') && slabTool
       ? {
           kind: slabTool.kind,
           onDone: (v: Point | Point[]) => {
@@ -307,6 +313,8 @@ export function FoundationWorkspace() {
       ...probe.strips.map((r) => p.foundation?.strips.find((s) => s.id === r.stripId)?.name),
       ...probe.routes.map((r) => p.routes[r.routeId]?.label || 'trasa'),
     ].filter(Boolean);
+  const meshes = part === 'mesh' ? foundationMeshes(p) : [];
+  const meshLayer = meshes.find((x) => x.layer.id === mesh.layerId) ?? meshes[0];
   const lines = plan.routes.filter((r) => r.below && r.discipline !== 'earthing');
   const amount = level.kind === 'strips' ? totals.strips.reduce((a, s) => a + s.lengthM, 0) : 0;
   const concrete = totals.strips.some((s) => s.concreteM3 === null)
@@ -416,6 +424,26 @@ export function FoundationWorkspace() {
               if (id) setPanel('edit');
             }}
             onStop={stopDrawing}
+            mesh={
+              meshLayer
+                ? {
+                    layer: meshLayer,
+                    others: mesh.both ? meshes.filter((x) => x !== meshLayer) : [],
+                    pieces: mesh.preview ?? meshLayer.layer.pieces,
+                    piece: mesh.piece,
+                    sheet: mesh.sheet,
+                    mark: mesh.mark,
+                    placement,
+                    onPiece: (piece) =>
+                      setMesh({
+                        ...mesh,
+                        mark: null,
+                        sheet: null,
+                        piece: mesh.preview ? null : piece,
+                      }),
+                  }
+                : null
+            }
             earth={earth}
             opacity={opacity / 100}
             draft={editingWalls ? draft : null}
@@ -515,6 +543,18 @@ export function FoundationWorkspace() {
                 onClick={() => setPanel('earth')}
               >
                 Uzemnění
+              </button>
+            )}
+            {level.kind === 'slab' && !disabled.includes('plan') && (
+              <button
+                aria-pressed={part === 'mesh'}
+                data-testid="base-mesh"
+                onClick={() => {
+                  setSlabTool(null);
+                  setPanel('mesh');
+                }}
+              >
+                {t('foundation.mesh.tab')}
               </button>
             )}
             {!disabled.includes('plan') && (
@@ -618,6 +658,19 @@ export function FoundationWorkspace() {
                 </button>
               ))}
             </>
+          )}
+          {part === 'mesh' && (
+            <div className="foundation">
+              <FoundationMesh
+                view={mesh}
+                setView={setMesh}
+                tool={slabTool}
+                setTool={(v) => {
+                  setCut(false);
+                  setSlabTool(v);
+                }}
+              />
+            </div>
           )}
           {!disabled.includes('plan') && (
             <FoundationPanel
