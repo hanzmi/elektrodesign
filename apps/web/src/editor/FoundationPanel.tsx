@@ -19,6 +19,7 @@ import {
   distance,
   floorWalls,
   foundationGaps,
+  foundationMeshes,
   foundationTakeoff,
   lowestFloorId,
 } from '@ed/geometry';
@@ -271,13 +272,15 @@ export function FoundationPanel({
                 testId="slab-concrete"
                 onCommit={(v) => setSlab({ concrete: v.trim() })}
               />
-              <TextField
-                label={t('foundation.field.mesh')}
-                value={slab.mesh}
-                testId="slab-mesh"
-                onCommit={(v) => setSlab({ mesh: v.trim() })}
-              />
-              {slab.mesh && (
+              {!f?.meshes.length && (
+                <TextField
+                  label={t('foundation.field.mesh')}
+                  value={slab.mesh}
+                  testId="slab-mesh"
+                  onCommit={(v) => setSlab({ mesh: v.trim() })}
+                />
+              )}
+              {slab.mesh && !f?.meshes.length && (
                 <NumberField
                   label={t('foundation.field.meshLayers')}
                   integer
@@ -390,6 +393,9 @@ export function FoundationPanel({
               {t('finish.budget')}
             </Action>
           </>
+        )}
+        {foundationMeshes(p).some((x) => !x.done) && (
+          <p data-testid="mesh-bill-note">{t('foundation.mesh.billNote')}</p>
         )}
         <p className="hint">{t('foundation.note')}</p>
         <FoundationOrders />

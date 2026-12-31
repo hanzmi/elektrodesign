@@ -597,7 +597,8 @@ function compute(p: Project): FoundationTakeoff {
     if (crossesItself(x.polygon)) issues.push({ code: 'featureCross', featureId });
     const unclear =
       x.kind === 'opening' &&
-      ((f.layers.length && x.cutsLayers === null) || (f.slab?.mesh && x.cutsMesh === null));
+      ((f.layers.length && x.cutsLayers === null) ||
+        ((f.slab?.mesh || f.meshes.length) && x.cutsMesh === null));
     if (unclear) issues.push({ code: 'featureImpact', featureId });
   }
   let z = slabBottom;
@@ -774,7 +775,7 @@ export function foundationGaps(p: Project): FoundationGap[] {
     ...(f.groundMm === null && (f.strips.length || f.layers.length)
       ? [{ part: 'strips', field: 'groundMm' } as const]
       : []),
-    ...(slab && !slab.mesh ? [{ part: 'slab', field: 'mesh' } as const] : []),
+    ...(slab && !slab.mesh && !f.meshes.length ? [{ part: 'slab', field: 'mesh' } as const] : []),
     ...(slab && !slab.concrete ? [{ part: 'slab', field: 'concrete' } as const] : []),
   ];
 }

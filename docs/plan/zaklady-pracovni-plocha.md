@@ -113,8 +113,33 @@ nebo se dotýká jiného; výměry ho počítají.
 Verze 69 přidává prázdný seznam objednávek. Zbývá místní oblast vrstvy (například jen garáž) a
 zaokrouhlení štěrku na m³.
 
+## Část 5: síť do desky
+
+### Zadání (#292)
+
+- Typ tabule (`sheets`) a vrstva (`meshes`) jsou zvlášť. Údaje dodá uživatel, nic se nepředvyplňuje.
+  Staré označení a počet vrstev u desky platí, dokud nevznikne první vrstva.
+- Přesah je po délce a po šířce tabule, v okách nebo v mm. Mezi hranami je to přímo požadavek, mezi
+  krajními dráty se přičtou konce tabule. Otočením tabule se směry v půdorysu vymění.
+- Plocha pokládky je deska po odečtení krytí, otvorů s vynechanou sítí a míst bez sítě.
+
+### Pokládka (#293)
+
+- Návrh skládá řady od různých rohů, ve dvou směrech, s posunem spojů a případným otočením. Díly pak
+  rovnými řezy rozdělí na zbytky ze skladu a nové tabule. Pořadí: nové tabule, díly, řezy, odpad.
+- Kontrola je na návrhu nezávislá: nepokrytá místa, každý styk po celé délce, nejmenší dořez, počet
+  sítí nad sebou, posun styků proti jiné vrstvě a výřezy ze zdrojové tabule. Stejně se kontroluje
+  ruční úprava. Do výkazu jdou kusy jen u vrstvy bez nálezu.
+- Dolní mez počtu tabulí je z plochy. Když ji návrh dosáhne, je minimum doložené, jinak jde o nejlepší
+  nalezenou variantu.
+- Zamčené a ručně upravené díly návrh nemění. Výpočet běží mimo hlavní vlákno a jde zrušit.
+
+Verze 70 přidává prázdné seznamy tabulí a vrstev. Zbývá: ruční detail u malých prostupů, potvrzený
+detail napojení různých sítí, oblasti s povolenými styky, tažení dílů myší a tisk nářezu (část 8).
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a
   aplikace na to upozorní.
 - Bednicí plochy se počítají až po označení líců. Vyhovuje to, nebo mají být dlouhé strany zapnuté?
+- Smí se tabule po délce i po šířce řezat bez omezení, nebo má mít nejmenší dořez výchozí hodnotu?

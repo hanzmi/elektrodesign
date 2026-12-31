@@ -41,7 +41,8 @@ it('verze 66: pasy ze staršího souboru dají stejný výkaz', () => {
   // tak pas ukládala verze 66
   const old = JSON.parse(JSON.stringify(p));
   old.schemaVersion = 66;
-  for (const k of ['skippedWallIds', 'outline', 'features', 'orders']) delete old.foundation[k];
+  for (const k of ['skippedWallIds', 'outline', 'features', 'orders', 'sheets', 'meshes'])
+    delete old.foundation[k];
   for (const s of old.foundation.strips) {
     delete s.segments;
     delete s.formwork;

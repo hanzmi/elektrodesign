@@ -538,6 +538,15 @@ export const migrations: Readonly<Record<number, Migration>> = {
     const f = raw['foundation'] as Raw | undefined;
     return { ...raw, ...(f && { foundation: { ...f, orders: [] } }), schemaVersion: 69 };
   },
+  // sítě po tabulích; označení sítě u desky zůstává a platí, dokud nevznikne vrstva
+  69: (raw) => {
+    const f = raw['foundation'] as object | undefined;
+    return {
+      ...raw,
+      ...(f && { foundation: { ...f, sheets: [], meshes: [] } }),
+      schemaVersion: 70,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

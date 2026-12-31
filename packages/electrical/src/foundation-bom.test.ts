@@ -6,9 +6,11 @@ import {
   createSeededIdGenerator,
   execute,
   saveFoundationStrip,
+  saveMeshLayer,
+  saveMeshSheet,
   setFoundation,
 } from '@ed/core';
-import { addWalls } from '@ed/geometry';
+import { addWalls, proposeLayer } from '@ed/geometry';
 import { expect, it } from 'vitest';
 import { foundationLines } from './project-bom';
 
@@ -103,4 +105,45 @@ it('bednění a pas mimo stěny jdou do výkazu', () => {
   ]);
   expect(lines.map((l) => l.qty)).toEqual([6, 21.2, 6].map((v) => expect.closeTo(v, 6)));
   expect(lines[1]!.sources).toMatchObject([{ id: floorId, at: { kind: 'floor', id: floorId } }]);
+});
+
+it('síť s hotovou pokládkou jde do výkazu po tabulích, jinak v m²', () => {
+  const ids = createSeededIdGenerator(1);
+  let p: Project = createProject({ name: 'Dům' }, ids);
+  const run = (c: Command) => (p = execute(p, c, { ids, actor: 'user' }).state);
+  run(addFloor({ name: 'Přízemí', elevationMm: 0, clearHeightMm: 2600 }));
+  const corners = [
+    { x: 0, y: 0 },
+    { x: 5700, y: 0 },
+    { x: 5700, y: 3700 },
+    { x: 0, y: 3700 },
+  ];
+  run(
+    setFoundation({
+      outline: { kind: 'own', polygons: [corners] },
+      slab: { thicknessMm: 150, overhangMm: 0, concrete: '', mesh: 'KARI', meshLayers: 2 },
+    }),
+  );
+  const rows = () => foundationLines(p).map((l) => [l.key, l.unit, l.qty]);
+  // staré zadání: jen označení a počet vrstev
+  expect(rows()).toContainEqual(['foundation:["mesh","KARI"]', 'm²', expect.closeTo(42.18, 6)]);
+
+  run(saveMeshSheet({ name: 'W', lengthMm: 3000, widthMm: 2000 }));
+  const layer = {
+    sheetId: p.foundation!.sheets[0]!.id,
+    edgeCoverMm: 0,
+    overlap: { unit: 'mm', rule: 'edges', l: 300, w: 300 },
+  } as const;
+  run(saveMeshLayer({ ...layer, name: 'Spodní' }));
+  run(saveMeshLayer({ ...layer, name: 'Horní' }));
+  const [low, high] = p.foundation!.meshes;
+  const { variants } = proposeLayer(p, low!.id);
+  run(saveMeshLayer({ id: low!.id, pieces: variants[0]!.pieces }));
+  // horní vrstva zatím položená není
+  run(saveMeshLayer({ id: high!.id, pieces: variants[0]!.pieces.slice(1) }));
+  const mesh = rows().filter(([key]) => /mesh|sheet/.test(String(key)));
+  expect(mesh).toEqual([
+    ['foundation:["mesh","W"]', 'm²', expect.closeTo(21.09, 6)],
+    ['foundation:["sheet","W 3000 × 2000 mm"]', 'ks', 4],
+  ]);
 });

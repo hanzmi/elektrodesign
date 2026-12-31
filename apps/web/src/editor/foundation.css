@@ -154,3 +154,37 @@
 .foundation .foundation-parts .foundation-check {
   font-weight: 400;
 }
+.foundation .mesh-lap {
+  display: block;
+  width: 100%;
+  max-height: 170px;
+  margin: 8px 0;
+}
+.foundation .foundation-runs li {
+  list-style: none;
+}
+.foundation .mesh-cuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+.foundation .mesh-cuts button {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  text-align: left;
+  background: none;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+}
+.foundation .mesh-cuts button[aria-pressed='true'] {
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+}
+.foundation .mesh-cuts svg {
+  width: 100%;
+  height: auto;
+}
+.foundation .mesh-cuts small {
+  display: block;
+}

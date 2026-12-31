@@ -69,6 +69,8 @@
 
 **Dovoz štěrku a objednávky betonu.** U vrstvy pod deskou zadáte přepočet na sypaný materiál, hustotu a vůz podle dodavatele a aplikace spočítá tuny, počet jízd a poslední neúplnou jízdu. Vrstva může mít vlastní přesah. Ve Výkazu základů sestavíte objednávky betonu po betonážích: rezerva, navýšení na čerpání, zaokrouhlení betonárny a počet mixů, vždy s viditelným výpočtem. Etapy a různé směsi zůstávají oddělené. Ruční oprava množství potřebuje důvod a výkaz nemění. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Síť do desky po tabulích.** V Základové desce je nová karta Síť. Zadáte tabuli podle výrobce, vrstvy, krytí a přesah v celých okách nebo v mm, zvlášť po délce a po šířce. Tlačítko Navrhnout pokládku rozmístí tabule s ohledem na otvory, řezání, otočení, zbytky ze skladu i zamčené díly a ukáže nářezový plán. Každý styk se kontroluje po celé délce, volitelně mezi skutečnými krajními dráty. Hotová pokládka jde do výkazu v kusech, jinak síť zůstává v m² bez přesahů. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.
