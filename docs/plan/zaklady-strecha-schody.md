@@ -47,8 +47,40 @@ Délka pasu je půdorys dělený šířkou. Napojují se pasy se stejnou horní 
 
 ## Část 2: střecha
 
-Šikmé plochy nejde složit ze svislých hranolů, proto má střecha vlastní plochy v 3D modelu. Podrobný
-návrh vznikne před částí 2.
+Šikmé plochy nejde složit ze svislých hranolů, proto má střecha v 3D modelu vlastní plochy.
+
+### Zadání (`Project.roofs`)
+
+- Střecha se skládá z částí. Každá leží nad podlažím a má **půdorys** vybraný z obrysu stěn: buď celý
+  obrys, nebo obdélník z pravoúhlého obrysu. Dům do L má dvě části.
+- **Tvar**: plochá, pultová, sedlová, valbová. Směr udává strana půdorysu s okapem.
+- **Sklon** ve stupních, **přesah** u okapu a u štítu, **výška** u vnějšího líce stěny nad ±0 (prázdná =
+  horní hrana nejvyšší stěny podlaží).
+- **Skladba** (název a tloušťka), **krokve** (průřez a rozteč), další **řezivo** po kusech, střešní
+  **okna** (rozměr a počet, bez polohy).
+- **Hrany**: pojmenovaný okap, štítová hrana, hřeben, nároží, úžlabí a zdivo štítu se dostanou do
+  výkazu. Bez názvu se výměra jen ukáže.
+
+Přidělený půdorys se uloží. Když se stěny posunou, aplikace nesoulad ohlásí a nabídne nový výběr.
+
+### Výpočet (`packages/geometry/src/roof.ts`)
+
+- Každý okap určuje rovinu, která stoupá od líce stěny. Plocha části je nejnižší z těchto rovin.
+- Kde se části potkávají, platí ta vyšší, tak vznikne úžlabí. Část, která se štítem dotýká okapu
+  sousední části, se sama protáhne k jejímu hřebeni.
+- Plocha je půdorysná plocha dělená kosinem sklonu, odečtou se okna. Hřeben, nároží a úžlabí se
+  poznají podle sousedních rovin, počítají se ve skutečné délce. Hrana mezi dvěma částmi patří té
+  připojené.
+- Krokve jsou rovnoměrně po délce okapu s rozestupem nejvýš podle zadání, délka je od okapu po hřeben,
+  nároží nebo úžlabí.
+- Štít je plocha mezi výškou stěny a střechou nad lícem stěny.
+
+### Mimo rozsah
+
+- Polovalby, mansardy, vikýře, různé sklony v jedné části, zaoblené tvary.
+- Vazníky, spoje, prořez a dřevo pro nárožní a úžlabní krokve (jdou zadat jako další řezivo).
+- Svody, háky a příslušenství krytiny.
+- Tepelná ztráta šikmým stropem.
 
 ## Část 3: schody
 

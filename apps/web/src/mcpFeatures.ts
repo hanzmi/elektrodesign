@@ -697,6 +697,12 @@ export const features = {
       'Základy: zadání (foundation), výměry pasů, desky, vrstev a výkopu, řádky výkazu (materials). Výšky jsou v mm nad ±0. issues: noOutline = nejnižší podlaží nemá uzavřený obrys, noWalls = pas bez stěn, duplicate = stěna má dva pasy se stejnou horní hranou, uncovered = nosné stěny bez pasu, blockHeight = výška pasu není násobkem tvarovky. Pas uloží foundation.saveStrip (bez id nový, s id mění jen poslaná pole; topMm null = pod deskou), desku, vrstvy a úroveň výkopu foundation.set. Rozměry, beton a výztuž zadává uživatel z projektu statika, nenavrhuj je. Prořez mění cost.setGroupWaste (foundation).',
     schema: z.strictObject({}),
   },
+  roof_check: {
+    mode: 'read',
+    description:
+      'Střecha: části (inputs), výměry ploch, hran, krokví a výšek (roofs), půdorysy k zakrytí (sites) a řádky výkazu (materials). Výšky jsou v mm nad ±0, délky hran v m, štít (gable) v m². Část uloží roof.save: bez id nová s outline ze sites, s id mění jen poslaná pole. eaveSide je pořadí strany outline s okapem. edges pojmenuje materiál hrany pro výkaz. issues: noPitch = chybí sklon, notRect = tvar potřebuje obdélník, outline = půdorys neodpovídá stěnám, noFloor = podlaží chybí. Sklon, skladbu a průřezy zadává uživatel z projektu, nenavrhuj je. Prořez mění cost.setGroupWaste (roof).',
+    schema: z.strictObject({}),
+  },
   finish_check: {
     mode: 'read',
     description:

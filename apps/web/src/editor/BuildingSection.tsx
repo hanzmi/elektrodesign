@@ -5,6 +5,8 @@ import {
   type SolidKind,
   type SpaceIssue,
   buildingSection,
+  roofSection,
+  roofTakeoff,
   distance,
   updateWall,
 } from '@ed/geometry';
@@ -25,6 +27,7 @@ export const SOLID_COLORS: Record<SolidKind, string> = {
   baseSlab: '#8f959c',
   baseLayer: '#cdbb93',
 };
+export const ROOF_COLOR = '#c98a6b';
 const metres = (mm: number) =>
   (mm < 0 ? '−' : mm > 0 ? '+' : '±') +
   Math.abs(mm / 1000).toLocaleString('cs-CZ', {
@@ -70,8 +73,9 @@ export function BuildingSection(props: {
     if (focus) root.current?.scrollIntoView({ block: 'nearest' });
   }, [focus]);
   const [picked, pick] = useState<Solid | null>(null);
+  const { faces, roofs } = roofTakeoff(p);
   const box = useMemo(() => {
-    const points = model.solids.flatMap((s) => s.polygon);
+    const points = [...model.solids, ...faces].flatMap((s) => s.polygon);
     const range = (k: 'x' | 'y') => {
       const v = points.map((q) => q[k]);
       return [Math.min(...v), Math.max(...v)] as const;
@@ -81,10 +85,10 @@ export function BuildingSection(props: {
       y: range('y'),
       z: [
         Math.min(...model.solids.map((s) => s.z0)),
-        Math.max(...model.solids.map((s) => s.z1)),
+        Math.max(...model.solids.map((s) => s.z1), ...roofs.map((r) => r.topMm)),
       ] as const,
     };
-  }, [model]);
+  }, [model, faces, roofs]);
   // řez kolmo ke stěně ukáže prostup v celé tloušťce
   const [axis, setAxis] = useState<'x' | 'y'>(() => {
     const w = focus?.wallId ? p.walls[focus.wallId] : undefined;
@@ -104,6 +108,10 @@ export function BuildingSection(props: {
   const rects = useMemo(
     () => buildingSection(model, point(from), point(to)),
     [model, axis, at, from, to],
+  );
+  const slopes = useMemo(
+    () => roofSection(faces, point(from), point(to)),
+    [faces, axis, at, from, to],
   );
   const dots = crossings(p, props.cables, axis, at);
   const marks = props.items.flatMap((x) => {
@@ -176,6 +184,26 @@ export function BuildingSection(props: {
               <title>{label(solid)}</title>
             </rect>
           ))}
+          {slopes.map((x) => {
+            const top = z1 - x.face.thickMm;
+            return (
+              <polygon
+                key={x.face.id + x.from}
+                points={[
+                  [x.from, z1 - x.z0],
+                  [x.to, z1 - x.z1],
+                  [x.to, top - x.z1],
+                  [x.from, top - x.z0],
+                ].join(' ')}
+                fill={ROOF_COLOR}
+                stroke="#4b5f73"
+                strokeWidth={6}
+                data-testid="section-roof"
+              >
+                <title>{x.face.name}</title>
+              </polygon>
+            );
+          })}
           {dots.map((d, i) => (
             <circle key={i} cx={d.s - from} cy={z1 - d.z} r={35} fill="#df490b" />
           ))}

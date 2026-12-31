@@ -81,7 +81,8 @@
     "error": "3D náhled vyžaduje WebGL 2. Zkuste v prohlížeči zapnout hardwarovou akceleraci.",
     "show": "Ukázat ve 3D",
     "toPlan": "Ukázat ve výkresu",
-    "wall": "Oranžově je vybraná stěna: {{type}}, {{mm}} mm."
+    "wall": "Oranžově je vybraná stěna: {{type}}, {{mm}} mm.",
+    "covering": "Střecha"
   },
   "space": {
     "view": {
@@ -230,6 +231,7 @@
       "insulation": "Izolace",
       "layer": "Vrstvy stěn",
       "foundation": "Základy",
+      "roof": "Střecha",
       "finish": "Povrchy",
       "drywall": "Sádrokartonové příčky"
     },
@@ -456,7 +458,9 @@
     "workRateNote": "Cena práce je pracnost v minutách na jednotku krát hodinová sazba. Vlastní cena za kus nebo metr má přednost.",
     "excavation": "Výkop základů",
     "concreting": "Betonáž základů",
-    "blockwork": "Zdění ztraceného bednění"
+    "blockwork": "Zdění ztraceného bednění",
+    "carpentry": "Montáž krovu",
+    "roofing": "Pokládka skladby střechy"
   },
   "wallPdf": {
     "room": "Stáhnout stěny místnosti v PDF",
@@ -6299,7 +6303,8 @@
         "drawing": "výkresy podlaží export půdorys tisk",
         "earthing": "hromosvod LPS zemnič svod jímač pospojování MET zemnění",
         "finishes": "omítka malba malování obklad dlažba podlaha sokl sádrokarton podhled strop povrchy výměry",
-        "foundation": "základový pas deska beton výkop ztracené bednění síť štěrk základovka"
+        "foundation": "základový pas deska beton výkop ztracené bednění síť štěrk základovka",
+        "roof": "krov krokve krytina tašky hřeben okap štít sedlová valbová pultová plochá sklon úžlabí"
       },
       "wiring": {
         "topology": "schéma strom napájení",
@@ -6678,6 +6683,10 @@
         "saveStrip": "Uložit základový pas",
         "removeStrip": "Smazat základový pas",
         "set": "Změnit základovou desku a výkop"
+      },
+      "roof": {
+        "save": "Uložit část střechy",
+        "remove": "Smazat část střechy"
       }
     }
   },
@@ -7584,5 +7593,106 @@
       "layer": "Vrstva pod deskou"
     },
     "note": "Horní hrana desky je spodek skladby podlahy nejnižšího podlaží. Přesahy sítí, ztratné a nakypření zeminy výměra neobsahuje, prořez jde zadat v rozpočtu. Úroveň výkopu je povrch po sejmutí ornice."
+  },
+  "roof": {
+    "title": "Střecha",
+    "hint": "Střecha se skládá z částí nad obrysem stěn, dům do L má dvě. Sklon, skladbu a průřezy zadejte podle projektu, únosnost aplikace neposuzuje.",
+    "nothing": "Zatím není zadaná žádná střecha se sklonem.",
+    "noMaterials": "Výkaz se naplní po zadání skladby, krovu nebo názvů u hran.",
+    "add": "Nová část střechy",
+    "addPart": "Přidat část",
+    "remove": "Smazat část",
+    "materials": "Výkaz střechy",
+    "namePlaceholder": "Např. Hlavní střecha",
+    "siteWhole": "Celý obrys {{w}} × {{d}} m",
+    "siteRect": "Obdélník {{w}} × {{d}} m",
+    "keepSite": "beze změny",
+    "allCovered": "Celý obrys podlaží už střechu má.",
+    "noOutline": "Podlaží nemá uzavřený obrys stěn.",
+    "preview": "Půdorys části střechy se šipkami po spádu",
+    "field": {
+      "floor": "Nad podlažím",
+      "site": "Půdorys",
+      "move": "Změnit půdorys",
+      "kind": "Tvar",
+      "pitchDeg": "Sklon (°)",
+      "eaveSide": "Okap na straně",
+      "eaveMm": "Přesah u okapu (mm)",
+      "edgeMm": "Přesah (mm)",
+      "vergeMm": "Přesah u štítu (mm)",
+      "baseMm": "Spodek u líce stěny nad ±0 (mm)",
+      "count": "Kusů",
+      "timber": "Prvek krovu",
+      "lengthMm": "Délka (mm)",
+      "window": "Okno"
+    },
+    "kind": {
+      "flat": "Plochá",
+      "shed": "Pultová",
+      "gable": "Sedlová",
+      "hip": "Valbová"
+    },
+    "side": {
+      "top": "nahoře",
+      "bottom": "dole",
+      "left": "vlevo",
+      "right": "vpravo"
+    },
+    "result": {
+      "area": "plocha {{v}} m²",
+      "top": "nejvyšší bod +{{v}} m",
+      "rafters": "krokve {{n}} ks, {{v}} m"
+    },
+    "edge": {
+      "eave": "Okap",
+      "verge": "Štítová hrana",
+      "ridge": "Hřeben",
+      "hip": "Nároží",
+      "valley": "Úžlabí",
+      "gable": "Štít"
+    },
+    "edgePlaceholder": {
+      "eave": "např. okapový žlab",
+      "verge": "např. závětrná lišta",
+      "ridge": "např. hřebenáč",
+      "hip": "např. nárožní hřebenáč",
+      "valley": "např. úžlabní plech",
+      "gable": "např. zdivo štítu"
+    },
+    "edgesTitle": "Hrany a štíty do výkazu: {{n}}",
+    "edgesHint": "Hrana s názvem materiálu se přidá do výkazu a rozpočtu, bez názvu se její délka jen ukáže nahoře.",
+    "layers": "Skladba shora dolů: {{n}}",
+    "wood": "Krov: {{n}}",
+    "windows": "Střešní okna: {{n}}",
+    "rafters": "Krokve",
+    "timbers": "Ostatní řezivo",
+    "rafter": {
+      "widthMm": "Šířka krokve (mm)",
+      "heightMm": "Výška krokve (mm)",
+      "spacingMm": "Největší rozteč (mm)"
+    },
+    "addRafters": "Přidat krokve",
+    "noRafters": "Bez krokví",
+    "addTimber": "Přidat prvek",
+    "addWindow": "Přidat okno",
+    "part": {
+      "rafter": "Krokve",
+      "timber": "Řezivo",
+      "layer": "Vrstva střechy",
+      "window": "Střešní okno",
+      "eave": "Okap",
+      "verge": "Štítová hrana",
+      "ridge": "Hřeben",
+      "hip": "Nároží",
+      "valley": "Úžlabí",
+      "gable": "Štít"
+    },
+    "issue": {
+      "noPitch": "{{name}}: chybí sklon, plocha se nepočítá.",
+      "notRect": "{{name}}: sedlová střecha potřebuje obdélník a pultová nebo valbová půdorys bez zalomení. Vyberte obdélník a zbytek přidejte jako další část.",
+      "outline": "{{name}}: půdorys už neodpovídá stěnám podlaží. Vyberte ho znovu.",
+      "noFloor": "{{name}}: podlaží bylo smazáno."
+    },
+    "note": "Plochy a délky jsou skutečné, po sklonu a s přesahy, bez prořezu a překrytí. Okna se odečítají od skladby. Prořez jde zadat v rozpočtu."
   }
 }

@@ -31,6 +31,7 @@ import {
   FlashRegular,
   EyeRegular,
   GridRegular,
+  HomeRegular,
   PlugConnectedRegular,
   RectangleLandscapeRegular,
   SaveRegular,
@@ -87,6 +88,9 @@ const EarthingDialog = lazy(() =>
 );
 const FoundationDialog = lazy(() =>
   import('./editor/FoundationDialog').then((m) => ({ default: m.FoundationDialog })),
+);
+const RoofDialog = lazy(() =>
+  import('./editor/RoofDialog').then((m) => ({ default: m.RoofDialog })),
 );
 const FinishDialog = lazy(() =>
   import('./editor/FinishDialog').then((m) => ({ default: m.FinishDialog })),
@@ -605,6 +609,12 @@ export function Ribbon(props: {
           onClick={() => runFunction('plan.foundation')}
           testId="open-foundation"
         />
+        <Big
+          icon={<HomeRegular />}
+          label={t('roof.title')}
+          onClick={() => runFunction('plan.roof')}
+          testId="open-roof"
+        />
       </Group>
       <Divider vertical className="ribbon-sep" />
       <Group label={t('finish.group')}>
@@ -967,6 +977,11 @@ export function Ribbon(props: {
         {dialog === 'foundation' && (
           <Suspense fallback={null}>
             <FoundationDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'roof' && (
+          <Suspense fallback={null}>
+            <RoofDialog onClose={closeDialog} />
           </Suspense>
         )}
         {dialog === 'finishes' && (

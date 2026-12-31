@@ -7,7 +7,15 @@ import { useTranslation } from 'react-i18next';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { panelScene, categoryHeightMm } from '@ed/electrical';
 import { Line, OrbitControls, Edges } from '@react-three/drei';
-import { Vector3, Shape, DoubleSide } from 'three';
+import {
+  BufferGeometry,
+  DoubleSide,
+  Float32BufferAttribute,
+  Shape,
+  ShapeUtils,
+  Vector2,
+  Vector3,
+} from 'three';
 import type { Id, PathPoint, Opening } from '@ed/core';
 import {
   type BuildingModel,
@@ -19,13 +27,16 @@ import {
   resolveDevice,
   wallElevation,
   elevationWiring,
+  type RoofFace,
+  planeZ,
+  roofTakeoff,
 } from '@ed/geometry';
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
 import { BandLegend, installationBands } from './InstallationBands';
 import { useCables, useRoutingOptions } from './routing';
 import { type SpaceItem, type SpaceReport, isCollision } from '@ed/electrical';
-import { BuildingSection, SOLID_COLORS, SpaceIssues } from './BuildingSection';
+import { BuildingSection, ROOF_COLOR, SOLID_COLORS, SpaceIssues } from './BuildingSection';
 import { SpaceCheck, useSpaceCheck } from './SpaceCheck';
 import './building3d.css';
 import { FormNumber } from '../ui/number-field';
@@ -86,6 +97,32 @@ function blocks(length: number, h: number, openings: Opening[], base: number) {
     fill(h);
   }
   return result;
+}
+/** Šikmá deska střechy: horní a spodní plocha a svislé boky, výšky od podlahy podlaží. */
+function roofGeometry(f: RoofFace, floorMm: number) {
+  const n = f.polygon.length;
+  const points = [0, f.thickMm].flatMap((up) =>
+    f.polygon.flatMap((q) => [q.x, planeZ(f.plane, q) + up - floorMm, q.y]),
+  );
+  const cap = ShapeUtils.triangulateShape(
+    f.polygon.map((q) => new Vector2(q.x, q.y)),
+    [],
+  );
+  const index = [
+    ...cap.flat(),
+    ...cap.flatMap(([a, b, c]) => [c! + n, b! + n, a! + n]),
+    ...f.polygon.flatMap((_, i) => {
+      const k = (i + 1) % n;
+      return [i, k, k + n, i, k + n, i + n];
+    }),
+  ];
+  const flat = new BufferGeometry();
+  flat.setAttribute('position', new Float32BufferAttribute(points, 3));
+  flat.setIndex(index);
+  // bez sdílených vrcholů drží hrany ostré stínování
+  const geometry = flat.toNonIndexed();
+  geometry.computeVertexNormals();
+  return geometry;
 }
 function supported() {
   const gl = document.createElement('canvas').getContext('webgl2');
@@ -210,6 +247,7 @@ function Floor({
   const marked = target && p.walls[target]?.floorId === id ? p.walls[target] : null;
   const [flags, toggle] = useState({
     roof: false,
+    covering: !!target && !!p.roofs?.some((r) => r.id === target),
     ghost: true,
     devices: true,
     wires: true,
@@ -251,6 +289,7 @@ function Floor({
           wallId: s.kind === 'lintel' ? p.openings[s.sourceId]!.wallId : s.sourceId,
         };
       });
+    const covering = roofTakeoff(p).faces.filter((f) => whole || f.floorId === id);
     const marks = report.items.filter((x) => (whole || x.floorId === id) && isCollision(x));
     const customCeilings = zones.filter((z) => p.rooms[z.id]!.ceilingBuildUpMm != null);
     const walls = axes.map(({ id: key, a, b, thicknessMm }) => {
@@ -331,6 +370,7 @@ function Floor({
       for (const part of c.sleeves ?? []) segment(part.start, part.end, 'sleeves');
     const points = [
       ...axes.flatMap((w) => [w.a, w.b]),
+      ...(flags.covering ? covering.flatMap((f) => f.polygon) : []),
       ...devices.map((d) => ({ x: d.pos[0], y: d.pos[2] })),
       ...lines.flatMap((l) => l.points.map((v) => ({ x: v[0], y: v[2] }))),
     ];
@@ -342,10 +382,17 @@ function Floor({
       dx = Math.max(...xs) - x,
       dy = Math.max(...ys) - y;
     const bottom = Math.max(levels.base, ...solids.map((s) => -s.low));
-    const h = Math.max(height + top, ...solids.map((s) => s.low + s.depth));
+    const h = Math.max(
+      height + top,
+      ...solids.map((s) => s.low + s.depth),
+      ...(flags.covering
+        ? covering.flatMap((f) => f.polygon.map((q) => planeZ(f.plane, q) + f.thickMm - el))
+        : []),
+    );
     return {
       walls,
       solids,
+      covering: covering.map((f) => ({ id: f.id, geometry: roofGeometry(f, el) })),
       marks,
       surfaces,
       bottom,
@@ -357,7 +404,7 @@ function Floor({
       center: [-x - dx / 2, (bottom - h) / 2, -y - dy / 2] as XYZ,
       radius: Math.hypot(dx, dy, h + bottom) / 2,
     };
-  }, [p, id, list, byCode, profile, building, report, flags.building]);
+  }, [p, id, list, byCode, profile, building, report, flags.building, flags.covering]);
   if (!model) return <p>{t('model3.empty')}</p>;
   const { radius: r } = model;
   const active = model.devices.find((d) => d.id === selected);
@@ -392,6 +439,7 @@ function Floor({
             pick(null);
             toggle({
               roof: false,
+              covering: false,
               ghost: true,
               devices: true,
               wires: true,
@@ -461,10 +509,25 @@ function Floor({
                     depthWrite={!clear}
                     opacity={!clear ? 1 : wall ? (s.kind === 'wall' ? 0.32 : 0.5) : 0.44}
                   />
-                  {(wall || s.kind === 'footing') && <Edges color="#607992" transparent opacity={0.55} />}
+                  {(wall || s.kind === 'footing') && (
+                    <Edges color="#607992" transparent opacity={0.55} />
+                  )}
                 </mesh>
               );
             })}
+            {flags.covering &&
+              model.covering.map((f) => (
+                <mesh key={f.id} geometry={f.geometry} raycast={() => {}}>
+                  <meshStandardMaterial
+                    color={ROOF_COLOR}
+                    side={DoubleSide}
+                    transparent={flags.ghost}
+                    depthWrite={!flags.ghost}
+                    opacity={flags.ghost ? 0.6 : 1}
+                  />
+                  <Edges color="#6d4633" />
+                </mesh>
+              ))}
             {model.marks.map((x) => (
               <mesh
                 key={x.key}

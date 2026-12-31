@@ -971,6 +971,18 @@ export const actions: Action[] = [
     'Základy',
   ),
   a(
+    'roof.edit',
+    'Zadat střechu a spočítat plochu, krov a klempířské délky',
+    'Stavba → Střecha',
+    '',
+    {
+      'Ribbon.tsx': ['roof.title'],
+      'editor/RoofDialog.tsx': ['*'],
+    },
+    'roof',
+    'Střecha',
+  ),
+  a(
     'finish.takeoff',
     'Zadat povrchy místností a spočítat dokončovací práce',
     'Stavba → Dokončovací práce, vybraná místnost → Povrchy a výměry',

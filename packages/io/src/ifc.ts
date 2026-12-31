@@ -1,13 +1,17 @@
 import type { Floor, Id, Opening, Passage, Project, Room, Wall, WallNode } from '@ed/core';
 import {
   type BuildingData,
+  type RoofFace,
   buildingModel,
   distance,
   floorWalls,
   hasLeafSide,
   pointInPolygon,
   resolveFloorRooms,
+  planeZ,
+  roofTakeoff,
   roomFloors,
+  signedArea,
   wallOutlines,
 } from '@ed/geometry';
 import type { z } from 'zod';
@@ -163,6 +167,35 @@ export function writeIfc(p: Project, at: string): IfcExport {
         : []),
       f.add('IFCSHAPEREPRESENTATION', context, 'Body', 'SweptSolid', [body]),
     ]);
+  /** Šikmé desky střechy: spodní a horní plocha ve výškách roviny a svislé boky. */
+  const brep = (faces: readonly RoofFace[], base: number) =>
+    f.add('IFCPRODUCTDEFINITIONSHAPE', null, null, [
+      f.add(
+        'IFCSHAPEREPRESENTATION',
+        context,
+        'Body',
+        'Brep',
+        faces.map((face) => {
+          const ring = signedArea(face.polygon) < 0 ? face.polygon : [...face.polygon].reverse();
+          const at = (up: number) =>
+            ring.map((q) => pt([q.x, -q.y, planeZ(face.plane, q) + up - base]));
+          const [low, high] = [at(0), at(face.thickMm)];
+          const side = (loop: StepRef[]) =>
+            f.add('IFCFACE', [f.add('IFCFACEOUTERBOUND', f.add('IFCPOLYLOOP', loop), e('T'))]);
+          const n = ring.length;
+          return f.add(
+            'IFCFACETEDBREP',
+            f.add('IFCCLOSEDSHELL', [
+              side([...low].reverse()),
+              side(high),
+              ...ring.map((_, i) =>
+                side([low[i]!, low[(i + 1) % n]!, high[(i + 1) % n]!, high[i]!]),
+              ),
+            ]),
+          );
+        }),
+      ),
+    ]);
   const pset = (guid: string, name: string, target: StepRef, props: [string, StepValue][]) =>
     rel(
       'IFCRELDEFINESBYPROPERTIES',
@@ -216,6 +249,7 @@ export function writeIfc(p: Project, at: string): IfcExport {
 
   const solids = buildingModel(p).solids;
   const slabs = solids.filter((s) => s.kind === 'slab' || s.kind === 'baseSlab');
+  const roofFaces = roofTakeoff(p).faces;
   const footings = solids.filter((s) => s.kind === 'footing');
   const storeys: StepRef[] = [];
   for (const floorId of p.floorOrder) {
@@ -441,6 +475,23 @@ export function writeIfc(p: Project, at: string): IfcExport {
         data(guid, footing, { computed: true });
         inside.push(footing);
       });
+    for (const roof of p.roofs ?? []) {
+      const faces = roofFaces.filter((x) => x.roofId === roof.id);
+      if (roof.floorId !== floorId || !faces.length) continue;
+      const guid = idToGuid(roof.id);
+      const ref = root(
+        'IFCROOF',
+        guid,
+        roof.name,
+        null,
+        place(storeyPlace, [0, 0, 0]),
+        brep(faces, floor.elevationMm),
+        null,
+        e(`${roof.kind.toUpperCase()}_ROOF`),
+      );
+      data(guid, ref, { computed: true });
+      inside.push(ref);
+    }
     if (inside.length) rel('IFCRELCONTAINEDINSPATIALSTRUCTURE', floorId, inside, storey);
 
     const { rooms } = resolveFloorRooms(p, floorId);

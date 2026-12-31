@@ -12,6 +12,7 @@ import {
   materialBalance,
   siteSpending,
   foundationLines,
+  roofLines,
   lineCost,
 } from '@ed/electrical';
 import { productRows } from './productRows';
@@ -97,6 +98,8 @@ import {
   masonryPlan,
   finishQuantities,
   foundationTakeoff,
+  roofSites,
+  roofTakeoff,
   masonryQuantities,
   ringTotals,
   masonryView,
@@ -1025,6 +1028,19 @@ const handlers: Handlers = {
         return { key: l.key, name, unit, qty: l.qty };
       }),
       issues: t.issues,
+    };
+  },
+  roof_check(p) {
+    const { roofs, issues } = roofTakeoff(p);
+    return {
+      roofs: roofs.map(({ roof, ...x }) => ({ id: roof.id, name: roof.name, ...x })),
+      inputs: p.roofs ?? [],
+      sites: p.floorOrder.map((floorId) => ({ floorId, sites: roofSites(p, floorId) })),
+      materials: roofLines(p).map((l) => {
+        const { name, unit } = bomRow(p, l, i18n.t);
+        return { key: l.key, name, unit, qty: l.qty };
+      }),
+      issues,
     };
   },
   finish_check(p, _item, { view, kind, offset, limit }) {

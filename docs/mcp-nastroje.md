@@ -41,6 +41,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Racky a datová síť                          | `list_racks`, `list_rack_models`, `list_ports`, `list_network`, `network_bom`, `poe_report`, `validate_network`, `network_topology`, `network_plan`, `wifi_coverage`, `rack_check`, `patch_list`, `export_document` | `preview_add_rack_device`, `preview_add_switch`, `preview_switch_port`, `preview_rack_size`, `preview_cabling`, `preview_port_link`, `preview_rack_link`, příkazy (16) | patch list XLSX: `patch_list`                                                                                                                                                                                                          |
 | Vzduchotechnika, voda, kanalizace a závlaha | `service_check`, `bill_of_materials`                                                                                                                                                                                | `preview_pipes`, příkazy (3)                                                                                                                                           | –                                                                                                                                                                                                                                      |
 | Základy                                     | `foundation_check`, `bill_of_materials`, `space_check`                                                                                                                                                              | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
+| Střecha                                     | `roof_check`, `bill_of_materials`, `cost_report`                                                                                                                                                                    | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Dokončovací práce                           | `finish_check`, `bill_of_materials`, `cost_report`                                                                                                                                                                  | příkazy (1)                                                                                                                                                            | povrchy XLSX: `finish_check`                                                                                                                                                                                                           |
 | Tepelné ztráty a vytápění                   | `heat_check`, `bill_of_materials`                                                                                                                                                                                   | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Fotovoltaika, baterie a řízení spotřeby     | `energy_check`                                                                                                                                                                                                      | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
@@ -544,7 +545,7 @@ Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osv
 - `limit`: integer
 - `roomId`: string
 - `entityId`: string
-- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / pipe / fitting / unit / insulation / layer / foundation / finish / drywall / work
+- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / pipe / fitting / unit / insulation / layer / foundation / roof / finish / drywall / work
 - `sources`: boolean
 
 ### cost_report
@@ -926,6 +927,12 @@ Odkaz: čtení.
 
 Základy: zadání (foundation), výměry pasů, desky, vrstev a výkopu, řádky výkazu (materials). Výšky jsou v mm nad ±0. issues: noOutline = nejnižší podlaží nemá uzavřený obrys, noWalls = pas bez stěn, duplicate = stěna má dva pasy se stejnou horní hranou, uncovered = nosné stěny bez pasu, blockHeight = výška pasu není násobkem tvarovky. Pas uloží foundation.saveStrip (bez id nový, s id mění jen poslaná pole; topMm null = pod deskou), desku, vrstvy a úroveň výkopu foundation.set. Rozměry, beton a výztuž zadává uživatel z projektu statika, nenavrhuj je. Prořez mění cost.setGroupWaste (foundation).
 
+### roof_check
+
+Odkaz: čtení.
+
+Střecha: části (inputs), výměry ploch, hran, krokví a výšek (roofs), půdorysy k zakrytí (sites) a řádky výkazu (materials). Výšky jsou v mm nad ±0, délky hran v m, štít (gable) v m². Část uloží roof.save: bez id nová s outline ze sites, s id mění jen poslaná pole. eaveSide je pořadí strany outline s okapem. edges pojmenuje materiál hrany pro výkaz. issues: noPitch = chybí sklon, notRect = tvar potřebuje obdélník, outline = půdorys neodpovídá stěnám, noFloor = podlaží chybí. Sklon, skladbu a průřezy zadává uživatel z projektu, nenavrhuj je. Prořez mění cost.setGroupWaste (roof).
+
 ### finish_check
 
 Odkaz: čtení.
@@ -1134,6 +1141,7 @@ Schémata vrací `list_editor_commands`.
 - Racky a datová síť: `lowVoltage.settings`, `netAddress.remove`, `netAddress.set`, `portLink.remove`, `portLink.set`, `rack.create`, `rack.remove`, `rack.update`, `rackDevice.add`, `rackDevice.remove`, `rackDevice.setModel`, `rackDevice.update`, `rackLink.remove`, `rackLink.set`, `vlan.remove`, `vlan.set`
 - Vzduchotechnika, voda, kanalizace a závlaha: `project.setServices`, `unit.remove`, `unit.save`
 - Základy: `foundation.removeStrip`, `foundation.saveStrip`, `foundation.set`
+- Střecha: `roof.remove`, `roof.save`
 - Dokončovací práce: `finish.set`
 - Tepelné ztráty a vytápění: `heat.setRoom`, `project.setHeat`
 - Fotovoltaika, baterie a řízení spotřeby: `project.setEnergy`
