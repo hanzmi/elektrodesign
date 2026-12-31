@@ -14,6 +14,11 @@ import {
   foundationTakeoff,
   meshToPlan,
   pieceBox,
+  pipeAssemblies,
+  pipeBill,
+  pipeCentre,
+  pipeClashes,
+  pipeProfiles,
   supplyOf,
 } from '@ed/geometry';
 import { type EarthPoint, earthingNetwork } from '@ed/services';
@@ -48,6 +53,7 @@ const KIND: Record<FoundationPart['kind'], SheetGroup | null> = {
   mesh: 'mesh',
   earthing: 'earthing',
   excavation: null,
+  pipe: 'pipes',
 };
 export const extentOf = (points: readonly Point[]): Rect => {
   let r: Rect = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -127,11 +133,11 @@ export function assemblyParts(
     },
   };
   const build: Record<SheetGroup, (c: Context) => Step[]> = {
-    ...{ strips, bars, blocks, layers, slab, mesh, earthing },
+    ...{ strips, bars, blocks, layers, slab, mesh, earthing, pipes },
   };
-  // pořadí na stavbě: zemnič do výkopu, pasy, výztuž, tvárnice, štěrk, síť a deska
+  // pořadí na stavbě: zemnič do výkopu, pasy, výztuž, tvárnice, potrubí, štěrk, síť a deska
   const order: SheetGroup[] = [
-    ...(['earthing', 'strips', 'bars', 'blocks', 'layers', 'mesh', 'slab'] as const),
+    ...(['earthing', 'strips', 'bars', 'blocks', 'pipes', 'layers', 'mesh', 'slab'] as const),
   ];
   return order
     .filter((g) => !filter.groups || filter.groups.includes(g))
@@ -1185,3 +1191,211 @@ function earthing({ p, f, t, tr, marks, open, ghost, plan }: Context): Step[] {
   };
   return [main, ...(cuts.some((x) => x.cut.bins.length) ? [lists] : []), covering];
 }
+
+/** Potrubí ze skutečných dílů: půdorys se značkami, profily, díly, nářez a kontrola. */
+function pipes({ p, f, t, tr, open, ghost, plan }: Context): Step[] {
+  if (!inStage(f, null)) return [];
+  const clashes = pipeClashes(p);
+  return pipeAssemblies(p).flatMap((a): Step[] => {
+    if (!a.parts.length) return [];
+    const { run, mark } = a;
+    const title = { mark, name: run.name };
+    const world = (v: readonly number[]) =>
+      applyPlacement({ x: v[0]!, y: v[1]! }, p.floors[run.floorId]!.placement);
+    const axes = a.parts.map((x) => {
+      // osa jde od konců do středu dílu; u kolena a odbočky je zlom v průsečíku os
+      const own = x.ends[x.part.own]!;
+      const middle = pipeCentre(x);
+      return { x, centre: world(middle), ends: x.ends.map((e) => world(e.at)), at: world(own.at) };
+    });
+    const own = clashes.filter((x) => x.runId === run.id);
+    const bill = pipeBill(p, run.id);
+    const product = (v: { name: string; code: string }) =>
+      [v.name, v.code].filter(Boolean).join(' · ');
+    const found = [
+      ...new Set([
+        ...open('pipes'),
+        ...a.issues.map((x) =>
+          [
+            a.parts.find((v) => v.part.id === x.partId)?.mark,
+            tr(`pipework.issue.${x.code}`, issueValues(x)),
+          ]
+            .filter(Boolean)
+            .join(': '),
+        ),
+        ...own
+          .filter((x) => !x.passage)
+          .map((x) => `${x.mark}: ${tr(`pipework.clash.${x.kind}`, { name: x.other })}`),
+      ]),
+    ];
+    const level = (e: (typeof a.parts)[number]['ends'][number]) =>
+      e.invertMm === null ? '–' : levelText(Math.round(e.invertMm));
+    const main: Step = {
+      id: `pipes-${mark}`,
+      title: t('title.pipes', title),
+      open: found,
+      drawing: {
+        extent: extentOf(axes.flatMap((x) => [x.centre, ...x.ends])),
+        ...{ maxScale: 50, plan: true },
+        draw: (c: Canvas) => {
+          ghost(c);
+          for (const x of axes) for (const e of x.ends) c.line([e, x.centre], 'bus');
+          for (const x of axes) c.dot(x.at, 0.8, 'frame', true);
+          for (const x of axes) c.label(x.centre, x.x.mark, { bold: true, size: 2.5 });
+        },
+      },
+      legend: [
+        { text: t('legend.pipe'), stroke: 'bus' },
+        { text: t('legend.pipeJoint'), stroke: 'frame', dot: true },
+        ...(plan.pieces.length ? [{ text: t('legend.strips'), stroke: 'hidden' as const }] : []),
+      ],
+      notes: [t('note.pipes')],
+      tables: [
+        {
+          title: t('table.pipes'),
+          cols: [
+            { title: t('col.mark'), width: 13 },
+            { title: t('col.product'), width: 46 },
+            { title: t('col.pipeLength'), width: 16, right: true },
+            { title: t('col.trim'), width: 15, right: true },
+            { title: t('col.slope'), width: 13, right: true },
+            { title: t('col.invertFrom'), width: 17, right: true },
+            { title: t('col.invertTo'), width: 17, right: true },
+            { title: t('col.roll'), width: 15, right: true },
+            { title: t('col.after'), width: 13 },
+          ],
+          rows: a.parts.map((x) => {
+            const from = x.ends[x.part.own]!;
+            const to = x.ends.find((e) => e !== from) ?? from;
+            const { trimMm, plainMm, rollDeg, on } = x.part;
+            return [
+              ...[x.mark, product(x.product)],
+              x.lengthMm === null ? '–' : num(x.lengthMm, 1),
+              plainMm !== null ? t('plainPiece') : trimMm ? num(trimMm, 1) : '–',
+              x.slopePct === null ? '–' : num(x.slopePct, 2),
+              ...[level(from), level(to), `${num(rollDeg, 1)}°`],
+              a.parts.find((v) => v.part.id === on?.partId)?.mark ?? '–',
+            ];
+          }),
+        },
+      ],
+    };
+    const profiles = pipeProfiles(a).map((line, i): Step => {
+      const top = (z: number, bore: number | null) => z + (bore ?? 0);
+      // svislé měřítko je zvětšené, aby byl spád vidět
+      const zs = line.pieces.flatMap((x) => [x.z0, top(x.z0, x.bore0), x.z1, top(x.z1, x.bore1)]);
+      const [low, high] = [Math.min(...zs), Math.max(...zs)];
+      const long = Math.max(...line.pieces.map((x) => x.s1), 1);
+      const k = Math.max(1, Math.min(10, Math.floor(long / 4 / Math.max(1, high - low))));
+      const pt = (s: number, z: number): Point => ({ x: s, y: -(z - low) * k });
+      const inner = pt(long / 2, (low + high) / 2);
+      return {
+        id: `pipes-${mark}-profile-${i + 1}`,
+        title: line.from
+          ? t('title.pipeBranch', { mark: line.from.mark })
+          : t('title.pipeProfile', title),
+        open: [],
+        drawing: {
+          extent: extentOf([pt(0, low), pt(long, high)]),
+          ...{ maxScale: 50, plan: false },
+          draw: (c: Canvas) => {
+            for (const x of line.pieces) {
+              c.line([pt(x.s0, x.z0), pt(x.s1, x.z1)], 'bus');
+              if (x.bore0 !== null && x.bore1 !== null)
+                c.line([pt(x.s0, top(x.z0, x.bore0)), pt(x.s1, top(x.z1, x.bore1))], 'wire');
+            }
+            for (const x of line.pieces) c.dot(pt(x.s0, x.z0), 0.6, 'frame', true);
+            for (const x of line.pieces)
+              c.label(pt((x.s0 + x.s1) / 2, (x.z0 + x.z1) / 2 + (x.bore0 ?? 0) / 2), x.mark, {
+                ...{ bold: true, size: 2.5 },
+              });
+            const [first, last] = [line.pieces[0]!, line.pieces.at(-1)!];
+            c.label(pt(first.s0, first.z0), levelText(Math.round(first.z0)));
+            c.label(pt(last.s1, last.z1), levelText(Math.round(last.z1)));
+            if (last.s1 > 1) c.dim(pt(0, low), pt(last.s1, low), num(last.s1), inner);
+          },
+        },
+        legend: [
+          { text: t('legend.invert'), stroke: 'bus' },
+          { text: t('legend.crown'), stroke: 'wire' },
+        ],
+        notes: [t('note.pipeProfile', { k })],
+        tables: [],
+      };
+    });
+    const cuts: AssemblyTable = {
+      title: t('table.pipeCuts'),
+      cols: [
+        { title: t('col.no'), width: 10 },
+        { title: t('col.product'), width: 46 },
+        { title: t('col.lengthMm'), width: 18, right: true },
+        { title: t('col.pieces'), width: 60 },
+        { title: t('col.rest'), width: 18, right: true },
+      ],
+      rows: bill.cuts.map((x, i) => [
+        String(i + 1),
+        product(x.product) + (x.source === 'stock' ? ` ${t('fromStock')}` : ''),
+        x.lengthMm === null ? '–' : num(x.lengthMm, 1),
+        x.uses.map((u) => `${u.mark}: ${num(u.lengthMm, 1)}`).join(' + '),
+        x.leftMm === null ? '–' : num(x.leftMm, 1),
+      ]),
+    };
+    const buy: AssemblyTable = {
+      title: t('table.pipeBuy'),
+      cols: [
+        { title: t('col.count'), width: 12, right: true },
+        { title: t('col.product'), width: 60 },
+        { title: t('col.where'), width: 90 },
+      ],
+      rows: [
+        ...bill.rows.map((x) => [
+          num(x.count),
+          product(x.product),
+          x.parts.map((v) => v.mark).join(', '),
+        ]),
+        ...bill.seals.map((x) => [
+          num(x.count),
+          t('seal', { name: x.name }),
+          x.parts.map((v) => v.mark).join(', '),
+        ]),
+      ],
+    };
+    const check: AssemblyTable = {
+      title: t('table.covering'),
+      cols: [
+        { title: '', width: 5, box: true },
+        { title: t('col.check'), width: 70 },
+        { title: t('col.note'), width: 50 },
+      ],
+      rows: [
+        ['', t('check.pipeJoints', { n: a.parts.length }), ''],
+        ...own
+          .filter((x) => x.kind === 'strip' || x.kind === 'slab')
+          .map((x) => [
+            '',
+            t('check.passage', {
+              mark: x.mark,
+              where: tr(`pipework.clash.${x.kind}`, { name: x.other }),
+            }),
+            x.passage?.solution ?? '',
+          ]),
+        ['', t('check.pipePhoto'), ''],
+        ['', t('check.diary'), ''],
+      ],
+    };
+    return [
+      main,
+      ...profiles,
+      {
+        id: `pipes-${mark}-cuts`,
+        title: t('title.pipeCuts', title),
+        ...{ open: [], drawing: null, legend: [], notes: [t('note.pipeCuts')] },
+        tables: [...(cuts.rows.length ? [cuts] : []), buy, check],
+      },
+    ];
+  });
+}
+const issueValues = (x: { value?: number; limit?: number }) => ({
+  value: num(x.value ?? 0, 2),
+  limit: num(x.limit ?? 0, 2),
+});

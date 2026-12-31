@@ -23,6 +23,48 @@ export const stripInput = z.strictObject({
 const pct = z.number().min(0).max(100);
 const radioMaterial = z.enum(['brick', 'concrete', 'plasterboard', 'wood', 'glass']);
 const id = z.string().min(1);
+const pipeEnd = z.strictObject({ partId: id, end: z.int().min(0).max(7) });
+const pipeQuery = z.strictObject({
+  runId: id.optional(),
+  /** Volný konec; null = začátek prázdné sestavy. */
+  on: pipeEnd.nullable().optional(),
+  preview: z
+    .array(
+      z.strictObject({
+        productId: id,
+        own: z.int().min(0).max(7).optional(),
+        side: z.enum(['left', 'right', 'up', 'down']).optional(),
+        risePct: z.number().min(-1000).max(1000).nullable().optional(),
+        rollDeg: z.number().min(-360).max(360).optional(),
+        trimMm: z.number().nonnegative().optional(),
+        plainMm: z.number().positive().nullable().optional(),
+        exit: z.int().min(0).max(7).optional(),
+      }),
+    )
+    .min(1)
+    .max(200)
+    .optional(),
+  fill: z
+    .strictObject({
+      target: z.discriminatedUnion('kind', [
+        z.strictObject({ kind: z.literal('unit'), id }),
+        z.strictObject({ kind: z.literal('node'), id }),
+        z.strictObject({ kind: z.literal('end'), ...pipeEnd.shape }),
+        z.strictObject({
+          ...{ kind: z.literal('place'), floorId: id },
+          ...{ x: z.number(), y: z.number(), zMm: z.number() },
+        }),
+      ]),
+      productIds: z.array(id).max(200).optional(),
+    })
+    .optional(),
+  split: z
+    .strictObject({
+      ...{ routeId: id, fromNodeId: id, profileId: id },
+      joint: z.enum(['socket', 'spigot']),
+    })
+    .optional(),
+});
 const paging = {
   offset: z.int().nonnegative().default(0),
   limit: z.int().min(1).max(100).default(50),
@@ -180,7 +222,7 @@ export const features = {
   find_objects: {
     mode: 'read',
     description:
-      'Najde místnosti, rozvaděče, jejich přístroje, racky, prvky, kabely, zařízení TZB, skupinové adresy a části základů a uzemnění (P1.2, B1, S1, Z1, U2, V1) podle názvu, označení, značky z montážního listu, místnosti, podlaží nebo ID. Stejné hledání jako Ctrl+K. U kabelu je id prvek, ke kterému vede.',
+      'Najde místnosti, rozvaděče, jejich přístroje, racky, prvky, kabely, zařízení TZB, skupinové adresy a části základů a uzemnění (P1.2, B1, S1, Z1, U2, V1, K1.3) podle názvu, označení, značky z montážního listu, místnosti, podlaží nebo ID. Stejné hledání jako Ctrl+K. U kabelu je id prvek, ke kterému vede.',
     schema: z.strictObject({
       ...paging,
       query: z.string().trim().min(1).max(200),
@@ -662,11 +704,15 @@ export const features = {
   service_check: {
     mode: 'read',
     description:
-      'Potrubní rozvody: vzduchotechnika, voda, kanalizace a závlaha. view: issues = nálezy (nenapojená přípojka, chybějící průtok, smyčka, protispád, malý spád, zóna nad dostupný průtok…), edges = délka, průtok, rychlost a spád úseků, ports = přípojky zařízení, balance = bilance přívodu a odvodu po místnostech, zones = závlahové zóny, quantities = soupis potrubí, tvarovek a zařízení, sizing = dimenzování vody, závlahy a vzduchu: podklady, návrh průměru tras (routes), tlaková ztráta a přebytek tlaku cest (paths) a tlak ventilátorů (fans), ztráty v Pa. Podklady zapisuje project.setServices {waterDemand, sizing: {water | irrigation | air: {maxMs, roughnessMm, localFactor, supply, outlet, device, sizes, source}}}: skupina se nahradí celá, tlaky vody v kPa, vzduchu v Pa; hodnoty dodá uživatel, nevymýšlejte je. Průměr zapisuje route.setDiscipline {id, diameterMm, boreMm}. Průtok vzduchu je v m³/h, kapalin v l/min; flow je součet, design počítá se souběhem. Zařízení zapisují příkazy unit.save a unit.remove, potrubí route.addPath s pipe {discipline, medium, diameterMm, boreMm}. Přípojka se napojí na uzel stejného média do 300 mm.',
+      'Potrubní rozvody: vzduchotechnika, voda, kanalizace a závlaha. view: issues = nálezy (nenapojená přípojka, chybějící průtok, smyčka, protispád, malý spád, zóna nad dostupný průtok…), edges = délka, průtok, rychlost a spád úseků, ports = přípojky zařízení, balance = bilance přívodu a odvodu po místnostech, zones = závlahové zóny, quantities = soupis potrubí, tvarovek a zařízení, sizing = dimenzování vody, závlahy a vzduchu: podklady, návrh průměru tras (routes), tlaková ztráta a přebytek tlaku cest (paths) a tlak ventilátorů (fans), ztráty v Pa. Podklady zapisuje project.setServices {waterDemand, sizing: {water | irrigation | air: {maxMs, roughnessMm, localFactor, supply, outlet, device, sizes, source}}}: skupina se nahradí celá, tlaky vody v kPa, vzduchu v Pa; hodnoty dodá uživatel, nevymýšlejte je. Průměr zapisuje route.setDiscipline {id, diameterMm, boreMm}. Průtok vzduchu je v m³/h, kapalin v l/min; flow je součet, design počítá se souběhem. Zařízení zapisují příkazy unit.save a unit.remove, potrubí route.addPath s pipe {discipline, medium, diameterMm, boreMm}. Přípojka se napojí na uzel stejného média do 300 mm. Potrubí ze skutečných dílů (kanalizace KG, odvětrání podloží): pipeRuns = sestavy, volné konce a délky, pipeParts = díly se značkou K1.3, konci, dnem a spádem, pipeFindings = nálezy spojů a spádu, střety se základy a chybějící řešení prostupů, pipeCuts = nářez, nákup a těsnění, pipeCatalog = profily spojů, výrobky a sklad. S pipes.runId jen jedna sestava. pipes.preview = kam by díly od konce on dopadly, pipes.fill = varianty dílů k cíli, pipes.split = rozložení nakreslené trasy; všechny tři nic nemění a vrátí command k předložení přes edit_project. Zapisují příkazy pipework.*. Rozměry výrobků dodá uživatel z technického listu, nevymýšlejte je; chybějící zůstane null a délka orientační. side left a right platí při pohledu po směru skládání, výšky jsou osa v mm.',
     schema: z.strictObject({
       view: z
-        .enum(['issues', 'edges', 'ports', 'balance', 'zones', 'quantities', 'sizing'])
+        .enum([
+          ...['issues', 'edges', 'ports', 'balance', 'zones', 'quantities', 'sizing'],
+          ...['pipeRuns', 'pipeParts', 'pipeFindings', 'pipeCuts', 'pipeCatalog'],
+        ] as const)
         .default('issues'),
+      pipes: pipeQuery.optional(),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
     }),

@@ -14,17 +14,20 @@ export const REPORT_KINDS = [
   'mesh',
   'layer',
   'earthing',
+  'pipe',
   'work',
 ] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
 export const reportKind = ({ line: { spec } }: ReportRow): ReportKind =>
   spec.group === 'work'
     ? 'work'
-    : spec.group !== 'foundation'
-      ? 'earthing'
-      : spec.kind === 'sheet'
-        ? 'mesh'
-        : spec.kind;
+    : spec.group === 'pipePart'
+      ? 'pipe'
+      : spec.group !== 'foundation'
+        ? 'earthing'
+        : spec.kind === 'sheet'
+          ? 'mesh'
+          : spec.kind;
 
 export const factText = (f: ReportFact, t: TFunction) =>
   t(
@@ -48,7 +51,7 @@ export function partName(
       ? [marks.strip(id), f?.strips.find((x) => x.id === id)?.name]
       : id && kind === 'blocks'
         ? [marks.wall(id)]
-        : kind === 'rebar'
+        : kind === 'rebar' || kind === 'pipe'
           ? [label]
           : id && kind === 'mesh'
             ? [marks.mesh(id), f?.meshes.find((x) => x.id === id)?.name]

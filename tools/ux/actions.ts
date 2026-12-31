@@ -982,6 +982,23 @@ export const actions: Action[] = [
     'Vzduchotechnika, voda, kanalizace a závlaha',
   ),
   a(
+    'pipework.build',
+    'Složit ležatou kanalizaci ze skutečných dílů, doplnit délku a vypsat nářez a nákup',
+    'Stavba → Základy → Instalace, nebo Voda a odpady → Kontrola rozvodů → Kanalizace z dílů',
+    '',
+    {
+      'editor/Pipework.tsx': ['*'],
+      'editor/PipeworkMap.tsx': ['*'],
+      'editor/PipeBuild.tsx': ['*'],
+      'editor/PipeFindings.tsx': ['*'],
+      'editor/PipePartForm.tsx': ['*'],
+      'editor/PipeProducts.tsx': ['*'],
+      'editor/PipeTarget.tsx': ['*'],
+    },
+    'pipework',
+    'Potrubí ze skutečných dílů',
+  ),
+  a(
     'foundation.edit',
     'Přepínat vrstvy v řezu, ověřit místo ve výkresu a spočítat pasy, desku, podsyp a výkop',
     'Stavba → Základy',

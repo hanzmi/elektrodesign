@@ -4,6 +4,7 @@ import { foundationTakeoff } from './foundation';
 import { interiorPoint } from './interior';
 import { wallOutlines } from './outline';
 import { floorWalls } from './plan';
+import { pipeAssemblies } from './pipes';
 import { pointInPolygon } from './polygon';
 import { resolveFloorRooms } from './resolve';
 import { lineIntersection, projectOnSegment } from './segment';
@@ -139,6 +140,8 @@ export function foundationPlan(p: Project) {
       (base.conduitLayers?.floor.thicknessMm ?? 0) -
       (p.foundation?.slab?.thicknessMm ?? 0)
     : null;
+  /** Úseky, které nahradila sestava ze skutečných dílů. */
+  const replaced = new Set(p.pipework?.runs.flatMap((x) => x.replaces));
   const routes = Object.values(p.routeEdges).flatMap((edge) => {
     const r = p.routes[edge.routeId],
       a = anchor(edge.a),
@@ -156,6 +159,7 @@ export function foundationPlan(p: Project) {
         a,
         b,
         below,
+        replaced: replaced.has(edge.id),
       },
     ];
   });
@@ -171,10 +175,20 @@ export function foundationPlan(p: Project) {
         return [{ edgeId: r.id, label: r.label, x: at.x, y: at.y, diameterMm }];
       })
     : [];
+  /** Konce dílů potrubí, aby se do výřezu vešla i přípojka před domem. */
+  const pipes = pipeAssemblies(p).flatMap(({ run, parts }) => {
+    const f = p.floors[run.floorId];
+    return f
+      ? parts.flatMap((x) =>
+          x.ends.map((e) => applyPlacement({ x: e.at[0], y: e.at[1] }, f.placement)),
+        )
+      : [];
+  });
   return {
     levels,
     floors,
     pieces,
+    pipes,
     blockWalls,
     runs,
     uncovered,

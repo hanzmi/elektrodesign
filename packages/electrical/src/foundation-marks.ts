@@ -87,6 +87,7 @@ export function foundationRevision(p: Project): string {
     earthingNetwork(p).edges,
     earthingNetwork(p).joints.map((x) => [x.nodeId, x.at]),
     p.earthwork ? { ...p.earthwork, stock: p.earthwork.stock.map(withoutPrice) } : null,
+    ...(p.pipework?.runs.length ? [p.pipework] : []),
   ]);
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);

@@ -11,6 +11,8 @@ import {
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { quantityName } from '../serviceText';
+import { useNavStore } from '../navigate';
+import { useModules } from '../professions';
 import { useProjectStore } from '../store';
 import { PipeRoutesPanel } from './PipeRoutes';
 import { PipeSizingPanel } from './PipeSizing';
@@ -26,6 +28,7 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
   const store = useProjectStore();
   const [tab, setTab] = useState<'check' | 'routes' | 'sizing'>('check');
   const p = store.project;
+  const hidden = useModules((s) => s.disabled.includes('plan') || s.disabled.includes('water'));
   const { report, balance, zones, quantities } = useMemo(() => {
     const report = serviceReport(p);
     return {
@@ -83,6 +86,19 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
             {t(`services.tab.${x}`)}
           </button>
         ))}
+        {!hidden && (
+          <button
+            data-testid="services-parts"
+            title={t('services.fromPartsHint')}
+            onClick={() => {
+              onClose();
+              useNavStore.setState({ foundationPart: { kind: 'pipe', id: null, stage: null } });
+              useProjectStore.getState().setMainView('foundation');
+            }}
+          >
+            {t('services.fromParts')}
+          </button>
+        )}
       </div>
       {tab === 'routes' ? (
         <PipeRoutesPanel unitName={unitName} />

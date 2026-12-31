@@ -7,5 +7,6 @@ export const ASSEMBLY_GROUPS = [
   'slab',
   'mesh',
   'earthing',
+  'pipes',
 ] as const;
 export type SheetGroup = (typeof ASSEMBLY_GROUPS)[number];

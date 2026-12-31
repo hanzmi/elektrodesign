@@ -12,6 +12,7 @@ import { type BlockDrawing, BlockShapes } from './FoundationBlocksMap';
 import { type RebarDrawing, RebarShapes } from './FoundationRebarMap';
 import { type MeshDrawing, MeshShapes } from './FoundationMeshMap';
 import { type TraceDrawing, TraceShapes } from './FoundationTrace';
+import { type PipeDrawing, PipeShapes } from './PipeworkMap';
 import { currentRun } from './FoundationRuns';
 import { fitView, toWorld, zoomAt, type View } from './view';
 
@@ -165,8 +166,16 @@ function Drawing({
               <title>
                 {r.label} · {r.a.zMm} → {r.b.zMm} mm
               </title>
-              <line x1={r.a.x} y1={r.a.y} x2={r.b.x} y2={r.b.y} stroke={c} strokeWidth={px * 3} />
-              {[r.a, r.b].map((p, i) => (
+              <line
+                x1={r.a.x}
+                y1={r.a.y}
+                x2={r.b.x}
+                y2={r.b.y}
+                stroke={c}
+                strokeWidth={px * (r.replaced ? 1.5 : 3)}
+                {...(r.replaced && { strokeDasharray: `${px * 6} ${px * 5}`, opacity: 0.6 })}
+              />
+              {(r.replaced ? [] : [r.a, r.b]).map((p, i) => (
                 <circle
                   key={i}
                   cx={p.x}
@@ -182,6 +191,18 @@ function Drawing({
         })}
     </>
   );
+}
+
+/** Díl nebo volný konec potrubí pod ukazatelem. */
+function pipeUnder(el: SVGElement) {
+  const g = el.closest<SVGElement>('[data-pipe-run]')?.dataset;
+  return g
+    ? {
+        run: g['pipeRun'] as Id,
+        part: (g['pipeId'] as Id | undefined) ?? null,
+        end: g['pipeEnd'] ?? null,
+      }
+    : null;
 }
 
 /** Osa vybraného úseku: šipka ve směru, délka a šířka. */
@@ -245,6 +266,7 @@ export function FoundationMap({
   blocks,
   rebar,
   trace,
+  pipes,
 }: {
   plan: FoundationPlan;
   level: FoundationLevel;
@@ -274,6 +296,8 @@ export function FoundationMap({
   rebar: RebarDrawing | null;
   /** Sledovaná trasa přes všechny úrovně. */
   trace: TraceDrawing | null;
+  /** Potrubí ze skutečných dílů. */
+  pipes: PipeDrawing | null;
   /** Pokládka sítě přes desku. */
   mesh: MeshDrawing | null;
   earth: boolean;
@@ -320,6 +344,7 @@ export function FoundationMap({
     rebar: Id | null;
     lead: Id | null;
     wall: Id | null;
+    pipe: { run: Id; part: Id | null; end: string | null } | null;
     moved: boolean;
   } | null>(null);
   useLayoutEffect(() => {
@@ -343,6 +368,7 @@ export function FoundationMap({
       ...plan.routes
         .filter((r) => r.below || r.discipline === 'earthing')
         .flatMap((r) => [r.a, r.b]),
+      ...plan.pipes,
     ],
     [plan],
   );
@@ -389,6 +415,7 @@ export function FoundationMap({
           const wall = (e.target as SVGElement).dataset['wallId'] as Id | undefined;
           drag.current = {
             wall: wall ?? null,
+            pipe: pipeUnder(e.target as SVGElement),
             id: e.pointerId,
             start: position(e),
             view,
@@ -449,7 +476,13 @@ export function FoundationMap({
           } else if (draft !== null) {
             if (d.wall) toggleWall(d.wall);
           } else if (mesh) mesh.onPiece(d.piece);
-          else if (joints && d.lead) joints.onLead(d.lead);
+          else if (pipes) {
+            const { run, part, end } = d.pipe ?? {};
+            if (run && end) {
+              const [partId, n] = end.split('/');
+              pipes.onEnd(run, { partId: partId as Id, end: Number(n) });
+            } else if (run && part) pipes.onPart(run, part);
+          } else if (joints && d.lead) joints.onLead(d.lead);
           else if (joints) joints.onPick(d.joint);
           else if (rebar) rebar.onPick(d.rebar);
           else if (blocks) blocks.onPick(d.block, d.laid);
@@ -556,6 +589,20 @@ export function FoundationMap({
               </text>
             </g>
           ))}
+          {pipes &&
+            // pasy pod potrubím ukazují, kudy bude potřeba projít
+            plan.pieces.map((x, i) => (
+              <polygon
+                key={i}
+                points={points(x.polygon)}
+                fill="#9db8c6"
+                fillOpacity={0.35}
+                stroke="#7e93a1"
+                strokeWidth={px}
+                pointerEvents="none"
+              />
+            ))}
+          {pipes && <PipeShapes value={pipes} px={px} />}
           {mesh && <MeshShapes value={mesh} px={px} />}
           {level.kind === 'slab' && side !== null && plan.sides[side] && (
             <line

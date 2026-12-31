@@ -159,6 +159,8 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
       );
     case 'pv':
       return join([t('pv.bom'), spec.name, `${spec.wp.toLocaleString('cs-CZ')} Wp`], ' · ');
+    case 'pipePart':
+      return join([t(`pipework.family.${spec.family}`), spec.name, spec.maker, spec.code], ' · ');
     case 'earthJoint':
       return join([t(`earthwork.bom.${spec.kind}`), spec.name, spec.code], ' · ');
     case 'stairs':

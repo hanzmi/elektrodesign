@@ -376,6 +376,8 @@ export const splitRouteEdge = defineCommand<{ edgeId: Id; x: number; y: number }
       maxCables: e.maxCables,
     };
     splitEarthwork(d, e.id, id, oldB);
+    // nová část úseku nahrazeného sestavou z dílů je nahrazená také
+    for (const r of d.pipework?.runs ?? []) if (r.replaces.includes(e.id)) r.replaces.push(id);
   },
 );
 

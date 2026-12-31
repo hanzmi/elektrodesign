@@ -614,6 +614,26 @@ export const scenarios: Scenario[] = [
     automation: { proposePipes: { mcp: ['preview_pipes'] } },
   },
   {
+    name: 'Potrubí ze skutečných dílů',
+    files: [
+      'editor/Pipework.tsx',
+      'editor/PipeworkMap.tsx',
+      'editor/PipeBuild.tsx',
+      'editor/PipeFindings.tsx',
+      'editor/PipePartForm.tsx',
+      'editor/PipeProducts.tsx',
+      'editor/PipeTarget.tsx',
+    ],
+    tools: ['service_check', 'foundation_check', 'bill_of_materials', 'export_document'],
+    commands: ['pipework.'],
+    automation: {
+      proposePipeFill: {
+        mcp: ['service_check'],
+        note: 'Varianty dílů k cíli: pipes.fill, vybranou uloží pipework.addParts.',
+      },
+    },
+  },
+  {
     name: 'Základy',
     files: [
       'editor/FoundationPanel.tsx',

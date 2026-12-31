@@ -1,5 +1,5 @@
 import { type EarthJointKind, type Id, type Project, earthMaterialKey } from '@ed/core';
-import { foundationTakeoff } from '@ed/geometry';
+import { foundationTakeoff, pipeAssemblies } from '@ed/geometry';
 import { earthingNetwork } from '@ed/services';
 import { earthMaterials } from './earthing-cut';
 import { foundationMarks } from './foundation-marks';
@@ -10,7 +10,7 @@ export interface MarkedPart {
   id: Id;
   mark: string;
   name: string;
-  what: 'strip' | 'run' | 'blocks' | 'mesh' | 'conductor' | 'lead' | EarthJointKind;
+  what: 'strip' | 'run' | 'blocks' | 'mesh' | 'conductor' | 'lead' | 'pipe' | EarthJointKind;
   floorId: Id | null;
   part: FoundationPart;
 }
@@ -21,9 +21,14 @@ const at = (kind: FoundationPart['kind'], id: Id): FoundationPart => ({ kind, id
 export function markedParts(p: Project): MarkedPart[] {
   const f = p.foundation;
   const earthed = Object.values(p.routes).some((r) => r.discipline === 'earthing');
-  if (!f && !earthed) return [];
+  const out: MarkedPart[] = pipeAssemblies(p).flatMap(({ run, parts }) =>
+    parts.map((x) => ({
+      ...{ id: x.part.id, mark: x.mark, name: x.product.name, what: 'pipe', floorId: run.floorId },
+      part: at('pipe', x.part.id),
+    })),
+  );
+  if (!f && !earthed) return out;
   const marks = foundationMarks(p);
-  const out: MarkedPart[] = [];
   if (f) {
     const { floorId, strips } = foundationTakeoff(p);
     const names = new Map(f.strips.map((x) => [x.id, x.name]));

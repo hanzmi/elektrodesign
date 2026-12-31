@@ -100,6 +100,14 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
     if (n.floorId === id) removeRouteNodeCascade(draft, n.id);
   for (const s of draft.foundation?.strips ?? [])
     s.segments = s.segments.filter((x) => x.axis?.floorId !== id);
+  if (draft.pipework?.runs.some((r) => r.floorId === id)) {
+    const work = draft.pipework;
+    work.runs = work.runs.filter((r) => r.floorId !== id);
+    const left = new Set(work.runs.flatMap((r) => r.parts.map((x) => x.id)));
+    work.passages = work.passages.filter((x) => left.has(x.partId));
+    for (const x of work.runs.flatMap((r) => r.parts))
+      if (x.from?.kind === 'part' && !left.has(x.from.id)) x.from = null;
+  }
   for (const pn of Object.values(draft.panels))
     if (pn.floorIds?.includes(id)) pn.floorIds = pn.floorIds.filter((f) => f !== id);
 });
@@ -118,7 +126,7 @@ export const setFloorFlags = defineCommand<{ id: Id; locked?: boolean; origin?: 
 
 /** Klíč řádku společného výkazu. */
 export const isBomKey = (key: string) =>
-  /^(device|frame|box|accessory|pipe|fitting|unit|cable|panel|work|rack|network|masonry|lintel|ring|insulation|layer|ledPart|masonryAux|finish|drywall|foundation|stairs|roof|pv|earthJoint):/.test(
+  /^(device|frame|box|accessory|pipe|fitting|unit|cable|panel|work|rack|network|masonry|lintel|ring|insulation|layer|ledPart|masonryAux|finish|drywall|foundation|stairs|roof|pv|earthJoint|pipePart):/.test(
     key,
   );
 

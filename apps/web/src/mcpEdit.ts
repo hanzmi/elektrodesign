@@ -790,6 +790,7 @@ const projectFields = {
   energy: true,
   earthing: true,
   earthwork: true,
+  pipework: true,
   foundation: true,
   roofs: true,
   stairs: true,
@@ -945,6 +946,14 @@ function checkLocks(a: Project, b: Project) {
       (a.routeNodes[e.a] !== b.routeNodes[e.a] || a.routeNodes[e.b] !== b.routeNodes[e.b])
     )
       throw Error('Posun zamčené trasy ' + e.id);
+  }
+  for (const r of a.pipework?.runs ?? []) {
+    const next = b.pipework?.runs.find((x) => x.id === r.id);
+    if (r.locked && JSON.stringify(next) !== JSON.stringify(r))
+      throw Error('Zamčená sestava potrubí ' + r.name);
+    for (const x of r.parts)
+      if (x.locked && !next?.parts.find((v) => v.id === x.id)?.locked)
+        throw Error('Zamčený díl potrubí ' + x.id);
   }
   for (const d of Object.values(a.devices)) {
     if (
