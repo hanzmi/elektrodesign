@@ -1,5 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { type Id, type Project, createProject, createSeededIdGenerator, execute } from '@ed/core';
+import {
+  type Id,
+  type Project,
+  createProject,
+  createSeededIdGenerator,
+  execute,
+  saveFoundationStrip,
+  saveRoof,
+} from '@ed/core';
 import {
   type BuildingData,
   approvePassage,
@@ -24,6 +32,37 @@ beforeEach(() => {
   house = loadEdc(
     new Uint8Array(readFileSync(new URL('../../../fixtures/m4/reference.edc', import.meta.url))),
   ).project;
+});
+
+it('základy a střecha se zapíšou, zpět se nečtou a nehlásí se jako ztráta', () => {
+  let p = house;
+  const floorId = p.floorOrder.at(-1)!;
+  const wallIds = Object.values(p.walls).map((w) => w.id);
+  p = run(p, saveFoundationStrip({ name: 'Pas', widthMm: 500, heightMm: 800, wallIds }));
+  p = run(
+    p,
+    saveRoof({
+      name: 'Střecha',
+      floorId,
+      outline: [
+        { x: 0, y: 0 },
+        { x: 9000, y: 0 },
+        { x: 9000, y: 7000 },
+        { x: 0, y: 7000 },
+      ],
+      kind: 'gable',
+      pitchDeg: 35,
+    }),
+  );
+  const { text, written } = writeIfc(p, AT);
+  expect(written['IFCROOF']).toBe(1);
+  expect(written['IFCFOOTING']).toBeGreaterThan(0);
+  // dvě roviny po čtyřech bocích, spodku a vršku
+  expect([...readStep(text).entities.values()].filter((e) => e.type === 'IFCFACE')).toHaveLength(
+    12,
+  );
+  const lost = readIfc(text).lost.map((x) => x.reason);
+  expect(lost).toEqual(readIfc(writeIfc(house, AT).text).lost.map((x) => x.reason));
 });
 
 describe('STEP', () => {

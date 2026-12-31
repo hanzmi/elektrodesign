@@ -157,6 +157,11 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
         ],
         ' · ',
       );
+    case 'roof':
+      return join(
+        [t(`roof.part.${spec.kind}`), spec.name, spec.size.length > 0 && mm(...spec.size)],
+        ' · ',
+      );
     case 'drywall':
       return t('finish.kind.drywall') + ' · ' + mm(spec.thickness);
     case 'work':

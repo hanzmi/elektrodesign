@@ -604,6 +604,13 @@ export const scenarios: Scenario[] = [
     ribbon: ['foundation.title'],
   },
   {
+    name: 'Střecha',
+    files: ['editor/RoofDialog.tsx'],
+    tools: ['roof_check', 'bill_of_materials', 'cost_report'],
+    commands: ['roof.'],
+    ribbon: ['roof.title'],
+  },
+  {
     name: 'Dokončovací práce',
     files: ['editor/FinishDialog.tsx', 'finishText.ts'],
     tools: ['finish_check', 'bill_of_materials', 'cost_report'],

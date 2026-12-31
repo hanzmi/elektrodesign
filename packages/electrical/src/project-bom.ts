@@ -9,6 +9,7 @@ import {
 } from '@ed/catalog';
 import {
   FINISH_SLOTS,
+  ROOF_EDGES,
   isCompany,
   type FinishSlot,
   type Id,
@@ -22,6 +23,7 @@ import {
   type FinishIssue,
   finishQuantities,
   foundationTakeoff,
+  roofTakeoff,
   masonryQuantities,
   resolveDevice,
   type MasonryIssue,
@@ -110,6 +112,8 @@ export type BomSpec =
   | { group: 'drywall'; thickness: number }
   /** Základy; tloušťku mají jen vrstvy pod deskou. */
   | { group: 'foundation'; kind: FoundationKind; name: string; thickness?: number }
+  /** Střecha; `size` je tloušťka vrstvy, průřez dřeva nebo rozměr okna v mm. */
+  | { group: 'roof'; kind: RoofPart; name: string; size: number[] }
   | {
       group: 'work';
       job:
@@ -122,7 +126,8 @@ export type BomSpec =
         | 'penetration'
         | 'finish'
         | 'drywall'
-        | FoundationJob;
+        | FoundationJob
+        | RoofJob;
       category?: CatalogCategory;
       slot?: FinishSlot;
     };
@@ -132,6 +137,11 @@ export const FOUNDATION_KINDS = ['layer', 'blocks', 'concrete', 'rebar', 'mesh']
 export type FoundationKind = (typeof FOUNDATION_KINDS)[number];
 export const FOUNDATION_JOBS = ['excavation', 'blockwork', 'concreting'] as const;
 export type FoundationJob = (typeof FOUNDATION_JOBS)[number];
+
+export const ROOF_PARTS = ['rafter', 'timber', 'layer', 'window', ...ROOF_EDGES] as const;
+export type RoofPart = (typeof ROOF_PARTS)[number];
+export const ROOF_JOBS = ['carpentry', 'roofing'] as const;
+export type RoofJob = (typeof ROOF_JOBS)[number];
 
 /** Podíl jedné entity na řádku. Součet přes všechny zdroje dává množství řádku. */
 export interface BomLineSource {
@@ -521,8 +531,8 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     });
   }
 
-  // ------------------------------------------------------------------ základy a dokončovací práce
-  const surfaces = [...foundationLines(p), ...finishLines(p)];
+  // ------------------------------------------------------------------ základy, střecha a dokončovací práce
+  const surfaces = [...foundationLines(p), ...roofLines(p), ...finishLines(p)];
   const addFinishes = (work: boolean) => {
     for (const l of surfaces)
       if ((l.spec.group === 'work') === work)
@@ -679,6 +689,62 @@ export function foundationLines(p: Project): BomLine[] {
       ? FOUNDATION_KINDS.indexOf(spec.kind)
       : spec.group === 'work'
         ? 100 + FOUNDATION_JOBS.indexOf(spec.job as FoundationJob)
+        : 50;
+  return [...lines.values()]
+    .map((row) => withSources(row, row.sources))
+    .sort((a, b) => order(a) - order(b));
+}
+
+/** Střecha: dřevo, skladba, okna a pojmenované hrany s řádky práce. */
+export function roofLines(p: Project): BomLine[] {
+  const { lines, add } = constructionLines();
+  for (const { roof, netM2, areaM2, edges, rafters } of roofTakeoff(p).roofs) {
+    const at = (qty: number) => ({
+      id: roof.id,
+      at: { kind: 'floor' as const, id: roof.floorId },
+      label: roof.name,
+      roomId: null,
+      qty,
+    });
+    const material = (
+      kind: RoofPart,
+      name: string,
+      size: number[],
+      unit: BomLine['unit'],
+      qty: number,
+    ) =>
+      qty > 0 &&
+      add(
+        'roof:' + JSON.stringify([kind, name, ...size]),
+        { group: 'roof', kind, name, size },
+        unit,
+        at(qty),
+      );
+    let timberM = 0;
+    const wood = (kind: 'rafter' | 'timber', name: string, w: number, h: number, m: number) => {
+      timberM += m;
+      material(kind, name, [w, h], 'm³', (m * w * h) / 1e6);
+    };
+    if (rafters && roof.rafters)
+      wood('rafter', '', roof.rafters.widthMm, roof.rafters.heightMm, rafters.lengthM);
+    for (const x of roof.timbers)
+      wood('timber', x.name, x.widthMm, x.heightMm, (x.lengthMm * x.count) / 1000);
+    for (const l of roof.layers) material('layer', l.name, [l.thicknessMm], 'm²', netM2);
+    for (const w of roof.windows)
+      material('window', w.name, [w.widthMm, w.heightMm], 'ks', w.count);
+    for (const k of ROOF_EDGES) {
+      const name = roof.edges[k];
+      if (name) material(k, name, [], k === 'gable' ? 'm²' : 'm', edges[k]);
+    }
+    if (timberM > 0) add('work:carpentry', { group: 'work', job: 'carpentry' }, 'm', at(timberM));
+    if (areaM2 > 0 && roof.layers.length)
+      add('work:roofing', { group: 'work', job: 'roofing' }, 'm²', at(netM2));
+  }
+  const order = ({ spec }: BomLine) =>
+    spec.group === 'roof'
+      ? ROOF_PARTS.indexOf(spec.kind)
+      : spec.group === 'work'
+        ? 100 + ROOF_JOBS.indexOf(spec.job as RoofJob)
         : 50;
   return [...lines.values()]
     .map((row) => withSources(row, row.sources))
