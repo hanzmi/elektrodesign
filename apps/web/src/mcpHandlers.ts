@@ -78,6 +78,8 @@ import {
 } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import {
+  earthRuleGaps,
+  earthRuleMatrix,
   earthingNetwork,
   earthingQuantities,
   energyReport,
@@ -133,10 +135,14 @@ import {
 import {
   earthLeads,
   earthMaterials,
+  clampDrawing,
+  clampFacts,
   earthingCut,
   earthingPurchase,
   proposeEarthCut,
   earthingReport,
+  foundationMarks,
+  ruleFacts,
   dcBalance,
   ledChannelLoads,
   isCollision,
@@ -1040,7 +1046,7 @@ const handlers: Handlers = {
       }),
     };
   },
-  earthing_check(p, item, { view, strips, layCut, offset, limit }) {
+  earthing_check(p, item, { view, strips, layCut, nodeId, offset, limit }) {
     if (strips) return { stripPaths: stripPaths(p, strips as StripPathOptions) };
     if (view === 'inputs') return { earthing: p.earthing ?? {}, earthwork: p.earthwork ?? null };
     if (view === 'joints' || view === 'crossings' || view === 'openEnds' || view === 'bends') {
@@ -1053,6 +1059,33 @@ const handlers: Handlers = {
     }
     if (layCut !== undefined) return { ...proposeEarthCut(p, layCut) };
     if (view === 'leads') return page<object>(earthLeads(p), { offset, limit });
+    if (view === 'clamps') {
+      const marks = foundationMarks(p);
+      const tr = (k: string, v?: Record<string, unknown>) => i18n.t(k, v ?? {});
+      const rows = earthingNetwork(p).joints.filter((j) => !nodeId || j.nodeId === nodeId);
+      return page<object>(
+        rows.map((j) => {
+          const { bodies, ...clamps } = j.clamps;
+          return {
+            ...{ nodeId: j.nodeId, mark: marks.joint(j.nodeId), kind: j.kind },
+            detail: j.detail?.name ?? null,
+            ...{ clamps, issues: j.issues, checked: j.checked },
+            bodies: bodies.map((x) => ({ ...x, mark: `${marks.joint(j.nodeId)}-${x.mark}` })),
+            ...{ facts: clampFacts(j, tr), rules: ruleFacts(j, tr), norm: j.rules.norm },
+            dims: clampDrawing(p, j.nodeId)?.dims.map(({ id, mm }) => ({ id, mm })) ?? [],
+          };
+        }),
+        { offset, limit },
+      );
+    }
+    if (view === 'rules')
+      return {
+        ...page<object>(
+          (p.earthwork?.rules ?? []).map((r) => ({ ...r, gaps: earthRuleGaps(r) })),
+          { offset, limit },
+        ),
+        matrix: earthRuleMatrix(p),
+      };
     if (view === 'cut')
       return page<object>(
         earthMaterials(p).map((material) => earthingCut(p, material)),
@@ -1060,7 +1093,7 @@ const handlers: Handlers = {
       );
     if (view === 'purchase')
       return page<object>(
-        earthingPurchase(p).lines.map(({ nodeIds: _nodeIds, ...x }) => x),
+        earthingPurchase(p).lines.map(({ nodeIds: _nodeIds, each: _each, ...x }) => x),
         { offset, limit },
       );
     const report = earthingReport(p, item);
@@ -1068,7 +1101,10 @@ const handlers: Handlers = {
       view === 'quantities'
         ? earthingQuantities(p).map(({ sources: _sources, ...q }) => q)
         : report[view];
-    return { ...page(rows, { offset, limit }), gaps: report.gaps, lengthsM: report.lengthsM };
+    return {
+      ...page(rows, { offset, limit }),
+      ...{ gaps: report.gaps, lengthsM: report.lengthsM, clamps: report.clamps },
+    };
   },
   energy_check(p, _item, { dayId }) {
     const days = energyReport(p);

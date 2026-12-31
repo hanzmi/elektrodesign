@@ -1103,6 +1103,15 @@ export const actions: Action[] = [
     'Uzemnění, hromosvod a pospojování',
   ),
   a(
+    'earthing.clamps',
+    'Prohlédnout detail spoje, upravit přesah a polohu svorek a doložit požadavky na jejich počet',
+    'Elektro → Uzemnění → Spoje → vybraný spoj, nebo Vývody → vybraný vývod',
+    '',
+    { 'editor/ClampDetail.tsx': ['*'], 'editor/EarthRules.tsx': ['*'] },
+    'earthing',
+    'Uzemnění, hromosvod a pospojování',
+  ),
+  a(
     'energy.check',
     'Rozložit panely na střechu, zkontrolovat stringy, ověřit bilanci dne i roku a návratnost FVE',
     'Elektro → Energie a FVE',

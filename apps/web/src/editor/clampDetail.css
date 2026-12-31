@@ -1,0 +1,121 @@
+.clamp-detail {
+  margin: 12px 0;
+  padding: 10px;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 8px;
+}
+.clamp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.clamp-tools > div {
+  display: flex;
+  gap: 4px;
+}
+.clamp-detail svg {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  margin: 8px 0;
+  background: #fff;
+  border-radius: 6px;
+  touch-action: pan-y;
+}
+.clamp-detail svg text {
+  fill: #16232f;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 0.25em;
+  pointer-events: none;
+}
+.clamp-detail svg text.start {
+  text-anchor: start;
+}
+.clamp-detail svg [data-role] rect {
+  fill: #fff;
+  stroke: #33465d;
+}
+.clamp-detail svg [data-role] line {
+  stroke: #556e82;
+}
+.clamp-detail svg [data-role='base'] rect {
+  fill: #dbe7ee;
+}
+.clamp-detail svg :is([data-role='over'], [data-role='bare']) rect {
+  fill: #fdeccd;
+}
+.clamp-detail svg [data-role='insulated'] rect {
+  fill: #7fb069;
+}
+.clamp-detail svg [data-role='contact'] rect {
+  fill: #f0a43c;
+}
+.clamp-detail svg :is([data-role='sleeve'], [data-role='guard']) rect {
+  fill: none;
+  stroke: #155eef;
+}
+.clamp-detail svg [data-role='clamp'] rect {
+  fill: #33465d;
+  fill-opacity: 0.28;
+  stroke: #101828;
+}
+.clamp-detail svg :is([data-role='missing'], [data-role='loose']) rect {
+  fill: none;
+  stroke: #c65302;
+  stroke-dasharray: 6 4;
+}
+.clamp-detail svg [data-role='protect'] rect {
+  fill: #0b8457;
+  fill-opacity: 0.12;
+  stroke: #0b8457;
+  stroke-dasharray: 9 3;
+}
+.clamp-detail svg .grip {
+  cursor: ew-resize;
+  touch-action: none;
+}
+.clamp-detail svg .grip.lap {
+  stroke: #c65302;
+}
+.clamp-detail svg .dim line {
+  stroke: #33465d;
+}
+.clamp-detail svg .dim .hit {
+  fill: transparent;
+}
+.clamp-detail svg .dim[role='button'] {
+  cursor: pointer;
+}
+.clamp-detail svg .dim[role='button']:is(:hover, :focus-visible) .hit {
+  fill: #fdeccd;
+}
+.clamp-detail svg .dim[data-wrong='true'] line {
+  stroke: #c62020;
+}
+.clamp-detail svg .dim[data-wrong='true'] text {
+  fill: #c62020;
+}
+.clamp-edit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin: 8px 0;
+}
+.clamp-detail .clamp-facts {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.earth-matrix {
+  overflow-x: auto;
+}
+.earth-matrix table {
+  min-width: 620px;
+}
+.earth-matrix :is(td, th) {
+  vertical-align: top;
+  text-align: left;
+}

@@ -142,6 +142,9 @@ export function EarthingPanel({
         ))}
       </div>
 
+      {report.clamps.planned > 0 && (
+        <p data-testid="earthing-clamps">{t('earthing.clampSummary', report.clamps)}</p>
+      )}
       <EarthingJoints joint={joint} onJoint={onJoint} jump={jump} />
       <EarthingLeads view={leads} jump={jump} />
       <EarthingCut jump={jump} onDraw={onCut} />

@@ -1,5 +1,5 @@
 import { type Id, type Project, effectiveRouteNodes } from '@ed/core';
-import { type EarthEdge, earthingNetwork } from './earthing-network';
+import { type EarthEdge, type EarthJoint, earthingNetwork } from './earthing-network';
 
 /** Jeden souvislý vodič od spoje ke spoji. */
 export interface EarthRun {
@@ -43,13 +43,43 @@ function lapEnds(p: Project): End[] {
   });
   const laps = net.joints.flatMap((j) => {
     const mm = j.detail?.lapMm ?? 0;
-    if (!mm) return [];
-    const ends = [...j.edgeIds].sort().filter((e) => !through.has(j.nodeId + e));
-    if (j.kind === 'splice' && j.overId) return [{ edgeId: j.overId, nodeId: j.nodeId, mm }];
-    const extra = ends.length < j.edgeIds.length || ends.length === 1 ? ends : ends.slice(1);
-    return extra.map((edgeId) => ({ edgeId, nodeId: j.nodeId, mm }));
+    const { nodeId } = j;
+    const own = lapEdges(j, through);
+    // část přesahu může u podélného spoje nést druhý vodič
+    const otherMm = (j.kind === 'splice' && p.earthwork?.joints[nodeId]?.otherMm) || 0;
+    const other = otherMm && j.edgeIds.find((e) => !own.includes(e));
+    return [
+      ...own.map((edgeId) => ({ edgeId, nodeId, mm: mm - (other ? otherMm : 0) })),
+      ...(other ? [{ edgeId: other, nodeId, mm: otherMm }] : []),
+    ].filter((x) => x.mm);
   });
   return [...laps, ...extras];
+}
+/** Úseky, jejichž díl je kvůli přesahu delší. */
+function lapEdges(j: EarthJoint, through: ReadonlySet<string>): Id[] {
+  if (j.kind === 'splice' && j.overId) return [j.overId];
+  const ends = [...j.edgeIds].sort().filter((e) => !through.has(j.nodeId + e));
+  return ends.length < j.edgeIds.length || ends.length === 1 ? ends : ends.slice(1);
+}
+/** Které díly přesah nesou, který z nich je zamčený a kdo změnu u podélného spoje může převzít. */
+export function lapBearer(
+  p: Project,
+  nodeId: Id,
+): { edgeIds: Id[]; lockedId: Id | null; otherId: Id | null } {
+  const net = earthingNetwork(p);
+  const j = net.joints.find((x) => x.nodeId === nodeId);
+  if (!j) return { edgeIds: [], lockedId: null, otherId: null };
+  const edgeIds = lapEdges(
+    j,
+    new Set(net.passes.flatMap((x) => x.edgeIds.map((e) => x.nodeId + e))),
+  );
+  const free = (id: Id) => !p.routeEdges[id]!.locked;
+  const other = j.kind === 'splice' ? j.edgeIds.find((e) => !edgeIds.includes(e)) : undefined;
+  return {
+    edgeIds,
+    lockedId: edgeIds.find((e) => !free(e)) ?? null,
+    otherId: other && free(other) ? other : null,
+  };
 }
 /** Přesahy a přídavky v mm přičtené k úsekům. */
 export function earthLaps(p: Project): Map<Id, number> {

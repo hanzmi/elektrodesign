@@ -2240,8 +2240,49 @@ describe('propojení přístrojů ve dvou racích', () => {
     ]);
     expect((await check('purchase')).items).toMatchObject([{ name: 'SR 02', qty: 2, joints: 1 }]);
 
-    // dělení 36 m smyčky s jedním zamčeným spojem na role po 20 m
+    // dvě svorky v přesahu 200 mm, posun mimo přesah a požadavek projektu
     const { id: detailId } = project().earthwork!.details[0]!;
+    const { nodeId } = bends.items[0]!;
+    await edit([
+      command('earthing.saveDetail', {
+        id: detailId,
+        lapMm: 200,
+        axesMm: [50, 150],
+        clamp: { name: 'SR 02', code: '', count: 2, packSize: null, lengthMm: 40 },
+      }),
+      command('earthing.saveRule', { name: 'Dvě svorky', joints: ['splice'], value: 2 }),
+    ]);
+    session.approve(pending!);
+    const clamps = async () =>
+      ((await call('earthing_check', { view: 'clamps', nodeId })) as { items: object[] }).items[0]!;
+    expect(await clamps()).toMatchObject({
+      ...{ mark: 'U1', norm: 'unverified', issues: [] },
+      clamps: { fitted: 2, fits: true, gaps: [{ axisMm: 100, freeMm: 60 }] },
+      bodies: [
+        { mark: 'U1-A', startMm: 30 },
+        { mark: 'U1-B', endMm: 30 },
+      ],
+      rules: ['Projekt požaduje 2 ks · zakresleno 2 ks · splněno', 'Normový požadavek neověřen'],
+    });
+    await edit([command('earthing.setClamps', { nodeId, lapMm: 160, fitted: { A: false } })]);
+    session.approve(pending!);
+    expect(await clamps()).toMatchObject({
+      issues: ['clampMissing', 'clampOut', 'ruleUnder'],
+      facts: ['1 ze 2 svorek, chybí A', 'Svorka B vyčnívá za konec přesahu o 10 mm'],
+    });
+    const found = (await call('earthing_check', {})) as { items: { code: string }[] };
+    expect(found.items.map((x) => x.code)).toEqual(
+      expect.arrayContaining(['clampCount', 'clampFit']),
+    );
+    expect(await call('earthing_check', { view: 'rules' })).toMatchObject({
+      items: [{ origin: 'project', gaps: [] }],
+      matrix: expect.arrayContaining([expect.objectContaining({ joint: 'splice' })]),
+    });
+    await edit([command('earthing.setClamps', { nodeId, reset: true })]);
+    session.approve(pending!);
+    expect(project().earthwork!.joints[nodeId as Id]!.clamps).toBeUndefined();
+
+    // dělení 36 m smyčky s jedním zamčeným spojem na role po 20 m
     await edit([
       command('earthing.saveDetail', { id: detailId, lapMm: 200 }),
       command('earthing.saveStock', {

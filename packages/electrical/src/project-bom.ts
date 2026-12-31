@@ -684,13 +684,13 @@ export function earthingLines(p: Project): BomLine[] {
     // gramy se kupují po balení, ve výkazu jsou v kg
     const scale = x.unit === 'g' ? 0.001 : 1;
     const key = earthJointKey(kind, name, code, x.unit);
-    for (const id of x.nodeIds) {
+    for (const [i, id] of x.nodeIds.entries()) {
       const edge = Object.values(p.routeEdges).find((e) => e.a === id || e.b === id)!;
       add(key, { group: 'earthJoint', kind, name, code }, x.unit === 'g' ? 'kg' : x.unit, {
         id,
         at: { kind: 'routeEdge', id: edge.id },
         roomId: null,
-        qty: (x.qty * scale) / x.nodeIds.length,
+        qty: x.each[i]! * scale,
         part,
       });
     }

@@ -138,6 +138,7 @@ export const applyEarthCut = defineCommand<ApplyEarthCut>(
         const old = work.joints[x.nodeId];
         if (!old?.split)
           work.joints[x.nodeId] = {
+            ...old,
             detailId: old?.detailId ?? null,
             split: true,
             auto: 'place',

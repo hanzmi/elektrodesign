@@ -11,7 +11,7 @@ import { type View, zoomAt } from './view';
 
 export const ZOOM_STEP = 1.5;
 /** Měřítka kreslení: při přiblížení se výkres překreslí, aby značky a písmo zůstaly čitelné. */
-const SCALES = [12.5, 18, 25, 35, 50, 70, 100, 140, 200, 280, 400];
+const SCALES = [1, 1.5, 2.5, 4, 6, 9, 12.5, 18, 25, 35, 50, 70, 100, 140, 200, 280, 400];
 /** Cílová velikost milimetru papíru na obrazovce, px. */
 const PAPER_PX = 5;
 export const drawingScale = (view: View) =>

@@ -1,6 +1,7 @@
 import type { Project } from '@ed/core';
 import {
   type BomLineSource,
+  clampFacts,
   earthLeads,
   earthMaterials,
   earthingCut,
@@ -9,6 +10,8 @@ import {
   foundationRevision,
   netOf,
   rebarPlaces,
+  ruleFacts,
+  ruleSource,
 } from '@ed/electrical';
 import {
   type PourPart,
@@ -21,7 +24,7 @@ import {
   supplyOf,
 } from '@ed/geometry';
 import { type XlsxSheet, writeXlsx } from '@ed/io';
-import { earthingNetwork } from '@ed/services';
+import { earthRuleGaps, earthingNetwork } from '@ed/services';
 import type { TFunction } from 'i18next';
 import { bomRow } from '../bomView';
 import { factText, partName, reportKind } from '../foundationText';
@@ -384,7 +387,7 @@ export function foundationSheets(
           round(j.at.y, 0),
           round(j.at.zMm, 0),
           clamp ? [clamp.name, clamp.code].filter(Boolean).join(' ') : null,
-          clamp?.count ?? null,
+          clamp ? j.clamps.fitted : null,
           protection?.kind === 'product'
             ? protection.name
             : t(`earthwork.protection.${protection?.kind ?? 'unset'}`),
@@ -392,6 +395,43 @@ export function foundationSheets(
         ];
       }),
       [10, 18, 18, 12, 12, 14, 30, 10, 26, 50],
+    );
+    const tr = (k: string, v?: Record<string, unknown>) => t(k, v ?? {});
+    add(
+      'clamps',
+      ['mark', 'joint', 'clamp', 'axisFrom', 'fromStart', 'toEnd', 'state', 'check'],
+      joints.flatMap((j) => {
+        const mark = marks.joint(j.nodeId);
+        const { clamp } = j.detail ?? {};
+        const facts = [...clampFacts(j, tr), ...ruleFacts(j, tr)].join('; ');
+        return j.clamps.bodies.map((v, i): Row => [
+          `${mark}-${v.mark}`,
+          t(`earthwork.kind.${j.kind}`),
+          clamp ? [clamp.name, clamp.code].filter(Boolean).join(' ') : null,
+          v.axisMm,
+          v.startMm,
+          v.endMm,
+          t(`earthwork.clamps.${v.fitted ? 'on' : 'off'}`),
+          i ? null : facts,
+        ]);
+      }),
+      [10, 18, 30, 16, 16, 16, 12, 90],
+    );
+    add(
+      'clampRules',
+      ['item', 'origin', 'detail', 'value', 'level', 'dataSource', 'gaps'],
+      (p.earthwork?.rules ?? []).map((r) => [
+        r.name,
+        t(`earthwork.rules.origins.${r.origin}`),
+        t(`earthwork.rules.params.${r.param}`),
+        r.value,
+        t(`earthwork.rules.levels.${r.level}`),
+        ruleSource(r, tr) || t('earthwork.rules.noSource'),
+        earthRuleGaps(r)
+          .map((k) => t(`earthwork.rules.gap.${k}`))
+          .join(', '),
+      ]),
+      [30, 12, 34, 10, 16, 70, 50],
     );
     add(
       'leads',

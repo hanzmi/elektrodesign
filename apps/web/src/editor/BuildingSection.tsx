@@ -1,4 +1,4 @@
-import type { Project, Point } from '@ed/core';
+import type { Id, Project, Point } from '@ed/core';
 import {
   type BuildingModel,
   type Solid,
@@ -29,6 +29,8 @@ export const SOLID_COLORS: Record<SolidKind, string> = {
   baseLayer: '#cdbb93',
   stair: '#b9a58c',
 };
+/** Jak daleko od roviny řezu se spoj uzemnění ještě ukáže. */
+const NEAR_MM = 250;
 export const ROOF_COLOR = '#c98a6b';
 const metres = (mm: number) =>
   (mm < 0 ? '−' : mm > 0 ? '+' : '±') +
@@ -73,6 +75,9 @@ export function BuildingSection(props: {
     axis: 'x' | 'y';
     setAxis: (axis: 'x' | 'y') => void;
     onPick: (solid: Solid) => void;
+    /** Spoje uzemnění v projektových souřadnicích; kreslí se jen ty u roviny řezu. */
+    joints: { nodeId: Id; at: Point; zMm: number; name: string; ready: boolean }[];
+    onJoint: (nodeId: Id) => void;
   };
 }) {
   const { t } = useTranslation();
@@ -133,7 +138,11 @@ export function BuildingSection(props: {
       f.elevationMm + (x.zMm ?? f.clearHeightMm + (f.conduitLayers?.ceiling.thicknessMm ?? 0));
     return [{ x, s: x[axis], z }];
   });
-  const [z0, z1] = [box.z[0] - 300, box.z[1] + 300];
+  const joints = (pin?.joints ?? []).filter((x) => Math.abs(x.at[other] - at) <= NEAR_MM);
+  const [z0, z1] = [
+    Math.min(box.z[0], ...joints.map((x) => x.zMm)) - 300,
+    Math.max(box.z[1], ...joints.map((x) => x.zMm)) + 300,
+  ];
   const width = distance(point(from), point(to));
   const label = (s: Solid) =>
     [
@@ -245,6 +254,46 @@ export function BuildingSection(props: {
               <title>{`${t(`space.item.${x.kind}`)} · ${t(`space.state.${x.state}`)}`}</title>
             </circle>
           ))}
+          {joints.map((x) => {
+            const [cx, cy, r] = [x.at[axis] - from, z1 - x.zMm, 110];
+            return (
+              <g
+                key={x.nodeId}
+                className="section-joint"
+                role="button"
+                tabIndex={0}
+                aria-label={x.name}
+                data-testid="section-joint"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  pin!.onJoint(x.nodeId);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
+                  pin!.onJoint(x.nodeId);
+                }}
+              >
+                <circle cx={cx} cy={cy} r={r * 2.2} fill="transparent" />
+                <path
+                  d={`M${cx - r} ${cy}L${cx} ${cy - r}L${cx + r} ${cy}L${cx} ${cy + r}Z`}
+                  fill={x.ready ? '#c65302' : '#fff'}
+                  stroke="#c65302"
+                  strokeWidth={24}
+                />
+                <text
+                  x={cx + r * 1.4}
+                  y={cy + 55}
+                  fontSize={170}
+                  fill="#1f0d00"
+                  fontWeight={700}
+                  style={{ paintOrder: 'stroke', stroke: '#fff', strokeWidth: 40 }}
+                >
+                  {x.name}
+                </text>
+              </g>
+            );
+          })}
           {pin && (
             <line
               x1={pin.at[axis] - from}

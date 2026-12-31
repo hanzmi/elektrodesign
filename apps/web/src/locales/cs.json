@@ -5169,7 +5169,12 @@
       "ohmOver": "Naměřený odpor je větší než zadaná mez",
       "spdMissing": "Stavba má hromosvod, hlavní rozvaděč je bez přepěťové ochrany",
       "spdNoType": "Přepěťová ochrana hlavního rozvaděče nemá zadaný typ",
-      "spdNotT1": "Stavba má hromosvod, v hlavním rozvaděči není přepěťová ochrana T1. Posoudí projektant"
+      "spdNotT1": "Stavba má hromosvod, v hlavním rozvaděči není přepěťová ochrana T1. Posoudí projektant",
+      "clampCount": "Spoj nemá všechny požadované svorky",
+      "clampFit": "Svorky se do spoje nevejdou",
+      "clampConflict": "Podklady požadují různý počet svorek",
+      "clampUnknown": "Požadavek na spoj nejde ověřit",
+      "clampStale": "Spoj se po kontrole změnil"
     },
     "downs": "Svody",
     "column": {
@@ -5186,7 +5191,8 @@
     "notConnected": "nepřipojený",
     "spdUnknown": "bez typu",
     "spdNone": "žádná",
-    "passages": "Prostupy vodičů stavbou"
+    "passages": "Prostupy vodičů stavbou",
+    "clampSummary": "Svorky ve spojích: míst {{joints}}, osazeno {{fitted}} z {{planned}} ks, doložený normový požadavek u {{normChecked}} míst"
   },
   "ifc": {
     "title": "Výměna stavby přes IFC",
@@ -6782,7 +6788,11 @@
         "moveJoint": "Posunout spoj uzemnění",
         "saveLead": "Změnit vývod ze zemniče",
         "removeLead": "Zrušit popis vývodu",
-        "addLead": "Přidat vývod ze zemniče"
+        "addLead": "Přidat vývod ze zemniče",
+        "setClamps": "Upravit svorky a přesah spoje",
+        "checkJoint": "Zapsat kontrolu spoje",
+        "saveRule": "Uložit požadavek na spoje",
+        "removeRule": "Smazat požadavek na spoje"
       },
       "pipework": {
         "saveProfile": "Úprava profilu spoje",
@@ -8561,7 +8571,9 @@
         "earthCuts": "Dělení vodičů",
         "joints": "Spoje uzemnění",
         "leads": "Vývody uzemnění",
-        "products": "Výrobky"
+        "products": "Výrobky",
+        "clamps": "Svorky ve spojích",
+        "clampRules": "Požadavky na spoje"
       },
       "col": {
         "item": "Položka",
@@ -8628,7 +8640,15 @@
         "height": "Výška konce (mm)",
         "maker": "Výrobce",
         "code": "Kód",
-        "dataSource": "Zdroj údajů"
+        "dataSource": "Zdroj údajů",
+        "axisFrom": "Osa od začátku (mm)",
+        "fromStart": "Tělo od začátku (mm)",
+        "toEnd": "Tělo ke konci (mm)",
+        "state": "Stav",
+        "check": "Výsledek a zbývající kontroly",
+        "origin": "Původ",
+        "value": "Hodnota",
+        "level": "Závaznost"
       },
       "order": "Objednat",
       "withPrices": "Přidat list s cenami",
@@ -8697,7 +8717,8 @@
         "pipeProfile": "Potrubí {{mark}} {{name}}: podélný profil",
         "pipeBranch": "Profil větve z dílu {{mark}}",
         "pipeCuts": "Potrubí {{mark}} {{name}}: nářez, nákup a kontrola",
-        "radon": "Odvětrání podloží: pole, cesty ven a doklady"
+        "radon": "Odvětrání podloží: pole, cesty ven a doklady",
+        "clamps": "Spoj {{marks}}: {{kind}}"
       },
       "table": {
         "runs": "Úseky pasů",
@@ -8717,7 +8738,9 @@
         "pipeCuts": "Nářez trubek",
         "pipeBuy": "Nákup",
         "radonFields": "Pole s cestou k vyústění: {{n}} z {{of}}",
-        "radonBasis": "Podklady a doklady"
+        "radonBasis": "Podklady a doklady",
+        "clamps": "Svorky",
+        "rules": "Původ požadavků"
       },
       "col": {
         "mark": "Značka",
@@ -8780,7 +8803,13 @@
         "invertTo": "Dno konec",
         "after": "Za dílem",
         "radonArea": "Plocha (m²)",
-        "radonState": "Odvětrání"
+        "radonState": "Odvětrání",
+        "axisFrom": "Osa od začátku (mm)",
+        "fromStart": "Tělo od začátku (mm)",
+        "toEnd": "Tělo ke konci (mm)",
+        "state": "Stav",
+        "origin": "Původ",
+        "source": "Podklad"
       },
       "note": {
         "strips": "Kóta úseku je délka jeho osy. Souřadnice na okraji jsou stejné ve všech plánech.",
@@ -8804,7 +8833,8 @@
         "pipes": "Číslo dílu je pořadí montáže. Délky a výšky vycházejí z rozměrů výrobků v katalogu projektu.",
         "pipeProfile": "Délky jsou rozvinuté v ose, výšky jsou zvětšené {{k}}krát.",
         "pipeCuts": "Řeže se jen hladký konec. Před řezem ověřte hloubku zasunutí na skutečném hrdle.",
-        "radon": "List dokládá jen napojení a podklady. Koncentraci radonu ani těsnost provedení neposuzuje."
+        "radon": "List dokládá jen napojení a podklady. Koncentraci radonu ani těsnost provedení neposuzuje.",
+        "clamps": "Nahoře nárys, dole půdorys. Vodorovné rozměry jsou v měřítku, tvar těla svorky je schematický. Kóty v mm od začátku přesahu."
       },
       "check": {
         "joint": "Spoj {{mark}} ({{kind}}): {{clamp}}, ochrana: {{guard}}",
@@ -9415,8 +9445,16 @@
       "environment": "Výrobce provedení pro toto prostředí neuvádí.",
       "unverified": "U provedení chybí vodiče nebo prostředí, pro které platí.",
       "protection": "Rozhodněte o ochraně proti korozi.",
-      "amount": "Chybí spotřeba ochrany na spoj.",
-      "noMaterial": "Úsek nemá zadaný vodič."
+      "amount": "Chybí spotřeba ochrany: zadejte ji na spoj, nebo na metr s přesahem ochrany a délkou spoje.",
+      "noMaterial": "Úsek nemá zadaný vodič.",
+      "clampMissing": "Některá svorka v nákresu chybí.",
+      "clampOut": "Svorka vyčnívá z přesahu vodičů.",
+      "clampOverlap": "Svorky se překrývají.",
+      "clampWide": "Vodič je širší, než svorka pojme.",
+      "ruleUnder": "Závazný požadavek na spoj není splněný.",
+      "ruleUnknown": "Závazný požadavek nejde ověřit, chybí rozměr.",
+      "ruleConflict": "Podklady požadují různý počet svorek. Rozhodnutí patří odborníkovi.",
+      "stale": "Po zapsané kontrole se spoj změnil. Zkontrolujte ho znovu a vyměňte vytištěné listy."
     },
     "details": "Provedení spojů: {{n}}",
     "detailsHint": "Svorku, přesah a ochranu zadejte podle projektu a výrobce. Aplikace je nenavrhuje.",
@@ -9429,9 +9467,9 @@
       "kinds": "Pro druhy spojů",
       "clamp": "Svorka",
       "clampCode": "Kód svorky",
-      "clampCount": "Svorek na spoj",
+      "clampCount": "Samostatných svorek na spoj",
       "clampPack": "Svorek v balení",
-      "lapMm": "Přesah vodičů (mm)",
+      "lapMm": "Přesah vodičů (mm), u odbočky souběh",
       "protection": "Ochrana proti korozi",
       "product": "Výrobek ochrany",
       "unit": "Jednotka",
@@ -9439,7 +9477,12 @@
       "packSize": "V balení nebo roli",
       "materials": "Vodiče podle výrobce",
       "environments": "Prostředí podle výrobce",
-      "source": "Zdroj údajů"
+      "source": "Zdroj údajů",
+      "clampLength": "Délka těla svorky (mm)",
+      "clampWidth": "Nejširší vodič pro svorku (mm)",
+      "clampScrews": "Šroubů na svorce",
+      "perM": "Spotřeba na metr délky",
+      "overMm": "Přesah ochrany za spoj (mm)"
     },
     "materialsHint": "oddělte středníkem",
     "noClamp": "beze svorky",
@@ -9524,7 +9567,8 @@
         "stock": "Vyberte aspoň jednu dodávanou délku.",
         "lap": "U výchozího provedení podélného spoje zadejte přesah vodičů.",
         "reach": "Dál už díl nedosáhne a spoj tu být nesmí. Chybí {{v}} m.",
-        "rests": "Zbytky na skladě nestačí. Přidejte délku k nákupu."
+        "rests": "Zbytky na skladě nestačí. Přidejte délku k nákupu.",
+        "clamps": "Výchozí provedení podélného spoje nejde se svorkami sestavit nebo nesplňuje požadavky. Opravte polohy svorek."
       },
       "piece": "Díl",
       "length": "Délka",
@@ -9632,6 +9676,215 @@
         "itemOut": "Chránička nebo díl přesahuje délku vývodu.",
         "ground": "Zadejte úroveň terénu v Základech."
       }
+    },
+    "clamps": {
+      "title": "Detail spoje",
+      "count": "{{mark}} · {{n}} ks",
+      "all": "Osazeno svorek: {{n}}",
+      "some": "{{n}} ze {{of}} svorek, chybí {{list}}",
+      "out": {
+        "start": "Svorka {{mark}} vyčnívá před začátek přesahu o {{mm}} mm",
+        "end": "Svorka {{mark}} vyčnívá za konec přesahu o {{mm}} mm"
+      },
+      "overlap": "Svorky {{a}} a {{b}} se překrývají o {{mm}} mm",
+      "wide": "{{name}}: šířka {{mm}} mm, svorka pojme {{max}} mm, chybí {{by}} mm",
+      "fits": "Geometrie se vejde",
+      "unknown": {
+        "lap": "Přesah není zadaný, vejde-li se, nejde ověřit",
+        "axis": "Poloha některé svorky není zadaná",
+        "length": "Délka těla svorky není zadaná, krajní vzdálenosti nejde ověřit"
+      },
+      "role": {
+        "base": "průběžný nebo končící vodič",
+        "over": "vodič s přesahem",
+        "bare": "holý",
+        "insulated": "izolovaný",
+        "unset": "provedení neurčeno",
+        "contact": "připojovací plocha",
+        "sleeve": "chránička",
+        "guard": "návlek",
+        "clamp": "svorka",
+        "missing": "chybějící svorka",
+        "loose": "svorka bez zadané polohy",
+        "protect": "ochrana hotového spoje"
+      },
+      "schematic": {
+        "profile": "Průřez vodiče není z označení jasný, kreslí se jen schematicky.",
+        "lap": "Přesah není zadaný, jeho délka je jen schéma.",
+        "length": "Délka těla svorky je jen schéma.",
+        "axis": "Čárkovaně značená svorka nemá zadanou polohu.",
+        "vertical": "Svislá část vývodu není v měřítku, platí délky v popisu."
+      },
+      "on": "osazena",
+      "off": "chybí",
+      "kinds": "Druh spoje",
+      "strips": "Pás–pás",
+      "lead": "Pás–vývod",
+      "view": "Pohled",
+      "front": "Nárys",
+      "top": "Půdorys",
+      "protection": "Ukázat ochranu",
+      "scope": "Změna platí pro",
+      "only": "jen tento spoj",
+      "same": "všechny spoje s tímto provedením ({{n}})",
+      "hint": "Kótu změníte kliknutím, svorku i konec přesahu můžete táhnout. Tělo svorky na výšku je jen schéma.",
+      "across": "Připojení bez souběhu. Přesah se nevymýšlí; zadejte ho u provedení, jen když vodiče opravdu vedou vedle sebe.",
+      "lap": "Přesah (mm)",
+      "axis": "Osa svorky {{mark}} od začátku (mm)",
+      "fitted": "Svorka {{mark}} je osazená",
+      "body": "Délka těla {{mm}} mm",
+      "edges": "{{mark}}: od začátku {{a}} mm, ke konci {{b}} mm",
+      "step": "{{a}}–{{b}}: osy {{mm}} mm, mezera {{free}} mm",
+      "pair": "Dvě svorky",
+      "pairHint": "Vloží dvě samostatné svorky do čtvrtin přesahu pro všechny spoje s tímto provedením. Polohy pak upravte podle výrobce.",
+      "reset": "Vrátit rozměry provedení",
+      "locked": "Vodič {{label}}, který přesah nese, je zamčený.",
+      "other": "Rozdíl ponese druhý vodič",
+      "edit": "Upravit kótu {{mm}} mm",
+      "editValue": "Nová hodnota (mm)",
+      "save": "Použít",
+      "check": "Zapsat kontrolu",
+      "checkBy": "Kontroloval",
+      "checked": "Zkontrolováno {{on}} {{by}}",
+      "uncheck": "Zrušit kontrolu",
+      "changed": "Od kontroly se změnilo: {{list}}",
+      "aspect": {
+        "kind": "druh spoje",
+        "place": "prostředí",
+        "conductor": "vodič",
+        "product": "svorka",
+        "geometry": "rozměry",
+        "protection": "ochrana",
+        "rules": "požadavky"
+      },
+      "leadPart": "{{n}}. {{material}} · {{finish}} · {{mm}} mm",
+      "guardName": "Ochrana spoje: {{name}}",
+      "guardLength": "chráněná délka {{mm}} mm",
+      "guardQty": "spotřeba {{v}} {{unit}}",
+      "insulationNote": "Izolace vodiče a ochrana hotového spoje jsou dvě samostatné položky."
+    },
+    "rules": {
+      "title": "Požadavky na svorky a jejich zdroje",
+      "hint": "Projekt, výrobce a norma se posuzují zvlášť. Aplikace žádnou hodnotu nedodává; dokud není normový požadavek úplně doložený, zůstává neověřený.",
+      "origins": {
+        "project": "Projekt",
+        "maker": "Výrobce",
+        "norm": "Norma"
+      },
+      "result": {
+        "count": "{{who}} požaduje {{want}} ks · zakresleno {{have}} ks",
+        "lapMm": "{{who}} požaduje přesah {{want}} mm · zakresleno {{have}} mm",
+        "gapMm": "{{who}} požaduje mezeru {{want}} mm · zakresleno {{have}} mm",
+        "edgeMm": "{{who}} požaduje od konce {{want}} mm · zakresleno {{have}} mm",
+        "protectMm": "{{who}} požaduje ochranu {{want}} mm za spoj · zadáno {{have}} mm"
+      },
+      "unknown": {
+        "count": "{{who}} požaduje {{want}} ks",
+        "lapMm": "{{who}} požaduje přesah {{want}} mm",
+        "gapMm": "{{who}} požaduje mezeru {{want}} mm",
+        "edgeMm": "{{who}} požaduje od konce {{want}} mm",
+        "protectMm": "{{who}} požaduje ochranu {{want}} mm za spoj"
+      },
+      "state": {
+        "ok": "splněno",
+        "under": "chybí",
+        "over": "víc, než je potřeba",
+        "unknown": "nejde ověřit, chybí rozměr"
+      },
+      "levels": {
+        "must": "závazné",
+        "should": "doporučené",
+        "info": "pro informaci"
+      },
+      "conflict": "Podklady se rozcházejí ({{list}}). Rozhodnutí patří odborníkovi, aplikace číslo nevybírá.",
+      "idle": "{{name}} se nepoužívá, chybí: {{list}}",
+      "gap": {
+        "value": "hodnota",
+        "document": "dokument",
+        "edition": "edice",
+        "changes": "změny",
+        "article": "článek",
+        "effective": "účinnost",
+        "scope": "rozsah platnosti",
+        "author": "kdo ověřil",
+        "verifiedOn": "datum ověření",
+        "places": "prostředí",
+        "lps": "použití v ochraně před bleskem"
+      },
+      "norm": {
+        "unverified": "Normový požadavek neověřen",
+        "ok": "Počet odpovídá doloženému normovému požadavku",
+        "under": "Počet je menší než doložený normový požadavek",
+        "over": "Počet je větší než doložený normový požadavek",
+        "unknown": "Normový požadavek nejde vyhodnotit"
+      },
+      "article": "čl. {{v}}",
+      "verified": "ověřil {{who}} {{on}}",
+      "noSource": "podklad neuvedený",
+      "add": "Přidat požadavek",
+      "addTwo": "Projekt požaduje 2 svorky",
+      "name": "Název",
+      "origin": "Původ",
+      "param": "Co požaduje",
+      "value": "Hodnota ({{unit}})",
+      "level": "Závaznost",
+      "lps": "Ochrana před bleskem",
+      "params": {
+        "count": "počet samostatných svorek",
+        "lapMm": "nejmenší přesah vodičů",
+        "gapMm": "nejmenší mezera mezi svorkami",
+        "edgeMm": "nejmenší vzdálenost od konce",
+        "protectMm": "nejmenší přesah ochrany za spoj"
+      },
+      "lpsValue": {
+        "any": "obojí",
+        "yes": "jen ochrana před bleskem",
+        "no": "jen ostatní uzemnění"
+      },
+      "joints": "Pro druhy spojů",
+      "joint": {
+        "splice": "podélný spoj",
+        "teeStrip": "vývod nebo odbočka pás–pás",
+        "teeWire": "vývod nebo odbočka pás–drát",
+        "cross": "křížení",
+        "transition": "přechod vodičů",
+        "multi": "víc vodičů",
+        "rod": "zemnicí tyč nebo jímač",
+        "welded": "svařený nebo jiný beze svorky",
+        "test": "zkušební spoj",
+        "bend": "nepřerušený ohyb"
+      },
+      "places": "Prostředí (nic = bez omezení)",
+      "place": {
+        "concrete": "v betonu",
+        "soil": "v zemině",
+        "air": "přístupný nad terénem",
+        "change": "přechod do jiného prostředí"
+      },
+      "clamp": "Jen pro svorku",
+      "materials": "Jen pro vodiče",
+      "except": "Neplatí pro provedení s vlastním podkladem",
+      "on": "Používat",
+      "source": "Podklad",
+      "field": {
+        "document": "Dokument",
+        "edition": "Přesná edice",
+        "changes": "Změny (žádné = bez změn)",
+        "article": "Článek",
+        "effective": "Účinnost od",
+        "scope": "Rozsah platnosti",
+        "author": "Kdo ověřil",
+        "verifiedOn": "Datum ověření"
+      },
+      "note": "Poznámka",
+      "remove": "Smazat požadavek",
+      "matrix": "Přehled zdrojů podle druhu spoje a prostředí",
+      "row": "Druh spoje",
+      "none": "–",
+      "inProject": "v projektu {{n}}",
+      "cell": "{{who}} {{v}} ks",
+      "plain": "spoj ze svorek nevzniká",
+      "ready": "doloženo"
     }
   },
   "pipework": {

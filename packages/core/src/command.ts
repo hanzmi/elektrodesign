@@ -7,6 +7,7 @@ import {
   enablePatches,
   freeze,
   produceWithPatches,
+  current,
   applyPatches as immerApplyPatches,
 } from 'immer';
 import { canAutomationModify, isEntity } from './entity';
@@ -16,6 +17,9 @@ import type { Project } from './model';
 enablePatches();
 
 export type { Patch };
+
+/** Stav rozpracovaného projektu pro výpočty, které si výsledek pamatují. */
+export const draftState = (d: Draft<Project>): Project => current(d) as Project;
 
 /** Kdo příkaz spouští. Automatika podléhá ochraně manual/locked entit. */
 export type Actor = 'user' | 'automation';
