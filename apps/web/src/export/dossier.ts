@@ -88,6 +88,12 @@ export function buildingDossier(
         title: t('dossier.floors'),
         sheets: allFloorDrawings(p, preferred, byCode, labels, t).map((d) => d.sheet),
       },
+      {
+        title: t('dossier.earthing'),
+        sheets: allFloorDrawings(p, { ...preferred, trade: 'earthing' }, byCode, labels, t).map(
+          (d) => d.sheet,
+        ),
+      },
       { title: t('dossier.panels'), sheets: allPanelDocs(p, opts, t) },
       {
         title: t('dossier.racks'),

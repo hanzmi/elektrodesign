@@ -5,9 +5,11 @@ import {
   type CableRow,
   type FloorDrawing,
   type FloorDrawingOptions,
+  type FloorTrade,
   floorDrawing,
   floorDrawingDxf,
   floorDrawingFits,
+  floorHasTrade,
 } from '@ed/electrical';
 import { writeDxf } from '@ed/io';
 import type { TFunction } from 'i18next';
@@ -52,6 +54,16 @@ export function portLabels(rows: readonly CableRow[]): Map<Id, string> {
   return out;
 }
 
+/** Popisky prvků podle obsahu výkresu: štítky obvodů, porty racku, na koordinačním obojí. */
+export function deviceLabels(
+  trade: FloorTrade | undefined,
+  circuits: ReadonlyMap<Id, string>,
+  rows: () => readonly CableRow[],
+): ReadonlyMap<Id, string> {
+  if (trade === 'lowVoltage') return portLabels(rows());
+  return trade === 'all' ? new Map([...portLabels(rows()), ...circuits]) : circuits;
+}
+
 /** První volba, se kterou se podlaží vejde; jinak ta zadaná. */
 export function fittingOptions(
   p: Project,
@@ -63,7 +75,10 @@ export function fittingOptions(
   return o ? { ...o, trade: preferred.trade } : preferred;
 }
 
-/** List za každé podlaží v pořadí projektu, v prvním měřítku, do kterého se vejde. */
+/**
+ * List za každé podlaží v pořadí projektu, v prvním měřítku, do kterého se vejde. Podlaží, kde
+ * zvolená profese TZB nic nemá, se vynechá.
+ */
 export function allFloorDrawings(
   p: Project,
   preferred: FloorDrawingOptions,
@@ -74,7 +89,7 @@ export function allFloorDrawings(
   ]
 ): FloorDrawing[] {
   return p.floorOrder
-    .filter((id) => p.floors[id])
+    .filter((id) => p.floors[id] && floorHasTrade(p, id, preferred.trade))
     .map((id) => floorDrawingOf(p, id, fittingOptions(p, id, preferred), ...rest));
 }
 

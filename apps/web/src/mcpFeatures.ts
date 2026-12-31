@@ -4,6 +4,7 @@ import { BOM_GROUPS } from '../../../packages/electrical/src/bom-groups';
 import { INSTALL_MODES } from '../../../packages/core/src/model';
 import { SOCKET_LOAD_TYPES } from '../../../packages/core/src/socket-load';
 import { BULK_FIELDS } from '../../../packages/electrical/src/bulk-fields';
+import { FLOOR_TRADES } from '../../../packages/electrical/src/plan/floor-trades';
 import { SEARCH_KINDS } from '../../../packages/electrical/src/search-kinds';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
@@ -95,7 +96,7 @@ export const features = {
   export_document: {
     mode: 'read',
     description:
-      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen). scale, paper a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
     schema: z.strictObject({
       document: z
         .enum([
@@ -118,7 +119,7 @@ export const features = {
       scale: z.union([z.literal(50), z.literal(100)]).optional(),
       paper: z.enum(['A3', 'A2']).optional(),
       rackId: id.optional(),
-      trade: z.enum(['lowVoltage']).optional(),
+      trade: z.enum(FLOOR_TRADES).optional(),
       documentId: id.optional(),
       part: z.int().positive().optional(),
     }),

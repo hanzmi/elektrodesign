@@ -8,6 +8,7 @@ import {
   ribbonTab,
   selectMode,
   openConnect,
+  useTool,
 } from './helpers';
 
 test.describe('výkres podlaží v měřítku (M8b)', () => {
@@ -53,10 +54,10 @@ test.describe('výkres podlaží v měřítku (M8b)', () => {
     await expect(page.getByTestId('floor-drawing-overflow')).toHaveCount(0);
 
     // jen slaboproud: silnoproudé prvky zmizí, stavba zůstane
-    await page.getByTestId('floor-trade-lv').click();
+    await page.getByTestId('floor-trade').selectOption('lowVoltage');
     await expect(sheet).toContainText('slaboproud');
     await expect(sheet).not.toContainText('RP/FA01.1');
-    await page.getByTestId('floor-trade-all').click();
+    await page.getByTestId('floor-trade').selectOption('all');
     await expect(sheet).toContainText('RP/FA01.1');
 
     await page.getByTestId('floor-scale-100').click();
@@ -108,5 +109,100 @@ test.describe('výkres podlaží v měřítku (M8b)', () => {
       page.getByTestId('floor-export-all').click(),
     ]);
     expect(all.suggestedFilename()).toBe('Výkresy podlaží.pdf');
+  });
+
+  test('voda, kanalizace a větrání ve výkresu podle obsahu', async ({ page }) => {
+    await newProject(page);
+    await drawPolyline(
+      page,
+      [
+        [0, 0],
+        [6000, 0],
+        [6000, 4500],
+        [0, 4500],
+      ],
+      true,
+    );
+    await page.keyboard.press('Escape');
+    const pipe = async (
+      carries: string,
+      diameter: string,
+      height: string,
+      points: [number, number][],
+    ) => {
+      await useTool(page, 'Trasa');
+      await page.getByTestId('route-tool-carries').selectOption(carries);
+      for (const [id, value] of [
+        ['route-tool-diameter', diameter],
+        ['route-tool-height', height],
+      ] as const) {
+        await page.getByTestId(id).fill(value);
+        await page.getByTestId(id).press('Enter');
+      }
+      for (const [x, y] of points) await clickMm(page, x, y);
+      await page.keyboard.press('Enter');
+    };
+    await pipe('water/cold', '25', '300', [
+      [800, 900],
+      [4800, 900],
+    ]);
+    await pipe('water/hot', '20', '300', [
+      [800, 1200],
+      [4800, 1200],
+    ]);
+    await pipe('ventilation/supplyAir', '160', '2400', [
+      [800, 3200],
+      [4800, 3200],
+    ]);
+    await useTool(page, 'Zařízení TZB');
+    for (const [kind, x, y] of [
+      ['waterInlet', 800, 900],
+      ['washbasin', 4800, 1050],
+      ['ahu', 800, 3200],
+      ['supplyVent', 4800, 3200],
+    ] as const) {
+      await page.getByTestId('unit-kind').selectOption(kind);
+      await clickMm(page, x, y);
+    }
+    await selectMode(page);
+
+    await ribbonTab(page, 'Exporty');
+    await page.getByTestId('export-floors').click();
+    const sheet = page.getByTestId('floor-drawing-sheet');
+    await expect(sheet).not.toContainText('SV Ø25');
+    const trade = page.getByTestId('floor-trade');
+    const shot = async (name: string) => {
+      if (process.env['SHOT'])
+        await page.screenshot({ path: `${process.env['SHOT']}-floor-${name}.png` });
+    };
+    await trade.selectOption('water');
+    for (const text of ['voda a kanalizace', 'SV Ø25', 'TV Ø20', 'TV – teplá voda', 'Umyvadlo'])
+      await expect(sheet).toContainText(text);
+    await expect(sheet).not.toContainText('P – přívod vzduchu');
+    await shot('water');
+    await trade.selectOption('ventilation');
+    await expect(sheet).toContainText('P Ø160');
+    await expect(sheet).not.toContainText('SV Ø25');
+    await shot('ventilation');
+    await trade.selectOption('heating');
+    await expect(page.getByTestId('floor-trade-empty')).toBeVisible();
+    await expect(page.getByTestId('floor-export-all')).toBeDisabled();
+    await trade.selectOption('all');
+    await expect(sheet).toContainText('SV Ø25');
+    await expect(sheet).toContainText('P Ø160');
+    await shot('all');
+
+    const [pdf] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('floor-export-pdf').click(),
+    ]);
+    expect(pdf.suggestedFilename()).toContain('koordinační výkres');
+    if (process.env['SHOT']) await pdf.saveAs(`${process.env['SHOT']}-floor.pdf`);
+    const [dxf] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('floor-export-dxf').click(),
+    ]);
+    const text = readFileSync((await dxf.path())!, 'utf8');
+    for (const layer of ['V-VODA', 'VZT-POTRUBI']) expect(text).toContain(layer);
   });
 });

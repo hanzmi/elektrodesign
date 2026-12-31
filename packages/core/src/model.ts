@@ -833,6 +833,9 @@ export const PIPE_MEDIA = [
   ...MEDIA_OF.earthing,
 ] as const satisfies readonly PipeMedium[];
 
+/** Druh čáry potrubí ve výkresu: médium, nebo profese, když médium není (kanalizace = `sewage`). */
+export type PipeStroke = PipeMedium | 'water' | 'heating' | 'ventilation' | 'gas' | 'earthing';
+
 export const UNIT_KINDS = [
   'ahu',
   'supplyVent',
@@ -1029,6 +1032,13 @@ export interface Route extends EntityBase {
   /** Vodič uzemnění, hromosvodu nebo pospojování, např. FeZn 30 × 4 mm. */
   material?: string;
 }
+/** Čára potrubí ve výkresu; null = kabelová trasa. */
+export const pipeStroke = (r: Pick<Route, 'discipline' | 'medium'>): PipeStroke | null => {
+  const d = r.discipline;
+  if (d === 'waste') return 'sewage';
+  if (d === 'all' || d === 'electrical' || d === 'lowVoltage') return null;
+  return r.medium ?? d;
+};
 
 /**
  * Prostup stavbou v daném místě. Patří k místu, ne ke stěně: když se stěna posune, prostup v ní

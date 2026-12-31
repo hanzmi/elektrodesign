@@ -22,6 +22,7 @@ import {
   updateRackDevice,
 } from '@ed/lowvoltage';
 import { loadBuiltinProfile } from '@ed/rules';
+import { saveUnit } from '@ed/services';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Proposal } from './mcpData';
 import { openDb } from './db';
@@ -905,6 +906,22 @@ describe('export dokumentace', () => {
     await expect(read({ documentId, part: parts + 1 })).rejects.toThrow('části');
     const other = { ...project(), id: panelId as Id };
     await expect(read({ documentId, part: 1 }, other)).rejects.toThrow('není k dispozici');
+  });
+
+  it('výkres podlaží podle profese; prázdná profese je chyba', async () => {
+    store().dispatch(
+      saveUnit({ floorId, x: 1000, y: 1000, kind: 'washbasin', name: 'Umyvadlo host' }),
+    );
+    const water = await content('export_document', {
+      document: 'floor',
+      format: 'svg',
+      trade: 'water',
+    });
+    expect(water.resource!.text).toContain('voda a kanalizace');
+    expect(water.resource!.text).toContain('Umyvadlo host');
+    await expect(
+      call('export_document', { document: 'floor', format: 'svg', trade: 'ventilation' }),
+    ).rejects.toThrow('nic nakresleného');
   });
 
   it('odmítne nesmyslné kombinace a cizí dokument', async () => {

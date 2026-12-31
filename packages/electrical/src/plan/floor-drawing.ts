@@ -1,5 +1,5 @@
 import type { CatalogItem } from '@ed/catalog';
-import { isPipe, CommandError, type Id, type Opening, type Project } from '@ed/core';
+import { CommandError, isPipe, UNIT_KINDS, type Id, type Opening, type Project } from '@ed/core';
 import {
   type Vec2,
   add,
@@ -29,6 +29,16 @@ import type {
 } from '../panel/drawing';
 import { defaultHeightMm } from '../placement';
 import { labelOrientation, labelRowShift } from './label';
+import type { FloorTrade } from './floor-trades';
+import {
+  PIPE_ORDER,
+  placeLabels,
+  planPipes,
+  riserShape,
+  routeInDrawing,
+  unitInDrawing,
+  unitShape,
+} from './pipes';
 import { type SymbolId, type SymbolShape, symbolDepthMm, symbolOf, symbolShapes } from './symbols';
 
 /**
@@ -42,8 +52,8 @@ export type FloorFormat = 'A3' | 'A2';
 export interface FloorDrawingOptions {
   scale: FloorScale;
   format: FloorFormat;
-  /** Jen slaboproud: jeho prvky a trasy, stavba zůstává celá. */
-  trade?: 'lowVoltage' | undefined;
+  /** Obsah výkresu; bez hodnoty elektroinstalace. Stavba zůstává vždy celá. */
+  trade?: FloorTrade | undefined;
 }
 
 /** Formáty na šířku, mm. */
@@ -93,8 +103,8 @@ function drawArea(o: FloorDrawingOptions) {
   return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
 }
 
-/** Body modelu, které musí být na listu (obrysy stěn, prvky, uzly tras, místnosti). */
-function contentPoints(p: Project, floorId: Id): Vec2[] {
+/** Body modelu, které musí být na listu (obrysy stěn, prvky, kreslené trasy, místnosti). */
+function contentPoints(p: Project, floorId: Id, trade: FloorTrade): Vec2[] {
   const pts: Vec2[] = [];
   const walls = floorWalls(p, floorId);
   for (const o of wallOutlines(walls).values()) pts.push(...o);
@@ -103,7 +113,14 @@ function contentPoints(p: Project, floorId: Id): Vec2[] {
     const r = resolveDevice(p, d);
     if (r) pts.push(r.pose);
   }
-  for (const n of Object.values(p.routeNodes)) if (n.floorId === floorId) pts.push(n);
+  for (const e of Object.values(p.routeEdges))
+    if (routeInDrawing(p.routes[e.routeId]?.discipline ?? 'all', trade))
+      for (const id of [e.a, e.b]) {
+        const n = p.routeNodes[id];
+        if (n?.floorId === floorId) pts.push(n);
+      }
+  for (const u of Object.values(p.units))
+    if (u.floorId === floorId && unitInDrawing(u.kind, trade)) pts.push(u);
   for (const r of Object.values(p.rooms))
     if (r.floorId === floorId && r.boundary.kind === 'manual') pts.push(...r.boundary.polygon);
   return pts;
@@ -135,7 +152,7 @@ function fitsArea(ext: ReturnType<typeof extentOf>, o: FloorDrawingOptions): boo
 
 /** Vejde se podlaží na list v daném měřítku a formátu? */
 export function floorDrawingFits(p: Project, floorId: Id, o: FloorDrawingOptions): boolean {
-  return fitsArea(extentOf(contentPoints(p, floorId)), o);
+  return fitsArea(extentOf(contentPoints(p, floorId, o.trade ?? 'electrical')), o);
 }
 
 const r2 = (v: number) => Math.round(v * 1000) / 1000;
@@ -154,7 +171,8 @@ export function floorDrawing(
   if (!floor) throw new CommandError(`Podlaží ${floorId} neexistuje.`);
   const { width, height } = FLOOR_SHEETS[o.format];
   const area = drawArea(o);
-  const ext = extentOf(contentPoints(p, floorId));
+  const trade = o.trade ?? 'electrical';
+  const ext = extentOf(contentPoints(p, floorId, trade));
   const fits = fitsArea(ext, o);
   // obsah na střed kreslicí plochy
   const cx = ext ? (ext.minX + ext.maxX) / 2 : 0;
@@ -166,7 +184,8 @@ export function floorDrawing(
     r2(oy + (q.y - cy) / o.scale),
   ];
 
-  const title = o.trade ? 'floorDrawing.titleLowVoltage' : 'floorDrawing.title';
+  const title = `floorDrawing.title.${trade}`;
+  const pipes = planPipes(p, floorId, trade, P, tr);
   const items: DrawingItem[] = [];
   /** Položkám od indexu `from` bez vrstvy přiřadí vrstvu. */
   let mark = 0;
@@ -258,16 +277,17 @@ export function floorDrawing(
       text(x, y + 3.2, tr('floorDrawing.area', { area: area2(rr.areaM2) }), 2.2, {
         anchor: 'middle',
       });
+    const heat = pipes.rooms.get(rr.id);
+    if (heat) text(x, y + 6.2, heat, 2, { anchor: 'middle' });
   }
 
   tag('rooms');
   // ---- trasy a stoupačky
   let hasRoute = false;
   let hasRiser = false;
-  const lvOnly = o.trade === 'lowVoltage';
   for (const e of Object.values(p.routeEdges)) {
     const discipline = p.routes[e.routeId]?.discipline ?? 'all';
-    if (isPipe(discipline) || (lvOnly && discipline === 'electrical')) continue;
+    if (isPipe(discipline) || !routeInDrawing(discipline, trade)) continue;
     const a = p.routeNodes[e.a];
     const b = p.routeNodes[e.b];
     if (!a || !b) continue;
@@ -289,6 +309,7 @@ export function floorDrawing(
   }
 
   tag('routes');
+  items.push(...pipes.items);
   // ---- prvky
   type Legend = { key: string; symbol: SymbolId | null; heights: Set<number | null> };
   const legend = new Map<string, Legend>();
@@ -297,8 +318,8 @@ export function floorDrawing(
     const r = resolveDevice(p, d);
     if (!r) continue;
     const item = itemOf(d.catalogCode);
-    if (lvOnly && (!item || disciplineOf(item.category) !== 'lowVoltage')) continue;
     const sym = item ? symbolOf({ symbol: item.symbol ?? null, category: item.category }) : null;
+    if (!deviceInDrawing(trade, item, sym)) continue;
     const key = sym
       ? `floorDrawing.symbol.${sym}`
       : `catalog.category.${item?.category ?? 'other'}`;
@@ -358,6 +379,7 @@ export function floorDrawing(
   }
 
   tag('labels');
+  items.push(...placeLabels(pipes.labels, items));
   // ---- rámeček, nadpis, grafické měřítko
   items.push({
     kind: 'rect',
@@ -398,30 +420,71 @@ export function floorDrawing(
   let ly = MARGIN + 9;
   text(colX + 5, ly, tr('floorDrawing.legend'), 3.5, { bold: true });
   ly += 7;
-  const entries = [...legend.values()].sort((a, b) => a.key.localeCompare(b.key));
   const maxY = height - MARGIN - STAMP_H - 6;
-  for (const e of entries) {
-    if (ly > maxY) break;
-    const shapes = e.symbol ? symbolShapes(e.symbol, SYMBOL, false) : genericShapes(false);
-    placeShapes(shapes, [colX + 4, ly - 1], 0, items);
-    text(colX + 17, ly, tr(e.key), 2.4);
-    const hs = [...e.heights];
-    if (hs.length === 1 && hs[0] !== null && hs[0] !== undefined)
-      text(colX + 17, ly + 3, tr('floorDrawing.defaultHeight', { height: hs[0] }), 2);
-    ly += 8;
-  }
-  if (hasRoute && ly <= maxY) {
-    line('route', [
-      [colX + 4, ly - 1],
-      [colX + 13, ly - 1],
+  type Row = { draw: () => void; text: string; note?: string };
+  const sample = (stroke: DrawingStroke) =>
+    line(stroke, [
+      [colX + 4, r2(ly - 1)],
+      [colX + 13, r2(ly - 1)],
     ]);
-    text(colX + 17, ly, tr('floorDrawing.route'), 2.4);
-    ly += 8;
+  const strokes = PIPE_ORDER.filter((x) => pipes.legend.strokes.has(x));
+  const rows: Row[] = [...legend.values()]
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map((e) => {
+      const [only, ...more] = [...e.heights];
+      return {
+        draw: () =>
+          placeShapes(
+            e.symbol ? symbolShapes(e.symbol, SYMBOL, false) : genericShapes(false),
+            [colX + 4, r2(ly - 1)],
+            0,
+            items,
+          ),
+        text: tr(e.key),
+        ...(only != null && !more.length
+          ? { note: tr('floorDrawing.defaultHeight', { height: only }) }
+          : {}),
+      };
+    });
+  for (const kind of UNIT_KINDS)
+    if (pipes.legend.units.has(kind))
+      rows.push({
+        draw: () =>
+          items.push(
+            ...unitShape(kind, [colX + 8, r2(ly - 1)], tr(`services.short.${kind}`), 'sheet'),
+          ),
+        text: tr(`services.kind.${kind}`),
+      });
+  for (const x of strokes)
+    rows.push({
+      draw: () => sample(x),
+      text: tr(`floorDrawing.pipeLegend.${x}`),
+    });
+  if (pipes.legend.riser)
+    rows.push({
+      draw: () => items.push(...riserShape([colX + 8, r2(ly - 1)], strokes[0]!, 'sheet')),
+      text: tr('floorDrawing.pipeRiser'),
+    });
+  if (hasRoute) rows.push({ draw: () => sample('route'), text: tr('floorDrawing.route') });
+  if (hasRiser)
+    rows.push({
+      draw: () =>
+        items.push({ kind: 'circle', x: colX + 8, y: r2(ly - 1), r: 1.5, stroke: 'symbol' }),
+      text: tr('floorDrawing.riser'),
+    });
+  // víc položek než místa: řádky se stáhnou, zbytek se přizná
+  const pitch = Math.min(8, Math.max(5.2, (maxY - ly) / Math.max(1, rows.length - 1)));
+  const room = Math.floor((maxY - ly) / pitch + 1e-6) + 1;
+  const shown = rows.length > room ? rows.slice(0, room - 1) : rows;
+  for (const row of shown) {
+    row.draw();
+    const tight = pitch < 7;
+    text(colX + 17, ly, row.text + (tight && row.note ? `, ${row.note}` : ''), 2.4);
+    if (row.note && !tight) text(colX + 17, ly + 3, row.note, 2);
+    ly += pitch;
   }
-  if (hasRiser && ly <= maxY) {
-    items.push({ kind: 'circle', x: colX + 8, y: ly - 1, r: 1.5, stroke: 'symbol' });
-    text(colX + 17, ly, tr('floorDrawing.riser'), 2.4);
-  }
+  if (shown.length < rows.length)
+    text(colX + 17, ly, tr('floorDrawing.legendMore', { n: rows.length - shown.length }), 2.4);
 
   // ---- razítko
   const stx = colX;
@@ -445,6 +508,21 @@ export function floorDrawing(
 
   tag('sheet');
   return { sheet: { width, height, items }, fits, toModel: { ox, oy, cx, cy, scale: o.scale } };
+}
+
+/** Prvky elektro ve výkresu podle obsahu; u uzemnění jen přípojnice a vývody pospojování. */
+function deviceInDrawing(trade: FloorTrade, item: FloorItemInfo | null, sym: SymbolId | null) {
+  switch (trade) {
+    case 'electrical':
+    case 'all':
+      return true;
+    case 'lowVoltage':
+      return !!item && disciplineOf(item.category) === 'lowVoltage';
+    case 'earthing':
+      return sym === 'met' || sym === 'bonding';
+    default:
+      return false;
+  }
 }
 
 /** Prvek bez české značky: kroužek (podrobnosti v legendě podle kategorie). */
@@ -619,11 +697,33 @@ export const FLOOR_DXF_LAYERS: Record<FloorLayer, { name: string; color: number 
   devices: { name: 'E-PRVKY', color: 1 },
   labels: { name: 'E-POPISKY', color: 7 },
   routes: { name: 'E-TRASY', color: 1 },
+  water: { name: 'V-VODA', color: 5 },
+  waste: { name: 'V-KANALIZACE', color: 34 },
+  heating: { name: 'T-TOPENI', color: 30 },
+  gas: { name: 'T-PLYN', color: 2 },
+  ventilation: { name: 'VZT-POTRUBI', color: 4 },
+  earthing: { name: 'E-UZEMNENI', color: 3 },
   sheet: { name: 'E-RAZITKO', color: 7 },
 };
 
 /** Styly čar, které se kreslí čárkovaně (shodně s `@ed/io` VECTOR_STROKES). */
-const DASHED = new Set<DrawingStroke>(['route', 'hidden', 'n', 'pe']);
+export const DASHED_STROKES: ReadonlySet<DrawingStroke> = new Set<DrawingStroke>([
+  'route',
+  'hidden',
+  'n',
+  'pe',
+  'hot',
+  'circulation',
+  'irrigation',
+  'extractAir',
+  'outdoorAir',
+  'exhaustAir',
+  'electrode',
+  'bonding',
+  'water',
+  'ventilation',
+  'earthing',
+]);
 
 /** Entity DXF (tvar shodný s `@ed/io` DxfDocument; electrical na io nezávisí). */
 export type FloorDxfEntity =
@@ -671,7 +771,9 @@ export function floorDrawingDxf(d: FloorDrawing): FloorDxf {
   const Y = (y: number) => r2(-(cy + (y - oy) * scale));
   const pt = ([x, y]: [number, number]): [number, number] => [X(x), Y(y)];
   const layerOf = (i: DrawingItem) => FLOOR_DXF_LAYERS[i.layer ?? 'sheet'].name;
-  const entities: FloorDxfEntity[] = d.sheet.items.map((i): FloorDxfEntity => {
+  // bílý podklad značek je jen pro papír a obrazovku
+  const drawn = d.sheet.items.filter((i) => i.kind === 'text' || i.stroke !== 'mask');
+  const entities: FloorDxfEntity[] = drawn.map((i): FloorDxfEntity => {
     const layer = layerOf(i);
     switch (i.kind) {
       case 'line':
@@ -681,7 +783,7 @@ export function floorDrawingDxf(d: FloorDrawing): FloorDxf {
           pts: i.pts.map(pt),
           ...(i.closed ? { closed: true } : {}),
           ...(i.fill ? { fill: true } : {}),
-          ...(DASHED.has(i.stroke) ? { dashed: true } : {}),
+          ...(DASHED_STROKES.has(i.stroke) ? { dashed: true } : {}),
         };
       case 'rect':
         return {
@@ -706,7 +808,7 @@ export function floorDrawingDxf(d: FloorDrawing): FloorDxf {
           y: Y(i.y),
           r: r2(i.r * scale),
           ...(i.fill ? { fill: true } : {}),
-          ...(DASHED.has(i.stroke) ? { dashed: true } : {}),
+          ...(DASHED_STROKES.has(i.stroke) ? { dashed: true } : {}),
         };
       case 'text':
         return {

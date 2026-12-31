@@ -1,23 +1,30 @@
 import type { Id } from '@ed/core';
 import { Button, Radio, RadioGroup } from '@fluentui/react-components';
 import { ArrowDownloadRegular } from '@fluentui/react-icons';
-import type { FloorFormat, FloorScale } from '@ed/electrical';
+import {
+  FLOOR_TRADES,
+  type FloorFormat,
+  type FloorScale,
+  type FloorTrade,
+  floorHasTrade,
+} from '@ed/electrical';
 import { VECTOR_FONT } from '@ed/io';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCatalog } from '../catalog';
 import { useCircuitLabels } from '../editor/circuit-labels';
+import { SelectField } from '../editor/fields';
 import { useCableTable } from '../editor/routing';
 import { VectorItemSvg } from '../editor/VectorSvg';
 import { useProjectStore } from '../store';
 import {
   allFloorDrawings,
+  deviceLabels,
   exportFloorDxf,
   exportFloorPdf,
   exportFloorSvg,
   fittingOptions,
   floorDrawingOf,
-  portLabels,
 } from './floor-drawing';
 import { Window } from '../ui/window';
 
@@ -35,8 +42,8 @@ export function FloorDrawingDialog(props: { floorId?: Id; onClose: () => void })
   const { rows } = useCableTable();
   const [scale, setScale] = useState<FloorScale>(50);
   const [format, setFormat] = useState<FloorFormat>('A3');
-  const [trade, setTrade] = useState<'lowVoltage' | undefined>();
-  const labels = useMemo(() => (trade ? portLabels(rows) : circuits), [trade, rows, circuits]);
+  const [trade, setTrade] = useState<FloorTrade>('electrical');
+  const labels = useMemo(() => deviceLabels(trade, circuits, () => rows), [trade, rows, circuits]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const floor = floorId ? project.floors[floorId] : undefined;
@@ -53,7 +60,10 @@ export function FloorDrawingDialog(props: { floorId?: Id; onClose: () => void })
     const o = fittingOptions(project, floorId, { scale, format, trade });
     return o.scale === scale && o.format === format ? null : o;
   }, [project, floorId, drawing, scale, format, trade]);
-  const suffix = trade ? ' – ' + t('floorDrawing.tradeLowVoltage') : '';
+  const suffix = trade === 'electrical' ? '' : ' – ' + t(`floorDrawing.tradeSuffix.${trade}`);
+  // podlaží, která „Všechna podlaží“ opravdu vytiskne
+  const count = project.floorOrder.filter((id) => floorHasTrade(project, id, trade)).length;
+  const empty = !!floorId && !floorHasTrade(project, floorId, trade);
   const title = floor ? t('floorDrawing.fileName', { floor: floor.name }) + suffix : '';
 
   const exportAll = () => {
@@ -109,30 +119,23 @@ export function FloorDrawingDialog(props: { floorId?: Id; onClose: () => void })
           </Button>
           <Button
             icon={<ArrowDownloadRegular />}
-            disabled={busy || project.floorOrder.length === 0}
+            disabled={busy || count === 0}
             onClick={exportAll}
             data-testid="floor-export-all"
           >
-            {t('floorDrawing.exportAll', { count: project.floorOrder.length })}
+            {t('floorDrawing.exportAll', { count })}
           </Button>
         </>
       }
     >
       <div className="floor-drawing-options">
-        <RadioGroup
-          layout="horizontal"
-          aria-label={t('floorDrawing.tradeLabel')}
-          value={trade ?? 'all'}
-          onChange={(_, d) => setTrade(d.value === 'lowVoltage' ? 'lowVoltage' : undefined)}
-        >
-          <span className="meta">{t('floorDrawing.tradeLabel')}</span>
-          <Radio value="all" label={t('floorDrawing.tradeAll')} data-testid="floor-trade-all" />
-          <Radio
-            value="lowVoltage"
-            label={t('floorDrawing.tradeLowVoltage')}
-            data-testid="floor-trade-lv"
-          />
-        </RadioGroup>
+        <SelectField
+          label={t('floorDrawing.tradeLabel')}
+          value={trade}
+          options={FLOOR_TRADES.map((x) => [x, t(`floorDrawing.trade.${x}`)])}
+          onChange={(v) => setTrade(v as FloorTrade)}
+          testId="floor-trade"
+        />
         <RadioGroup
           layout="horizontal"
           aria-label={t('floorDrawing.scaleLabel')}
@@ -156,6 +159,11 @@ export function FloorDrawingDialog(props: { floorId?: Id; onClose: () => void })
           ))}
         </RadioGroup>
       </div>
+      {empty && (
+        <p className="hint" data-testid="floor-trade-empty">
+          {t('floorDrawing.tradeEmpty')}
+        </p>
+      )}
       {drawing && !drawing.fits && (
         <p className="warn" data-testid="floor-drawing-overflow">
           {better

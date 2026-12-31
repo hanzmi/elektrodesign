@@ -1,27 +1,14 @@
 import { create } from 'zustand';
 import type { RouteDiscipline, UnitKind } from '@ed/core';
+import { unitTrade } from '@ed/services';
 import type { Tool, ToolSettings } from './store';
 
 export const PROFESSIONS = ['plan', 'wiring', 'water', 'heating', 'ventilation'] as const;
 export type Profession = (typeof PROFESSIONS)[number];
 
 export function unitProfession(kind: UnitKind): Profession {
-  switch (kind) {
-    case 'manifold':
-      return 'heating';
-    case 'ahu':
-    case 'supplyVent':
-    case 'extractVent':
-    case 'outdoorGrille':
-    case 'exhaustGrille':
-      return 'ventilation';
-    case 'airRod':
-    case 'earthRod':
-    case 'testJoint':
-      return 'wiring';
-    default:
-      return 'water';
-  }
+  const trade = unitTrade(kind);
+  return trade === 'waste' ? 'water' : trade === 'earthing' ? 'wiring' : trade;
 }
 
 export function routeProfession(d?: RouteDiscipline): Profession {
