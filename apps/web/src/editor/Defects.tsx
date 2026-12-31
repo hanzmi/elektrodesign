@@ -10,9 +10,9 @@ import {
   removeDefect,
   saveDefect,
 } from '@ed/core';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { SiteTab } from '../navigate';
+import { type SiteTab, useNavStore } from '../navigate';
 import { useProjectStore } from '../store';
 import { Action, Switcher } from '../ui/controls';
 import { FilterBar, matches } from '../ui/filter';
@@ -21,9 +21,24 @@ import { attempt } from './attempt';
 import { today } from './DiaryForm';
 import { DiaryPhoto } from './DiaryPhoto';
 import { Choice, Text } from './diaryRows';
-import { PlaceFields } from './PlaceFields';
+import { type Place, PlaceFields } from './PlaceFields';
 import { Area, FormEnd, type FormProps, useForm } from './siteForm';
 import { placeText, shortDay } from './siteText';
+
+const blank = (place: Place): DefectInput => ({
+  name: '',
+  note: '',
+  trade: 'structure',
+  ...place,
+  responsible: '',
+  contractId: null,
+  foundOn: today(),
+  due: '',
+  fixedOn: '',
+  claimedOn: '',
+  acceptedOn: '',
+  photos: [],
+});
 
 const FILTERS = ['open', 'fixed', 'accepted', 'claimed', 'all'] as const;
 
@@ -32,14 +47,25 @@ export function Defects({
   place,
   onDirty,
   onOpen,
+  start,
 }: {
   place: SitePlace;
   onDirty: (dirty: boolean) => void;
   onOpen: (tab: SiteTab) => void;
+  /** Místo nové vady, kterou žádá odkaz z výkresu. */
+  start?: Place | undefined;
 }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const [editing, setEditing] = useState<DefectInput | null>(null);
+  useEffect(() => {
+    if (!start) return;
+    edit(blank(start));
+    // žádost je vyřízená, další návrat na záložku formulář neotevře
+    useNavStore.setState((s) => ({
+      sitePage: s.sitePage && { ...s.sitePage, at: { kind: 'site', tab: 'defects' } },
+    }));
+  }, [start]);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('open');
   const [query, search] = useState('');
   const [error, setError] = useState('');
@@ -73,23 +99,14 @@ export function Defects({
         <button
           className="primary"
           onClick={() =>
-            edit({
-              name: '',
-              note: '',
-              trade: 'structure',
-              floorId: place.floorId ?? null,
-              roomId: place.roomId ?? null,
-              wallId: place.wallId ?? null,
-              point: null,
-              responsible: '',
-              contractId: null,
-              foundOn: today(),
-              due: '',
-              fixedOn: '',
-              claimedOn: '',
-              acceptedOn: '',
-              photos: [],
-            })
+            edit(
+              blank({
+                floorId: place.floorId ?? null,
+                roomId: place.roomId ?? null,
+                wallId: place.wallId ?? null,
+                point: null,
+              }),
+            )
           }
         >
           {t('defect.add')}

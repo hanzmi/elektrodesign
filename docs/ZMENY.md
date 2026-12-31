@@ -46,6 +46,8 @@
 
 **Schody.** Stavba má okno Schody. Přímé, lomené nebo dvouramenné schodiště vložíte do místnosti a v půdorysu ho přetáhnete, ke stěnám se přichytí. Aplikace spočítá výšku stupně z výšek podlaží, sklon, beton, stupnice, podstupnice a zábradlí a pojmenované materiály přidá do rozpočtu. Schodiště je v půdorysu i v tištěném výkresu, ve 3D, v řezu a v exportu IFC. Soulad s normou aplikace neposuzuje. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Na stavbě.** Telefon má vlastní zobrazení: výkres jen ke čtení přes celou obrazovku, posun jedním prstem a přiblížení dvěma. Klepnutím na prvek, místnost nebo stěnu uvidíte údaje, třeba výšku nad podlahou a obvod, a odtud rovnou nahlásíte vadu s vyplněným místem. Dole přepínáte Přehled, Úkoly, Vady a Deník. Zapnete ho v horní liště na úzké obrazovce nebo v Domů → Nastavení. Projekt se tím nemění a volba platí jen pro dané zařízení.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

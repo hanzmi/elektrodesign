@@ -24,6 +24,7 @@ import {
   floorDrawing,
   floorDrawingDxf,
   floorDrawingFits,
+  nearestMark,
 } from './floor-drawing';
 
 const ITEMS: Record<string, FloorItemInfo> = {
@@ -142,6 +143,22 @@ describe('výkres podlaží (M8b)', () => {
     expect(d.sheet.items.some((i) => i.kind === 'line' && i.stroke === 'hidden')).toBe(true);
   });
 
+  it('značky mají polohu na listu i při přiblížení a nejbližší jde najít klepnutím', () => {
+    const { p, floorId, labels } = setup();
+    for (const scale of [12.5, 100]) {
+      const d = floorDrawing(p, floorId, { scale, format: 'A3' }, itemOf, labels, tr, META);
+      expect(d.marks.map((m) => m.id).sort()).toEqual(Object.keys(p.devices).sort());
+      for (const m of d.marks) expect(nearestMark(d, m.x + 0.5, m.y, 3)).toEqual(m);
+      const [m] = d.marks;
+      const at = resolveDevice(p, p.devices[m!.id]!)!.pose;
+      const { ox, oy, cx, cy } = d.toModel;
+      // značka stojí u líce stěny, nejdál o svoji velikost
+      expect(
+        Math.hypot(m!.x - ox - (at.x - cx) / scale, m!.y - oy - (at.y - cy) / scale),
+      ).toBeLessThan(5);
+      expect(nearestMark(d, -500, -500, 3)).toBeNull();
+    }
+  });
   it('schodiště: stupně, výstupní čára a počet výšek jen v podlaží, odkud vede', () => {
     const { p, floorId, labels } = setup();
     const before = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META)

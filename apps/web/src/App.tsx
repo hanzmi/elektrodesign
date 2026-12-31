@@ -45,6 +45,8 @@ import {
 import type { BackupMeta } from './db';
 import { downloadBom } from './bom-export';
 import { useNavStore } from './navigate';
+import { setOnSite, useOnSite } from './onSite';
+import { OnSiteBar, OnSiteNav, OnSitePlan } from './editor/OnSite';
 import { SitePage } from './editor/SiteDiary';
 import { AreaWindows } from './editor/AreaWindows';
 import { BackBar, BackToView, LightingWindow, useTargetRow } from './editor/Related';
@@ -136,6 +138,8 @@ export function App() {
   const profession = useModules((s) => s.active);
   const home = useProjectStore((s) => s.home);
   const setHome = useProjectStore((s) => s.setHome);
+  /** Režim na stavbě ustoupí jen stránce Domů. */
+  const onSite = useOnSite((s) => s.on) && !home;
   const [backupsShown, setBackupsShown] = useState(false);
   // příští otevření Domů začne přehledem staveb
   useEffect(() => {
@@ -456,7 +460,7 @@ export function App() {
         return;
       }
       // Domů výkres zakrývá, mazat a měnit nástroj pod ním nejde
-      if (home) return;
+      if (home || onSite) return;
       const planTarget = isPlanShortcutTarget(e);
       // mazání výběru i bez fokusu (např. po opuštění pole), písmenné zkratky jen z půdorysu
       if ((k === 'delete' || k === 'backspace') && !e.ctrlKey && !e.metaKey) {
@@ -530,7 +534,7 @@ export function App() {
   return (
     <FluentProvider theme={theme}>
       {/* třída rozvržení jen na vlastním obalu – FluentProvider ji předává i vrstvám tooltipů */}
-      <div className="app" data-simple={simple && mainView === 'plan'}>
+      <div className="app" data-simple={simple && mainView === 'plan'} data-onsite={onSite}>
         <a className="skip-workspace" href="#project-workspace">
           {t('app.skipWorkspace')}
         </a>
@@ -563,83 +567,96 @@ export function App() {
             }}
           />
         )}
-        <Ribbon
-          titlebar={(areas) => (
-            <header className="titlebar">
-              <Logo height={30} narrow />
-              <div className="project-summary">
-                <input
-                  className="project-name"
-                  disabled={busy || !ready}
-                  aria-label={t('project.name')}
-                  value={nameDraft}
-                  title={nameDraft}
-                  onChange={(e) => setNameDraft(e.target.value)}
-                  onBlur={commitName}
-                  onKeyDown={(e) => e.key === 'Enter' && commitName()}
-                />
-                <span
-                  className="save-label"
-                  title={t('buildings.' + saveState)}
-                  data-state={saveState}
-                  data-testid="save-state"
-                >
-                  {t('buildings.' + saveState)}
-                </span>
-              </div>
-              <div className="history-tools">
-                {' '}
-                <Tooltip
-                  content={`${undoName ? t('history.undo', { name: undoName }) : t('action.undo')} (Ctrl+Z)`}
-                  relationship="description"
-                >
-                  <Button
-                    appearance="transparent"
-                    className="titlebar-btn"
-                    icon={<ArrowUndoRegular />}
-                    onClick={undo}
-                    disabled={!canUndo}
-                    aria-keyshortcuts="Control+Z"
-                    aria-label={t('action.undo')}
+        {onSite ? (
+          <OnSiteBar saveState={saveState} disabled={!ready || busy} />
+        ) : (
+          <Ribbon
+            titlebar={(areas) => (
+              <header className="titlebar">
+                <Logo height={30} narrow />
+                <div className="project-summary">
+                  <input
+                    className="project-name"
+                    disabled={busy || !ready}
+                    aria-label={t('project.name')}
+                    value={nameDraft}
+                    title={nameDraft}
+                    onChange={(e) => setNameDraft(e.target.value)}
+                    onBlur={commitName}
+                    onKeyDown={(e) => e.key === 'Enter' && commitName()}
                   />
-                </Tooltip>
-                <Tooltip
-                  content={`${redoName ? t('history.redo', { name: redoName }) : t('action.redo')} (Ctrl+Y)`}
-                  relationship="description"
+                  <span
+                    className="save-label"
+                    title={t('buildings.' + saveState)}
+                    data-state={saveState}
+                    data-testid="save-state"
+                  >
+                    {t('buildings.' + saveState)}
+                  </span>
+                </div>
+                <div className="history-tools">
+                  {' '}
+                  <Tooltip
+                    content={`${undoName ? t('history.undo', { name: undoName }) : t('action.undo')} (Ctrl+Z)`}
+                    relationship="description"
+                  >
+                    <Button
+                      appearance="transparent"
+                      className="titlebar-btn"
+                      icon={<ArrowUndoRegular />}
+                      onClick={undo}
+                      disabled={!canUndo}
+                      aria-keyshortcuts="Control+Z"
+                      aria-label={t('action.undo')}
+                    />
+                  </Tooltip>
+                  <Tooltip
+                    content={`${redoName ? t('history.redo', { name: redoName }) : t('action.redo')} (Ctrl+Y)`}
+                    relationship="description"
+                  >
+                    <Button
+                      appearance="transparent"
+                      className="titlebar-btn"
+                      icon={<ArrowRedoRegular />}
+                      onClick={redo}
+                      disabled={!canRedo}
+                      aria-keyshortcuts="Control+Y"
+                      aria-label={t('action.redo')}
+                    />
+                  </Tooltip>
+                  <HistoryButton disabled={!ready || busy} />
+                </div>
+                {areas}
+                <button
+                  type="button"
+                  className="findings-toggle onsite-enter"
+                  data-testid="onsite-enter"
+                  disabled={!ready || busy}
+                  onClick={() => setOnSite(true)}
                 >
-                  <Button
-                    appearance="transparent"
-                    className="titlebar-btn"
-                    icon={<ArrowRedoRegular />}
-                    onClick={redo}
-                    disabled={!canRedo}
-                    aria-keyshortcuts="Control+Y"
-                    aria-label={t('action.redo')}
-                  />
-                </Tooltip>
-                <HistoryButton disabled={!ready || busy} />
-              </div>
-              {areas}
-              <FindingsToggle />
-              <HelpToggle />
-              <BugReport />
-            </header>
-          )}
-          favorites={<Favorites simple={simple} disabled={!ready || busy} />}
-          simple={simple && mainView === 'plan'}
-          onFull={() => changeMode(false)}
-          disabled={!ready || busy}
-          mcpDialog={mcpDialog}
-          wizard={() => launch()}
-          file={{
-            onSave: save,
-            onBom: () =>
-              run(() => {
-                if (!downloadBom(project, catalog, t))
-                  setMessage({ kind: 'info', text: t('bom.empty') });
-              }),
-          }}
-        />
+                  {t('onsite.title')}
+                </button>
+                <FindingsToggle />
+                <HelpToggle />
+                <BugReport />
+              </header>
+            )}
+            favorites={<Favorites simple={simple} disabled={!ready || busy} />}
+            simple={simple && mainView === 'plan'}
+            onFull={() => changeMode(false)}
+            disabled={!ready || busy}
+            mcpDialog={mcpDialog}
+            wizard={() => launch()}
+            file={{
+              onSave: save,
+              onBom: () =>
+                run(() => {
+                  if (!downloadBom(project, catalog, t))
+                    setMessage({ kind: 'info', text: t('bom.empty') });
+                }),
+            }}
+          />
+        )}
         <LeaveProposal />
         {importOpen && (
           <Suspense fallback={null}>
@@ -648,7 +665,7 @@ export function App() {
         )}
 
         <div className="workspace" inert={busy}>
-          {!home && !hasRibbonGallery(tool) && mainView === 'plan' && (
+          {!home && !onSite && !hasRibbonGallery(tool) && mainView === 'plan' && (
             <SidePanel side="left" label={t('app.toolsSidebar')}>
               {tool === 'equipment' ? (
                 <EquipmentCatalog />
@@ -704,7 +721,7 @@ export function App() {
             )}
             {!home && (
               <div className="nav-bars">
-                {mainView === 'plan' ? <BackToView /> : <BackBar />}
+                {mainView === 'plan' ? !onSite && <BackToView /> : <BackBar />}
                 <FindingsBar />
                 {/* výkres a rozvaděč ukazují odmítnutou změnu samy */}
                 {mainView === 'rack' && commandError && (
@@ -729,8 +746,13 @@ export function App() {
             <HelpPanel key={project.id} simple={simple} disabled={!ready || busy} />
             <ObjectMenu />
 
-            <div className="canvas" ref={canvasBox} hidden={!!home || mainView !== 'plan'}>
-              {ready && size && (
+            {onSite && ready && mainView === 'plan' && <OnSitePlan key={session} />}
+            <div
+              className="canvas"
+              ref={canvasBox}
+              hidden={!!home || onSite || mainView !== 'plan'}
+            >
+              {ready && size && !onSite && (
                 <Editor
                   legendHost={legendHost}
                   toolsHost={toolsHost}
@@ -741,7 +763,7 @@ export function App() {
                   onPick={(p) => setPicks((ps) => [...ps, p])}
                 />
               )}
-              {ready && mainView === 'plan' && !proposalOpen && (
+              {ready && !onSite && mainView === 'plan' && !proposalOpen && (
                 <Welcome wizard={() => launch()} onOpen={() => fileInput.current?.click()} />
               )}
             </div>
@@ -751,7 +773,7 @@ export function App() {
             minWidth={proposalOpen || autoRouteOpen ? 320 : 0}
             label={t('app.propertiesSidebar')}
             // vlastnosti patří k výběru na výkresu; jinde jen hlášení
-            hidden={!!home || (mainView !== 'plan' && !message)}
+            hidden={!!home || onSite || (mainView !== 'plan' && !message)}
           >
             <CatalogCsv key={session} inputRef={catalogInput} />
             {floorSettings && mainView === 'plan' && (
@@ -783,7 +805,8 @@ export function App() {
             </p>
           </SidePanel>
         </div>
-        {!home && mainView === 'plan' && (
+        {onSite && <OnSiteNav />}
+        {!home && !onSite && mainView === 'plan' && (
           <FloorTabs
             busy={busy}
             expanded={floorSettings}
