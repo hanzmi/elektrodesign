@@ -176,6 +176,8 @@ export type MeshIssue =
   | { code: 'lap'; piece: number; haveMm: number; needMm: number; at: Vec2 }
   | { code: 'small'; piece: number; sizeMm: number }
   | { code: 'outside'; piece: number }
+  /** Díl přečnívá přes okraj plochy, jeho rozměr už neplatí. */
+  | { code: 'over'; piece: number; sizeMm: number }
   | { code: 'stack'; count: number; at: Vec2 }
   | { code: 'shift'; haveMm: number; at: Vec2 }
   | { code: 'source'; piece: number }
@@ -252,11 +254,21 @@ export function checkMesh(
   const region = regionTraps(s.shapes, s.keep);
   boxes.forEach((b, i) => {
     const x = pieces[i]!;
-    const own = regionParts(region, b).reduce((sum, t) => sum + t.areaMm2, 0) / 1e6;
+    const inside = regionParts(region, b);
+    const own = inside.reduce((sum, t) => sum + t.areaMm2, 0) / 1e6;
     const full = (x.l * x.w) / 1e6;
     usedM2 += own;
     if (own < 1e-6) issues.push({ code: 'outside', piece: i });
-    else if (full - own > 1e-5) notches.push({ piece: i, areaM2: full - own });
+    else if (full - own > 1e-5) {
+      notches.push({ piece: i, areaM2: full - own });
+      const over = Math.max(
+        Math.min(...inside.map((t) => t.u0)) - b.u0,
+        b.u1 - Math.max(...inside.map((t) => t.u1)),
+        Math.min(...inside.map((t) => t.v0)) - b.v0,
+        b.v1 - Math.max(...inside.map((t) => t.v1)),
+      );
+      if (over > 0.5 && layer.allowCuts) issues.push({ code: 'over', piece: i, sizeMm: over });
+    }
     const small = Math.min(x.l, x.w);
     if (layer.minCutMm && small < layer.minCutMm - EPS)
       issues.push({ code: 'small', piece: i, sizeMm: small });

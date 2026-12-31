@@ -3,6 +3,7 @@ import {
   type BomLineSource,
   type FoundationPart,
   type ReportRow,
+  foundationMarks,
   foundationReport,
   netOf,
 } from '@ed/electrical';
@@ -10,22 +11,13 @@ import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bomRow } from '../bomView';
 import { formatCzk } from '../budgetView';
+import { XLSX_MIME, downloadBytes } from '../file';
+import { REPORT_KINDS, factText, partName, reportKind } from '../foundationText';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { OptionalNumberField, SelectField } from './fields';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 3 });
-/** Skupiny řádků ve výběru; uzemnění jsou řádky mimo stavební. */
-const KINDS = ['concrete', 'blocks', 'rebar', 'mesh', 'layer', 'earthing', 'work'] as const;
-type Kind = (typeof KINDS)[number];
-const kindOf = ({ line: { spec } }: ReportRow): Kind =>
-  spec.group === 'work'
-    ? 'work'
-    : spec.group !== 'foundation'
-      ? 'earthing'
-      : spec.kind === 'sheet'
-        ? 'mesh'
-        : spec.kind;
 
 /** Výkaz základů: čisté množství, nákup, cena a po rozbalení odkud se vzaly. */
 export function FoundationReport({ onShow }: { onShow: (part: FoundationPart) => void }) {
@@ -40,7 +32,7 @@ export function FoundationReport({ onShow }: { onShow: (part: FoundationPart) =>
   const inStage = (s: BomLineSource) => !stage || String(s.part?.stage ?? '-') === stage;
   const rows = report.rows.filter(
     (x) =>
-      (!kind || kindOf(x) === kind) &&
+      (!kind || reportKind(x) === kind) &&
       (!onlyOpen || x.gaps.length > 0) &&
       x.line.sources.some((s) => inStage(s) && s.qty > 0),
   );
@@ -52,7 +44,7 @@ export function FoundationReport({ onShow }: { onShow: (part: FoundationPart) =>
           value={kind}
           options={[
             ['', t('foundation.report.all')],
-            ...KINDS.filter((k) => report.rows.some((x) => kindOf(x) === k)).map(
+            ...REPORT_KINDS.filter((k) => report.rows.some((x) => reportKind(x) === k)).map(
               (k): [string, string] => [k, t(`foundation.report.kind.${k}`)],
             ),
           ]}
@@ -152,7 +144,45 @@ export function FoundationReport({ onShow }: { onShow: (part: FoundationPart) =>
         </tbody>
       </table>
       {!rows.length && <p>{t('foundation.report.empty')}</p>}
+      <Order stage={stage} />
       {stage && <p className="hint">{t('foundation.report.stageHint')}</p>}
+    </div>
+  );
+}
+
+/** Nákupní sešit za etapu vybranou nad výkazem. */
+function Order({ stage }: { stage: string }) {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const [prices, setPrices] = useState(false);
+  const [error, setError] = useState('');
+  const save = async () => {
+    setError('');
+    try {
+      const { foundationFileName, foundationWorkbook } = await import('../export/foundation-xlsx');
+      const picked = stage === '' ? null : stage === '-' ? 'none' : Number(stage);
+      const name = foundationFileName(p, t('foundation.sheet.fileName'), t);
+      downloadBytes(foundationWorkbook(p, { stage: picked, prices }, t), `${name}.xlsx`, XLSX_MIME);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+  return (
+    <div data-testid="foundation-order">
+      <h5>{t('foundation.sheet.order')}</h5>
+      <label className="foundation-check">
+        <input
+          type="checkbox"
+          data-testid="order-prices"
+          checked={prices}
+          onChange={(e) => setPrices(e.target.checked)}
+        />
+        {t('foundation.sheet.withPrices')}
+      </label>
+      <Action small data-testid="order-xlsx" onClick={() => void save()}>
+        {t('foundation.sheet.download')}
+      </Action>
+      {error && <p role="alert">{error}</p>}
     </div>
   );
 }
@@ -174,9 +204,10 @@ function Detail({
   const dispatch = useProjectStore((s) => s.dispatch);
   // stejná část na víc stěnách je v seznamu jednou
   const parts = new Map<string, { part: FoundationPart; label: string; qty: number }>();
+  const marks = foundationMarks(p);
   for (const s of line.sources) {
     if (!s.part || !s.qty || !keep(s)) continue;
-    const label = partName(p, s, t);
+    const label = partName(p, s, marks, t);
     const key = [s.part.kind, s.part.id ?? s.at.id, s.part.stage, label].join('/');
     const old = parts.get(key);
     parts.set(key, { part: s.part, label, qty: (old?.qty ?? 0) + s.qty });
@@ -196,14 +227,7 @@ function Detail({
       {facts.length > 0 && (
         <ul data-testid="report-facts">
           {facts.map((f, i) => (
-            <li key={i}>
-              {t(
-                `foundation.report.fact.${f.key}`,
-                Object.fromEntries(
-                  Object.entries(f.values).map(([k, v]) => [k, typeof v === 'number' ? fmt(v) : v]),
-                ),
-              )}
-            </li>
+            <li key={i}>{factText(f, t)}</li>
           ))}
         </ul>
       )}
@@ -241,30 +265,4 @@ function Detail({
       </ul>
     </div>
   );
-}
-
-function partName(
-  p: Project,
-  { part, label, at }: BomLineSource,
-  t: ReturnType<typeof useTranslation>['t'],
-): string {
-  const { kind, id, stage } = part!;
-  const f = p.foundation;
-  const name =
-    kind === 'strip'
-      ? f?.strips.find((x) => x.id === id)?.name
-      : kind === 'rebar'
-        ? label
-        : kind === 'mesh'
-          ? f?.meshes.find((x) => x.id === id)?.name
-          : kind === 'earthing' && at.kind === 'routeEdge'
-            ? p.routeEdges[at.id] && p.routes[p.routeEdges[at.id]!.routeId]?.label
-            : '';
-  return [
-    t(`foundation.report.part.${kind}`),
-    name,
-    stage && t('foundation.orders.stage', { n: stage }),
-  ]
-    .filter(Boolean)
-    .join(' · ');
 }

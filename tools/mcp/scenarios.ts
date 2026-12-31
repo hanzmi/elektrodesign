@@ -625,8 +625,13 @@ export const scenarios: Scenario[] = [
       'editor/FoundationRebar.tsx',
       'editor/FoundationReport.tsx',
       'editor/FoundationRebarMap.tsx',
+      'export/foundation-xlsx.ts',
     ],
+    outputs: {
+      'editor/FoundationReport.tsx': [{ what: 'nákupní sešit XLSX', way: DOCUMENT }],
+    },
     tools: [
+      'export_document',
       'foundation_check',
       'bill_of_materials',
       'space_check',

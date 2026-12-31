@@ -12,6 +12,7 @@ import {
 import { writeDxf } from '@ed/io';
 import type { VectorSheet } from '@ed/io/vector';
 import type { z } from 'zod';
+import { XLSX_MIME } from './file';
 import { routedFor, tableFor } from './editor/routing';
 import { allPanelDocs } from './export/panel-docs';
 import { allPanelDrawings, loadFonts, safe } from './export/panel-drawing';
@@ -28,6 +29,7 @@ const MIME = {
   dxf: 'application/dxf',
   ifc: 'application/x-step',
   glb: 'model/gltf-binary',
+  xlsx: XLSX_MIME,
 } as const;
 type Format = keyof typeof MIME;
 
@@ -67,6 +69,7 @@ const RULES: Record<
   rackDocs: { formats: ['pdf', 'svg'], allows: ['rackId'] },
   walls: { formats: ['pdf', 'svg'], allows: ['roomId', 'wallId', 'side'] },
   complete: { formats: ['pdf', 'svg'], allows: ['scale', 'paper'] },
+  foundationOrder: { formats: ['xlsx'], allows: ['stage', 'prices'] },
 };
 
 async function content(
@@ -179,6 +182,14 @@ async function content(
         sheets: buildingDossier(p, opts, catalog, preferred, t),
       };
     }
+    case 'foundationOrder': {
+      const { foundationFileName, foundationWorkbook } = await import('./export/foundation-xlsx');
+      const { stage = null, prices = false } = input;
+      return {
+        title: foundationFileName(p, t('foundation.sheet.fileName'), t),
+        bytes: foundationWorkbook(p, { stage, prices }, t),
+      };
+    }
     default:
       throw Error('Zadej document, nebo documentId a part.');
   }
@@ -206,6 +217,8 @@ async function create(
         'paper',
         'rackId',
         'trade',
+        'stage',
+        'prices',
       ] as const
     )
       .filter((k) => input[k] !== undefined)

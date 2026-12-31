@@ -259,7 +259,17 @@ proti desce a výšce bednění, střet s jiným prutem a s vývodem zemniče, p
 - Součet je jen z oceněných řádků, vedle něj je počet položek bez ceny a neúplných položek.
 
 Beze změny schématu. Zbývá: převod ceny při změně názvu výrobku, cena rolí z nářezu pásoviny se do ceny za
-metr nepřepočítává, dvě různě psaná označení téhož vodiče nemají nákup podle rolí.
+metr nepřepočítává.
+
+## Část 8b: nákupní sešit a montážní listy (#297)
+
+- Sešit vychází z téhož výkazu jako obrazovka. Nic nepočítá znovu, jen skládá listy z plánů.
+- Značky: P pas a P1.2 jeho úsek, B úsek bednění a B1-R2-3 kus v řadě, S vrstva sítě, S1-T3 tabule,
+  Z vodič uzemnění a Z1-R2 role, U spoj, V vývod. Platí v rámci jedné revize podkladů.
+- Revize podkladů je otisk zadání základů a uzemnění. Ceny ji nemění, změna rozměru ano.
+- Beton pasů a výplně se ve zdrojích dělí po etapách úseků a řad, ne podle etapy celého pasu.
+- Zemnič a holý vývod ze stejných rolí mají nákup rozdělený podle délky, součet dá koupené role.
+- Díl sítě přes okraj plochy je nález, takže po zmenšení desky stará pokládka přestane být hotová.
 
 ## Otázky pro uživatele
 
