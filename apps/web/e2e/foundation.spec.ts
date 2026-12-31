@@ -533,6 +533,75 @@ test('síť: přesah v okách, návrh pokládky, nářez, ruční posun a výkaz
   await expect(base.getByTestId('foundation-materials')).toContainText('m²');
 });
 
+test('ztracené bednění nad pasem: typ, řady, cíl a kolize s deskou', async ({ page }) => {
+  test.setTimeout(90_000);
+  await newProject(page);
+  await startWalls(page);
+  await page.getByRole('button', { name: 'Obvodová', exact: true }).click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByRole('region', { name: 'Základy' });
+  await base.getByTestId('level-slab').click();
+  await base.getByTestId('slab-thickness').fill('150');
+  await base.getByTestId('slab-thickness').press('Enter');
+  await base.getByTestId('level-strips').click();
+  for (const [k, v] of Object.entries({
+    name: 'Pas',
+    widthMm: '600',
+    heightMm: '400',
+  }))
+    await base.getByTestId(`strip-new-${k}`).fill(v);
+  await base.getByTestId('strip-new-pick').selectOption('both');
+  await base.getByTestId('strip-add').click();
+  await base.getByTestId('strip-top').fill('-800');
+  await base.getByTestId('strip-top').press('Enter');
+
+  await base.getByTestId('base-blocks').click();
+  for (const [k, v] of Object.entries({
+    name: 'Tvárnice 30',
+    lengthMm: '500',
+    heightMm: '250',
+    widthMm: '300',
+  }))
+    await base.getByTestId(`block-type-${k}`).fill(v);
+  await base.getByTestId('block-type-add').click();
+  await base.getByTestId('blocks-rows').fill('3');
+  await base.getByTestId('blocks-add').click();
+  await expect(base.getByTestId('block-run')).toHaveCount(4);
+  await expect(base.getByTestId('block-run').first()).toContainText('řad 3 · -800 → -50 mm');
+  // deska má spodek níž než vršek třetí řady
+  await expect(base.getByTestId('block-issues')).toContainText('do desky');
+  const target = base.getByTestId('block-target');
+  await target.fill('-160');
+  await target.press('Enter');
+  await expect(base.getByTestId('block-target-rows')).toContainText('celé řady: 2, zbývá 140 mm');
+  await base.getByTestId('block-use-rows').click();
+  await expect(base.getByTestId('block-run').first()).toContainText('řad 2');
+  await expect(base.getByTestId('block-issues')).toContainText('zbývá 140 mm');
+  await expect(base.getByTestId('block-issues')).not.toContainText('do desky');
+  if (shot) await page.screenshot({ path: `${shot}-blocks.png` });
+  // výběr na plánu
+  await base.getByTestId('block-wall').first().click();
+  await expect(base.locator('[data-testid=block-run][aria-pressed=true]')).toHaveCount(3);
+  // typ s bedněním smazat nejde, kopie ano
+  await base.getByTestId('block-type').locator('summary').first().click();
+  await base.getByTestId('block-type-copy').click();
+  await expect(base.getByTestId('block-type')).toHaveCount(2);
+  if (shot) await page.screenshot({ path: `${shot}-blocks-type.png` });
+});
+
 test('zemnič podle pasů: obvod, spoje, provedení a nákup', async ({ page }) => {
   test.setTimeout(90_000);
   await newProject(page);

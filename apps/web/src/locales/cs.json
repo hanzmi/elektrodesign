@@ -104,6 +104,7 @@
       "ceilingLayer": "Skladba stropu",
       "slab": "Stropní deska",
       "footing": "Základový pas",
+      "formBlock": "Ztracené bednění",
       "baseSlab": "Základová deska",
       "baseLayer": "Vrstva pod deskou",
       "stair": "Schodiště"
@@ -6719,7 +6720,12 @@
         "saveSheet": "Uložit typ tabule sítě",
         "removeSheet": "Smazat typ tabule sítě",
         "saveMesh": "Změnit vrstvu sítě",
-        "removeMesh": "Smazat vrstvu sítě"
+        "removeMesh": "Smazat vrstvu sítě",
+        "saveBlockType": "Uložit typ tvárnice",
+        "removeBlockType": "Smazat typ tvárnice",
+        "addBlockWalls": "Přidat ztracené bednění",
+        "saveBlockWalls": "Upravit ztracené bednění",
+        "removeBlockWalls": "Odebrat ztracené bednění"
       },
       "roof": {
         "save": "Uložit část střechy",
@@ -8010,6 +8016,107 @@
       "clear": "Zrušit pokládku",
       "billNote": "Některá vrstva sítě nemá hotovou pokládku. Ve výkazu je zatím v m² bez přesahů.",
       "notches": "Díly k vyříznutí u otvorů a okrajů: {{list}}."
+    },
+    "blocks": {
+      "tab": "Bednění",
+      "title": "Ztracené bednění nad pasem",
+      "hint": "Tvárnice stojí na betonovém pasu. Rozměry, spáry a spotřebu betonu opište z podkladu výrobce, nic se nedoplňuje. Tvárnice místo celého pasu se zadávají dál u pasu.",
+      "types": "Typy tvárnic ({{n}})",
+      "saveType": "Uložit typ",
+      "copy": "Vytvořit kopii typu",
+      "copyName": "{{name}} (kopie)",
+      "removeType": "Smazat typ",
+      "size": "{{l}} × {{h}} × {{w}} mm",
+      "field": {
+        "name": "Název",
+        "maker": "Výrobce",
+        "code": "Kód",
+        "lengthMm": "Délka (mm)",
+        "heightMm": "Výška (mm)",
+        "widthMm": "Šířka (mm)",
+        "bedJointMm": "Ložná spára (mm)",
+        "headJointMm": "Styčná spára (mm)",
+        "beddingMm": "Zakládací vrstva (mm)",
+        "perPallet": "Kusů na paletě",
+        "source": "Zdroj údajů",
+        "date": "Údaje ze dne"
+      },
+      "fill": {
+        "method": "Spotřeba výplně",
+        "lPerPiece": "litry na kus",
+        "m3PerPiece": "m³ na kus",
+        "lPerM2": "litry na m² stěny",
+        "m3PerM2": "m³ na m² stěny",
+        "cavity": "z rozměrů dutin",
+        "note": "Na jakou skladbu platí",
+        "unit": {
+          "lPerPiece": "Výplň (l/ks)",
+          "m3PerPiece": "Výplň (m³/ks)",
+          "lPerM2": "Výplň (l/m²)",
+          "m3PerM2": "Výplň (m³/m²)",
+          "cavity": "Plněné drážky (l/ks)"
+        }
+      },
+      "pieces": "Kusy v rodině",
+      "kind": {
+        "normal": "Běžný kus",
+        "half": "Poloviční kus",
+        "end": "Koncový kus",
+        "corner": "Rohový kus",
+        "special": "Speciální kus"
+      },
+      "addPiece": "Přidat {{kind}}",
+      "removePiece": "Odebrat kus",
+      "cavities": "Dutiny ({{n}})",
+      "cavity": {
+        "atMm": "Od levého čela (mm)",
+        "lengthMm": "Délka (mm)",
+        "widthMm": "Šířka (mm)",
+        "add": "Přidat dutinu"
+      },
+      "type": "Typ tvárnice",
+      "strip": "Pas",
+      "allStrips": "Všechny pasy",
+      "rows": "Počet řad",
+      "add": "Přidat bednění (úseků {{n}})",
+      "noFree": "Na všech úsecích už bednění je.",
+      "noStrip": "Nejdřív zadejte základový pas.",
+      "walls": "Úseky bednění ({{n}})",
+      "all": "Vybrat všechny",
+      "none": "Zrušit výběr",
+      "own": "Samostatná stěna",
+      "rowsAt": "{{name}} · řad {{n}} · {{from}} → {{to}} mm",
+      "lost": "úsek pasu už není",
+      "edit": "Úprava úseků ({{n}})",
+      "common": "Změna platí pro všechny vybrané úseky. Zobrazené hodnoty jsou z prvního z nich.",
+      "target": "Cílová horní hrana nad ±0 (mm)",
+      "align": "Poloha na pasu",
+      "alignTo": {
+        "axis": "v ose pasu",
+        "left": "levý líc s hranou pasu",
+        "right": "pravý líc s hranou pasu"
+      },
+      "offsetMm": "Posun vpravo (mm)",
+      "startExtMm": "Přesah na začátku (mm)",
+      "endExtMm": "Přesah na konci (mm)",
+      "concrete": "Beton výplně",
+      "stage": "Etapa betonáže",
+      "fits": "Pod cíl se vejdou celé řady: {{n}}, zbývá {{mm}} mm.",
+      "useRows": "Nastavit řad: {{n}}",
+      "remove": "Odebrat bednění (úseků {{n}})",
+      "section": "Řez bedněním na pasu",
+      "slabAt": "deska {{mm}}",
+      "show": "Vybrat ({{n}})",
+      "noBill": "Kusy, řezy a beton výplně zatím ve výkazu nejsou, připraví je kladečský plán.",
+      "issue": {
+        "lostStrip": "Úsek pasu, na kterém bednění stálo, už není.",
+        "replaces": "Pas je sám zadaný jako tvárnice místo betonu. Zkontrolujte, zda mají stát nad sebou.",
+        "overhang": "Bednění přesahuje podporu o {{area}} m² půdorysu.",
+        "slab": "Bednění zasahuje {{mm}} mm do desky.",
+        "target": "Do cílové výšky zbývá {{mm}} mm.",
+        "target_over": "Bednění je {{mm}} mm nad cílovou výškou.",
+        "overlap": "Bednění zabírá stejné místo jako jiné bednění nebo pas ({{area}} m²)."
+      }
     }
   },
   "roof": {

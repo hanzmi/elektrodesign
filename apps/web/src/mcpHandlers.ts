@@ -104,6 +104,7 @@ import {
   masonryPlan,
   finishQuantities,
   foundationGaps,
+  foundationBlocks,
   foundationMeshes,
   foundationOrders,
   proposeLayer,
@@ -1134,6 +1135,17 @@ const handlers: Handlers = {
           })),
         }))(proposeLayer(p, layMesh as Id)),
       }),
+      blocks: (({ walls, issues }) => ({
+        walls: walls.map(({ wall, type, shape, ...x }) => ({
+          ...wall,
+          type: type.name,
+          ...x,
+          baseMm: shape?.baseMm ?? null,
+          topMm: shape?.topMm ?? null,
+          sides: shape?.sides ?? null,
+        })),
+        issues,
+      }))(foundationBlocks(p)),
       excavationM3: t.excavationM3,
       materials: foundationLines(p).map((l) => {
         const { name, unit } = bomRow(p, l, i18n.t);

@@ -8,6 +8,7 @@ import {
   FullScreenMaximizeRegular,
 } from '@fluentui/react-icons';
 import { type EarthCutDrawing, EarthCutShapes } from './EarthingCutMap';
+import { type BlockDrawing, BlockShapes } from './FoundationBlocksMap';
 import { type MeshDrawing, MeshShapes } from './FoundationMeshMap';
 import { currentRun } from './FoundationRuns';
 import { fitView, toWorld, zoomAt, type View } from './view';
@@ -239,6 +240,7 @@ export function FoundationMap({
   mesh,
   joints,
   cut,
+  blocks,
 }: {
   plan: FoundationPlan;
   level: FoundationLevel;
@@ -262,6 +264,8 @@ export function FoundationMap({
   cut: EarthCutDrawing | null;
   /** Spoje uzemnění. */
   joints: EarthMarks | null;
+  /** Ztracené bednění; null = jen obrysy bez výběru. */
+  blocks: BlockDrawing | null;
   /** Pokládka sítě přes desku. */
   mesh: MeshDrawing | null;
   earth: boolean;
@@ -303,6 +307,7 @@ export function FoundationMap({
     feature: Id | null;
     piece: number | null;
     joint: Id | null;
+    block: Id | null;
     lead: Id | null;
     wall: Id | null;
     moved: boolean;
@@ -324,6 +329,7 @@ export function FoundationMap({
       ...plan.floors.flatMap((f) => f.walls.flatMap((w) => w.polygon)),
       ...plan.polygons.flat(),
       ...plan.pieces.flatMap((x) => x.polygon),
+      ...plan.blockWalls.flatMap((x) => x.polygons.flat()),
       ...plan.routes
         .filter((r) => r.below || r.discipline === 'earthing')
         .flatMap((r) => [r.a, r.b]),
@@ -379,6 +385,7 @@ export function FoundationMap({
             strip: strip ?? null,
             feature: ((e.target as SVGElement).dataset['featureId'] as Id | undefined) ?? null,
             lead: ((e.target as SVGElement).dataset['leadId'] as Id | undefined) ?? null,
+            block: ((e.target as SVGElement).dataset['blockId'] as Id | undefined) ?? null,
             joint: ((e.target as SVGElement).dataset['nodeId'] as Id | undefined) ?? null,
             piece: (([v]) => (v ? Number(v) : null))([(e.target as SVGElement).dataset['piece']]),
             run: ((e.target as SVGElement).dataset['runId'] as Id | undefined) ?? null,
@@ -429,6 +436,7 @@ export function FoundationMap({
           } else if (mesh) mesh.onPiece(d.piece);
           else if (joints && d.lead) joints.onLead(d.lead);
           else if (joints) joints.onPick(d.joint);
+          else if (blocks) blocks.onPick(d.block);
           else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
           else if (level.kind === 'slab') onFeature(d.feature);
         }}
@@ -455,6 +463,9 @@ export function FoundationMap({
             feature={feature}
             earth={earth}
           />
+          {level.kind === 'strips' && draft === null && !drawing && (
+            <BlockShapes walls={plan.blockWalls} value={blocks} px={px} />
+          )}
           {cut && <EarthCutShapes value={cut} px={px} />}
           {joints?.list.map((x) => (
             <rect

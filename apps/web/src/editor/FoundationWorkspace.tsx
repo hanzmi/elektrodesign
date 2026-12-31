@@ -1,5 +1,6 @@
 import { type Id, type Point, saveFoundationStrip } from '@ed/core';
 import {
+  foundationBlocks,
   foundationMeshes,
   foundationPlan,
   placedBuildingModel,
@@ -24,6 +25,7 @@ import { useModules } from '../professions';
 import { useProjectStore } from '../store';
 import { toNumber } from '../ui/number';
 import { localToWorld, worldToLocal } from './view';
+import { FoundationBlocks, toggleBlock } from './FoundationBlocks';
 import { FoundationMesh } from './FoundationMesh';
 import { type MeshView, NO_MESH_VIEW } from './FoundationMeshMap';
 import { FoundationMap, type MapTool } from './FoundationMap';
@@ -240,10 +242,11 @@ export function FoundationWorkspace() {
   const model = useMemo(() => (cut ? placedBuildingModel(p) : null), [cut, p]);
   const [pin, setPin] = useState<Point | null>(null);
   const [selected, setSelected] = useState<Id | null>(null);
-  const [panel, setPanel] = useState<'edit' | 'mesh' | 'bill' | 'earth'>(
+  const [panel, setPanel] = useState<'edit' | 'mesh' | 'blocks' | 'bill' | 'earth'>(
     mainView === 'earthing' ? 'earth' : 'edit',
   );
   const [mesh, setMesh] = useState<MeshView>(NO_MESH_VIEW);
+  const [blockIds, setBlockIds] = useState<Id[]>([]);
   const [joint, setJoint] = useState<Id | null>(null);
   const [lead, setLead] = useState<Id | null>(null);
   const [leadPick, setLeadPick] = useState<{ done: (at: Point) => void } | null>(null);
@@ -256,6 +259,7 @@ export function FoundationWorkspace() {
     ? 'earth'
     : panel === 'edit' ||
         (panel === 'mesh' && level?.kind !== 'slab') ||
+        (panel === 'blocks' && level?.kind !== 'strips') ||
         (panel === 'earth' && disabled.includes('wiring'))
       ? level?.kind
       : panel;
@@ -496,6 +500,15 @@ export function FoundationWorkspace() {
                   }
                 : null
             }
+            blocks={
+              part === 'blocks'
+                ? {
+                    selected: blockIds,
+                    faulty: new Set(foundationBlocks(p).issues.map((x) => x.wallId)),
+                    onPick: (id) => id && setBlockIds(toggleBlock(blockIds, id)),
+                  }
+                : null
+            }
             earth={earth}
             joints={earth ? earthMarks : null}
             cut={earth ? earthCut : null}
@@ -529,7 +542,12 @@ export function FoundationWorkspace() {
                       setRun(piece?.runId ?? null);
                     } else if (s.kind === 'baseSlab') setActive('slab');
                     else if (s.kind === 'baseLayer') setActive('layers');
-                    else setActive(s.floorId);
+                    else if (s.kind === 'formBlock') {
+                      setActive('strips');
+                      setBlockIds([s.sourceId]);
+                      setPanel('blocks');
+                      return;
+                    } else setActive(s.floorId);
                     setPanel('edit');
                   },
                 }}
@@ -597,6 +615,19 @@ export function FoundationWorkspace() {
                 onClick={() => setPanel('earth')}
               >
                 Uzemnění
+              </button>
+            )}
+            {level.kind === 'strips' && !disabled.includes('plan') && (
+              <button
+                aria-pressed={part === 'blocks'}
+                data-testid="base-blocks"
+                onClick={() => {
+                  setDraft(null);
+                  setAxes(null);
+                  setPanel('blocks');
+                }}
+              >
+                {t('foundation.blocks.tab')}
               </button>
             )}
             {level.kind === 'slab' && !disabled.includes('plan') && (
@@ -728,6 +759,11 @@ export function FoundationWorkspace() {
                 </button>
               ))}
             </>
+          )}
+          {part === 'blocks' && (
+            <div className="foundation">
+              <FoundationBlocks selected={blockIds} onSelect={setBlockIds} />
+            </div>
           )}
           {part === 'mesh' && (
             <div className="foundation">

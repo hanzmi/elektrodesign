@@ -12,6 +12,7 @@ export * from './energy';
 export * from './earthwork';
 export * from './foundation';
 export * from './foundation-mesh';
+export * from './foundation-blocks';
 export * from './roof';
 export * from './stairs';
 export * from './history';

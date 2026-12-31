@@ -182,6 +182,20 @@ ze skladu v Řízení, výkaz materiálu má dál metry a ne role, spoj nejde t�
 Verze 73 přidává prázdný seznam vývodů. Zbývá: střet s pruty ve ztraceném bednění (část 7), obcházení
 konstrukcí při návrhu cesty, tisk štítků (část 8).
 
+## Část 7a: typy tvárnic a řady nad pasem (#286)
+
+- Typ patří projektu a má rodinu kusů, spáry, zakládací vrstvu, dutiny a jednu metodu výplně. Modul se
+  počítá z rozměru a spáry, neukládá se podruhé. Při změně metody se dřívější spotřeba smaže, protože
+  by platila v jiné jednotce.
+- Úsek bednění odkazuje na úsek pasu, takže výšku a tvar bere z něj. Dělení a spojení pasu bednění
+  zachová; úseky s různým bedněním spojit nejde.
+- Cílová výška nic nemění, jen ukáže celé řady a zbytek. Třetí řadu ani výškový řez aplikace nepřidá.
+- Dřívější tvárnice místo pasu zůstávají a nic se na ně nepřevádí; souběh se ohlásí.
+- Místo bednění ve vrstvách pod deskou se odečte stejně jako místo pasu.
+
+Verze 74 přidává prázdné typy tvárnic a úseky bednění. Zbývá: cena se zadává až v rozpočtu, převzetí typu
+z jiného projektu, export do IFC, kreslení samostatné stěny na plánu (jde přes MCP), natočení kusu.
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a

@@ -2,6 +2,14 @@ import { type Draft, current, isDraft } from 'immer';
 import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import {
+  type FormBlockWall,
+  blockPlaceSchema,
+  blockTypeFields,
+  blockTypeSchema,
+  blockWallFields,
+  blockWallSchema,
+} from './foundation-blocks';
+import {
   type MeshLayer,
   meshPieceSchema,
   meshLayerFields,
@@ -217,6 +225,9 @@ export const foundationSchema = z.strictObject({
   /** Typy tabulí sítě a vrstvy výztuže; bez vrstev platí označení a počet u desky. */
   sheets: z.array(meshSheetSchema).max(100),
   meshes: z.array(meshLayerSchema).max(20),
+  /** Typy tvárnic ztraceného bednění a běhy postavené z nich. */
+  blockTypes: z.array(blockTypeSchema).max(100),
+  blockWalls: z.array(blockWallSchema).max(2000),
 });
 export type FoundationFormwork = z.infer<typeof foundationFormworkSchema>;
 export type FoundationSegment = z.infer<typeof foundationSegmentSchema>;
@@ -245,6 +256,8 @@ const empty = (): Foundation => ({
   orders: [],
   sheets: [],
   meshes: [],
+  blockTypes: [],
+  blockWalls: [],
 });
 const isEmpty = (f: Foundation) =>
   !f.strips.length &&
@@ -256,7 +269,9 @@ const isEmpty = (f: Foundation) =>
   !f.features.length &&
   !f.orders.length &&
   !f.sheets.length &&
-  !f.meshes.length;
+  !f.meshes.length &&
+  !f.blockTypes.length &&
+  !f.blockWalls.length;
 /** Úsek přesně podle typu pasu. */
 export const plainSegment = (
   id: Id,
@@ -285,6 +300,33 @@ function stripOf(d: D, stripId: Id) {
   if (!strip) throw new CommandError('Základový pas neexistuje.');
   return strip;
 }
+/** Bednění na úseku pasu. */
+const blocksOn = (d: D, stripId: Id, runId: Id) =>
+  (d.foundation?.blockWalls ?? []).filter(
+    ({ place }) => place.kind === 'strip' && place.stripId === stripId && place.runId === runId,
+  );
+/** Úsek pasu dostal jiné ID, bednění na něm zůstává. */
+const moveBlocks = (d: D, stripId: Id, from: Id, runId: Id) => {
+  for (const w of blocksOn(d, stripId, from)) w.place = { kind: 'strip', stripId, runId };
+};
+/** Spojí bednění z navazujících úseků do jednoho; různé nastavení nesmí zmizet. */
+const joinBlocks = (d: D, stripId: Id, from: Id[], runId: Id) => {
+  const lists = from.map((x) => blocksOn(d, stripId, x));
+  if (!lists.some((x) => x.length)) return;
+  const shape = (w: FormBlockWall) =>
+    JSON.stringify({ ...w, id: 0, place: 0, startExtMm: 0, endExtMm: 0 });
+  const [first, ...rest] = lists.map((x) => x[0]);
+  if (
+    lists.some((x) => x.length !== 1) ||
+    rest.some((x) => shape(x!) !== shape(first!)) ||
+    lists.some((x, i) => (i > 0 && x[0]!.startExtMm) || (i < lists.length - 1 && x[0]!.endExtMm))
+  )
+    throw new CommandError('Úseky mají různé ztracené bednění. Nejdřív ho sjednoťte.');
+  first!.endExtMm = lists.at(-1)![0]!.endExtMm;
+  first!.place = { kind: 'strip', stripId, runId };
+  const gone = new Set(rest.map((x) => x!.id));
+  d.foundation!.blockWalls = d.foundation!.blockWalls.filter((x) => !gone.has(x.id));
+};
 const floorExists = (d: D, floorId: Id) => {
   if (!d.floors[floorId]) throw new CommandError(`Podlaží ${floorId} neexistuje.`);
 };
@@ -383,6 +425,7 @@ export const saveFoundationSegment = defineCommand<z.infer<typeof segmentInput>>
     if (changes.wallId) {
       const { wallId } = changes;
       wallLength(draft, wallId);
+      if (!old && strip.wallIds.includes(wallId)) moveBlocks(draft, stripId, wallId, next.id);
       strip.wallIds = strip.wallIds.filter((w) => w !== wallId);
     }
     if (changes.axis) floorExists(draft, changes.axis.floorId);
@@ -429,6 +472,17 @@ export const splitFoundationSegment = defineCommand<{
       first.toMm = next.fromMm;
     }
     first.endExtMm = 0;
+    if (!segmentId) moveBlocks(draft, stripId, wallId!, first.id);
+    for (const w of blocksOn(draft, stripId, first.id)) {
+      const second = structuredClone(isDraft(w) ? current(w) : w);
+      draft.foundation!.blockWalls.push({
+        ...second,
+        id: ctx.ids.next(),
+        place: { kind: 'strip', stripId, runId: next.id },
+        startExtMm: 0,
+      });
+      w.endExtMm = 0;
+    }
     if (!segmentId) {
       strip.wallIds = strip.wallIds.filter((w) => w !== wallId);
       strip.segments.push(first);
@@ -474,6 +528,7 @@ export const joinFoundationSegments = defineCommand<{ stripId: Id; ids: Id[] }>(
       ]);
     if (shape(a) !== shape(b) || a.endExtMm || b.startExtMm)
       throw new CommandError('Úseky mají různé rozměry, posun, bednění nebo etapu.');
+    joinBlocks(draft, stripId, [a.id, b.id], a.id);
     if (a.axis && b.axis) a.axis.b = b.axis.b;
     a.toMm = b.toMm;
     a.endExtMm = b.endExtMm;
@@ -501,6 +556,15 @@ export const resetFoundationWall = defineCommand<{ stripId: Id; wallId: Id }>(
   (draft, { stripId, wallId }) => {
     const strip = stripOf(draft, stripId);
     wallLength(draft, wallId);
+    const parts = strip.segments
+      .filter((s) => s.wallId === wallId)
+      .sort((x, y) => x.fromMm - y.fromMm);
+    joinBlocks(
+      draft,
+      stripId,
+      parts.map((s) => s.id),
+      wallId,
+    );
     strip.segments = strip.segments.filter((s) => s.wallId !== wallId);
     if (!strip.wallIds.includes(wallId)) strip.wallIds.push(wallId);
   },
@@ -525,6 +589,8 @@ const setInput = foundationSchema
     orders: true,
     sheets: true,
     meshes: true,
+    blockTypes: true,
+    blockWalls: true,
   })
   .partial();
 /** Nastaví desku, její obrys, vrstvy pod ní, úroveň výkopu nebo stěny vědomě bez pasu. Mění jen poslaná pole. */
@@ -753,4 +819,134 @@ export const removeMeshLayer = defineCommand<{ id: Id }>(
     if (isEmpty(f)) delete draft.foundation;
   },
   z.strictObject({ id }),
+);
+
+const typeInput = z.strictObject({
+  id: id.optional(),
+  ...z.strictObject(blockTypeFields).partial().shape,
+});
+/** Založí typ tvárnice, nebo změní poslaná pole. Ostatních typů se změna netýká. */
+export const saveBlockType = defineCommand<z.infer<typeof typeInput>>(
+  'foundation.saveBlockType',
+  (draft, { id: typeId, ...changes }, ctx) => {
+    const types = draft.foundation?.blockTypes ?? [];
+    const old = types.find((x) => x.id === typeId);
+    if (typeId && !old) throw new CommandError('Typ tvárnice neexistuje.');
+    const parsed = blockTypeSchema.safeParse({
+      maker: '',
+      code: '',
+      bedJointMm: 0,
+      headJointMm: 0,
+      beddingMm: 0,
+      fill: null,
+      perPallet: null,
+      source: '',
+      date: '',
+      ...old,
+      ...defined(changes),
+      id: old?.id ?? ctx.ids.next(),
+    });
+    if (!parsed.success)
+      throw new CommandError('Zkontrolujte název a rozměry tvárnice. Typ potřebuje běžný kus.');
+    draft.foundation ??= empty();
+    if (old) draft.foundation.blockTypes = types.map((x) => (x.id === old.id ? parsed.data : x));
+    else draft.foundation.blockTypes.push(parsed.data);
+  },
+  typeInput,
+);
+
+export const removeBlockType = defineCommand<{ id: Id }>(
+  'foundation.removeBlockType',
+  (draft, payload) => {
+    const f = draft.foundation;
+    if (!f?.blockTypes.some((x) => x.id === payload.id))
+      throw new CommandError('Typ tvárnice neexistuje.');
+    if (f.blockWalls.some((x) => x.typeId === payload.id))
+      throw new CommandError('Typ používá bednění. Nejdřív u něj vyberte jiný.');
+    f.blockTypes = f.blockTypes.filter((x) => x.id !== payload.id);
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ id }),
+);
+
+const wallChanges = z.strictObject(blockWallFields).partial().shape;
+const checkBlockWall = (d: D, w: FormBlockWall) => {
+  const f = d.foundation;
+  if (!f?.blockTypes.some((x) => x.id === w.typeId))
+    throw new CommandError('Typ tvárnice neexistuje.');
+  const { place } = w;
+  if (place.kind === 'own') {
+    floorExists(d, place.floorId);
+    if (span(place) < 1) throw new CommandError('Bednění má nulovou délku.');
+  }
+};
+const addBlocksInput = z.strictObject({
+  ...wallChanges,
+  typeId: id,
+  places: z.array(blockPlaceSchema).min(1).max(500),
+});
+/** Založí bednění na vybraných úsecích pasů nebo samostatné stěny se společným nastavením. */
+export const addBlockWalls = defineCommand<z.infer<typeof addBlocksInput>>(
+  'foundation.addBlockWalls',
+  (draft, { places, ...fields }, ctx) => {
+    for (const place of places) {
+      if (place.kind === 'strip') {
+        const strip = stripOf(draft, place.stripId);
+        if (
+          !strip.wallIds.includes(place.runId) &&
+          !strip.segments.some((s) => s.id === place.runId)
+        )
+          throw new CommandError('Úsek pasu neexistuje.');
+        if (blocksOn(draft, place.stripId, place.runId).length)
+          throw new CommandError('Na úseku už ztracené bednění je.');
+      }
+      const parsed = blockWallSchema.safeParse({
+        align: 'axis',
+        offsetMm: 0,
+        startExtMm: 0,
+        endExtMm: 0,
+        rows: 1,
+        targetMm: null,
+        concrete: '',
+        stage: null,
+        ...defined(fields),
+        place,
+        id: ctx.ids.next(),
+      });
+      if (!parsed.success) throw new CommandError('Zkontrolujte počet řad a posuny bednění.');
+      checkBlockWall(draft, parsed.data);
+      draft.foundation!.blockWalls.push(parsed.data);
+    }
+  },
+  addBlocksInput,
+);
+
+const saveBlocksInput = z.strictObject({ ids: z.array(id).min(1).max(2000), ...wallChanges });
+/** Změní poslaná pole na všech vybraných úsecích bednění. */
+export const saveBlockWalls = defineCommand<z.infer<typeof saveBlocksInput>>(
+  'foundation.saveBlockWalls',
+  (draft, { ids, ...changes }) => {
+    const f = draft.foundation;
+    for (const wallId of new Set(ids)) {
+      const i = f?.blockWalls.findIndex((x) => x.id === wallId) ?? -1;
+      if (!f || i < 0) throw new CommandError('Ztracené bednění neexistuje.');
+      const parsed = blockWallSchema.safeParse({ ...f.blockWalls[i]!, ...defined(changes) });
+      if (!parsed.success) throw new CommandError('Zkontrolujte počet řad a posuny bednění.');
+      checkBlockWall(draft, parsed.data);
+      f.blockWalls[i] = parsed.data;
+    }
+  },
+  saveBlocksInput,
+);
+
+export const removeBlockWalls = defineCommand<{ ids: Id[] }>(
+  'foundation.removeBlockWalls',
+  (draft, { ids }) => {
+    const f = draft.foundation;
+    if (!f || ids.some((x) => !f.blockWalls.some((w) => w.id === x)))
+      throw new CommandError('Ztracené bednění neexistuje.');
+    f.blockWalls = f.blockWalls.filter((x) => !ids.includes(x.id));
+    if (isEmpty(f)) delete draft.foundation;
+  },
+  z.strictObject({ ids: z.array(id).min(1).max(2000) }),
 );

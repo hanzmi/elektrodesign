@@ -1,0 +1,94 @@
+import { z } from 'zod';
+import { type Id, isId } from './ids';
+
+/** Ztracené bednění nad pasem: typy tvárnic a postavené běhy. Hodnoty zadává uživatel. */
+const id = z.string().refine((v): v is Id => isId(v), 'Neplatné ID');
+const name = z.string().trim().max(120);
+const size = z.number().positive().max(20_000);
+const joint = z.number().min(0).max(1000);
+const shift = z.number().min(-10_000).max(10_000);
+const level = z.number().min(-100_000).max(100_000);
+const point = z.strictObject({ x: z.number().finite(), y: z.number().finite() });
+
+export const BLOCK_PIECE_KINDS = ['normal', 'half', 'end', 'corner', 'special'] as const;
+export const blockPieceSchema = z.strictObject({
+  kind: z.enum(BLOCK_PIECE_KINDS),
+  code: name,
+  lengthMm: size,
+  /** Dutiny od levého čela; null = výrobce je neudává nebo zatím nejsou zadané. */
+  cavities: z
+    .array(z.strictObject({ atMm: joint.max(20_000), lengthMm: size, widthMm: size }))
+    .max(20)
+    .nullable(),
+  /** Plněné drážky v příčkách, litry na kus; patří k výplni počítané z dutin. */
+  groovesL: z.number().min(0).max(10_000).nullable(),
+  /** Výplň tohoto kusu v jednotce zvolené metody. */
+  fill: z.number().positive().max(10_000).nullable(),
+});
+export const BLOCK_FILL_METHODS = [
+  'lPerPiece',
+  'm3PerPiece',
+  'lPerM2',
+  'm3PerM2',
+  'cavity',
+] as const;
+export const blockTypeFields = {
+  name: name.min(1),
+  maker: name,
+  code: name,
+  heightMm: size,
+  widthMm: size,
+  /** Výšková a podélná spára; 0 = suchá skladba. */
+  bedJointMm: joint,
+  headJointMm: joint,
+  /** Zakládací vrstva pod první řadou. */
+  beddingMm: joint,
+  /** Rodina kusů; aspoň jeden běžný. */
+  pieces: z
+    .array(blockPieceSchema)
+    .min(1)
+    .max(30)
+    .refine((v) => v.some((x) => x.kind === 'normal'), 'Chybí běžný kus.'),
+  /** Jediná metoda výplně betonem; null = nezadaná. */
+  fill: z
+    .strictObject({
+      method: z.enum(BLOCK_FILL_METHODS),
+      /** Spotřeba na m² jedné pohledové strany; u ostatních metod null. */
+      perM2: z.number().positive().max(100_000).nullable(),
+      /** Na jakou skladbu se spotřeba vztahuje a odkud je. */
+      note: z.string().trim().max(500),
+    })
+    .nullable(),
+  perPallet: z.int().min(1).max(10_000).nullable(),
+  source: z.string().trim().max(500),
+  date: z.string().max(10),
+};
+export const blockTypeSchema = z.strictObject({ id, ...blockTypeFields });
+
+export const blockPlaceSchema = z.discriminatedUnion('kind', [
+  /** Úsek základového pasu; tvar i horní hrana se berou z něj. */
+  z.strictObject({ kind: z.literal('strip'), stripId: id, runId: id }),
+  /** Samostatná stěna v souřadnicích podlaží, výška nad ±0. */
+  z.strictObject({ kind: z.literal('own'), floorId: id, a: point, b: point, baseMm: level }),
+]);
+export const blockWallFields = {
+  typeId: id,
+  /** Který líc nebo osa tvárnice lícuje s pasem, ve směru osy. */
+  align: z.enum(['axis', 'left', 'right']),
+  /** Další posun; kladný = vpravo ve směru osy. */
+  offsetMm: shift,
+  /** Přesah přes konec úseku; záporný = zkrácení. */
+  startExtMm: shift,
+  endExtMm: shift,
+  rows: z.int().min(1).max(100),
+  /** Cílová horní hrana nad ±0; null = bez cíle. */
+  targetMm: level.nullable(),
+  /** Označení výplňového betonu. */
+  concrete: name,
+  stage: z.int().min(1).max(99).nullable(),
+};
+export const blockWallSchema = z.strictObject({ id, place: blockPlaceSchema, ...blockWallFields });
+export type FormBlockPiece = z.infer<typeof blockPieceSchema>;
+export type FormBlockType = z.infer<typeof blockTypeSchema>;
+export type FormBlockPlace = z.infer<typeof blockPlaceSchema>;
+export type FormBlockWall = z.infer<typeof blockWallSchema>;
