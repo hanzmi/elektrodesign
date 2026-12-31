@@ -14,6 +14,8 @@ export type VectorStroke =
   | 'route'
   | 'hidden'
   | 'mask'
+  | 'shade'
+  | 'shadeDark'
   | PipeStroke;
 
 /** Tloušťka (mm), barva a čárkování čar; stejné pro obrazovku, SVG i PDF. */
@@ -34,6 +36,9 @@ export const VECTOR_STROKES: Record<
   hidden: { width: 0.13, color: '#667085', dash: [1.5, 1] },
   // bílý podklad pod značkou, aby její zkratku neškrtala čára ani stěna
   mask: { width: 0.1, color: '#ffffff', dash: null },
+  // výplně montážních listů, rozlišitelné i v černobílém tisku
+  shade: { width: 0.1, color: '#eceff3', dash: null },
+  shadeDark: { width: 0.1, color: '#c3c9d2', dash: null },
   // potrubí a vodiče uzemnění; stejná média se liší i čárkou, aby šla rozeznat v černobílém tisku
   cold: { width: 0.5, color: '#0b78d0', dash: null },
   hot: { width: 0.5, color: '#c92a2a', dash: [5, 1.5] },

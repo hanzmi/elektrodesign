@@ -19,6 +19,7 @@ import { OptionalNumberField, SelectField } from './fields';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 3 });
 
+import { FoundationSheets } from './FoundationSheets';
 /** Výkaz základů: čisté množství, nákup, cena a po rozbalení odkud se vzaly. */
 export function FoundationReport({ onShow }: { onShow: (part: FoundationPart) => void }) {
   const { t } = useTranslation();
@@ -26,6 +27,7 @@ export function FoundationReport({ onShow }: { onShow: (part: FoundationPart) =>
   const report = useMemo(() => foundationReport(p), [p]);
   const [kind, setKind] = useState('');
   const [stage, setStage] = useState('');
+  const picked = stage === '' ? null : stage === '-' ? 'none' : Number(stage);
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   if (!report.rows.length) return <p>{t('foundation.nothing')}</p>;
@@ -144,14 +146,15 @@ export function FoundationReport({ onShow }: { onShow: (part: FoundationPart) =>
         </tbody>
       </table>
       {!rows.length && <p>{t('foundation.report.empty')}</p>}
-      <Order stage={stage} />
+      <Order stage={picked} />
+      <FoundationSheets stage={picked} />
       {stage && <p className="hint">{t('foundation.report.stageHint')}</p>}
     </div>
   );
 }
 
 /** Nákupní sešit za etapu vybranou nad výkazem. */
-function Order({ stage }: { stage: string }) {
+function Order({ stage }: { stage: number | 'none' | null }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const [prices, setPrices] = useState(false);
@@ -160,15 +163,14 @@ function Order({ stage }: { stage: string }) {
     setError('');
     try {
       const { foundationFileName, foundationWorkbook } = await import('../export/foundation-xlsx');
-      const picked = stage === '' ? null : stage === '-' ? 'none' : Number(stage);
       const name = foundationFileName(p, t('foundation.sheet.fileName'), t);
-      downloadBytes(foundationWorkbook(p, { stage: picked, prices }, t), `${name}.xlsx`, XLSX_MIME);
+      downloadBytes(foundationWorkbook(p, { stage, prices }, t), `${name}.xlsx`, XLSX_MIME);
     } catch (e) {
       setError((e as Error).message);
     }
   };
   return (
-    <div data-testid="foundation-order">
+    <div data-testid="foundation-purchase">
       <h5>{t('foundation.sheet.order')}</h5>
       <label className="foundation-check">
         <input

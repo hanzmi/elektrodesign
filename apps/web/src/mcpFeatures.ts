@@ -1,5 +1,6 @@
 import { WIFI_BAND_NAMES, newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
+import { ASSEMBLY_GROUPS } from '../../../packages/electrical/src/assembly/groups';
 import { BOM_GROUPS } from '../../../packages/electrical/src/bom-groups';
 import { INSTALL_MODES } from '../../../packages/core/src/model';
 import { SOCKET_LOAD_TYPES } from '../../../packages/core/src/socket-load';
@@ -102,7 +103,7 @@ export const features = {
   export_document: {
     mode: 'read',
     description:
-      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno). scale, paper a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationSheets (pdf, svg; montážní listy základů pro stavbu: plány a řezy pasů, výztuž, tvárnice po řadách s čísly a dořezy, vrstvy, deska, síť, zemnič s kontrolou před zakrytím; stage vybere etapu, foundationPart část, paper A4 (výchozí) nebo A3, landscape na šířku; neplatná pokládka sítě se nekreslí), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno). scale, paper (A3, A2) a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
     schema: z.strictObject({
       document: z
         .enum([
@@ -115,6 +116,7 @@ export const features = {
           'walls',
           'complete',
           'foundationOrder',
+          'foundationSheets',
         ])
         .optional(),
       format: z.enum(['pdf', 'svg', 'dxf', 'glb', 'ifc', 'xlsx']).optional(),
@@ -124,11 +126,13 @@ export const features = {
       wallId: id.optional(),
       side: z.enum(['left', 'right']).optional(),
       scale: z.union([z.literal(50), z.literal(100)]).optional(),
-      paper: z.enum(['A3', 'A2']).optional(),
+      paper: z.enum(['A4', 'A3', 'A2']).optional(),
       rackId: id.optional(),
       trade: z.enum(FLOOR_TRADES).optional(),
       stage: z.union([z.int().min(1).max(99), z.literal('none')]).optional(),
       prices: z.boolean().optional(),
+      foundationPart: z.enum(ASSEMBLY_GROUPS).optional(),
+      landscape: z.boolean().optional(),
       documentId: id.optional(),
       part: z.int().positive().optional(),
     }),

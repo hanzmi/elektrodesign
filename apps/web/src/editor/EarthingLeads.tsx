@@ -23,6 +23,7 @@ import { toNumber } from '../ui/number';
 import { Disclosure } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './foundation.css';
+import { useFoundationMarks } from './foundationMarks';
 
 const fmt = (n: number, digits = 0) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 const long = (k: EarthLeadItemKind) => k === 'sleeve' || k === 'guard';
@@ -87,6 +88,7 @@ export function EarthingLeads({
 }) {
   const { t } = useTranslation();
   const { project: p } = useProjectStore();
+  const marks = useFoundationMarks();
   const [own, setOwn] = useState<Id | null>(null);
   const electrode = earthingNetwork(p).edges.some((e) => e.medium === 'electrode');
   const leads = earthLeads(p);
@@ -115,7 +117,8 @@ export function EarthingLeads({
               onClick={() => select(x.lead.id === selected ? null : x.lead.id)}
             >
               <b>
-                {x.lead.name} · {t(`earthwork.lead.purposes.${x.lead.purpose}`)}
+                {marks.lead(x.lead.id)} · {x.lead.name} ·{' '}
+                {t(`earthwork.lead.purposes.${x.lead.purpose}`)}
               </b>
               <small>{facts(x, t).join(' · ')}</small>
             </button>

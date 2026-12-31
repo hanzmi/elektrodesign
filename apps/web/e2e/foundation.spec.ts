@@ -523,6 +523,14 @@ test('síť: přesah v okách, návrh pokládky, nářez, ruční posun a výkaz
     base.getByTestId('order-xlsx').click(),
   ]);
   expect(file.suggestedFilename()).toMatch(/^Základy – nákup.*\.xlsx$/);
+  await base.getByTestId('sheets-group').selectOption('mesh');
+  await base.getByTestId('sheets-paper').selectOption('A3-');
+  const [sheets] = await Promise.all([
+    page.waitForEvent('download'),
+    base.getByTestId('sheets-pdf').click(),
+  ]);
+  expect(sheets.suggestedFilename()).toMatch(/^Základy – montážní listy.*\.pdf$/);
+  await expect(base.getByTestId('sheets-message')).toContainText('listů');
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-order.png' });
   await base.getByTestId('base-mesh').click();
 

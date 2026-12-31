@@ -28,6 +28,7 @@ import { Disclosure } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { localToWorld } from './view';
 import './foundation.css';
+import { useFoundationMarks } from './foundationMarks';
 
 const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 const metres = (mm: number) => fmt(mm / 1000, 3);
@@ -283,6 +284,7 @@ function Plan({
   }, [p.routeEdges, p.routeNodes, p.routes, p.earthwork, p.foundation, p.materialPricesCzk]);
 
   const now = earthingCut(p, material);
+  const mark = useFoundationMarks().conductor(material);
   const cut = chosen?.cut ?? now;
   const planned = Object.values(p.earthwork?.joints ?? {}).some((x) => x.auto);
   const active = !!now.stock?.items.length;
@@ -426,7 +428,8 @@ function Plan({
         {cut.bins.map((b) => (
           <li key={b.no}>
             <b style={{ color: sheetColor(b.no) }}>
-              {b.no}. {b.item.name || t(`earthwork.cut.kinds.${b.item.kind}`)} {metres(b.mm)} m
+              {mark}-R{b.no} · {b.item.name || t(`earthwork.cut.kinds.${b.item.kind}`)}{' '}
+              {metres(b.mm)} m
             </b>{' '}
             {[
               t('earthwork.cut.cuts', {
@@ -455,7 +458,7 @@ function Plan({
             <tr key={x.no} aria-selected={piece === x.no}>
               <td>
                 <Action small onClick={() => setPiece(piece === x.no ? null : x.no)}>
-                  {x.no}
+                  {mark}-{x.no}
                 </Action>
               </td>
               <td>

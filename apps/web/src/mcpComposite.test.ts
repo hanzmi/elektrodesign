@@ -949,6 +949,27 @@ describe('export dokumentace', () => {
     );
   });
 
+  it('montážní listy vydá jako SVG i PDF pro vybranou část', async () => {
+    store().replace(buildHouseA());
+    reopen();
+    const svg = await content('export_document', {
+      document: 'foundationSheets',
+      format: 'svg',
+      foundationPart: 'blocks',
+    });
+    expect(svg.resource!.text).toContain('Tvárnice: řada 1 z 2');
+    expect(svg.resource!.text).not.toContain('Zemnič: díly');
+    await expect(
+      call('export_document', { document: 'foundationSheets', paper: 'A2' }),
+    ).rejects.toThrow('A4 nebo A3');
+    await expect(call('export_document', { document: 'floor', paper: 'A4' })).rejects.toThrow(
+      'jen montážní listy',
+    );
+    await expect(
+      call('export_document', { document: 'foundationSheets', format: 'svg', stage: 9 }),
+    ).rejects.toThrow('žádný list');
+  });
+
   it('odmítne nesmyslné kombinace a cizí dokument', async () => {
     const refused: [object, string][] = [
       [{}, 'Zadej document'],

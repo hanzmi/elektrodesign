@@ -29,6 +29,7 @@ import { type MeshView, NO_MESH_VIEW, sheetColor } from './FoundationMeshMap';
 import { Disclosure } from './FoundationRuns';
 import type { SlabTool } from './FoundationSlab';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+import { useFoundationMarks } from './foundationMarks';
 
 const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 
@@ -43,6 +44,7 @@ interface Props {
 export function FoundationMesh({ view, setView, tool, setTool }: Props) {
   const { t } = useTranslation();
   const { project: p, batch } = useProjectStore();
+  const marks = useFoundationMarks();
   const f = p.foundation;
   const layers = foundationMeshes(p);
   const current = layers.find((x) => x.layer.id === view.layerId) ?? layers[0];
@@ -83,7 +85,9 @@ export function FoundationMesh({ view, setView, tool, setTool }: Props) {
                   setView({ ...NO_MESH_VIEW, both: view.both, layerId: x.layer.id });
                 }}
               >
-                <b>{x.layer.name}</b>
+                <b>
+                  {marks.mesh(x.layer.id)} · {x.layer.name}
+                </b>
                 <small>
                   {x.done
                     ? t('foundation.mesh.state.done', { n: x.check!.sheets })
