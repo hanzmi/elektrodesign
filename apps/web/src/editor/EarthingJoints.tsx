@@ -15,6 +15,7 @@ import {
   addRoutePath,
   foundationTakeoff,
   joinRouteCrossing,
+  moveEarthJoint,
   stripPaths,
 } from '@ed/geometry';
 import { type EarthPoint, earthingNetwork } from '@ed/services';
@@ -170,6 +171,7 @@ export function EarthingJoints({
                           ))}
                         </ul>
                       )}
+                      {x.kind === 'splice' && <SplicePlace key={x.nodeId} nodeId={x.nodeId} />}
                       <div className="foundation-picks">
                         <Action small onClick={() => jump(x.at, { edgeId: x.edgeIds[0]! })}>
                           {t('earthwork.show')}
@@ -253,6 +255,52 @@ export function EarthingJoints({
         </>
       )}
     </div>
+  );
+}
+
+/** Zámek a posun místa podélného spoje; posunutý spoj další návrh dělení nechá být. */
+function SplicePlace({ nodeId }: { nodeId: Id }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const [by, setBy] = useState('');
+  const auto = p.earthwork?.joints[nodeId]?.auto;
+  const mm = toNumber(by || 'x');
+  return (
+    <>
+      {auto && (
+        <>
+          <p className="hint">{t('earthwork.cut.auto')}</p>
+          <Action
+            small
+            data-testid="earth-joint-lock"
+            onClick={() => dispatch(setEarthJoint({ nodeId, lock: true }))}
+          >
+            {t('earthwork.cut.lock')}
+          </Action>
+        </>
+      )}
+      <form
+        className="heat-fields"
+        onSubmit={(e) => {
+          e.preventDefault();
+          dispatch(moveEarthJoint({ nodeId, byMm: mm }));
+          setBy('');
+        }}
+      >
+        <label>
+          {t('earthwork.cut.move')}
+          <input
+            value={by}
+            inputMode="decimal"
+            data-testid="earth-joint-by"
+            onChange={(e) => setBy(e.target.value)}
+          />
+        </label>
+        <button disabled={!Number.isFinite(mm) || mm === 0} data-testid="earth-joint-move">
+          {t('earthwork.cut.moveDo')}
+        </button>
+      </form>
+    </>
   );
 }
 

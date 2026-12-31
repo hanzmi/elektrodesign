@@ -47,7 +47,7 @@ import {
   type BomPanelDeviceRow,
   type BomSource,
 } from './bom';
-import { earthingPurchase } from './earthing-purchase';
+import { earthJointKey, earthingPurchase } from './earthing-purchase';
 import { stripParts } from './led-run';
 import { deviceInfos } from './proposal';
 import { isLowVoltageCable } from './routing/route';
@@ -508,7 +508,7 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     // gramy se kupují po balení, ve výkazu jsou v kg
     const scale = x.unit === 'g' ? 0.001 : 1;
     const row = line(
-      'earthJoint:' + JSON.stringify([kind, name, code, x.unit]),
+      earthJointKey(kind, name, code, x.unit),
       { group: 'earthJoint', kind, name, code },
       'electrical',
       x.unit === 'g' ? 'kg' : x.unit,

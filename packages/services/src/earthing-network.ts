@@ -5,6 +5,7 @@ import {
   type Id,
   type PipeMedium,
   type Project,
+  earthMaterialKey,
   effectiveRouteNodes,
 } from '@ed/core';
 import {
@@ -45,6 +46,8 @@ export interface EarthJoint {
   detail: EarthDetail | null;
   /** Detail je výjimka jen u tohoto spoje. */
   own: boolean;
+  /** Úsek, jehož díl nese přesah; null = podle pořadí. */
+  overId: Id | null;
   /** Proč spoj ještě není vyřešený. */
   issues: EarthJointIssue[];
 }
@@ -77,6 +80,8 @@ export interface EarthNetwork {
   openEnds: { nodeId: Id; edgeId: Id; at: EarthPoint }[];
   /** Průběžné ohyby stejného vodiče; spoj na nich nevzniká. */
   bends: { nodeId: Id; at: EarthPoint; deg: number }[];
+  /** Vodiče, které uzlem procházejí vcelku. */
+  passes: { nodeId: Id; edgeIds: [Id, Id]; deg: number }[];
   /** Uzavřená smyčka: každý uzel zemniče má aspoň dvě větve, null = bez zemniče. */
   closed: boolean | null;
 }
@@ -201,6 +206,7 @@ function compute(p: Project): EarthNetwork {
   const joints: EarthJoint[] = [];
   const bends: EarthNetwork['bends'] = [];
   const openEnds: EarthNetwork['openEnds'] = [];
+  const passes: EarthNetwork['passes'] = [];
   for (const [nodeId, list] of at) {
     const here = point(nodeId);
     const dir = (e: EarthEdge) => {
@@ -245,7 +251,11 @@ function compute(p: Project): EarthNetwork {
     else if (list.length === 2) kind = 'transition';
     else kind = 'multi';
     // ve zkušebním místě spojuje vodiče zkušební svorka
-    if (tests.has(nodeId) && list.length <= 2) kind = null;
+    const test = tests.has(nodeId) && list.length <= 2;
+    if (test) kind = null;
+    if (kind !== 'splice' && !test)
+      for (const { pair, deg } of through)
+        passes.push({ nodeId, edgeIds: [pair[0].id, pair[1].id], deg });
     if (!kind) continue;
     const ordered = [...through.flatMap((x) => x.pair), ...left];
     const materials = [...new Set(ordered.map((e) => e.material))];
@@ -275,6 +285,7 @@ function compute(p: Project): EarthNetwork {
       environment: env,
       detail: detail ?? null,
       own,
+      overId: list.find((e) => e.id === setting?.over)?.id ?? null,
       issues,
     });
   }
@@ -314,13 +325,12 @@ function compute(p: Project): EarthNetwork {
         ring.set(x, (ring.get(x) ?? new Set()).add(y));
   const closed = ring.size ? hasLoop(ring) : null;
   joints.sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1));
-  return { edges, joints, crossings, openEnds, bends, closed };
+  return { edges, joints, crossings, openEnds, bends, passes, closed };
 }
 
-const plain = (v: string) => v.toLocaleLowerCase('cs').replaceAll(/\s+/g, '').replaceAll('x', '×');
 /** Shoda označení vodiče bez ohledu na mezery a znak násobení. */
 const fits = (list: readonly string[], material: string) =>
-  list.some((x) => plain(x) === plain(material));
+  list.some((x) => earthMaterialKey(x) === earthMaterialKey(material));
 
 /** Přípojnice, vývod pospojování nebo rozvaděč, ke kterému vodič vede. */
 function atDevice(p: Project, v: EarthPoint): boolean {

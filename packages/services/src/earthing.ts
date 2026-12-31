@@ -2,6 +2,7 @@ import type { EarthingSettings, Project, UnitKind } from '@ed/core';
 import { CommandError, defineCommand } from '@ed/core';
 import { z } from 'zod';
 import { earthingNetwork } from './earthing-network';
+import { earthLaps } from './earthing-runs';
 import type { ServiceQuantity } from './network';
 
 const EARTHING_UNITS: readonly UnitKind[] = ['airRod', 'earthRod', 'testJoint'];
@@ -48,6 +49,7 @@ export function earthingQuantities(p: Project): ServiceQuantity[] {
     old.sources.push(source);
     rows.set(id, old);
   };
+  const laps = earthLaps(earthingNetwork(p));
   for (const e of earthingNetwork(p).edges)
     if (e.medium)
       add(
@@ -59,7 +61,11 @@ export function earthingQuantities(p: Project): ServiceQuantity[] {
           angle: null,
           material: e.material,
         },
-        { id: e.id, at: { kind: 'routeEdge', id: e.id }, qty: e.lengthM },
+        {
+          id: e.id,
+          at: { kind: 'routeEdge', id: e.id },
+          qty: e.lengthM + (laps.get(e.id) ?? 0) / 1000,
+        },
       );
   for (const u of Object.values(p.units))
     if (isEarthingUnit(u.kind))

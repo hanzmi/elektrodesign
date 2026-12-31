@@ -28,6 +28,7 @@ import { type MeshView, NO_MESH_VIEW } from './FoundationMeshMap';
 import { FoundationMap, type MapTool } from './FoundationMap';
 import type { SlabTool } from './FoundationSlab';
 import { BuildingSection } from './BuildingSection';
+import type { EarthCutDrawing } from './EarthingCutMap';
 import { EarthingPanel } from './EarthingPanel';
 import { type FoundationDrawing, FoundationPanel } from './FoundationPanel';
 import './foundation-workspace.css';
@@ -242,6 +243,7 @@ export function FoundationWorkspace() {
   );
   const [mesh, setMesh] = useState<MeshView>(NO_MESH_VIEW);
   const [joint, setJoint] = useState<Id | null>(null);
+  const [earthCut, setEarthCut] = useState<EarthCutDrawing | null>(null);
   const inspector = useRef<HTMLDivElement>(null);
   const level = plan.levels.find((l) => l.id === active) ?? plan.levels.at(-1);
   const overlay = plan.levels.find((l) => l.id === overlayId && l !== level);
@@ -469,6 +471,7 @@ export function FoundationWorkspace() {
             }
             earth={earth}
             joints={earth ? earthMarks : null}
+            cut={earth ? earthCut : null}
             opacity={opacity / 100}
             draft={editingWalls ? draft : null}
             toggleWall={(id) =>
@@ -596,7 +599,9 @@ export function FoundationWorkspace() {
           {commandError && (
             <p role="alert">{t('editor.commandRejected', { message: commandError })}</p>
           )}
-          {earth && <EarthingPanel onDraw={drawing} joint={joint} onJoint={setJoint} />}
+          {earth && (
+            <EarthingPanel onDraw={drawing} joint={joint} onJoint={setJoint} onCut={setEarthCut} />
+          )}
           {part === 'floor' && (
             <>
               <h4>{level.name}</h4>

@@ -49,6 +49,7 @@ export * from './room-openings';
 export * from './exchange';
 export * from './site-place';
 export * from './foundation-earth';
+export * from './earth-cut-commands';
 export * from './foundation-mesh';
 export * from './foundation-mesh-plan';
 export * from './foundation-orders';
