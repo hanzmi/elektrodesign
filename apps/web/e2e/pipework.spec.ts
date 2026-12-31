@@ -96,6 +96,14 @@ test('složená kanalizace: nález vede na místo, vložení odbočky, návrh k 
   await expect(view.getByTestId('pipe-plan').first()).toContainText('Nejméně spojů');
   await view.getByTestId('pipe-plan-show').first().click();
   await expect(view.getByTestId('pipe-ghost').first()).toBeAttached();
+  await view.getByTestId('pipe-allowed').click();
+  await view.getByRole('button', { name: 'Zrušit výběr', exact: true }).click();
+  await expect(view.getByTestId('pipe-plan')).toHaveCount(0);
+  await expect(view.getByTestId('pipe-ghost')).toHaveCount(0);
+  await expect(view.getByTestId('pipe-propose')).toBeDisabled();
+  await view.getByRole('button', { name: 'Vybrat vše', exact: true }).click();
+  await view.getByTestId('pipe-propose').click();
+  await expect(view.getByTestId('pipe-plan').first()).toContainText('po prořezu');
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-kg-fill.png' });
   // koleno s náhledem na opačnou stranu
   await view.getByTestId('pipe-group-elbow').click();

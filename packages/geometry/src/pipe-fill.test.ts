@@ -37,10 +37,11 @@ describe('doplnění mezi dvěma body', () => {
     const whole = fill(k, runId, to(k, 1880));
     expect(whole.plans).toHaveLength(1);
     expect(whole.plans[0]).toMatchObject({ joints: 2, cuts: 0, boughtMm: 2000, restMm: 0 });
+    k.run(savePipeRules({ kerfMm: 3 }));
     const cut = fill(k, runId, to(k, 1800));
     expect(cut.plans[0]).toMatchObject({ joints: 2, cuts: 1, boughtMm: 2000 });
     expect(cut.plans[0]!.parts.map((x) => x.trimMm ?? 0)).toEqual([0, 80]);
-    k.run(savePipeRules({ kerfMm: 3 }));
+    expect(cut.plans[0]!.restMm).toBe(77);
     lay(k, runId, cut);
     expect(k.list[0]!.parts.at(-1)!.ends[1]!.at[0]).toBeCloseTo(1800);
     const bill = pipeBill(k.p);
@@ -48,6 +49,17 @@ describe('doplnění mezi dvěma body', () => {
     expect(bill.cuts).toHaveLength(1);
     expect(bill.cuts[0]).toMatchObject({ cuts: 1, leftMm: 77 });
     expect(bill.lengths).toEqual({ axisMm: 1800, fittedMm: 1920, boughtMm: 2000 });
+  });
+
+  it('respektuje povolené výrobky i prázdný výběr', () => {
+    const k = kit();
+    const short = k.pipe(1000);
+    k.pipe(2000);
+    const runId = k.begin();
+    const plans = (productIds: Id[]) =>
+      proposePipeFill(k.p, { runId, on: null, target: to(k, 1800), productIds }).plans;
+    expect(plans([])).toEqual([]);
+    expect(plans([short])[0]?.parts.map((p) => p.productId)).toEqual([short, short]);
   });
 
   it('nejdřív málo spojů, potom méně řezů; levnější varianta jen s úplnými cenami', () => {

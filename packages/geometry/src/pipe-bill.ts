@@ -1,6 +1,10 @@
 import { type Id, type PipeProduct, type Project, isPipeStick } from '@ed/core';
 import { type PlacedPipe, pipeAssemblies } from './pipes';
 
+/** Zbytek před posledním řezem, včetně případného nedostatku materiálu. */
+export const pipeLeftAfterCut = (rest: number, kerfMm: number) =>
+  rest < 0.05 ? rest : Math.max(0, rest - kerfMm);
+
 export interface PipeCutUse {
   partId: Id;
   mark: string;
@@ -97,7 +101,7 @@ export function pipeBill(p: Project, runId?: Id): PipeBill {
     const rest = lengthMm === null ? null : lengthMm - taken - (uses.length - 1) * kerfMm;
     // poslední řez odpadá, když kus vyjde přesně do konce
     const cuts = rest !== null && rest < 0.05 ? uses.length - 1 : uses.length;
-    const leftMm = rest === null ? null : rest < 0.05 ? rest : Math.max(0, rest - kerfMm);
+    const leftMm = rest === null ? null : pipeLeftAfterCut(rest, kerfMm);
     const waste = leftMm !== null && leftMm > 0.05 && minRestMm !== null && leftMm < minRestMm;
     return { ...{ key, source, id, product, lengthMm, uses, cuts, kerfMm }, leftMm, waste };
   };

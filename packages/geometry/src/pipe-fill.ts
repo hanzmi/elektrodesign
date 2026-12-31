@@ -8,6 +8,7 @@ import {
   effectiveRouteNodes,
   isPipeStick,
 } from '@ed/core';
+import { pipeLeftAfterCut } from './pipe-bill';
 import {
   type PipePartInput,
   pipeExit,
@@ -104,7 +105,7 @@ const STEP = 10;
 function straight(options: Option[], rests: Option[], needMm: number, goal: PipeFillGoal) {
   type Best = { cost: number[]; parts: PipePartInput[]; joints: number; cuts: number };
   if (Math.abs(needMm) < 0.05)
-    return { cost: [0, 0, 0, 0], parts: [], joints: 0, cuts: 0, bought: 0, rest: 0, price: 0 };
+    return { cost: [0, 0, 0, 0], parts: [], joints: 0, cuts: 0, bought: 0, price: 0 };
   if (needMm < 0) return null;
   const size = Math.floor(needMm * STEP + 0.5);
   const weight = (o: Option) =>
@@ -131,7 +132,7 @@ function straight(options: Option[], rests: Option[], needMm: number, goal: Pipe
     for (let s = sum; s > 0; s -= units[via[s]!]!) list.push(options[via[s]!]!);
     return list;
   };
-  let best: (Best & { bought: number; rest: number; price: number | null }) | null = null;
+  let best: (Best & { bought: number; price: number | null }) | null = null;
   const consider = (sum: number, extra: Option[], cut: { o: Option; trim: number } | null) => {
     if (sum < 0 || sum > size || first[sum] === Infinity) return;
     const all = [...extra, ...(cut ? [cut.o] : [])];
@@ -158,7 +159,7 @@ function straight(options: Option[], rests: Option[], needMm: number, goal: Pipe
       joints: list.reduce((s, o) => s + o.joints, 0),
       cuts: cut ? 1 : 0,
       bought: list.reduce((s, o) => s + o.bought, 0),
-      rest: cut && cut.o.bought ? cut.trim : 0,
+
       price: prices.some((v) => v === null) ? null : prices.reduce<number>((s, v) => s + v!, 0),
     };
   };
@@ -183,7 +184,7 @@ function straight(options: Option[], rests: Option[], needMm: number, goal: Pipe
           consider(sum, extra, { o, trim: base / STEP + sum / STEP + o.add - needMm });
     }
   }
-  return best as (Best & { bought: number; rest: number; price: number | null }) | null;
+  return best as (Best & { bought: number; price: number | null }) | null;
 }
 
 interface Kit {
@@ -317,7 +318,9 @@ const join = (goal: PipeFillGoal, kit: Kit, bits: (Straight | PipePartInput)[]):
     joints: sum((x) => x.joints, 1),
     cuts: sum((x) => x.cuts),
     boughtMm: sum((x) => x.bought),
-    restMm: sum((x) => x.rest),
+    restMm: sum((x) =>
+      x.parts.reduce((n, part) => n + pipeLeftAfterCut(part.trimMm ?? 0, kit.work.cut.kerfMm), 0),
+    ),
     priceCzk: prices.some((v) => v === null) ? null : prices.reduce<number>((s, v) => s + v!, 0),
   };
 };

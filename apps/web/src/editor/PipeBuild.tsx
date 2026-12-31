@@ -407,7 +407,7 @@ export function PipeBuild({
       )}
       {!finished && (
         <Fill
-          key={on ? `${on.partId}/${on.end}` : 'start'}
+          key={a.run.id + (on ? `${on.partId}/${on.end}` : 'start')}
           now={now}
           view={view}
           setView={setView}
@@ -491,12 +491,28 @@ function Fill({
   const { a, on } = now;
   const [asked, setAsked] = useState(false);
   const { goal } = view;
+  const [allowed, setAllowed] = useState<Id[] | null>(null);
+  const items = p.pipework!.products.filter(
+    (x) =>
+      x.uses.includes(a.run.use) &&
+      (isPipeStick(x.family) || ['elbow', 'coupling', 'sleeve'].includes(x.family)),
+  );
+  const selected = items.filter((x) => !allowed || allowed.includes(x.id));
+  const select = (ids: Id[] | null) => {
+    setAllowed(ids);
+    setAsked(false);
+    if (found?.plans.some((plan) => view.draft === plan.parts)) setView({ ...view, draft: null });
+  };
   const found: PipeFill | null = useMemo(
     () =>
       asked && goal
-        ? proposePipeFill(p, { runId: a.run.id, on, target: goal }, pipePrices(p))
+        ? proposePipeFill(
+            p,
+            { runId: a.run.id, on, target: goal, ...(allowed && { productIds: allowed }) },
+            pipePrices(p),
+          )
         : null,
-    [asked, goal, p, a.run.id, on],
+    [asked, goal, p, a.run.id, on, allowed],
   );
   const name = (id: Id) => p.pipework!.products.find((x) => x.id === id)?.name ?? '';
   return (
@@ -510,7 +526,7 @@ function Fill({
         pick={pick}
         onChange={(v) => {
           setAsked(false);
-          setView({ ...view, goal: v });
+          setView({ ...view, goal: v, draft: null });
         }}
       />
       {gap && (
@@ -522,8 +538,45 @@ function Fill({
           })}
         </p>
       )}
+      <details>
+        <summary data-testid="pipe-allowed">
+          {t('pipework.fill.allowed', { n: selected.length, total: items.length })}
+        </summary>
+        <div className="foundation-picks">
+          <Action small onClick={() => select(null)}>
+            {t('pipework.fill.all')}
+          </Action>
+          <Action small onClick={() => select([])}>
+            {t('pipework.fill.none')}
+          </Action>
+        </div>
+        <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+          {items.map((x) => (
+            <label key={x.id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="checkbox"
+                checked={selected.includes(x)}
+                onChange={(e) =>
+                  select(
+                    e.target.checked
+                      ? [...selected.map((v) => v.id), x.id]
+                      : selected.filter((v) => v !== x).map((v) => v.id),
+                  )
+                }
+              />
+              {[x.name, ...cardFacts(x, t)].filter(Boolean).join(' · ')}
+            </label>
+          ))}
+        </div>
+      </details>
+      {!selected.length && <p>{t('pipework.fill.empty')}</p>}
       {goal && (
-        <Action small data-testid="pipe-propose" onClick={() => setAsked(true)}>
+        <Action
+          small
+          disabled={!selected.length}
+          data-testid="pipe-propose"
+          onClick={() => setAsked(true)}
+        >
           {t('pipework.fill.propose')}
         </Action>
       )}

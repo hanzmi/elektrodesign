@@ -2090,7 +2090,11 @@ describe('propojení přístrojů ve dvou racích', () => {
     );
     // z 2,5 m se poslední trubka zkrátí
     const target = { kind: 'place', floorId, x: -37500, y: 0, zMm: -850 };
-    const fill = (await view('pipeRuns', { runId, on: null, fill: { target } })) as unknown as {
+    const fill = (await view('pipeRuns', {
+      runId,
+      on: null,
+      fill: { target, productIds: [project().pipework!.products[0]!.id] },
+    })) as unknown as {
       plans: { joints: number; cuts: number; command: { type: string; payload: object } }[];
     };
     expect(fill.plans[0]).toMatchObject({ joints: 3, cuts: 1 });
