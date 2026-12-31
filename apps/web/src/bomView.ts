@@ -146,10 +146,18 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
       return t('budget.insulation') + ' · ' + mm(spec.thickness);
     case 'layer':
       return t('budget.layer', { name: spec.material }) + ' · ' + mm(spec.thickness);
+    case 'finish':
+      return t(`finish.kind.${spec.kind}`) + ' · ' + spec.name;
+    case 'drywall':
+      return t('finish.kind.drywall') + ' · ' + mm(spec.thickness);
     case 'work':
       return spec.job === 'mount'
         ? t('budget.mount', { name: t(`catalog.category.${spec.category!}`) })
-        : t(`budget.${spec.job}`);
+        : spec.job === 'finish'
+          ? t(`finish.work.${spec.slot!}`)
+          : spec.job === 'drywall'
+            ? t('finish.work.drywall')
+            : t(`budget.${spec.job}`);
   }
 }
 /** Rychlost portu: 2500 → „2,5 Gb/s“. */

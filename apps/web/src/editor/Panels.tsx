@@ -1,3 +1,4 @@
+import { runFunction } from '../functions';
 import { unitProfession, routeProfession, useModules } from '../professions';
 import { UnitProperties } from './UnitProperties';
 import {
@@ -968,6 +969,9 @@ export function PropertiesPanel() {
         <Section id="results">
           <RoomBudget key={'budget' + id} id={id} />
           <SiteDiary key={'site' + id} place={{ roomId: id }} />
+          <button onClick={() => runFunction('plan.finishes')} data-testid="room-finishes">
+            {t('finish.open')}
+          </button>
           <RoomPdf key={id} room={r} />
         </Section>
       </>

@@ -453,6 +453,7 @@ export function writeIfc(p: Project, at: string): IfcExport {
         ceilingBuildUpMm: r.ceilingBuildUpMm,
         areaTableM2: r.areaTableM2,
         lighting: r.lighting,
+        finish: r.finish,
         heat: Object.keys(heat).length ? heat : undefined,
       });
       return space;
@@ -1071,7 +1072,7 @@ export function readIfc(content: string): IfcImport {
         clearHeightMm: z ? mm(z.size) : own?.['clearHeightMm'],
         areaTableM2: typeof own?.['areaTableM2'] === 'number' ? own['areaTableM2'] : null,
       },
-      pick(own, ['floorBuildUpMm', 'ceilingBuildUpMm', 'lighting', 'heat']),
+      pick(own, ['floorBuildUpMm', 'ceilingBuildUpMm', 'lighting', 'finish', 'heat']),
     );
     if (room) data.rooms.push(room);
   }

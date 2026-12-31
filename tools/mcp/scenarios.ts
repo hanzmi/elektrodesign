@@ -594,6 +594,16 @@ export const scenarios: Scenario[] = [
     ribbon: ['services.open'],
   },
   {
+    name: 'Dokončovací práce',
+    files: ['editor/FinishDialog.tsx', 'finishText.ts'],
+    tools: ['finish_check', 'bill_of_materials', 'cost_report'],
+    commands: ['finish.set'],
+    ribbon: ['finish.title'],
+    outputs: {
+      'editor/FinishDialog.tsx': [{ what: 'povrchy XLSX', way: { mcp: ['finish_check'] } }],
+    },
+  },
+  {
     name: 'Tepelné ztráty a podlahové vytápění',
     files: ['editor/HeatDialog.tsx'],
     tools: ['heat_check', 'bill_of_materials'],

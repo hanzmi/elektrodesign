@@ -5,7 +5,7 @@ import { Invoices } from './Invoices';
 import { Offers } from './OfferViews';
 import { StatusBadge } from './StatusViews';
 import { createPortal } from 'react-dom';
-import { distance, lerp, resolveDevice } from '@ed/geometry';
+import { distance, lerp, resolveDevice, roomPolygon } from '@ed/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -139,6 +139,11 @@ export function Budget({
       const pos = device && resolveDevice(project, device);
       return pos ? { floorId: device.floorId, points: [pos.pose], heightMm: pos.heightMm } : null;
     }
+    if (at.kind === 'room') {
+      const room = project.rooms[at.id];
+      const points = room && roomPolygon(project, room.floorId, room.id);
+      return points ? { floorId: room.floorId, points, heightMm: null } : null;
+    }
     if (at.kind === 'unit') {
       const u = project.units[at.id];
       return u ? { floorId: u.floorId, points: [u], heightMm: null } : null;
@@ -166,6 +171,7 @@ export function Budget({
         .filter(Boolean)
         .join(' · ');
     }
+    if (at.kind === 'room') return t(`roomType.${project.rooms[at.id]!.type}`);
     if (at.kind === 'unit') {
       const u = project.units[at.id]!;
       return [t(`services.kind.${u.kind}`), u.name].filter(Boolean).join(' · ');

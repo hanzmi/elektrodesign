@@ -1,0 +1,69 @@
+dialog.finishes {
+  width: min(1080px, 94vw);
+}
+dialog.finishes .finish-scroll {
+  overflow-x: auto;
+}
+dialog.finishes td label,
+dialog.finishes .finish-floor label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: none;
+}
+dialog.finishes [data-testid='finish-rooms'] :is(td, th):last-child {
+  text-align: left;
+}
+dialog.finishes .finish-floor th {
+  text-align: left;
+  font-weight: 600;
+}
+dialog.finishes fieldset {
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+  margin: 0 0 8px;
+}
+.finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+.finish-waste {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.finish-waste .field {
+  width: 110px;
+  margin: 0;
+}
+dialog.finishes .heat-fields {
+  gap: 8px 16px;
+}
+dialog.finishes .heat-fields :is(.fui-Input, input) {
+  min-width: 0;
+  width: 100%;
+}
+dialog.finishes .finish-actions .field {
+  width: 280px;
+}
+dialog.finishes .finish-actions {
+  margin: 8px 0;
+}
+dialog.finishes [data-testid='finish-rooms'] td:first-child,
+dialog.finishes [data-testid='finish-materials'] td:not(:first-child) {
+  white-space: nowrap;
+}
+dialog.finishes [data-testid='finish-materials'] input {
+  min-width: 0;
+  width: 90px;
+}
+dialog.finishes .finish-waste {
+  max-width: none;
+  flex-direction: row;
+}
+dialog.finishes .finish-waste input {
+  min-width: 0;
+  width: 90px;
+}

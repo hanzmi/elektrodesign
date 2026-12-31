@@ -11,6 +11,7 @@ import {
   costToFinish,
   materialBalance,
   siteSpending,
+  lineCost,
 } from '@ed/electrical';
 import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
@@ -59,6 +60,7 @@ import {
   projectCost,
   statusChanges,
 } from '@ed/electrical';
+import { finishMaterials, finishScopeText, packsOf } from './finishText';
 import { bomFor, bomRow, roomComparison, statusName } from './bomView';
 import { routedFor, tableFor } from './editor/routing';
 import i18n from './i18n';
@@ -87,6 +89,7 @@ import {
   buildingModel,
   buildingSection,
   masonryPlan,
+  finishQuantities,
   masonryQuantities,
   ringTotals,
   masonryView,
@@ -538,6 +541,7 @@ const handlers: Handlers = {
         mismatched: totals.mismatched,
       },
       issues: bom.issues,
+      finishIssues: bom.finishIssues,
     };
   },
   cost_report(p, _item, { only, offset, limit }, opts, library) {
@@ -987,6 +991,27 @@ const handlers: Handlers = {
       return { day };
     }
     return { energy: p.energy ?? {}, days: days.map(({ steps: _steps, ...rest }) => rest) };
+  },
+  finish_check(p, _item, { view, kind, offset, limit }) {
+    const { rooms, issues } = finishQuantities(p);
+    if (view === 'scope') return { text: finishScopeText(p, kind, i18n.t) };
+    if (view === 'materials')
+      return page(
+        finishMaterials(p).map((l) => {
+          const cost = lineCost(p, l);
+          const { key, qty, wastePct, packQty, buyQty } = cost;
+          const { name, unit } = bomRow(p, l, i18n.t);
+          return { key, name, unit, qty, wastePct, packQty, buyQty, packs: packsOf(cost) };
+        }),
+        { offset, limit },
+      );
+    return {
+      ...page(
+        rooms.map((r) => ({ ...r, finish: p.rooms[r.roomId]!.finish ?? null })),
+        { offset, limit },
+      ),
+      issues,
+    };
   },
   heat_check(p, _item, { view, offset, limit }) {
     const loss = heatLoss(p);

@@ -40,6 +40,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Osvětlení a LED pásky                       | `simulate_lighting`, `power_report`, `read_strip_product`                                                                                                                                                           | `preview_light_group`, `preview_strip_type`, `preview_strip_swap`, `preview_replace_product`, příkazy (4)                                                              | –                                                                                                                                                                                                                                      |
 | Racky a datová síť                          | `list_racks`, `list_rack_models`, `list_ports`, `list_network`, `network_bom`, `poe_report`, `validate_network`, `network_topology`, `network_plan`, `wifi_coverage`, `rack_check`, `patch_list`, `export_document` | `preview_add_rack_device`, `preview_add_switch`, `preview_switch_port`, `preview_rack_size`, `preview_cabling`, `preview_port_link`, `preview_rack_link`, příkazy (16) | patch list XLSX: `patch_list`                                                                                                                                                                                                          |
 | Vzduchotechnika, voda, kanalizace a závlaha | `service_check`, `bill_of_materials`                                                                                                                                                                                | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
+| Dokončovací práce                           | `finish_check`, `bill_of_materials`, `cost_report`                                                                                                                                                                  | příkazy (1)                                                                                                                                                            | povrchy XLSX: `finish_check`                                                                                                                                                                                                           |
 | Tepelné ztráty a podlahové vytápění         | `heat_check`, `bill_of_materials`                                                                                                                                                                                   | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Fotovoltaika, baterie a řízení spotřeby     | `energy_check`                                                                                                                                                                                                      | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Uzemnění, hromosvod a pospojování           | `earthing_check`, `space_check`, `bill_of_materials`                                                                                                                                                                | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
@@ -533,13 +534,13 @@ Nezapojené porty, rychlost a PoE portů, propojení přístrojů a nálezy na d
 
 Odkaz: čtení.
 
-Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osvětlení, kabely, racky, patch kabely, zdivo, překlady, věnce, izolace a práce. Množství v ks, m, m², ceny v Kč. roomId omezí na místnost (none = společné položky), entityId na řádky jednoho prvku, rámečku, stěny nebo otvoru. sources=true přidá ID zdrojů každého řádku. comparison porovnává součet místností s celkem, issues jsou neúplné stěny.
+Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osvětlení, kabely, racky, patch kabely, zdivo, překlady, věnce, izolace, povrchy místností, sádrokartonové příčky a práce. Množství v ks, m, m², ceny v Kč. roomId omezí na místnost (none = společné položky), entityId na řádky jednoho prvku, rámečku, stěny nebo otvoru. sources=true přidá ID zdrojů každého řádku. comparison porovnává součet místností s celkem, issues jsou neúplné stěny.
 
 - `offset`: integer
 - `limit`: integer
 - `roomId`: string
 - `entityId`: string
-- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / pipe / fitting / unit / insulation / layer / work
+- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / pipe / fitting / unit / insulation / layer / finish / drywall / work
 - `sources`: boolean
 
 ### cost_report
@@ -902,6 +903,17 @@ Uzemnění, hromosvod a ochranné pospojování. view: issues = nálezy s míste
 - `offset`: integer
 - `limit`: integer
 
+### finish_check
+
+Odkaz: čtení.
+
+Dokončovací práce po místnostech. view: rooms = zadané povrchy (finish) a výměry místnosti v m² a metrech bez otvorů, materials = materiál a sádrokartonové příčky s prořezem, balením a množstvím k nákupu, scope = text s výměrami do poptávky (kind omezí druh prací). issues: noOutline = místnost bez obrysu, openEdge = část obrysu bez stěny, plasterLayer = omítka i ve vrstvách stěny. Povrchy nastaví příkaz finish.set {ids, finish} více místnostem najednou, null pole smaže; tileHeightMm chybí = celá stěna, tileLengthMm chybí = kolem dokola, revealMm je hloubka ostění. Názvy materiálů zadává uživatel. Prořez a balení mění cost.setGroupWaste (finish) a cost.updateItem.
+
+- `view`: rooms / materials / scope
+- `kind`: all / floor / skirting / base / tile / paint / drywall
+- `offset`: integer
+- `limit`: integer
+
 ### heat_check
 
 Odkaz: čtení.
@@ -1098,6 +1110,7 @@ Schémata vrací `list_editor_commands`.
 - Osvětlení a LED pásky: `photometry.remove`, `photometry.save`, `project.setLedMaxDrop`, `project.setStripSpec`
 - Racky a datová síť: `lowVoltage.settings`, `netAddress.remove`, `netAddress.set`, `portLink.remove`, `portLink.set`, `rack.create`, `rack.remove`, `rack.update`, `rackDevice.add`, `rackDevice.remove`, `rackDevice.setModel`, `rackDevice.update`, `rackLink.remove`, `rackLink.set`, `vlan.remove`, `vlan.set`
 - Vzduchotechnika, voda, kanalizace a závlaha: `project.setServices`, `unit.remove`, `unit.save`
+- Dokončovací práce: `finish.set`
 - Tepelné ztráty a podlahové vytápění: `heat.setRoom`, `project.setHeat`
 - Fotovoltaika, baterie a řízení spotřeby: `project.setEnergy`
 - Uzemnění, hromosvod a pospojování: `project.setEarthing`

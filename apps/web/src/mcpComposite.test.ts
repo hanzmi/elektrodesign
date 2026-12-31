@@ -1665,6 +1665,48 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(project().units[vent.id]).toBeTruthy();
   });
 
+  it('dokončovací práce: povrchy více místností, výměry, text poptávky, .edc a zámek', async () => {
+    const house = JSON.parse(
+      readFileSync(new URL('../../../fixtures/knx/house.project.json', import.meta.url), 'utf8'),
+    ) as Project;
+    store().replace(projectSchema.parse({ ...house, id: project().id }) as Project);
+    const ids = Object.keys(project().rooms) as Id[];
+    const before = project();
+    await edit([
+      command('finish.set', { ids, finish: { floor: 'Vinyl', ceilingPaint: 'Malba' } }),
+      command('cost.setGroupWaste', { group: 'finish', pct: 5 }),
+    ]);
+    session.approve(pending!);
+    const read = async <T>(args: object) => (await call('finish_check', args)) as T;
+    const { items } = await read<{ items: { floorM2: number; finish: object | null }[] }>({
+      limit: 200,
+    });
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((r) => r.finish)).toBe(true);
+    const area = items.reduce((n, r) => n + r.floorM2, 0);
+    const materials = await read<{ items: { name: string; qty: number; buyQty: number }[] }>({
+      view: 'materials',
+    });
+    expect(materials.items.map((x) => x.name)).toEqual(['Podlaha · Vinyl', 'Malba · Malba']);
+    expect(materials.items[0]!.qty).toBeCloseTo(area, 1);
+    expect(materials.items[0]!.buyQty).toBeCloseTo(area * 1.05, 1);
+    expect((await read<{ text: string }>({ view: 'scope', kind: 'floor' })).text).toContain(
+      'Podlaha · Vinyl',
+    );
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    store().undo();
+    expect(project().rooms).toEqual(before.rooms);
+    const id = ids[0]!;
+    const state = project();
+    store().replace({
+      ...state,
+      rooms: { ...state.rooms, [id]: { ...state.rooms[id]!, locked: true } },
+    });
+    await expect(edit([command('finish.set', { ids, finish: { floor: 'Jiná' } })])).rejects.toThrow(
+      /[Zz]amčen/,
+    );
+  });
+
   it('teplo: doložené vstupy, ztráta, návrh okruhů jako příkazy, .edc, vrácení a zámek', async () => {
     const house = JSON.parse(
       readFileSync(new URL('../../../fixtures/knx/house.project.json', import.meta.url), 'utf8'),

@@ -14,9 +14,10 @@ import {
   saveTender,
   tenderSummary,
 } from '@ed/core';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadBytes } from '../file';
+import { FINISH_SCOPES, type FinishScope, finishScopeText } from '../finishText';
 import { useProjectStore } from '../store';
 import { Action, Switcher } from '../ui/controls';
 import { FilterBar, matches } from '../ui/filter';
@@ -27,6 +28,8 @@ import { money } from './InvoiceBudget';
 import { Area, FormEnd, type FormProps, useForm, usePdf } from './siteForm';
 import { shortDay } from './siteText';
 
+/** Nejdelší text rozsahu poptávky. */
+const MAX_SCOPE = 4000;
 const FILTERS = ['all', 'open', 'decided'] as const;
 type Editing =
   { kind: 'tender'; tender: Tender | null } | { kind: 'bid'; tender: Tender; bid: Bid | null };
@@ -339,6 +342,20 @@ function TenderForm({
     },
     onDirty,
   );
+  const project = useProjectStore((s) => s.project);
+  const texts = useMemo(
+    () => new Map(FINISH_SCOPES.map((k) => [k, finishScopeText(project, k, t, MAX_SCOPE)])),
+    [project, t],
+  );
+  const scopes = FINISH_SCOPES.filter((k) => texts.get(k));
+  const insert = (k: FinishScope) => {
+    const scope = [v.scope.trimEnd(), texts.get(k)].filter(Boolean).join('\n');
+    if (scope.length > MAX_SCOPE) setError(t('tender.insertLong'));
+    else {
+      setError('');
+      set({ scope });
+    }
+  };
   return (
     <form
       onSubmit={(e) => {
@@ -360,6 +377,19 @@ function TenderForm({
           />
         )}
       </div>
+      {scopes.length > 0 && (
+        <div className="diary-line">
+          <Choice
+            label={t('tender.insert')}
+            value=""
+            options={[
+              ['', t('tender.insertPick')],
+              ...scopes.map((k) => [k, t(`finish.scope.${k}`)] as const),
+            ]}
+            onChange={(k) => k && insert(k as FinishScope)}
+          />
+        </div>
+      )}
       <Area label={t('tender.scope')} value={v.scope} onChange={(scope) => set({ scope })} />
       <Area label={t('tender.noteLabel')} value={v.note} onChange={(note) => set({ note })} />
       <FormEnd save={t('tender.save')} error={error} onBack={() => onBack(dirty)} />

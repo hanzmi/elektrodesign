@@ -36,6 +36,7 @@ import {
   ShieldRegular,
   SparkleRegular,
   TableRegular,
+  PaintBrushRegular,
   TemperatureRegular,
   WeatherSunnyRegular,
 } from '@fluentui/react-icons';
@@ -82,6 +83,9 @@ const EnergyDialog = lazy(() =>
 );
 const EarthingDialog = lazy(() =>
   import('./editor/EarthingDialog').then((m) => ({ default: m.EarthingDialog })),
+);
+const FinishDialog = lazy(() =>
+  import('./editor/FinishDialog').then((m) => ({ default: m.FinishDialog })),
 );
 const HeatDialog = lazy(() =>
   import('./editor/HeatDialog').then((m) => ({ default: m.HeatDialog })),
@@ -587,6 +591,19 @@ export function Ribbon(props: {
       </Group>
     </>
   );
+  const finishes = (
+    <>
+      <Divider vertical className="ribbon-sep" />
+      <Group label={t('finish.group')}>
+        <Big
+          icon={<PaintBrushRegular />}
+          label={t('finish.title')}
+          onClick={() => runFunction('plan.finishes')}
+          testId="open-finishes"
+        />
+      </Group>
+    </>
+  );
   const homeArea = (
     <button
       type="button"
@@ -820,6 +837,7 @@ export function Ribbon(props: {
                 ) : (
                   <>
                     {electro && <AutoRouteButton />}
+                    {building && finishes}
                     {drawing}
                     <Big
                       icon={<TableRegular />}
@@ -846,6 +864,7 @@ export function Ribbon(props: {
                   <ToolButton id="equipment" />
                   <ToolButton id="protect" />
                 </Group>
+                {!gallery && finishes}
                 {!gallery && drawing}
                 <PlanGallery />
               </>
@@ -930,6 +949,11 @@ export function Ribbon(props: {
         {dialog === 'earthing' && (
           <Suspense fallback={null}>
             <EarthingDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'finishes' && (
+          <Suspense fallback={null}>
+            <FinishDialog onClose={closeDialog} />
           </Suspense>
         )}
         {dialog === 'heat' && (

@@ -7,6 +7,7 @@ export * from './photometry';
 export * from './command';
 export * from './commands';
 export * from './cost-commands';
+export * from './finish-commands';
 export * from './history';
 export * from './disciplines';
 export * from './links';

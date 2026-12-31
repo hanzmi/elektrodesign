@@ -18,6 +18,8 @@
 
 **Náprava přetížených kabelů.** Elektro → Obvody → Dimenzování → Navrhnout nápravu projde všechny obvody s kabelem mimo meze. U každého porovná větší průřez, menší jistič a rozdělení svazku do více tras. Vyberete, co se má použít, uvidíte počet kabelů mimo meze před a po a změny vrátíte jedním krokem Zpět. Ruční a zamčené kabely, přístroje a trasy zůstanou. Nižší jistič, který kabelu i příkonu vyhovuje, už automatický návrh nezvýší. Zkrat, vypínací podmínky, selektivitu a velikost svorek výpočet neřeší.
 
+**Výkaz dokončovacích prací.** Stavba → Dokončovací práce: místnostem zadáte podlahu, sokl, omítku, malbu, obklad a strop, klidně více místnostem najednou. Aplikace spočítá plochy bez oken a dveří, přidá prořez a počet balení a materiál i práci zapíše do rozpočtu. Nově se tam počítají i sádrokartonové příčky. V Řízení → Nabídky vložíte výměry jedním výběrem do poptávky. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Dokumentace pro elektrikáře v jednom PDF.** Domů → Exporty → Dokumentace pro elektrikáře spojí titulní stranu s obsahem, výkresy podlaží, dokumentaci rozvaděčů a racků, kabelovou tabulku a soupis materiálu bez cen. Titulní strana uvede i to, co v projektu zbývá ověřit.
 
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.

@@ -22,6 +22,8 @@ export const BOM_GROUPS = [
   'unit',
   'insulation',
   'layer',
+  'finish',
+  'drywall',
   'work',
 ] as const;
 export type BomGroup = (typeof BOM_GROUPS)[number];
