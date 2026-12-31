@@ -76,6 +76,7 @@ describe('doplnění mezi dvěma body', () => {
       'Trubka 3000': 90,
     };
     const priced = fill(k, runId, to(k, 2820), (n) => list[n]!);
+    expect(priced.plans[1]?.delta).toEqual({ joints: 2, cuts: -1, boughtMm: 0, priceCzk: -60 });
     expect(priced.plans.map((x) => [x.goal, x.joints, x.priceCzk])).toEqual([
       ['joints', 1, 90],
       ['price', 3, 30],
@@ -112,6 +113,27 @@ describe('doplnění mezi dvěma body', () => {
     expect(end.at[1]).toBeCloseTo(900, 3);
     expect(end.at[2]).toBeCloseTo(-920, 3);
     expect(k.list[0]!.parts.filter((v) => v.product.family === 'elbow')).toHaveLength(2);
+  });
+
+  it.each([1, 2])('odskočení dvěma koleny nepřekročí sklad (%i ks)', (count) => {
+    const k = kit();
+    const pipe = k.pipe(1000);
+    coupling(k);
+    k.elbow(45);
+    k.run(savePipeRules({ kerfMm: 3, stock: [{ productId: pipe, lengthMm: 900, count }] }));
+    const runId = k.begin();
+    const result = fill(k, runId, to(k, 1200, 450));
+    const index = result.plans.findIndex((x) => x.goal === 'rests');
+    expect(index).toBeGreaterThan(0);
+    const plan = result.plans[index]!;
+    expect(plan.parts.filter((x) => x.from?.kind === 'stock')).toHaveLength(count);
+    expect(plan.delta).toMatchObject({ boughtMm: -count * 1000, priceCzk: null });
+    expect(plan.boughtMm).toBe((2 - count) * 1000);
+    lay(k, runId, result, index);
+    expect(pipeBill(k.p).issues.map((x) => x.code)).not.toContain('stockCount');
+    const end = k.list[0]!.parts.at(-1)!.ends[1]!;
+    expect(end.at[0]).toBeCloseTo(1200);
+    expect(end.at[1]).toBeCloseTo(450);
   });
 
   it('zbytek bez hrdla použije se spojkou a dvě větve ho nedostanou obě', () => {

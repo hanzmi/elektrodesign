@@ -31,6 +31,8 @@ import { PipeTargetPicker } from './PipeTarget';
 import { NumberField, OptionalNumberField, SelectField } from './fields';
 import { type PipeCurrent, type PipePick, type PipeView, endName, endOf, nextOn } from './pipeView';
 
+const signed = (n: number, digits = 0) =>
+  n.toLocaleString('cs-CZ', { maximumFractionDigits: digits, signDisplay: 'exceptZero' });
 const fmt = (n: number, digits = 0) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 const GROUPS = {
   pipe: ['pipe', 'drain'],
@@ -585,6 +587,9 @@ function Fill({
           {t(`pipework.fill.reason.${found.reason}`)}
         </p>
       )}
+      {found?.plans.some((x) => !x.minimumProven) && (
+        <p data-testid="pipe-minimum">{t('pipework.fill.minimum')}</p>
+      )}
       {found?.plans.map((x) => (
         <fieldset key={x.goal} data-testid="pipe-plan">
           <legend>{t(`pipework.fill.goal.${x.goal}`)}</legend>
@@ -592,13 +597,26 @@ function Fill({
             {[
               t('pipework.fill.joints', { n: x.joints }),
               t('pipework.fill.cuts', { n: x.cuts }),
-              t('pipework.fill.bought', { m: fmt(x.boughtMm / 1000, 2) }),
+              t('pipework.fill.bought', { m: fmt(x.boughtMm / 1000, 3) }),
               t('pipework.fill.rest', { mm: fmt(x.restMm, 1) }),
               x.priceCzk === null
                 ? t('pipework.fill.noPrice')
-                : t('pipework.fill.price', { czk: fmt(x.priceCzk) }),
+                : t('pipework.fill.price', { czk: fmt(x.priceCzk, 2) }),
             ].join(' · ')}
           </p>
+          {x.delta && (
+            <p>
+              <strong>{t('pipework.fill.compare')}</strong>{' '}
+              {[
+                t('pipework.fill.joints', { n: signed(x.delta.joints) }),
+                t('pipework.fill.cuts', { n: signed(x.delta.cuts) }),
+                t('pipework.fill.purchaseDelta', { m: signed(x.delta.boughtMm / 1000, 3) }),
+                x.delta.priceCzk === null
+                  ? t('pipework.fill.unknownDifference')
+                  : t('pipework.fill.price', { czk: signed(x.delta.priceCzk, 2) }),
+              ].join(' · ')}
+            </p>
+          )}
           <ol>
             {x.parts.map((v, i) => (
               <li key={i}>

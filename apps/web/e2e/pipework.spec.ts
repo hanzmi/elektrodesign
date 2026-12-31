@@ -94,6 +94,7 @@ test('složená kanalizace: nález vede na místo, vložení odbočky, návrh k 
   await expect(view.getByTestId('pipe-gap')).toBeVisible();
   await view.getByTestId('pipe-propose').click();
   await expect(view.getByTestId('pipe-plan').first()).toContainText('Nejméně spojů');
+  await expect(view.getByTestId('pipe-minimum')).toBeVisible();
   await view.getByTestId('pipe-plan-show').first().click();
   await expect(view.getByTestId('pipe-ghost').first()).toBeAttached();
   await view.getByTestId('pipe-allowed').click();

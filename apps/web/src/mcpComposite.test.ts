@@ -2097,7 +2097,7 @@ describe('propojení přístrojů ve dvou racích', () => {
     })) as unknown as {
       plans: { joints: number; cuts: number; command: { type: string; payload: object } }[];
     };
-    expect(fill.plans[0]).toMatchObject({ joints: 3, cuts: 1 });
+    expect(fill.plans[0]).toMatchObject({ joints: 3, cuts: 1, minimumProven: false, delta: null });
     const { command: add } = fill.plans[0]!;
     await edit([command(add.type, add.payload)]);
     session.approve(pending!);
