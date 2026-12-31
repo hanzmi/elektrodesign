@@ -987,7 +987,10 @@ export const actions: Action[] = [
     '',
     {
       'Ribbon.tsx': ['foundation.title'],
-      'editor/FoundationDialog.tsx': ['*'],
+      'editor/FoundationView.tsx': ['*'],
+      'editor/FoundationPanel.tsx': ['*'],
+      'editor/FoundationPlan.tsx': ['*'],
+      'editor/FoundationSection.tsx': ['*'],
     },
     'foundation',
     'Základy',
@@ -1053,7 +1056,7 @@ export const actions: Action[] = [
     '',
     {
       'Ribbon.tsx': ['earthing.open'],
-      'editor/EarthingDialog.tsx': ['*'],
+      'editor/EarthingPanel.tsx': ['*'],
       'editor/Panels.tsx': ['route-tool-material'],
     },
     'earthing',

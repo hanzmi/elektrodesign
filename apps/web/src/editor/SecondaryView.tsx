@@ -6,6 +6,7 @@ import { ViewBoundary } from './LazyPart';
 
 const views = {
   ring: lazy(() => import('./RingReport').then((m) => ({ default: m.RingReport }))),
+  foundation: lazy(() => import('./FoundationView').then((m) => ({ default: m.FoundationView }))),
   topology: lazy(() => import('./Topology').then((m) => ({ default: m.Topology }))),
   circuits: lazy(() => import('./CircuitsView').then((m) => ({ default: m.CircuitsView }))),
   knx: lazy(() => import('./KnxView').then((m) => ({ default: m.KnxView }))),
@@ -50,3 +51,4 @@ export const PanelView = () => <SecondaryView view="panel" />;
 export const RackView = () => <SecondaryView view="rack" />;
 export const AlarmView = () => <SecondaryView view="alarm" />;
 export const RingView = () => <SecondaryView view="ring" />;
+export const FoundationView = () => <SecondaryView view="foundation" />;

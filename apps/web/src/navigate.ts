@@ -197,17 +197,7 @@ interface NavStore {
   /** Okno nebo místo, ze kterého se přešlo do výkresu či k nalezenému objektu. */
   backTo: AreaAt | FoundFrom | null;
   /** Okno otevřené z lišty nad výkresem. */
-  dialog:
-    | 'services'
-    | 'finishes'
-    | 'foundation'
-    | 'roof'
-    | 'stairs'
-    | 'heat'
-    | 'energy'
-    | 'earthing'
-    | 'drawing'
-    | null;
+  dialog: 'services' | 'finishes' | 'roof' | 'stairs' | 'heat' | 'energy' | 'drawing' | null;
   /** Otevřené Nastavení podlaží vedle výkresu. */
   floorSettings: boolean;
   /** Otevřený 3D náhled a objekt, který v něm má být vidět. */

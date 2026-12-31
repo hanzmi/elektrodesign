@@ -3,34 +3,34 @@ dialog.services {
   max-height: 88vh;
   overflow: auto;
 }
-dialog.services li {
+:is(dialog.services, .services-panel) li {
   display: flex;
   gap: 12px;
   justify-content: space-between;
   align-items: center;
 }
-dialog.services ul {
+:is(dialog.services, .services-panel) ul {
   list-style: none;
   padding: 0;
   margin: 0;
 }
-dialog.services li {
+:is(dialog.services, .services-panel) li {
   padding: 4px 0;
   border-bottom: 1px solid var(--line, #e4e7ec);
 }
-dialog.services table {
+:is(dialog.services, .services-panel) table {
   width: 100%;
   border-collapse: collapse;
 }
-dialog.services th,
-dialog.services td {
+:is(dialog.services, .services-panel) th,
+:is(dialog.services, .services-panel) td {
   text-align: right;
   padding: 3px 8px;
   border-bottom: 1px solid var(--line, #e4e7ec);
   font-variant-numeric: tabular-nums;
 }
-dialog.services th:first-child,
-dialog.services td:first-child {
+:is(dialog.services, .services-panel) th:first-child,
+:is(dialog.services, .services-panel) td:first-child {
   text-align: left;
 }
 .unit-port {
@@ -39,7 +39,7 @@ dialog.services td:first-child {
   margin: 8px 0;
 }
 
-dialog.services label {
+:is(dialog.services, .services-panel) label {
   max-width: 300px;
 }
 
@@ -56,16 +56,16 @@ dialog.services label {
   min-width: 0;
   width: 100%;
 }
-dialog.services td .field {
+:is(dialog.services, .services-panel) td .field {
   display: inline-block;
   width: 110px;
   margin: 0;
 }
-dialog.services .heat-detail td {
+:is(dialog.services, .services-panel) .heat-detail td {
   color: var(--muted, #667085);
   font-size: 12px;
 }
-dialog.services td .field :is(.fui-Input, .fui-Select, input, select) {
+:is(dialog.services, .services-panel) td .field :is(.fui-Input, .fui-Select, input, select) {
   min-width: 0;
   width: 100%;
 }
@@ -114,16 +114,16 @@ dialog.services td .field :is(.fui-Input, .fui-Select, input, select) {
   padding-left: 24px;
   list-style: none;
 }
-dialog.services td.wide .field {
+:is(dialog.services, .services-panel) td.wide .field {
   width: 190px;
 }
-dialog.services .heat-assembly td .field {
+:is(dialog.services, .services-panel) .heat-assembly td .field {
   width: 80px;
 }
-dialog.services .heat-assembly td.wide .field {
+:is(dialog.services, .services-panel) .heat-assembly td.wide .field {
   width: 150px;
 }
-dialog.services .heat-assembly .heat-fields .field {
+:is(dialog.services, .services-panel) .heat-assembly .heat-fields .field {
   width: 100%;
 }
 .heat-assembly .heat-fields {

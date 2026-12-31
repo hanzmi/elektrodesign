@@ -83,6 +83,7 @@ import {
   AlarmView,
   CablesView,
   CircuitsView,
+  FoundationView,
   KnxView,
   PanelView,
   RackView,
@@ -742,6 +743,7 @@ export function App() {
             {!home && mainView === 'cables' && <CablesView />}
             {!home && mainView === 'panel' && <PanelView />}
             {!home && mainView === 'ring' && <RingView />}
+            {!home && mainView === 'foundation' && <FoundationView />}
             {!home && mainView === 'rack' && <RackView />}
             {!home && mainView === 'alarm' && <AlarmView />}
             <SitePage key={`site-${session}`} hidden={!!home || mainView !== 'site'} />

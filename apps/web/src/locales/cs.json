@@ -7555,20 +7555,15 @@
   "foundation": {
     "title": "Základy",
     "group": "Hrubá stavba",
-    "hint": "Rozměry, beton a výztuž zadejte podle projektu statika. Aplikace počítá výměry, únosnost neposuzuje.",
     "show3d": "Ukázat ve 3D",
     "nothing": "Zatím nejsou zadané žádné základy.",
-    "strips": "Základové pasy",
     "slab": "Základová deska",
-    "layers": "Vrstvy pod deskou shora dolů",
     "excavation": "Výkop",
     "materials": "Výkaz základů",
     "noWalls": "Nejnižší podlaží zatím nemá žádné stěny. Pasy se zadávají pod stěny.",
-    "under": "Pod stěnami",
     "addStrip": "Přidat pas",
     "removeStrip": "Smazat pas",
     "addLayer": "Přidat vrstvu",
-    "namePlaceholder": "Např. Obvodový pas",
     "pick": {
       "exterior": "Obvodové ({{n}})",
       "loadBearing": "Nosné vnitřní ({{n}})",
@@ -7587,7 +7582,8 @@
       "mesh": "Síť",
       "meshLayers": "Počet vrstev sítě",
       "layer": "Vrstva",
-      "groundMm": "Úroveň výkopu nad ±0 (mm)"
+      "groundMm": "Úroveň výkopu nad ±0 (mm)",
+      "bottomMm": "Spodní hrana nad ±0 (mm)"
     },
     "underSlab": "pod deskou",
     "unset": "nezadáno",
@@ -7615,7 +7611,8 @@
       "noWalls": "{{name}}: pas nemá žádnou stěnu. Vyberte je v části Stěny pasu.",
       "duplicate": "{{name}}: {{n}} stěn má jiný pas se stejnou horní hranou, počítá se jen první z nich.",
       "uncovered": "Obvodové a nosné stěny bez pasu: {{n}}.",
-      "blockHeight": "{{name}}: výška pasu není násobkem výšky tvarovky, řady se zaokrouhlují nahoru."
+      "blockHeight": "{{name}}: výška pasu není násobkem výšky tvarovky, řady se zaokrouhlují nahoru.",
+      "overlap": "{{name}}: {{volume}} m³ zabírá stejné místo jako {{other}} z jiného materiálu. Upravte výšku nebo šířku."
     },
     "kind": {
       "concrete": "Beton základů",
@@ -7624,7 +7621,68 @@
       "mesh": "Síť do desky",
       "layer": "Vrstva pod deskou"
     },
-    "note": "Horní hrana desky je spodek skladby podlahy nejnižšího podlaží. Přesahy sítí, ztratné a nakypření zeminy výměra neobsahuje, prořez jde zadat v rozpočtu. Úroveň výkopu je povrch po sejmutí ornice."
+    "note": "Horní hrana desky je spodek skladby podlahy nejnižšího podlaží. Přesahy sítí, ztratné a nakypření zeminy výměra neobsahuje, prořez jde zadat v rozpočtu. Úroveň výkopu je povrch po sejmutí ornice.",
+    "steps": "Části základů",
+    "modes": "Zobrazení",
+    "back": "Zpět do Elektra",
+    "step": {
+      "strips": "Pasy",
+      "earthing": "Uzemnění",
+      "blocks": "Ztracené bednění",
+      "gravel": "Štěrk",
+      "mesh": "KARI sítě",
+      "slab": "Deska"
+    },
+    "mode": {
+      "plan": "Půdorys",
+      "section": "Řez",
+      "table": "Výkaz"
+    },
+    "stepHint": {
+      "strips": "Rozměry, beton a výztuž zadejte podle projektu statika. Aplikace počítá výměry, únosnost neposuzuje. Místo společné více pasům se počítá jednou.",
+      "blocks": "Počet tvarovek je odhad z délky pasů, rohy a dořezy nezahrnuje. Výplň se počítá z betonu na kus podle výrobce.",
+      "gravel": "Tloušťka vrstvy je po zhutnění. Pasy, které do vrstvy zasahují, se odečtou. Stěny výkopu jsou svislé.",
+      "mesh": "Plocha je bez přesahů sítí a prořezu, ty jde zadat v rozpočtu.",
+      "slab": "Obrys tvoří vnější líc stěn nejnižšího podlaží s přesahem. Horní hrana je spodek skladby podlahy."
+    },
+    "toDo": "K doplnění nebo kontrole: {{n}}",
+    "gap": "Nezadáno: {{name}}",
+    "gapField": {
+      "concrete": "označení betonu",
+      "rebarKgPerM": "výztuž",
+      "concreteM3": "beton na tvarovku",
+      "groundMm": "úroveň výkopu",
+      "mesh": "typ sítě"
+    },
+    "allStrips": "Zpět na seznam",
+    "noStrips": "Zatím není zadaný žádný pas. Převezměte stěny z půdorysu a zadejte rozměry.",
+    "noBlockStrips": "Zatím není zadané žádné ztracené bednění.",
+    "takeOver": "Převzít z půdorysu",
+    "addBlocks": "Přidat bednění",
+    "createStrip": "Vytvořit",
+    "picking": "Vybrané stěny: {{n}}. Klepnutím v půdorysu stěnu přidáte nebo odeberete.",
+    "meshNeedsSlab": "Síť patří do desky. Nejdřív zadejte tloušťku desky.",
+    "enterSlab": "Zadat desku",
+    "emptySection": "V místě řezu nejsou žádné základy.",
+    "sectionHint": "Klepnutím na kótu otevřete její pole, klepnutím na pas ho vyberete.",
+    "cut": {
+      "label": "Vedení řezu",
+      "strip": "Napříč vybraným pasem"
+    },
+    "partly": "{{v}} (jen část)",
+    "byStrip": "Pasy",
+    "total": {
+      "length": "Délka",
+      "concrete": "Beton",
+      "rebar": "Výztuž",
+      "blocks": "Tvarovky",
+      "fill": "Výplň",
+      "volume": "Vrstvy",
+      "excavation": "Výkop",
+      "mesh": "Síť",
+      "area": "Plocha",
+      "toDo": "K doplnění"
+    }
   },
   "roof": {
     "title": "Střecha",

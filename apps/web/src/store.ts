@@ -234,6 +234,7 @@ export type HomeView = (typeof HOME_VIEWS)[number];
 export type MainView =
   | 'plan'
   | 'ring'
+  | 'foundation'
   | 'topology'
   | 'circuits'
   | 'knx'

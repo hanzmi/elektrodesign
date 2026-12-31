@@ -14,7 +14,7 @@ test('uzemnění: zemnič, přípojnice, podklady, nález se skokem a soupis', a
     true,
   );
   await page.keyboard.press('Escape');
-  const dialog = page.getByRole('dialog', { name: 'Uzemnění, hromosvod a pospojování' });
+  const dialog = page.getByTestId('foundation-panel');
   const open = async () => {
     await selectMode(page);
     await ribbonTab(page, 'Elektro');
@@ -23,6 +23,11 @@ test('uzemnění: zemnič, přípojnice, podklady, nález se skokem a soupis', a
   };
   await open();
   await expect(dialog.getByTestId('earthing-gaps')).toContainText('Není rozhodnuto');
+  // z Elektra otevřená plocha umí zpět a jiná záložka nezmizí
+  await page.getByTestId('step-strips').click();
+  await expect(page.getByTestId('strip-start')).toBeVisible();
+  await page.getByTestId('foundation-back').click();
+  await open();
   await dialog.getByTestId('earthing-draw-electrode').click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('route-tool-carries')).toHaveValue('earthing/electrode');

@@ -10,6 +10,7 @@ import {
   showRow,
   useNavStore,
 } from './navigate';
+import { openFoundation } from './foundationNav';
 import { type HomeView, type MainView, type Tool, useProjectStore } from './store';
 
 /** Akce, které drží hlavní obrazovka; nastaví je při startu. */
@@ -77,19 +78,7 @@ const section = (id: string) => () => {
 };
 /** Okno nad výkresem, které drží lišta. */
 const dialog =
-  (
-    id:
-      | 'services'
-      | 'finishes'
-      | 'foundation'
-      | 'roof'
-      | 'stairs'
-      | 'heat'
-      | 'energy'
-      | 'earthing'
-      | 'drawing',
-  ) =>
-  () => {
+  (id: 'services' | 'finishes' | 'roof' | 'stairs' | 'heat' | 'energy' | 'drawing') => () => {
     view('plan')();
     useNavStore.setState({ dialog: id });
   };
@@ -163,12 +152,12 @@ export const FUNCTIONS: readonly AppFunction[] = [
   ),
   f('plan.services', 'services.open', dialog('services'), BOTH),
   f('plan.heat', 'heat.title', dialog('heat'), BOTH),
-  f('plan.foundation', 'foundation.title', dialog('foundation'), BOTH),
+  f('plan.foundation', 'foundation.title', () => openFoundation(), BOTH),
   f('plan.roof', 'roof.title', dialog('roof'), BOTH),
   f('plan.stairs', 'stairs.title', dialog('stairs'), BOTH),
   f('plan.finishes', 'finish.title', dialog('finishes'), BOTH),
   f('plan.energy', 'energy.open', dialog('energy')),
-  f('plan.earthing', 'earthing.open', dialog('earthing')),
+  f('plan.earthing', 'earthing.open', () => openFoundation('earthing')),
   f('plan.drawing', 'setup.drawing', dialog('drawing'), { simple: true, floor: true }),
   f('wiring.topology', 'view.topology', view('topology')),
   f('wiring.circuits', 'view.circuits', view('circuits')),

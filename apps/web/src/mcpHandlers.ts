@@ -101,6 +101,7 @@ import {
   buildingSection,
   masonryPlan,
   finishQuantities,
+  foundationGaps,
   foundationTakeoff,
   faceTilt,
   pvSurfaces,
@@ -1063,6 +1064,7 @@ const handlers: Handlers = {
         return { key: l.key, name, unit, qty: l.qty };
       }),
       issues: t.issues,
+      gaps: foundationGaps(p),
     };
   },
   roof_check(p) {

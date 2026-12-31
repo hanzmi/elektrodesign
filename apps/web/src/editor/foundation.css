@@ -1,41 +1,41 @@
-dialog.foundation fieldset {
+:is(dialog.foundation, .foundation-panel) fieldset {
   border: 1px solid var(--line, #e4e7ec);
   border-radius: 6px;
   margin: 0 0 12px;
 }
-dialog.foundation .foundation-picks {
+:is(dialog.foundation, .foundation-panel) .foundation-picks {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   margin: 8px 0;
 }
-dialog.foundation .foundation-walls {
+:is(dialog.foundation, .foundation-panel) .foundation-walls {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 0 16px;
   max-height: 220px;
   overflow: auto;
 }
-dialog.foundation .foundation-walls li {
+:is(dialog.foundation, .foundation-panel) .foundation-walls li {
   border: 0;
   justify-content: flex-start;
 }
-dialog.foundation .foundation-walls label {
+:is(dialog.foundation, .foundation-panel) .foundation-walls label {
   display: flex;
   flex-direction: row;
   gap: 8px;
   align-items: center;
   max-width: none;
 }
-dialog.foundation .foundation-walls input {
+:is(dialog.foundation, .foundation-panel) .foundation-walls input {
   min-width: 0;
   width: auto;
 }
-dialog.foundation summary {
+:is(dialog.foundation, .foundation-panel) summary {
   cursor: pointer;
   margin: 8px 0;
 }
-dialog.foundation fieldset > .heat-fields {
+:is(dialog.foundation, .foundation-panel) fieldset > .heat-fields {
   margin-bottom: 8px;
 }
 dialog.foundation .roof-head {
@@ -50,11 +50,207 @@ dialog.foundation .roof-preview {
   flex: 0 0 220px;
   max-height: 200px;
 }
-dialog.foundation h5 {
+:is(dialog.foundation, .foundation-panel) h5 {
   margin: 8px 0;
 }
 @media (max-width: 700px) {
   dialog.foundation .roof-head {
     flex-direction: column;
   }
+}
+
+/* Pracovní plocha Základy: výkres uprostřed, nastavení kroku vpravo, výsledky dole. */
+.foundation-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ui-surface-soft);
+}
+.foundation-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 8px 12px;
+  background: var(--ui-surface);
+  border-bottom: 1px solid var(--ui-line);
+}
+.foundation-bar > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.foundation-bar .end {
+  margin-left: auto;
+}
+.foundation-bar button[aria-pressed='true'] {
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-strong);
+}
+.foundation-count {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 9px;
+  font-size: 12px;
+  background: #fff3dc;
+  color: #7a4b00;
+}
+.foundation-bar > [hidden] {
+  display: none;
+}
+.foundation-view .linklike {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+  text-decoration: underline;
+  color: var(--ui-accent-strong);
+}
+.foundation-view .foundation-panel td:is(.wide, td) .field {
+  width: 100%;
+}
+.foundation-panel [data-testid='foundation-layers'] td:not(.wide) {
+  width: 84px;
+}
+.foundation-panel .foundation-picks {
+  margin-bottom: 12px;
+}
+.foundation-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.foundation-stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.foundation-plan {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.foundation-plan > .zoom-box {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.foundation-stage > [hidden] {
+  display: none;
+}
+.foundation-stage svg {
+  display: block;
+  background: #fff;
+}
+.foundation-table,
+.foundation-cut {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+.foundation-cut > svg {
+  width: 100%;
+  max-height: 62vh;
+}
+.foundation-panel {
+  flex: 0 0 340px;
+  overflow: auto;
+  padding: 12px;
+  background: var(--ui-surface);
+  border-left: 1px solid var(--ui-line);
+}
+.foundation-panel.wide {
+  flex-basis: min(560px, 50%);
+}
+.foundation-panel h3 {
+  margin: 0 0 8px;
+}
+.foundation-panel h4 {
+  margin: 16px 0 8px;
+}
+.foundation-panel .heat-fields {
+  grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+}
+.foundation-panel :is(.foundation-list, .foundation-gaps) {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.foundation-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  text-align: left;
+}
+.foundation-panel .foundation-gaps li {
+  padding: 2px 0;
+}
+.foundation-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+  padding: 8px 16px;
+  background: var(--ui-surface);
+  border-top: 1px solid var(--ui-line);
+}
+.foundation-results dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.foundation-results dt {
+  font-size: 12px;
+}
+.foundation-hit {
+  cursor: pointer;
+}
+.foundation-hit:hover {
+  filter: brightness(0.94);
+}
+.foundation-dim {
+  cursor: pointer;
+  fill: var(--ui-accent-strong);
+}
+.foundation-dim line {
+  stroke: var(--ui-accent-strong);
+}
+.foundation-dim:is(:hover, :focus-visible) {
+  outline: none;
+  text-decoration: underline;
+  fill: #b1006c;
+}
+@media (max-width: 900px) {
+  .foundation-view {
+    overflow: auto;
+    display: block;
+  }
+  .foundation-main {
+    display: block;
+  }
+  .foundation-plan > .zoom-box {
+    height: 46vh;
+  }
+  .foundation-panel,
+  .foundation-table,
+  .foundation-cut {
+    overflow: visible;
+    border-left: 0;
+  }
+  .foundation-table {
+    overflow-x: auto;
+  }
+}
+.foundation-panel > .hint {
+  margin-top: 16px;
 }

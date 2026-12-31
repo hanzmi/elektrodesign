@@ -931,7 +931,7 @@ Uzemnění, hromosvod a ochranné pospojování. view: issues = nálezy s míste
 
 Odkaz: čtení.
 
-Základy: zadání (foundation), výměry pasů, desky, vrstev a výkopu, řádky výkazu (materials). Výšky jsou v mm nad ±0. issues: noOutline = nejnižší podlaží nemá uzavřený obrys, noWalls = pas bez stěn, duplicate = stěna má dva pasy se stejnou horní hranou, uncovered = nosné stěny bez pasu, blockHeight = výška pasu není násobkem tvarovky. Pas uloží foundation.saveStrip (bez id nový, s id mění jen poslaná pole; topMm null = pod deskou), desku, vrstvy a úroveň výkopu foundation.set. Rozměry, beton a výztuž zadává uživatel z projektu statika, nenavrhuj je. Prořez mění cost.setGroupWaste (foundation).
+Základy: zadání (foundation), výměry pasů, desky, vrstev a výkopu, řádky výkazu (materials). Výšky jsou v mm nad ±0. issues: noOutline = nejnižší podlaží nemá uzavřený obrys, noWalls = pas bez stěn, duplicate = stěna má dva pasy se stejnou horní hranou, uncovered = nosné stěny bez pasu, blockHeight = výška pasu není násobkem tvarovky, overlap = pas zabírá volumeM3 stejného místa jako jiný materiál (otherId = pas, kterému místo patří, null = deska). Místo společné více pasům se v betonu počítá jednou, layers.volumeM3 je objem vrstvy bez pasů a areaM2 jeho ekvivalentní plocha. gaps = nezadané údaje podle kroku, pole a pasu. Pas uloží foundation.saveStrip (bez id nový, s id mění jen poslaná pole; topMm null = pod deskou), desku, vrstvy a úroveň výkopu foundation.set. Rozměry, beton a výztuž zadává uživatel z projektu statika, nenavrhuj je. Prořez mění cost.setGroupWaste (foundation).
 
 ### roof_check
 

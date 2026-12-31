@@ -29,6 +29,7 @@ export * from './starter-layout';
 export * from './wall-elevation';
 export * from './building-model';
 export * from './foundation';
+export * from './region';
 export * from './roof';
 export * from './pv-layout';
 export * from './stairs';

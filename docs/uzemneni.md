@@ -4,7 +4,7 @@ Aplikace hlídá, co je ve výkresu spojené, a porovná to s mezemi od projekta
 
 ## Jak soustavu zakreslit
 
-1. **Výkres → Elektro → Uzemnění** otevře okno s podklady a tlačítky pro kreslení.
+1. **Výkres → Elektro → Uzemnění** otevře pracovní plochu Základy na části Uzemnění s podklady a tlačítky pro kreslení.
 2. Vodiče se kreslí jako trasa s účelem zemnič, jímací vedení, svod nebo ochranné pospojování. Zadejte materiál a výšku, zemnič má výšku zápornou. Svod mezi podlažími veďte stoupačkou.
 3. Jímač, zemnicí tyč a zkušební svorku vložte na vodič nebo do 300 mm od jeho uzlu.
 4. Hlavní přípojnice MET a vývody pospojování jsou prvky katalogu. K uzlu pospojování nebo zemniče se připojí také do 300 mm, stejně jako rozvaděč.
@@ -21,7 +21,7 @@ Aplikace hlídá, co je ve výkresu spojené, a porovná to s mezemi od projekta
 | Prostupy          | stejně jako u potrubí, viz [Společný model stavby](prostor.md)                                                     |
 | Soupis            | metry podle účelu a materiálu, kusy tyčí a svorek; jde i do rozpočtu a exportu pod elektro                         |
 
-Chybějící rozhodnutí, meze, zdroje a měření okno vypíše zvlášť. Bez zadané meze se nic neporovnává.
+Chybějící rozhodnutí, meze, zdroje a měření aplikace vypíše zvlášť. Bez zadané meze se nic neporovnává.
 
 Příčné spoje zemniče ani propojení dvou budov ve výkopu rozestup nezkreslí, budovy se poznají podle místností. Hlavní rozvaděč je první, který má obvody nebo SPD. Elektroměrový rozvaděč, který jen napájí další, se přeskočí.
 

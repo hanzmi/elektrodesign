@@ -8,7 +8,6 @@ import { useCatalog } from '../catalog';
 import { catalogGroupOf } from '../catalog-groups';
 import { quantityName } from '../serviceText';
 import { useProjectStore } from '../store';
-import { Window } from '../ui/window';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
 
@@ -19,7 +18,7 @@ const NUMBERS = ['minDowns', 'maxSpacingM', 'maxOhm', 'measuredOhm'] as const;
 const TEXTS = ['lpsSource', 'limitsSource', 'measuredBy'] as const;
 
 /** Uzemnění, hromosvod a pospojování: podklady, spojitost, svody, SPD, prostupy a soupis. */
-export function EarthingDialog({ onClose }: { onClose: () => void }) {
+export function EarthingPanel() {
   const { t } = useTranslation();
   const { byCode } = useCatalog();
   const store = useProjectStore();
@@ -51,7 +50,6 @@ export function EarthingDialog({ onClose }: { onClose: () => void }) {
     else if (x.deviceId) store.select({ kind: 'device', id: x.deviceId });
     else if (x.edgeId) store.select({ kind: 'routeEdge', id: x.edgeId });
     store.requestFocus([{ x: at.x, y: at.y }]);
-    onClose();
   };
   const plan = () => {
     store.setMainView('plan');
@@ -69,13 +67,11 @@ export function EarthingDialog({ onClose }: { onClose: () => void }) {
       },
     });
     store.setTool('route');
-    onClose();
   };
   const placeUnit = (unitKind: UnitKind) => {
     plan();
     store.updateSettings({ unitKind });
     store.setTool('service');
-    onClose();
   };
   const placeDevice = (code: string) => {
     plan();
@@ -87,7 +83,6 @@ export function EarthingDialog({ onClose }: { onClose: () => void }) {
     });
     store.setTool('device');
     useProjectStore.setState({ placementTool: 'device' });
-    onClose();
   };
   const values = (x: EarthingIssue) => {
     if (x.value === undefined) return '';
@@ -109,7 +104,8 @@ export function EarthingDialog({ onClose }: { onClose: () => void }) {
   const yes = (v: boolean) => t(v ? 'earthing.yes' : 'earthing.no');
   const nodeAt = (edgeId: Id) => p.routeNodes[p.routeEdges[edgeId]!.a]!;
   return (
-    <Window className="services" label={t('earthing.title')} kind="live" onClose={onClose}>
+    <section className="services-panel" aria-label={t('earthing.title')}>
+      <h3>{t('earthing.title')}</h3>
       <p className="hint">{t('earthing.scope')}</p>
       <h4>{t('earthing.draw')}</h4>
       <div className="energy-buttons">
@@ -281,6 +277,6 @@ export function EarthingDialog({ onClose }: { onClose: () => void }) {
           </table>
         </>
       )}
-    </Window>
+    </section>
   );
 }

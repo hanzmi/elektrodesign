@@ -9,6 +9,7 @@ import { updatePlacementDefaults } from '@ed/geometry';
 import { useCatalog } from '../catalog';
 import { ruleParam } from '@ed/rules';
 import { useTranslation } from 'react-i18next';
+import { openFoundation } from '../foundationNav';
 import { useNavStore } from '../navigate';
 import { useProjectStore } from '../store';
 import { AlarmSettings } from './AlarmCheck';
@@ -204,7 +205,7 @@ export function CablesView() {
           </details>
         </div>
         <div className="electro-links">
-          <button onClick={() => useNavStore.setState({ dialog: 'earthing' })}>
+          <button onClick={() => openFoundation('earthing')}>
             {t('earthing.title')}
           </button>
           <button onClick={() => useNavStore.setState({ dialog: 'energy' })}>

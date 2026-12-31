@@ -63,6 +63,7 @@ import {
   professionDefaults,
   toolProfession,
 } from './professions';
+import { useFoundationNav } from './foundationNav';
 import { runFunction } from './functions';
 import { drawRoute, useNavStore } from './navigate';
 import { useCatalog } from './catalog';
@@ -83,12 +84,6 @@ const FloorDrawingDialog = lazy(() =>
 );
 const EnergyDialog = lazy(() =>
   import('./editor/EnergyDialog').then((m) => ({ default: m.EnergyDialog })),
-);
-const EarthingDialog = lazy(() =>
-  import('./editor/EarthingDialog').then((m) => ({ default: m.EarthingDialog })),
-);
-const FoundationDialog = lazy(() =>
-  import('./editor/FoundationDialog').then((m) => ({ default: m.FoundationDialog })),
 );
 const RoofDialog = lazy(() =>
   import('./editor/RoofDialog').then((m) => ({ default: m.RoofDialog })),
@@ -515,7 +510,11 @@ export function Ribbon(props: {
     }
     if (
       mainView !== 'plan' &&
-      (mainView === 'site' ? !siteOn : disabled.includes(mainView === 'ring' ? 'plan' : 'wiring'))
+      (mainView === 'site'
+        ? !siteOn
+        : mainView === 'foundation'
+          ? disabled.includes('plan') && disabled.includes('wiring')
+          : disabled.includes(mainView === 'ring' ? 'plan' : 'wiring'))
     ) {
       useProjectStore.setState({ mainView: 'plan', pick: null });
     }
@@ -538,17 +537,22 @@ export function Ribbon(props: {
   }, [proposing]);
   const floorId = useProjectStore((s) => s.floorId);
   const setMainView = useProjectStore((s) => s.setMainView);
+  /** Uzemnění otevřené z Elektra v něm zůstává. */
+  const fromElectro = useFoundationNav(
+    (s) =>
+      s.step === 'earthing' && (disabled.includes('plan') || (!!s.from && profession === 'wiring')),
+  );
   const area =
     mainView === 'plan'
       ? profession
-      : mainView === 'ring'
+      : mainView === 'ring' || (mainView === 'foundation' && !fromElectro)
         ? 'plan'
         : mainView === 'site'
           ? null
           : 'wiring';
   const lastElectrical = useRef<MainView>('plan');
   useEffect(() => {
-    if (area === 'wiring') lastElectrical.current = mainView;
+    if (area === 'wiring' && mainView !== 'foundation') lastElectrical.current = mainView;
   }, [area, mainView]);
   const setTool = useProjectStore((s) => s.setTool);
 
@@ -760,7 +764,7 @@ export function Ribbon(props: {
               homeViews
             ) : (
               <>
-                {building && (!props.simple || mainView === 'ring') && (
+                {building && (!props.simple || !plan) && (
                   <button
                     type="button"
                     data-testid="plan-plan"
@@ -811,8 +815,19 @@ export function Ribbon(props: {
                     Věnec
                   </button>
                 )}
+                {building && (
+                  <button
+                    type="button"
+                    data-testid="view-foundation"
+                    disabled={props.disabled}
+                    aria-pressed={mainView === 'foundation'}
+                    onClick={() => runFunction('plan.foundation')}
+                  >
+                    {t('foundation.title')}
+                  </button>
+                )}
                 {electro && <Lighting disabled={props.disabled} />}
-                {(plan || electro) && !disabled.includes('plan') && (
+                {(plan || electro || mainView === 'foundation') && !disabled.includes('plan') && (
                   <BuildingPreview disabled={props.disabled} />
                 )}
               </>
@@ -977,16 +992,6 @@ export function Ribbon(props: {
         {dialog === 'energy' && (
           <Suspense fallback={null}>
             <EnergyDialog onClose={closeDialog} />
-          </Suspense>
-        )}
-        {dialog === 'earthing' && (
-          <Suspense fallback={null}>
-            <EarthingDialog onClose={closeDialog} />
-          </Suspense>
-        )}
-        {dialog === 'foundation' && (
-          <Suspense fallback={null}>
-            <FoundationDialog onClose={closeDialog} />
           </Suspense>
         )}
         {dialog === 'roof' && (
