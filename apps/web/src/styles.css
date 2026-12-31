@@ -3363,6 +3363,9 @@ button.linklike.ctl {
   gap: 24px;
   align-items: center;
 }
+.floor-drawing-options .field {
+  width: 260px;
+}
 .floor-drawing-options .meta {
   align-self: center;
   margin-right: 4px;

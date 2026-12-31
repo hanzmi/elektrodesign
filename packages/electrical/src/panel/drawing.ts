@@ -1,4 +1,4 @@
-import type { Id, Panel, PanelDevice, Project } from '@ed/core';
+import type { Id, Panel, PanelDevice, PipeStroke, Project } from '@ed/core';
 import { cableOf } from '../cable-commands';
 import type { CircuitRow } from './circuits';
 
@@ -30,7 +30,18 @@ const Y = {
 } as const;
 
 export type DrawingStroke =
-  'bus' | 'wire' | 'n' | 'pe' | 'thin' | 'frame' | 'wall' | 'symbol' | 'route' | 'hidden';
+  | 'bus'
+  | 'wire'
+  | 'n'
+  | 'pe'
+  | 'thin'
+  | 'frame'
+  | 'wall'
+  | 'symbol'
+  | 'route'
+  | 'hidden'
+  | 'mask'
+  | PipeStroke;
 
 export interface DrawingLine {
   kind: 'line';
@@ -79,7 +90,20 @@ export interface DrawingText {
   layer?: FloorLayer;
 }
 /** Vrstvy výkresu podlaží (M8d): v DXF jako E-STENY, E-OTVORY… */
-export type FloorLayer = 'walls' | 'openings' | 'rooms' | 'devices' | 'labels' | 'routes' | 'sheet';
+export type FloorLayer =
+  | 'walls'
+  | 'openings'
+  | 'rooms'
+  | 'devices'
+  | 'labels'
+  | 'routes'
+  | 'water'
+  | 'waste'
+  | 'heating'
+  | 'ventilation'
+  | 'gas'
+  | 'earthing'
+  | 'sheet';
 export type DrawingItem = DrawingLine | DrawingCircle | DrawingRect | DrawingText;
 
 /** Klikací oblast přístroje (výběr ve schématu). */

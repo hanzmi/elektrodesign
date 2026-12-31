@@ -318,7 +318,7 @@ Historie návrhů projektu v tomto prohlížeči od nejnovějšího: nástroj, �
 
 Odkaz: čtení.
 
-Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.
+Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen). scale, paper a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.
 
 - `document`: floor / building / panelSchema / panelDocs / panelModel / rackDocs / walls / complete
 - `format`: pdf / svg / dxf / glb / ifc
@@ -330,7 +330,7 @@ Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floor
 - `scale`: 50 / 100
 - `paper`: A3 / A2
 - `rackId`: string
-- `trade`: lowVoltage
+- `trade`: electrical / lowVoltage / water / heating / ventilation / earthing / all
 - `documentId`: string
 - `part`: integer
 

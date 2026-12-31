@@ -21,10 +21,19 @@
 
 Prostupy a kolize potrubí se stavbou a kabely hlídá [společný model stavby](prostor.md).
 
+## Tisk
+
+**Domů → Exporty → Výkres podlaží**, pole **Obsah**: voda a kanalizace, topení, větrání, uzemnění a hromosvod, nebo koordinační výkres se všemi profesemi. Stejná volba platí pro PDF, SVG i DXF, v DXF má každá profese vlastní vrstvu.
+
+- Potrubí má barvu a druh čáry podle média a popis se zkratkou a vnějším průměrem, kanalizace i spád se šipkou po spádu, větrání průtok.
+- Chybějící průměr ani průtok se nedoplňuje. Popis krátkého úseku, který by zakryl jiný text, se vynechá.
+- Potrubí je osa, skutečnou šířku ani výšku výkres neukazuje. U podlahového topení uvede rozteč a počet okruhů, smyčky nekreslí.
+- Zkratky a čáry vysvětluje legenda, neodkazují na žádnou normu.
+
 ## Co se nepočítá
 
 - Tlakové ztráty, hluk, současnost odběrů, hygiena vody ani dimenzování. Limity rychlosti a spádu aplikace nenavrhuje, určí je projektant.
 - Smyčka: rozdělení průtoku z geometrie neplyne, proto se jen ohlásí.
 - Průtok cirkulace teplé vody.
-- Kolize těles zařízení se stavbou a zařízení ve 3D a ve výkresu pro tisk.
+- Kolize těles zařízení se stavbou a zařízení ve 3D.
 - Přechody, revizní kusy, kotvení a izolace v soupisu.

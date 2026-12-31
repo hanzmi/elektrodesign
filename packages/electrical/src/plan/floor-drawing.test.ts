@@ -168,7 +168,7 @@ describe('výkres podlaží (M8b)', () => {
     expect(t).toContain('floorDrawing.route');
     expect(d.sheet.items.some((i) => i.kind === 'line' && i.stroke === 'route')).toBe(true);
     expect(t).toContain('Byt');
-    expect(t).toContain('floorDrawing.title{"floor":"1.NP"}');
+    expect(t).toContain('floorDrawing.title.electrical{"floor":"1.NP"}');
     expect(t).toContain('floorDrawing.scale{"scale":50}');
     expect(t).toContain('panelDrawing.legalNote');
     expect(t).toContain('panelDrawing.date{"date":"12. 12. 2026"}');
@@ -244,7 +244,7 @@ describe('výkres podlaží (M8b)', () => {
     expect(walls(none)).toEqual(walls(of()));
     expect(none.some((i) => i.layer === 'devices')).toBe(false);
     expect(texts(none).join()).not.toContain('RG/FA');
-    expect(texts(none).join()).toContain('titleLowVoltage');
+    expect(texts(none).join()).toContain('title.lowVoltage');
     // společná trasa (all) patří i slaboproudu
     expect(none.some((i) => i.layer === 'routes')).toBe(true);
     const data = texts(of('lowVoltage', 'dataOutlet'));

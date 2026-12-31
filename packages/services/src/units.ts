@@ -51,6 +51,33 @@ export const UNIT_PORTS: Record<UnitKind, readonly PortSpec[]> = {
   testJoint: [],
 };
 
+export type UnitTrade = 'water' | 'waste' | 'heating' | 'ventilation' | 'earthing';
+/** Profese zařízení podle jeho hlavní přípojky. */
+export function unitTrade(kind: UnitKind): UnitTrade {
+  switch (kind) {
+    case 'manifold':
+      return 'heating';
+    case 'ahu':
+    case 'supplyVent':
+    case 'extractVent':
+    case 'outdoorGrille':
+    case 'exhaustGrille':
+      return 'ventilation';
+    case 'airRod':
+    case 'earthRod':
+    case 'testJoint':
+      return 'earthing';
+    case 'floorDrain':
+    case 'sewerOutlet':
+      return 'waste';
+    default:
+      return 'water';
+  }
+}
+/** Začátky sítí; ve výkresu čtvercem, ostatní zařízení kruhem. */
+export const isSourceUnit = (kind: UnitKind) =>
+  kind === 'manifold' || UNIT_PORTS[kind].some((x) => x.role === 'root');
+
 export const portSpec = (kind: UnitKind, medium: PipeMedium) =>
   UNIT_PORTS[kind].find((x) => x.medium === medium);
 

@@ -1,23 +1,26 @@
-import type { PipeMedium, RouteDiscipline, Id, Point, Project, RouteLaying } from '@ed/core';
+import {
+  type Id,
+  type Point,
+  type Project,
+  type Route,
+  type RouteLaying,
+  pipeStroke,
+} from '@ed/core';
 import { floorWalls, normalize } from '@ed/geometry';
 import { wallZoneBands } from '@ed/electrical';
+import { VECTOR_STROKES } from '@ed/io';
 import type { RulesProfile } from '@ed/rules';
 import type Konva from 'konva';
 import { memo } from 'react';
 import { Circle, Group, Label, Line, RegularPolygon, Tag, Text } from 'react-konva';
 import type { Selection } from '../store';
 import { BendHandles } from './BendHandles';
-import { MEDIUM_COLOR } from './UnitLayer';
 import { RouteLines, RouteNodes, type StyledRouteLine } from './RouteShapes';
 
-const mediumColor = (m: PipeMedium | undefined) => m && MEDIUM_COLOR[m];
-const PIPE_COLOR: Partial<Record<RouteDiscipline, string>> = {
-  water: '#0b78d0',
-  waste: '#7a4b1f',
-  heating: '#c4320a',
-  ventilation: '#4a6b7c',
-  gas: '#a88400',
-  earthing: '#4d7c0f',
+/** Barva potrubí podle média, bez něj podle profese; u kabelové trasy nic. */
+const pipeColor = (r: Route | undefined) => {
+  const stroke = r && pipeStroke(r);
+  return stroke && VECTOR_STROKES[stroke].color;
 };
 /** Barvy uložení tras (M4): drážka, trubky, lišta, žlab, SDK, stoupačka. */
 export const LAYING_COLOR: Record<RouteLaying, string> = {
@@ -65,9 +68,7 @@ export const RouteLayer = memo(function RouteLayer(props: {
   });
   const w = Math.max(px(3), 25);
   const colorOf = (e: (typeof edges)[number]) =>
-    mediumColor(p.routes[e.routeId]?.medium) ??
-    PIPE_COLOR[p.routes[e.routeId]?.discipline ?? 'all'] ??
-    LAYING_COLOR[e.laying];
+    pipeColor(p.routes[e.routeId]) ?? LAYING_COLOR[e.laying];
   const zones: React.ReactNode[] = [];
   if (props.showZones)
     for (const wall of floorWalls(p, floorId)) {

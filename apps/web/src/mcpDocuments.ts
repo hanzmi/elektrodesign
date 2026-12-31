@@ -83,12 +83,18 @@ async function content(
     trade: input.trade,
   } as const;
   const floors = async (): Promise<FloorDrawing[]> => {
-    const { allFloorDrawings, fittingOptions, floorDrawingOf, portLabels } =
+    const { allFloorDrawings, fittingOptions, floorDrawingOf, deviceLabels } =
       await import('./export/floor-drawing');
-    const labels = input.trade
-      ? portLabels(tableFor(p, opts).rows)
-      : circuitLabels(p, (id) => opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category ?? null);
-    if (!floorId) return allFloorDrawings(p, preferred, byCode, labels, t);
+    const labels = deviceLabels(
+      input.trade,
+      circuitLabels(p, (id) => opts.itemOf(p.devices[id]?.catalogCode ?? '')?.category ?? null),
+      () => tableFor(p, opts).rows,
+    );
+    if (!floorId) {
+      const all = allFloorDrawings(p, preferred, byCode, labels, t);
+      if (!all.length && p.floorOrder.length) throw Error(t('floorDrawing.tradeEmpty'));
+      return all;
+    }
     known(p.floors, floorId, 'Neznámé podlaží');
     const id = floorId as Id;
     // výslovně zadané měřítko nebo formát se nemění potichu
