@@ -4710,7 +4710,7 @@
     "source": "Zdroj hodnoty",
     "floorOf": "Podlaha, {{floor}}",
     "ceilingOf": "Strop, {{floor}}",
-    "inputHint": "Hodnoty zadejte z projektu, energetického štítku nebo od výrobce a uveďte zdroj. Bez teploty za konstrukcí se počítá s venkovní. Strop mezi podlažími se počítá, jen když ho zadáte.",
+    "inputHint": "U zadejte z projektu, energetického štítku nebo od výrobce a uveďte zdroj, nebo ho nechte spočítat ze skladby. Bez teploty za konstrukcí se počítá s venkovní. Strop mezi podlažími se počítá, jen když ho zadáte.",
     "rooms": "Ztráty místností",
     "room": "Místnost",
     "temp": "Teplota (°C)",
@@ -4746,14 +4746,47 @@
       "noOutdoor": "Chybí venkovní návrhová teplota",
       "noWall": "Část obrysu je bez stěny a nepočítá se",
       "noAir": "Chybí množství venkovního vzduchu",
-      "noOutline": "Místnost nemá uzavřený obrys"
+      "noOutline": "Místnost nemá uzavřený obrys",
+      "noLambda": "Skladbě chybí vodivost materiálu",
+      "boundRatio": "Vrstvy s výztuhou se liší víc, než výpočet připouští. U zadejte z podrobného výpočtu.",
+      "noShare": "Výztuze ve vrstvě chybí podíl na ploše"
     },
     "floorIssue": {
       "noInput": "Chybí ztráta místnosti nebo údaje o vodě a trubce.",
       "noOutput": "Pro tuto rozteč není zadaný výkon.",
       "lowOutput": "Podlaha ztrátu nepokryje.",
       "leadTooLong": "Přívod je delší než celý okruh."
-    }
+    },
+    "byLayers": "Ze skladby",
+    "layersOpen": "doplnit vodivosti",
+    "layersAdd": "zadat skladbu",
+    "layer": "Materiál",
+    "thickness": "Tloušťka (mm)",
+    "fixedR": "Pevný odpor R (m²K/W)",
+    "stud": "Výztuha ve vrstvě",
+    "studPct": "Podíl výztuhy (%)",
+    "layerR": "R (m²K/W)",
+    "outer": "Za konstrukcí je",
+    "outerAuto": "podle polohy: {{value}}",
+    "outerOf": {
+      "air": "venkovní vzduch",
+      "ground": "zemina",
+      "room": "místnost"
+    },
+    "copyFrom": "Převzít vrstvy z",
+    "mixed": "Stěny tohoto druhu mají ve výkresu různé vrstvy, každá se počítá se svými. Zadaná skladba platí pro všechny.",
+    "fromModel": "Vrstvy jsou ze stěn ve výkresu. První úpravou vznikne vlastní skladba pro výpočet, výkres se nezmění.",
+    "addLayer": "Přidat vrstvu",
+    "dropAssembly": "Zrušit skladbu",
+    "assemblyU": "U = {{u}} W/m²K · tloušťka vrstev {{mm}} mm · za konstrukcí {{outer}}",
+    "missingLambda": "V tabulce Materiály doplňte vodivost: {{names}}.",
+    "unnamed": "nepojmenovaná vrstva",
+    "thicknessDiffers": "Stěna má ve výkresu {{mm}} mm. Skladba slouží jen výpočtu, výkres ani výkaz nemění.",
+    "assemblyHint": "Vrstvy řaďte od interiéru ven. Uzavřené vzduchové mezeře zadejte pevný odpor. Vrstva s krokvemi nebo dřevěnými sloupky má materiál výplně a výztuhu s podílem na ploše. Pro kovové profily tento výpočet neplatí, U zadejte ručně.",
+    "manualWins": "Platí ručně zadané U. Až ho smažete, použije se hodnota ze skladby.",
+    "materials": "Materiály",
+    "lambda": "Vodivost λ (W/mK)",
+    "lambdaHint": "Vodivost opište z technického listu nebo prohlášení o vlastnostech a uveďte zdroj. Aplikace žádnou hodnotu nedoplňuje."
   },
   "energy": {
     "group": "Energie",

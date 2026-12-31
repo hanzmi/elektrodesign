@@ -17,7 +17,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 54;
+export const SCHEMA_VERSION = 55;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -888,6 +888,26 @@ export interface HeatSurfaceInput {
   otherC?: number | undefined;
   source: string;
 }
+/** Vodivost materiálu s doloženým zdrojem, W/mK. */
+export interface HeatMaterial {
+  lambda: number;
+  source: string;
+}
+/** Vrstva skladby pro výpočet prostupu tepla. */
+export interface HeatLayer extends WallLayer {
+  /** Odpor vrstvy, m²K/W, místo výpočtu z vodivosti (uzavřená vzduchová mezera). */
+  r?: number | undefined;
+  /** Výztuha procházející vrstvou (krokve, sloupky) a její podíl na ploše, %; null = nezadaný. */
+  bridge?: { material: string; pct: number | null } | undefined;
+}
+export interface HeatAssembly {
+  /** Od interiéru ven. */
+  layers: HeatLayer[];
+  /** Co je za konstrukcí; bez hodnoty podle druhu a podlaží. */
+  outer?: 'air' | 'ground' | 'room' | undefined;
+  /** Teplota za podlahou nebo stropem, °C; bez ní venkovní. */
+  otherC?: number | undefined;
+}
 /** Vstupy tepelného výpočtu. Klíč konstrukce: `wall:typ:tloušťka`, `opening:druh`, `floor:ID`. */
 export interface HeatSettings {
   outdoorC?: number | undefined;
@@ -895,7 +915,12 @@ export interface HeatSettings {
   bridgeU?: number | undefined;
   /** Účinnost zpětného získávání tepla u přívodních vyústek, %. */
   recoveryPct?: number | undefined;
+  /** Ručně zadané U; má přednost před skladbou. */
   surfaces?: Record<string, HeatSurfaceInput> | undefined;
+  /** Vodivosti podle názvu materiálu, společné všem skladbám. */
+  materials?: Record<string, HeatMaterial> | undefined;
+  /** Skladby pro výpočet U; stěna bez skladby použije vrstvy z modelu. */
+  assemblies?: Record<string, HeatAssembly> | undefined;
   floor?:
     | {
         supplyC?: number | undefined;

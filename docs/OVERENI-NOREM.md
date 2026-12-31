@@ -50,3 +50,12 @@ Texty ČSN 33 2000-4-41, 4-43, 5-534, 33 2000-6 ani ČSN EN 60909-0 jsme neměli
 - U každého pravidla je vidět zdroj z profilu, zda je uveden článek a zda byly zadány vlastní hodnoty projektu. Uvedený zdroj v profilu není nezávislé ověření článku.
 
 Před přidáním kladného výsledku kontroly je potřeba doložit konkrétní článek a edici z úplného znění, ověřit použitelnost a výjimky pro daný objekt, zaznamenat původ parametrů a testovat samotné kladné vyhodnocení, nejen absenci nálezu.
+
+## Prostup tepla ze skladby
+
+Text ČSN EN ISO 6946 jsme neměli. Postup a hodnoty jsou z veřejných druhotných zdrojů, dohledané 31. 12. 2026.
+
+- **Odpory při přestupu tepla** Rsi 0,13 (vodorovný tok, stěna), 0,10 (nahoru, strop), 0,17 (dolů, podlaha) a Rse 0,04 m²K/W: [CIBSE, Conventions for U-value calculations](https://www.cibse.org/media/wzrjrf3l/conventions-for-u-value-calculations.pdf). Shodné vodorovné plochy a Rse v zimě uvádí [TZB-info](https://www.tzb-info.cz/docu/tabulky/0000/000068_help.html), u svislých neprůsvitných konstrukcí ale uvádí Rsi 0,25 podle ČSN 73 0540-2, které platí pro povrchové teploty, ne pro U.
+- **Vrstvy s výztuhou:** průměr horní a dolní meze odporu, platnost do poměru mezí 1,5 (CIBSE). Kontrolní příklad v testu je z [Uni Kassel](https://www.uni-kassel.de/fb6/bpy/de/forschung/veroeffentlichungen/Publikationen00/Hoettges_UWert6946).
+- **Rse 0 u zeminy** a stejný odpor na obou stranách vnitřní konstrukce je naše volba výpočtu. Tepelný odpor zeminy podle ČSN EN ISO 13370 se nepočítá.
+- **Vodivosti materiálů** aplikace neobsahuje, zadává je uživatel se zdrojem.

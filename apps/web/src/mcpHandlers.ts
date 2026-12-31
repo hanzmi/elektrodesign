@@ -1019,6 +1019,9 @@ const handlers: Handlers = {
       return {
         heat: p.heat ?? {},
         missing: loss.issues.flatMap((x) => (x.code === 'noU' ? [x.key] : [])),
+        missingLambda: loss.issues.flatMap((x) =>
+          x.code === 'noLambda' ? [{ key: x.key, materials: x.materials }] : [],
+        ),
       };
     if (view === 'floor') return floorHeating(p, loss.rooms);
     if (view === 'proposal')

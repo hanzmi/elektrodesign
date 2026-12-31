@@ -605,7 +605,7 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Tepelné ztráty a podlahové vytápění',
-    files: ['editor/HeatDialog.tsx'],
+    files: ['editor/HeatDialog.tsx', 'editor/HeatAssembly.tsx'],
     tools: ['heat_check', 'bill_of_materials'],
     commands: ['project.setHeat', 'heat.setRoom'],
     ribbon: ['heat.title'],

@@ -273,6 +273,36 @@ export const heatSettingsSchema = z.strictObject({
       }),
     )
     .optional(),
+  materials: z
+    .record(
+      z.string().trim().min(1).max(200),
+      z.strictObject({ lambda: z.number().positive().max(500), source: z.string() }),
+    )
+    .optional(),
+  assemblies: z
+    .record(
+      z.string().regex(/^(wall|floor|ceiling):/),
+      z.strictObject({
+        layers: z
+          .array(
+            z.strictObject({
+              material: z.string().max(200),
+              thicknessMm: z.number().positive().max(5000),
+              r: z.number().positive().max(20).optional(),
+              bridge: z
+                .strictObject({
+                  material: z.string().max(200),
+                  pct: z.number().positive().lt(100).nullable(),
+                })
+                .optional(),
+            }),
+          )
+          .max(20),
+        outer: z.enum(['air', 'ground', 'room']).optional(),
+        otherC: z.number().min(-60).max(60).optional(),
+      }),
+    )
+    .optional(),
   floor: z
     .strictObject({
       supplyC: z.number().positive().max(90).optional(),
