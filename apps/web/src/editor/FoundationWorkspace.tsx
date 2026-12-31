@@ -40,6 +40,7 @@ import { FoundationMesh } from './FoundationMesh';
 import { FoundationRebar } from './FoundationRebar';
 import { type MeshView, NO_MESH_VIEW } from './FoundationMeshMap';
 import { TracePanel } from './FoundationTrace';
+import { useFoundationMarks } from './foundationMarks';
 import { FoundationMap, type MapTool } from './FoundationMap';
 import type { SlabTool } from './FoundationSlab';
 import { Pipework } from './Pipework';
@@ -280,6 +281,7 @@ export function FoundationWorkspace() {
   const [blockView, setBlockView] = useState<BlockView>(NO_BLOCK_VIEW);
   const [bars, setBars] = useState<Id | null>(null);
   const [joint, setJoint] = useState<Id | null>(null);
+  const marks = useFoundationMarks();
   const [lead, setLead] = useState<Id | null>(null);
   const [leadPick, setLeadPick] = useState<{ done: (at: Point) => void } | null>(null);
   const [pipeUse, setPipeUse] = useState<PipeUse>('sewage');
@@ -587,15 +589,20 @@ export function FoundationWorkspace() {
         setBlockView({ ...blockView, ids: toggleBlock(blockView.ids, id), mark: null });
     },
   };
-  const network = earth ? earthingNetwork(p) : null;
+  const network = earth || pin ? earthingNetwork(p) : null;
+  const jointMarks = (network?.joints ?? []).map((x) => ({
+    nodeId: x.nodeId,
+    at: localToWorld(x.at, p.floors[x.at.floorId]!.placement),
+    ready: !x.issues.length,
+    title: t(`earthwork.kind.${x.kind}`),
+    ...(x.clamps.planned && {
+      name: t('earthwork.clamps.count', { mark: marks.joint(x.nodeId), n: x.clamps.fitted }),
+    }),
+    zMm: p.floors[x.at.floorId]!.elevationMm + x.at.zMm,
+  }));
   const earthMarks = network && {
     list: [
-      ...network.joints.map((x) => ({
-        nodeId: x.nodeId,
-        at: localToWorld(x.at, p.floors[x.at.floorId]!.placement),
-        ready: !x.issues.length,
-        title: t(`earthwork.kind.${x.kind}`),
-      })),
+      ...jointMarks,
       ...network.bends
         .filter((x) => x.nodeId === joint)
         .map((x) => ({
@@ -813,6 +820,16 @@ export function FoundationWorkspace() {
                         } else setActive(s.floorId);
                         setPanel('edit');
                       },
+                      joints: jointMarks.map((x) => ({
+                        ...x,
+                        name: x.name ?? marks.joint(x.nodeId),
+                      })),
+                      onJoint: (id) => {
+                        setActive('strips');
+                        setLead(null);
+                        setJoint(id);
+                        setPanel('earth');
+                      },
                     }}
                   />
                 </div>
@@ -835,7 +852,7 @@ export function FoundationWorkspace() {
                   {t('foundation.trace.follow', { name: p.routes[routeId]?.label })}
                 </button>
               ))}
-            {!onlyEarth && plan.floors.some((f) => f.walls.length) && (
+            {!onlyEarth && (plan.pieces.length > 0 || plan.floors.some((f) => f.walls.length)) && (
               <button data-testid="base-cut" aria-pressed={cut} onClick={() => setCut(!cut)}>
                 {cut ? 'Zpět na plán' : 'Řez místem'}
               </button>

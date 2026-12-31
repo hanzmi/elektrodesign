@@ -7,7 +7,7 @@ import {
   type RouteEdge,
   effectiveRouteNodes,
 } from '@ed/core';
-import { CONNECT_MM, earthingNetwork } from '@ed/services';
+import { CONNECT_MM, type EarthJointIssue, earthingNetwork } from '@ed/services';
 import { resolveDevice, resolveFloorRooms } from '@ed/geometry';
 import { downSpacing } from './earthing-spacing';
 import type { ItemOf } from './led';
@@ -41,13 +41,32 @@ export type EarthingIssueCode =
   | 'ohmOver'
   | 'spdMissing'
   | 'spdNoType'
-  | 'spdNotT1';
+  | 'spdNotT1'
+  /** Spoj má méně svorek, než je v provedení nebo v požadavku. */
+  | 'clampCount'
+  /** Svorky se do přesahu nevejdou nebo nepojmou vodič. */
+  | 'clampFit'
+  /** Podklady požadují různý počet svorek. */
+  | 'clampConflict'
+  /** Závazný požadavek nejde ověřit, chybí rozměr. */
+  | 'clampUnknown'
+  /** Po zapsané kontrole se spoj změnil. */
+  | 'clampStale';
+const CLAMP_ISSUES: readonly [EarthingIssueCode, readonly EarthJointIssue[]][] = [
+  ['clampCount', ['clampMissing', 'ruleUnder']],
+  ['clampFit', ['clampOut', 'clampOverlap', 'clampWide']],
+  ['clampConflict', ['ruleConflict']],
+  ['clampUnknown', ['ruleUnknown']],
+  ['clampStale', ['stale']],
+];
 export interface EarthingIssue {
   code: EarthingIssueCode;
   /** Místo ve výkresu; chybí u nálezu celé stavby. */
   at?: { floorId: Id; x: number; y: number };
   routeId?: Id;
   edgeId?: Id;
+  /** Spoj, kterého se nález týká. */
+  nodeId?: Id;
   unitId?: Id;
   deviceId?: Id;
   panelId?: Id;
@@ -83,6 +102,8 @@ export interface EarthingReport {
   panels: { panelId: Id; label: string; connected: boolean; spdTypes: (string | null)[] }[];
   /** Připojené a nepřipojené vývody pospojování. */
   bonds: { deviceId: Id; label: string; connected: boolean }[];
+  /** Svorky ve spojích: místa, plán, osazené kusy a kolik míst má doložený normový požadavek. */
+  clamps: { joints: number; planned: number; fitted: number; normChecked: number };
   issues: EarthingIssue[];
   gaps: EarthingGap[];
 }
@@ -347,6 +368,21 @@ export function earthingReport(p: Project, itemOf: ItemOf): EarthingReport {
         issues.push({ code: x.spdTypes.includes(null) ? 'spdNoType' : 'spdNotT1', ...about });
     }
 
+  // ---------------------------------------------------------------- svorky ve spojích
+  const spots = earthingNetwork(p).joints;
+  for (const j of spots)
+    for (const [code, list] of CLAMP_ISSUES)
+      if (j.issues.some((k) => list.includes(k)))
+        issues.push({
+          code,
+          at: { floorId: j.at.floorId, x: j.at.x, y: j.at.y },
+          edgeId: j.edgeIds[0]!,
+          nodeId: j.nodeId,
+        });
+  const clamped = spots.filter((j) => j.clamps.planned);
+  const total = (f: (j: (typeof clamped)[number]) => number) =>
+    clamped.reduce((sum, j) => sum + f(j), 0);
+
   const gaps = EARTHING_GAPS.filter((g) => {
     if (set[g] !== undefined) return false;
     if (g === 'lps') return true;
@@ -362,6 +398,12 @@ export function earthingReport(p: Project, itemOf: ItemOf): EarthingReport {
     downs: downs.map(({ nodes: _nodes, ...d }) => d),
     panels: panels.map(({ at: _at, ...x }) => x),
     bonds: bonds.map(({ at: _at, ...x }) => x),
+    clamps: {
+      joints: clamped.length,
+      planned: total((j) => j.clamps.planned),
+      fitted: total((j) => j.clamps.fitted),
+      normChecked: total((j) => (j.rules.norm === 'unverified' ? 0 : 1)),
+    },
     issues,
     gaps,
   };

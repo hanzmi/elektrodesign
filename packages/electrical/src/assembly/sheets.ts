@@ -19,6 +19,8 @@ export interface AssemblyDrawing {
   extent: Rect;
   /** Nejmenší měřítko, ve kterém je výkres ještě čitelný. */
   maxScale: number;
+  /** Největší měřítko; bez hodnoty 1:10, detail spoje snese 1:1. */
+  minScale?: number;
   draw: (c: Canvas) => void;
   /** Výřez v celku je z půdorysu; u pohledu nebo řezu se v přehledu zvýrazní jen tyto osy. */
   plan: boolean;
@@ -57,7 +59,7 @@ export interface AssemblySheet {
 }
 
 const SIZE = { A4: [210, 297], A3: [297, 420] } as const;
-const SCALES = [10, 20, 25, 50, 75, 100, 200, 500];
+const SCALES = [1, 2, 5, 10, 20, 25, 50, 75, 100, 200, 500];
 const FRAME = 8;
 const HEAD = 22;
 const FOOT = 6;
@@ -113,12 +115,17 @@ function layout(o: AssemblyPaper) {
 }
 
 /** Měřítko a rozložení na listy; obsah se dělí, až když se nevejde v čitelném měřítku. */
-export function tilesOf(d: Pick<AssemblyDrawing, 'extent' | 'maxScale'>, area: Rect) {
+export function tilesOf(d: Pick<AssemblyDrawing, 'extent' | 'maxScale' | 'minScale'>, area: Rect) {
   const [w, h] = [area.x1 - area.x0, area.y1 - area.y0];
   const [mw, mh] = [d.extent.x1 - d.extent.x0, d.extent.y1 - d.extent.y0];
   const scale =
-    SCALES.find((s) => s <= d.maxScale && mw / s + 2 * PAD <= w && mh / s + 2 * PAD <= h) ??
-    d.maxScale;
+    SCALES.find(
+      (s) =>
+        s >= (d.minScale ?? 10) &&
+        s <= d.maxScale &&
+        mw / s + 2 * PAD <= w &&
+        mh / s + 2 * PAD <= h,
+    ) ?? d.maxScale;
   const count = (size: number, paper: number) => {
     const need = size / scale + 2 * PAD;
     return need <= paper + 1e-6 ? 1 : Math.ceil((need - LAP) / (paper - LAP) - 1e-9);

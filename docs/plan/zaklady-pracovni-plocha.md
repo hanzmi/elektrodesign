@@ -382,7 +382,29 @@ umělém domě `fixtures/radon`, ne na skutečné stavbě.
 
 ### 9c Dvojité svorky (#304, #305)
 
-Zatím nezačaté.
+- Spoj má svůj přesah, polohu a osazení každé svorky. Bez výjimky je bere z provedení
+  (`lapMm`, `axesMm`, délka těla svorky). Výpočet je v `packages/services/src/earth-clamps.ts`.
+- Osa se měří od začátku přesahu. Rozteč, mezera a volné délky se jen dopočítají, neukládají se.
+  Každou kótu jde přepsat a dopočítá se z ní osa (`clampDimEdit`).
+- Kratší přesah svorky neposune. Co se nevejde, se ohlásí přesnou délkou, stejně překryv těl a vodič
+  širší než svorka.
+- Změna přesahu upraví délku jednoho vodiče právě jednou. Zamčený vodič se odmítne a nabídne se, že
+  rozdíl převezme druhý konec.
+- Svorka se dvěma šrouby je jeden kus. Neosazená svorka zůstane čárkovaně jako prázdná pozice a do
+  objednávky nejde. Předvolba Dvě svorky dá těla do čtvrtin přesahu.
+- Značky zůstaly U1 a U1-A, protože S1 už patří síti.
+- Detail na obrazovce, montážní list i MCP kreslí stejné tvary a kóty (`earth-clamp-drawing.ts`).
+- Požadavky projektu, výrobce a normy se vedou zvlášť (`earth-rules.ts`). Aplikace žádný nedodává.
+  Normový se použije jen s úplným podkladem, jinak je výsledek neověřený. Rozdílné hodnoty se ohlásí
+  jako rozpor a žádná se nevybere. Výjimka pro provedení chce jeho doložený zdroj.
+- Přehled zdrojů ukazuje pro každý druh spoje, prostředí a původ, co je doložené a co chybí.
+- Zapsaná kontrola si pamatuje stav spoje. Pozdější změna ji označí i na montážním listu.
+- MCP: `earthing_check` s pohledy `clamps` a `rules`, zápis `earthing.setClamps`, `saveRule`,
+  `removeRule` a `checkJoint` ke schválení.
+
+Schéma projektu 80. Limity: výška těla svorky a svislá část vývodu jsou schematické, rozměry profilu se
+čtou jen z jednoznačného označení (30 × 4, ⌀10). Detail se otevírá z plánu, ze seznamu i ze svislého
+řezu, kde jsou vidět spoje do 250 mm od roviny řezu. Ověřeno na umělém příkladu `fixtures/clamps`, ne na skutečné stavbě.
 
 ## Otázky pro uživatele
 
@@ -394,3 +416,7 @@ Zatím nezačaté.
 - Jaký nejmenší a největší spád ležaté kanalizace má projekt hlídat? Bez zadání se nekontroluje.
 - Podle kterého projektu a vydání ČSN 73 0601 se bude odvětrání podloží dělat? Požadavky na odstupy
   vyústění a řešení prostupů jsou zatím nezadané a aplikace je proto neposuzuje.
+- Kolik svorek na podélný spoj a na vývod požaduje váš projekt a podle které normy a vydání? Bez
+  podkladu aplikace normu hlásí jako neověřenou.
+- Jakou svorku a ochranu spoje použijete? Délka těla, největší šířka vodiče a spotřeba pásky jsou v
+  technickém listu výrobce.

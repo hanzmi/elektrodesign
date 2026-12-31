@@ -24,12 +24,19 @@ import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
+import { ClampDetail } from './ClampDetail';
+import { EarthRules } from './EarthRules';
 import { Disclosure } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './foundation.css';
 import { useFoundationMarks } from './foundationMarks';
 
 const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
+const CLAMP_FIELD = {
+  lengthMm: 'clampLength',
+  maxWidthMm: 'clampWidth',
+  screws: 'clampScrews',
+} as const;
 const NO_CLAMP = { name: '', code: '', count: 1, packSize: null };
 
 /** Zemnič podle pasů, skutečné spoje v síti, jejich svorky a ochrana. */
@@ -127,7 +134,13 @@ export function EarthingJoints({
                     onClick={() => onJoint(x.nodeId === joint ? null : x.nodeId)}
                   >
                     <b>
-                      {marks.joint(x.nodeId)} · {t(`earthwork.kind.${x.kind}`)}
+                      {x.clamps.planned
+                        ? t('earthwork.clamps.count', {
+                            mark: marks.joint(x.nodeId),
+                            n: x.clamps.fitted,
+                          })
+                        : marks.joint(x.nodeId)}{' '}
+                      · {t(`earthwork.kind.${x.kind}`)}
                     </b>
                     <small>
                       {[
@@ -142,7 +155,7 @@ export function EarthingJoints({
                 </li>
               ))}
             </ul>
-            {chosen && <JointForm value={chosen} jump={jump} />}
+            {chosen && <JointForm value={chosen} jump={jump} onJoint={onJoint} />}
           </Disclosure>
           {net.bends.length > 0 && (
             <Disclosure
@@ -169,6 +182,7 @@ export function EarthingJoints({
         </>
       )}
       <Details />
+      {(net.edges.length > 0 || !!p.earthwork?.rules.length) && <EarthRules />}
       {lines.length > 0 && (
         <>
           <h4>{t('earthwork.buy')}</h4>
@@ -212,8 +226,10 @@ export function EarthingJoints({
 function JointForm({
   value: x,
   jump,
+  onJoint,
 }: {
   value: EarthJoint;
+  onJoint: (nodeId: Id) => void;
   jump: (at: EarthPoint, x?: { edgeId?: Id }) => void;
 }) {
   const { t } = useTranslation();
@@ -250,6 +266,7 @@ function JointForm({
           ))}
         </ul>
       )}
+      <ClampDetail key={`detail-${x.nodeId}`} joint={x} onJoint={onJoint} />
       {x.kind === 'splice' && <SplicePlace key={x.nodeId} nodeId={x.nodeId} />}
       <div className="foundation-picks">
         <Action small onClick={() => jump(x.at, { edgeId: x.edgeIds[0]! })}>
@@ -512,6 +529,22 @@ function Detail({ value: x }: { value: EarthDetail }) {
               placeholder={t('foundation.unset')}
               onCommit={(packSize) => setClamp({ packSize })}
             />
+            {(['lengthMm', 'maxWidthMm', 'screws'] as const).map((k) => (
+              <OptionalNumberField
+                key={k}
+                label={t(`earthwork.field.${CLAMP_FIELD[k]}`)}
+                min={1}
+                integer={k === 'screws'}
+                value={clamp[k] ?? null}
+                placeholder={t('foundation.unset')}
+                testId={`earth-clamp-${k}`}
+                onCommit={(v) => {
+                  const rest = { ...clamp };
+                  delete rest[k];
+                  save({ clamp: v === null ? rest : { ...rest, [k]: v } });
+                }}
+              />
+            ))}
           </>
         )}
         <OptionalNumberField
@@ -578,6 +611,23 @@ function Detail({ value: x }: { value: EarthDetail }) {
                 placeholder={t('foundation.unset')}
                 testId={`earth-${k}`}
                 onCommit={(v) => save({ protection: { ...protection, [k]: v } })}
+              />
+            ))}
+            {(['perM', 'overMm'] as const).map((k) => (
+              <OptionalNumberField
+                key={k}
+                label={t(`earthwork.field.${k}`)}
+                min={0}
+                value={protection[k] ?? null}
+                placeholder={t('foundation.unset')}
+                testId={`earth-${k}`}
+                onCommit={(v) => {
+                  const rest = { ...protection };
+                  delete rest[k];
+                  save({
+                    protection: v === null || (k === 'perM' && !v) ? rest : { ...rest, [k]: v },
+                  });
+                }}
               />
             ))}
           </>

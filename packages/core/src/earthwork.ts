@@ -11,7 +11,10 @@ import type { Project } from './model';
 const id = z.string().refine((v): v is Id => isId(v), 'Neplatné ID');
 const text = z.string().trim().max(500);
 const name = z.string().trim().max(120);
+const day = z.iso.date();
 const amount = z.number().positive().max(1_000_000);
+const size = z.number().positive().max(10_000);
+const axis = z.number().min(0).max(10_000);
 
 /**
  * splice = podélný spoj, tee = odbočka na průběžném vodiči, cross = kříž, transition = přechod mezi
@@ -31,9 +34,15 @@ export const earthDetailFields = {
     .strictObject({
       name: name.min(1),
       code: name,
-      /** Kusů na jeden spoj. */
+      /** Samostatných svorek na jeden spoj; svorka se dvěma šrouby je jedna. */
       count: z.int().min(1).max(100),
       packSize: z.int().min(1).max(10_000).nullable(),
+      /** Délka těla po vodiči; bez hodnoty nejde ověřit, jestli se vejde. */
+      lengthMm: size.optional(),
+      /** Nejširší vodič, který svorka podle výrobce pojme. */
+      maxWidthMm: size.optional(),
+      /** Šroubů na jedné svorce, jen pro montáž. */
+      screws: z.int().min(1).max(20).optional(),
     })
     .nullable(),
   /** Ochrana hotového spoje proti korozi. */
@@ -49,10 +58,16 @@ export const earthDetailFields = {
       perJoint: amount.nullable(),
       /** Kolik je v balení nebo roli. */
       packSize: amount.nullable(),
+      /** Spotřeba na metr chráněné délky; použije se, když není zadaná spotřeba na spoj. */
+      perM: amount.optional(),
+      /** O kolik ochrana přesahuje oba konce spoje. */
+      overMm: z.number().min(0).max(10_000).optional(),
     }),
   ]),
-  /** Přesah vodičů u podélného spoje. */
+  /** Souběh vodičů ve spoji. U podélného spoje přesah, u odbočky délka přiložení vývodu. */
   lapMm: z.number().min(0).max(10_000).nullable(),
+  /** Osy svorek A, B… od začátku přesahu; null nebo chybějící = nezadaná poloha. */
+  axesMm: z.array(axis.nullable()).max(100).optional(),
   /** Vodiče a prostředí, pro které výrobce detail uvádí; prázdné = neověřeno. */
   materials: z.array(name.min(1)).max(50),
   environments: z.array(z.enum(EARTH_ENVIRONMENTS)),
@@ -72,7 +87,89 @@ export const earthJointSchema = z.strictObject({
   auto: z.enum(['node', 'place']).optional(),
   /** Úsek, jehož díl nese přesah podélného spoje. */
   over: id.optional(),
+  /** Přesah jen u tohoto spoje. */
+  lapMm: z.number().min(0).max(10_000).optional(),
+  /** Část přesahu, kterou nese druhý vodič podélného spoje; záporná = končí před spojem. */
+  otherMm: z.number().min(-10_000).max(10_000).optional(),
+  /** Vlastní poloha svorky podle písmene; off = v nákresu zatím není osazená. */
+  clamps: z
+    .record(
+      z.string().regex(/^[A-Z]{1,2}$/),
+      z.strictObject({ axisMm: axis.nullable().optional(), off: z.literal(true).optional() }),
+    )
+    .optional(),
+  /** Kontrola uživatelem: kdy, kdo a jaký byl tehdy stav spoje. */
+  checked: z
+    .strictObject({ on: day, by: name, state: z.record(z.string(), z.string().max(4000)) })
+    .optional(),
 });
+export type EarthJointClamp = NonNullable<z.infer<typeof earthJointSchema>['clamps']>[string];
+/** Písmeno svorky podle pořadí: A až Z, pak AA. */
+export const clampMark = (i: number): string =>
+  (i >= 26 ? clampMark(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+
+/** project = požadavek projektu, maker = podklad výrobce, norm = normový požadavek. */
+export const EARTH_RULE_ORIGINS = ['project', 'maker', 'norm'] as const;
+export type EarthRuleOrigin = (typeof EARTH_RULE_ORIGINS)[number];
+/**
+ * Druhy spojů, pro které se pravidla liší. welded = provedení beze svorky, například svařené,
+ * test = zkušební svorka, bend = nepřerušený ohyb; na posledních dvou spoj ze svorek nevzniká.
+ */
+export const EARTH_RULE_JOINTS = [
+  'splice',
+  'teeStrip',
+  'teeWire',
+  'cross',
+  'transition',
+  'multi',
+  'rod',
+  'welded',
+  'test',
+  'bend',
+] as const;
+export type EarthRuleJoint = (typeof EARTH_RULE_JOINTS)[number];
+/** change = vodič od spoje pokračuje do jiného prostředí. */
+export const EARTH_RULE_PLACES = [...EARTH_ENVIRONMENTS, 'change'] as const;
+export type EarthRulePlace = (typeof EARTH_RULE_PLACES)[number];
+/** count = počet samostatných svorek, ostatní jsou nejmenší délky v mm. */
+export const EARTH_RULE_PARAMS = ['count', 'lapMm', 'gapMm', 'edgeMm', 'protectMm'] as const;
+export type EarthRuleParam = (typeof EARTH_RULE_PARAMS)[number];
+/** must = závazné, should = doporučené, info = jen pro informaci. */
+export const EARTH_RULE_LEVELS = ['must', 'should', 'info'] as const;
+export const earthRuleFields = {
+  name: name.min(1),
+  origin: z.enum(EARTH_RULE_ORIGINS),
+  joints: z.array(z.enum(EARTH_RULE_JOINTS)).min(1),
+  /** Prázdné = bez omezení; u normového pravidla musí být vybrané. */
+  places: z.array(z.enum(EARTH_RULE_PLACES)),
+  /** true = jen ochrana před bleskem, false = jen ostatní uzemnění, null = obojí. */
+  lps: z.boolean().nullable(),
+  /** Prázdné = každý vodič. */
+  materials: z.array(name.min(1)).max(50),
+  /** Název nebo kód svorky; prázdné = každá. */
+  clamp: name,
+  /** Provedení s vlastním doloženým podkladem, na která se pravidlo nevztahuje. */
+  except: z.array(id).max(200),
+  param: z.enum(EARTH_RULE_PARAMS),
+  /** null = hodnota není doložená a pravidlo se nepoužije. */
+  value: z.number().min(0).max(10_000).nullable(),
+  level: z.enum(EARTH_RULE_LEVELS),
+  on: z.boolean(),
+  source: z.strictObject({
+    document: text,
+    edition: text,
+    changes: text,
+    article: text,
+    effective: day.or(z.literal('')),
+    scope: text,
+    author: name,
+    verifiedOn: day.or(z.literal('')),
+  }),
+  note: text,
+};
+/** Požadavek na provedení spojů s původem. Aplikace žádnou hodnotu nedodává. */
+export const earthRuleSchema = z.strictObject({ id, ...earthRuleFields });
+export type EarthRule = z.infer<typeof earthRuleSchema>;
 
 /**
  * pack = celé balení nebo role, metre = dělení na míru do uvedené délky, rest = zbytek na skladě.
@@ -171,6 +268,7 @@ export const earthworkSchema = z.strictObject({
   /** Úseky tras, na kterých spoj být nesmí. */
   noJoint: z.array(id).max(10_000),
   leads: z.array(earthLeadSchema).max(1000),
+  rules: z.array(earthRuleSchema).max(200),
 });
 export type EarthDetail = z.infer<typeof earthDetailSchema>;
 export type EarthJointSetting = z.infer<typeof earthJointSchema>;
@@ -183,6 +281,7 @@ export const emptyEarthwork = (): Earthwork => ({
   stock: [],
   noJoint: [],
   leads: [],
+  rules: [],
 });
 const isEmpty = (v: Earthwork) =>
   !v.details.length &&
@@ -190,7 +289,8 @@ const isEmpty = (v: Earthwork) =>
   !Object.keys(v.joints).length &&
   !v.stock.length &&
   !v.noJoint.length &&
-  !v.leads.length;
+  !v.leads.length &&
+  !v.rules.length;
 
 const detailInput = z.strictObject({
   id: id.optional(),
@@ -241,6 +341,7 @@ export const removeEarthDetail = defineCommand<{ id: Id }>(
       if (x.split) x.detailId = null;
       else delete work.joints[k];
     }
+    for (const r of work.rules) r.except = r.except.filter((x) => x !== payload.id);
     if (isEmpty(work)) delete d.earthwork;
   },
   z.strictObject({ id }),
@@ -263,6 +364,18 @@ export const setEarthDefault = defineCommand<{ kind: EarthJointKind; detailId: I
   z.strictObject({ kind: z.enum(EARTH_JOINT_KINDS), detailId: id.nullable() }),
 );
 
+/** Zapíše výjimku uzlu; prázdnou smaže. */
+export function putEarthJoint(work: Draft<Earthwork>, nodeId: Id, next: EarthJointSetting) {
+  const used =
+    next.detailId ||
+    next.split ||
+    next.lapMm !== undefined ||
+    Object.keys(next.clamps ?? {}).length ||
+    next.checked;
+  if (used) work.joints[nodeId] = next;
+  else delete work.joints[nodeId];
+}
+
 /** Výjimka u uzlu: jiný detail, nebo rozdělení průběžného vodiče. Mění jen poslaná pole. */
 export const setEarthJoint = defineCommand<{
   nodeId: Id;
@@ -279,16 +392,22 @@ export const setEarthJoint = defineCommand<{
     const split = changes.split ?? old.split;
     // co uživatel rozdělí nebo zamkne, návrh nemění
     const auto = split && changes.split === undefined && !changes.lock ? old.auto : undefined;
+    const detailId = changes.detailId === undefined ? old.detailId : changes.detailId;
+    // rozměry a polohy patří k provedení, u jiného výrobku by neplatily
+    const same = detailId === old.detailId && split === old.split;
     const next = {
-      detailId: changes.detailId === undefined ? old.detailId : changes.detailId,
+      detailId,
       split,
       ...(auto && { auto }),
       ...(split && old.over && { over: old.over }),
+      ...(same && old.lapMm !== undefined && { lapMm: old.lapMm }),
+      ...(same && old.otherMm !== undefined && { otherMm: old.otherMm }),
+      ...(same && old.clamps && { clamps: old.clamps }),
+      ...(old.checked && { checked: old.checked }),
     };
     if (next.detailId && !work.details.some((x) => x.id === next.detailId))
       throw new CommandError('Detail spoje neexistuje.');
-    if (next.detailId || next.split) work.joints[nodeId] = next;
-    else delete work.joints[nodeId];
+    putEarthJoint(work, nodeId, next);
     if (isEmpty(work)) delete d.earthwork;
   },
   z.strictObject({
@@ -443,6 +562,70 @@ export const removeEarthLead = defineCommand<{ id: Id }>(
     const work = d.earthwork;
     if (!work?.leads.some((x) => x.id === payload.id)) throw new CommandError('Vývod neexistuje.');
     work.leads = work.leads.filter((x) => x.id !== payload.id);
+    if (isEmpty(work)) delete d.earthwork;
+  },
+  z.strictObject({ id }),
+);
+
+const ruleInput = z.strictObject({
+  id: id.optional(),
+  ...z.strictObject(earthRuleFields).omit({ source: true }).partial().shape,
+  source: earthRuleFields.source.partial().optional(),
+});
+/** Založí požadavek na spoje, nebo změní poslaná pole. */
+export const saveEarthRule = defineCommand<z.infer<typeof ruleInput>>(
+  'earthing.saveRule',
+  (d, { id: ruleId, source, ...changes }, ctx) => {
+    const old = d.earthwork?.rules.find((x) => x.id === ruleId);
+    if (ruleId && !old) throw new CommandError('Požadavek na spoje neexistuje.');
+    const given = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+    const parsed = earthRuleSchema.safeParse({
+      origin: 'project',
+      places: [],
+      lps: null,
+      materials: [],
+      clamp: '',
+      except: [],
+      param: 'count',
+      value: null,
+      level: 'must',
+      on: true,
+      note: '',
+      ...old,
+      ...given,
+      source: {
+        document: '',
+        edition: '',
+        changes: '',
+        article: '',
+        effective: '',
+        scope: '',
+        author: '',
+        verifiedOn: '',
+        ...old?.source,
+        ...Object.fromEntries(Object.entries(source ?? {}).filter(([, v]) => v !== undefined)),
+      },
+      id: old?.id ?? ctx.ids.next(),
+    });
+    if (!parsed.success) throw new CommandError('Zkontrolujte název, druhy spojů a hodnotu.');
+    const next = parsed.data;
+    if (next.param === 'count' && next.value !== null && !Number.isInteger(next.value))
+      throw new CommandError('Počet svorek je celé číslo.');
+    const work = (d.earthwork ??= emptyEarthwork());
+    if (next.except.some((x) => !work.details.some((v) => v.id === x)))
+      throw new CommandError('Provedení v seznamu výjimek neexistuje.');
+    if (old) work.rules = work.rules.map((x) => (x.id === old.id ? next : x));
+    else work.rules.push(next);
+  },
+  ruleInput,
+);
+export const removeEarthRule = defineCommand<{ id: Id }>(
+  'earthing.removeRule',
+  (d, payload) => {
+    const work = d.earthwork;
+    if (!work?.rules.some((x) => x.id === payload.id))
+      throw new CommandError('Požadavek na spoje neexistuje.');
+    work.rules = work.rules.filter((x) => x.id !== payload.id);
     if (isEmpty(work)) delete d.earthwork;
   },
   z.strictObject({ id }),

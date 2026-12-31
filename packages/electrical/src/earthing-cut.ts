@@ -11,7 +11,14 @@ import {
   execute,
 } from '@ed/core';
 import { type EarthCutPlace, applyEarthCut } from '@ed/geometry';
-import { type EarthPoint, type EarthRun, earthRuns, earthingNetwork } from '@ed/services';
+import {
+  EARTH_JOINT_FATAL,
+  type EarthPoint,
+  type EarthRun,
+  earthRuns,
+  earthingNetwork,
+  protectionQty,
+} from '@ed/services';
 import { earthJointKey } from './earthing-purchase';
 
 /** Jeden díl vodiče po rozdělení. */
@@ -211,7 +218,7 @@ function jointCost(p: Project, nodeIds: ReadonlySet<Id>): number | null {
   let sum = 0;
   for (const j of earthingNetwork(p).joints) {
     if (!nodeIds.has(j.nodeId)) continue;
-    const price = jointPrice(p, j.detail);
+    const price = jointPrice(p, j.detail, j.clamps.fitted);
     if (price === null) return null;
     sum += price;
   }
@@ -311,10 +318,11 @@ export interface EarthCutVariant {
 }
 /**
  * stock = není vybraná žádná délka, lap = u podélného spoje chybí přesah, reach = na dosah nejdelšího
- * kusu není místo, kde spoj smí být, rests = zbytky ze skladu nestačí a nic se nekupuje.
+ * kusu není místo, kde spoj smí být, rests = zbytky ze skladu nestačí a nic se nekupuje, clamps =
+ * provedení podélného spoje se svorkami nejde sestavit nebo nesplňuje požadavky.
  */
 export interface EarthCutBlock {
-  code: 'stock' | 'lap' | 'reach' | 'rests';
+  code: 'stock' | 'lap' | 'reach' | 'rests' | 'clamps';
   /** Kde nejde pokračovat a kolik délky chybí. */
   at?: EarthPoint;
   missingMm?: number;
@@ -621,6 +629,7 @@ export function proposeEarthCut(project: Project, material: string): EarthCutPro
   const orders = [long, [...long].reverse(), ...long.slice(1, 5).map((i) => front(long, i))];
   const loops = choices.reduce((n, c) => Math.max(n, c.length), 1);
   const found = new Map<string, EarthCutVariant>();
+  let bad = false;
   const goals = (['parts', 'buy', 'price'] as const).filter((g) => g !== 'price' || !noPrice);
   for (const goal of goals) {
     let best: { score: number[]; joints: EarthCutPlace[] } | null = null;
@@ -636,8 +645,19 @@ export function proposeEarthCut(project: Project, material: string): EarthCutPro
       }
     if (!best) continue;
     const joints = [...forced, ...best.joints];
-    const cut = earthingCut(run(p, joints, goal), material);
+    const done = run(p, joints, goal);
+    const cut = earthingCut(done, material);
     if (cut.pieces.some((x) => x.bin === null)) continue;
+    // nesestavitelný spoj se nenabídne ani s nejlepším dělením
+    const wrong = earthingNetwork(done).joints.some(
+      (j) =>
+        done.earthwork?.joints[j.nodeId]?.auto &&
+        j.issues.some((k) => EARTH_JOINT_FATAL.includes(k)),
+    );
+    if (wrong) {
+      bad = true;
+      continue;
+    }
     const t = cut.totals;
     const id = [t.pieces, t.joints, t.bought, t.boughtMm.toFixed(0), t.wasteMm.toFixed(0)].join();
     const same = found.get(id);
@@ -658,26 +678,31 @@ export function proposeEarthCut(project: Project, material: string): EarthCutPro
       proven: !least ? 'none' : t.bought === fewestBuy ? 'all' : 'pieces',
     });
   }
-  if (!found.size) return none({ code: 'rests' });
+  if (!found.size) return none({ code: bad ? 'clamps' : 'rests' });
   return { variants: [...found.values()], blocked: null, noPrice };
 }
 const front = (list: number[], i: number) => [i, ...list.filter((x) => x !== i)];
 
 /** Cena jednoho spoje s ochranou; null = něco chybí. */
-function jointPrice(p: Project, detail: EarthDetail | null | undefined): number | null {
+function jointPrice(
+  p: Project,
+  detail: EarthDetail | null | undefined,
+  clamps = detail?.clamp?.count ?? 0,
+): number | null {
   if (!detail || detail.protection.kind === 'unset') return null;
   let sum = 0;
   if (detail.clamp) {
-    const { name, code, count } = detail.clamp;
+    const { name, code } = detail.clamp;
     const price = p.materialPricesCzk?.[earthJointKey('clamp', name, code, 'ks')];
     if (price === undefined) return null;
-    sum += price * count;
+    sum += price * clamps;
   }
   if (detail.protection.kind === 'product') {
-    const { name, unit, perJoint } = detail.protection;
+    const { name, unit } = detail.protection;
+    const qty = protectionQty(detail);
     const price = p.materialPricesCzk?.[earthJointKey('protection', name, '', unit)];
-    if (price === undefined || perJoint === null) return null;
-    sum += (price * perJoint) / (unit === 'g' ? 1000 : 1);
+    if (price === undefined || qty === null) return null;
+    sum += (price * qty) / (unit === 'g' ? 1000 : 1);
   }
   return sum;
 }

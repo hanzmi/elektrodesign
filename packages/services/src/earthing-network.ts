@@ -14,6 +14,8 @@ import {
   resolveDevice,
   segmentIntersection,
 } from '@ed/geometry';
+import { type EarthClampCheck, clampCheck, protectionQty } from './earth-clamps';
+import { type EarthRuleCheck, checkEarthRules, ruleEnvironment, ruleJoints } from './earth-rules';
 import { CONNECT_MM } from './network';
 
 /** Bod v souřadnicích podlaží s výškou nad ±0. */
@@ -43,18 +45,29 @@ export interface EarthJoint {
   edgeIds: Id[];
   materials: (string | null)[];
   environment: EarthEnvironment | null;
+  /** Provedení i s přesahem zadaným jen u tohoto spoje. */
   detail: EarthDetail | null;
   /** Detail je výjimka jen u tohoto spoje. */
   own: boolean;
   /** Úsek, jehož díl nese přesah; null = podle pořadí. */
   overId: Id | null;
+  /** Skutečné svorky a jejich polohy v přesahu. */
+  clamps: EarthClampCheck;
+  /** Požadavky projektu, výrobce a normy zvlášť. */
+  rules: EarthRuleCheck;
+  /** Zapsaná kontrola a co se od ní změnilo. */
+  checked: { on: string; by: string; changed: EarthJointAspect[] } | null;
   /** Proč spoj ještě není vyřešený. */
   issues: EarthJointIssue[];
 }
 /**
  * detail = není vybraný, kind = detail pro tento druh není, material a environment = výrobce ho pro
  * vodič nebo prostředí neuvádí, unverified = u detailu chybí, pro co platí, protection = není
- * rozhodnuto o ochraně, amount = chybí spotřeba ochrany na spoj, noMaterial = úsek nemá vodič.
+ * rozhodnuto o ochraně, amount = chybí spotřeba ochrany na spoj, noMaterial = úsek nemá vodič,
+ * clampMissing = některá svorka není osazená, clampOut = tělo vyčnívá z přesahu, clampOverlap = těla
+ * se překrývají, clampWide = vodič je širší, než svorka pojme, ruleUnder a ruleUnknown = závazný
+ * požadavek není splněný nebo ho nejde ověřit, ruleConflict = podklady požadují různý počet,
+ * stale = po zapsané kontrole se spoj změnil.
  */
 export type EarthJointIssue =
   | 'detail'
@@ -64,7 +77,26 @@ export type EarthJointIssue =
   | 'unverified'
   | 'protection'
   | 'amount'
-  | 'noMaterial';
+  | 'noMaterial'
+  | 'clampMissing'
+  | 'clampOut'
+  | 'clampOverlap'
+  | 'clampWide'
+  | 'ruleUnder'
+  | 'ruleUnknown'
+  | 'ruleConflict'
+  | 'stale';
+/** Spoj s takovým nálezem nejde sestavit podle nákresu. */
+export const EARTH_JOINT_FATAL: readonly EarthJointIssue[] = [
+  'clampMissing',
+  'clampOut',
+  'clampOverlap',
+  'clampWide',
+  'ruleUnder',
+  'ruleConflict',
+];
+export type EarthJointAspect =
+  'kind' | 'place' | 'conductor' | 'product' | 'geometry' | 'protection' | 'rules';
 export interface EarthCrossing {
   edgeIds: [Id, Id];
   at: EarthPoint;
@@ -109,6 +141,7 @@ const INPUTS = [
   'openings',
   'assemblies',
   'earthwork',
+  'earthing',
   'foundation',
   'walls',
   'wallNodes',
@@ -301,7 +334,9 @@ function compute(p: Project): EarthNetwork {
     const materials = [...new Set(ordered.map((e) => e.material))];
     const env = environment(here);
     const own = !!setting?.detailId && details.has(setting.detailId);
-    const detail = details.get(own ? setting!.detailId! : (work?.defaults[kind] ?? ('' as Id)));
+    const chosen = details.get(own ? setting!.detailId! : (work?.defaults[kind] ?? ('' as Id)));
+    const detail =
+      chosen && setting?.lapMm !== undefined ? { ...chosen, lapMm: setting.lapMm } : chosen;
     const issues: EarthJointIssue[] = [];
     if (materials.includes(null)) issues.push('noMaterial');
     if (!detail) issues.push('detail');
@@ -313,9 +348,34 @@ function compute(p: Project): EarthNetwork {
       if (detail.environments.length && env && !detail.environments.includes(env))
         issues.push('environment');
       if (detail.protection.kind === 'unset') issues.push('protection');
-      if (detail.protection.kind === 'product' && detail.protection.perJoint === null)
+      if (detail.protection.kind === 'product' && protectionQty(detail) === null)
         issues.push('amount');
     }
+    const clamps = clampCheck(kind, detail ?? null, setting, materials);
+    if (clamps.missing.length) issues.push('clampMissing');
+    if (clamps.out.length) issues.push('clampOut');
+    if (clamps.overlaps.length) issues.push('clampOverlap');
+    if (clamps.wide.length) issues.push('clampWide');
+    const ends = ordered.map((e) => environment(point(e.a === nodeId ? e.b : e.a)));
+    const rules = checkEarthRules(work?.rules ?? [], {
+      joints: ruleJoints(kind, detail ?? null, ordered.at(-1)!.material),
+      places: ruleEnvironment(env, ends),
+      lps: ordered.some(
+        (e) =>
+          e.medium === 'airTermination' ||
+          e.medium === 'downConductor' ||
+          (e.medium === 'electrode' && p.earthing?.lps === true),
+      ),
+      ...{ detail: detail ?? null, materials, clamps },
+    });
+    const must = rules.results.filter((x) => x.level === 'must');
+    if (must.some((x) => x.state === 'under')) issues.push('ruleUnder');
+    if (must.some((x) => x.state === 'unknown')) issues.push('ruleUnknown');
+    if (rules.conflict.length) issues.push('ruleConflict');
+    const state = jointState({ kind, detail: detail ?? null, materials, clamps, rules });
+    const old = setting?.checked;
+    const changed = ASPECTS.filter((k) => old && old.state[k] !== state[k]);
+    if (changed.length) issues.push('stale');
     joints.push({
       nodeId,
       kind,
@@ -326,6 +386,8 @@ function compute(p: Project): EarthNetwork {
       detail: detail ?? null,
       own,
       overId: list.find((e) => e.id === setting?.over)?.id ?? null,
+      ...{ clamps, rules },
+      checked: old ? { on: old.on, by: old.by, changed } : null,
       issues,
     });
   }
@@ -366,6 +428,38 @@ function compute(p: Project): EarthNetwork {
   const closed = ring.size ? hasLoop(ring) : null;
   joints.sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1));
   return { edges, joints, crossings, openEnds, bends, passes, leads, closed };
+}
+
+const ASPECTS: readonly EarthJointAspect[] = [
+  'kind',
+  'place',
+  'conductor',
+  'product',
+  'geometry',
+  'protection',
+  'rules',
+];
+/** Otisk toho, co rozhoduje o provedení spoje; ukládá se s kontrolou a pozná pozdější změnu. */
+export function jointState(
+  j: Pick<EarthJoint, 'kind' | 'detail' | 'materials' | 'clamps' | 'rules'>,
+): Record<EarthJointAspect, string> {
+  const { clamp, protection } = j.detail ?? {};
+  const r = (v: number | null) => (v === null ? null : Math.round(v * 10) / 10);
+  const parts: Record<EarthJointAspect, unknown> = {
+    kind: j.kind,
+    place: [j.rules.case.places, j.rules.case.lps],
+    conductor: j.materials.map((m) => m && earthMaterialKey(m)),
+    product: clamp ? [clamp.name, clamp.code, clamp.lengthMm ?? null] : null,
+    geometry: [
+      r(j.clamps.lapMm),
+      j.clamps.bodies.map((x) => [x.mark, x.fitted, x.axisMm === null ? null : r(x.axisMm)]),
+    ],
+    protection: protection?.kind === 'product' ? protection.name : (protection?.kind ?? null),
+    rules: j.rules.results.map((x) => [x.origin, x.param, x.level, x.want]),
+  };
+  return Object.fromEntries(
+    Object.entries(parts).map(([k, v]) => [k, JSON.stringify(v).slice(0, 4000)]),
+  ) as Record<EarthJointAspect, string>;
 }
 
 /** Shoda označení vodiče bez ohledu na mezery a znak násobení. */

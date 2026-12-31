@@ -27,7 +27,7 @@ const routeColor = (type: string) =>
         : '#7855ad';
 
 export interface EarthMarks {
-  list: { nodeId: Id; at: Point; ready: boolean; title: string }[];
+  list: { nodeId: Id; at: Point; ready: boolean; title: string; name?: string }[];
   selected: Id | null;
   onPick: (nodeId: Id | null) => void;
   /** Konce vývodů; vybraný má kóty ke dvěma hranám. */
@@ -534,6 +534,27 @@ export function FoundationMap({
               <title>{x.title}</title>
             </rect>
           ))}
+          {joints?.list.map(
+            (x) =>
+              x.name && (
+                <text
+                  key={`name-${x.nodeId}`}
+                  data-testid="earth-joint-name"
+                  x={x.at.x}
+                  y={x.at.y + px * 24}
+                  textAnchor="middle"
+                  fontSize={px * 12}
+                  fontWeight="700"
+                  fill="#16232f"
+                  stroke="white"
+                  strokeWidth={px * 3}
+                  paintOrder="stroke"
+                  pointerEvents="none"
+                >
+                  {x.name}
+                </text>
+              ),
+          )}
           {joints?.leads.map((x) => (
             <g key={x.id}>
               {x.dims.map((v, i) => (

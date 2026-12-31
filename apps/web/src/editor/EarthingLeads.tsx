@@ -20,6 +20,7 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
+import { ClampDetail } from './ClampDetail';
 import { Disclosure } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './foundation.css';
@@ -157,6 +158,9 @@ function LeadForm({ value: x, jump }: { value: EarthLeadInfo; jump: (at: EarthPo
   const save = (c: Omit<Parameters<typeof saveEarthLead>[0], 'id'>) =>
     dispatch(saveEarthLead({ id: lead.id, ...c }));
   const goal = lead.target && spot(p, lead.target);
+  const net = earthingNetwork(p);
+  const startId = net.leads.find((v) => v.id === lead.id)?.startNodeId;
+  const start = net.joints.find((v) => v.nodeId === startId);
   const length = toNumber(item.length || 'x');
   const from = toNumber(item.from || '0');
   return (
@@ -173,6 +177,7 @@ function LeadForm({ value: x, jump }: { value: EarthLeadInfo; jump: (at: EarthPo
           {t('earthwork.lead.mesh')}
         </p>
       )}
+      {start && <ClampDetail key={start.nodeId} joint={start} />}
       <ul>
         {x.sections.map((s) => (
           <li key={s.routeId + s.fromMm}>

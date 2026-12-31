@@ -86,7 +86,14 @@ export function foundationRevision(p: Project): string {
     t.polygons,
     earthingNetwork(p).edges,
     earthingNetwork(p).joints.map((x) => [x.nodeId, x.at]),
-    p.earthwork ? { ...p.earthwork, stock: p.earthwork.stock.map(withoutPrice) } : null,
+    p.earthwork
+      ? {
+          ...p.earthwork,
+          stock: p.earthwork.stock.map(withoutPrice),
+          // zápis o kontrole výkres nemění
+          joints: Object.entries(p.earthwork.joints).map(([id, { checked: _c, ...x }]) => [id, x]),
+        }
+      : null,
     ...(p.pipework?.runs.length ? [p.pipework] : []),
   ]);
   let h = 0x811c9dc5;

@@ -3,13 +3,16 @@ import {
   type Project,
   createSeededIdGenerator,
   execute,
+  saveEarthRule,
   setFoundation,
   setMaterialPrice,
 } from '@ed/core';
 import { foundationReport, foundationRevision } from '@ed/electrical';
 import { foundationTakeoff } from '@ed/geometry';
 import { type XlsxSheet, readXlsx } from '@ed/io';
+import { setEarthClamps } from '@ed/services';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { buildClampHouse, nodeAt } from '../../../fixtures/clamps/clamps';
 import { buildHouseA } from '../../../fixtures/foundation/house-a';
 import { foundationFileName, foundationSheets, foundationWorkbook } from './export/foundation-xlsx';
 import i18n from './i18n';
@@ -114,6 +117,19 @@ describe('nákupní sešit základů', () => {
     delete empty.earthwork;
     expect(make(empty).map((x) => x.name)).toEqual(['Přehled']);
     expect(make(empty)[0]!.rows[0]![1]).toBe('Rozpracováno');
+  });
+  it('svorky mají vlastní list, objednává se jen osazená a požadavek nese původ', () => {
+    const house = buildClampHouse();
+    const nodeId = nodeAt(house.get(), 2000);
+    house.run(setEarthClamps({ nodeId, fitted: { B: false } }));
+    const q = house.run(saveEarthRule({ name: 'Dvě svorky', joints: ['splice'], value: 2 }));
+    const list = make(q);
+    expect(col(sheet(list, 'Spoje uzemnění')!, 'Kusů')).toEqual([1, 2]);
+    const clamps = sheet(list, 'Svorky ve spojích')!;
+    expect(col(clamps, 'Značka')).toEqual(['U1-A', 'U1-B', 'U2-A', 'U2-B']);
+    expect(col(clamps, 'Osa od začátku (mm)')).toEqual([50, 150, 50, 150]);
+    expect(col(clamps, 'Výsledek a zbývající kontroly')[0]).toContain('Normový požadavek neověřen');
+    expect(col(sheet(list, 'Požadavky na spoje')!, 'Původ')).toEqual(['Projekt']);
   });
   it('soubor XLSX zachová čísla jako čísla a češtinu', () => {
     const back = readXlsx(foundationWorkbook(p, { stage: null, prices: true }, t, now));

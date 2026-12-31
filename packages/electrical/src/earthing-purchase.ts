@@ -1,5 +1,5 @@
 import type { EarthLeadItemKind, Id, Project } from '@ed/core';
-import { type EarthJoint, earthingNetwork } from '@ed/services';
+import { type EarthJoint, earthingNetwork, protectionQty } from '@ed/services';
 import { cutStock } from './cut-stock';
 
 /** Klíč řádku výkazu; pod ním je i cena. */
@@ -18,6 +18,8 @@ export interface EarthPurchaseLine {
   /** Počet spojů, na které položka jde. */
   joints: number;
   nodeIds: Id[];
+  /** Spotřeba podle spojů ve stejném pořadí jako nodeIds. */
+  each: (number | null)[];
   /** Spotřeba; null = u některého detailu není zadaná. */
   qty: number | null;
   /** Balení k nákupu a zbytek; null = balení není zadané nebo je spotřeba neúplná. */
@@ -36,7 +38,7 @@ export function earthingPurchase(p: Project): EarthPurchase {
   const { joints } = earthingNetwork(p);
   const rows = new Map<
     string,
-    Omit<EarthPurchaseLine, 'packs' | 'tooLong' | 'joints'> & {
+    Omit<EarthPurchaseLine, 'packs' | 'tooLong' | 'joints' | 'each'> & {
       packSize: number | null;
       each: { id: Id; qty: number | null }[];
     }
@@ -58,12 +60,13 @@ export function earthingPurchase(p: Project): EarthPurchase {
     const c = counts.get(j.kind) ?? { count: 0, ready: 0 };
     counts.set(j.kind, { count: c.count + 1, ready: c.ready + (j.issues.length ? 0 : 1) });
     const { clamp, protection } = j.detail ?? {};
-    if (clamp) add({ kind: 'clamp', unit: 'ks', ...pick(clamp) }, j.nodeId, clamp.count);
+    // objednává se to, co je v nákresu osazené; chybějící svorku hlásí spoj
+    if (clamp) add({ kind: 'clamp', unit: 'ks', ...pick(clamp) }, j.nodeId, j.clamps.fitted);
     if (protection?.kind === 'product')
       add(
         { kind: 'protection', ...pick(protection), unit: protection.unit },
         j.nodeId,
-        protection.perJoint,
+        protectionQty(j.detail),
       );
   }
   return {
@@ -84,7 +87,7 @@ export function earthingPurchase(p: Project): EarthPurchase {
             : Math.ceil(row.qty / packSize - 1e-9);
         packs = { size: packSize, count, rest: count * packSize - row.qty };
       }
-      return { ...row, joints: each.length, packs, tooLong };
+      return { ...row, joints: each.length, each: each.map((x) => x.qty), packs, tooLong };
     }),
   };
 }

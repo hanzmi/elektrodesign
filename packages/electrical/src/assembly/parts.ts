@@ -31,6 +31,7 @@ import type { DrawingTranslate } from '../panel/drawing';
 import type { FoundationPart } from '../project-bom';
 import type { Canvas, Rect } from './canvas';
 import type { SheetGroup } from './groups';
+import { clampSteps } from './clamps';
 import { radonSteps } from './radon';
 import type { AssemblyPart, AssemblyTable } from './sheets';
 
@@ -1025,7 +1026,7 @@ function earthing({ p, f, t, tr, marks, open, ghost, plan }: Context): Step[] {
     !j.detail
       ? '–'
       : j.detail.clamp
-        ? `${j.detail.clamp.count}× ${[j.detail.clamp.name, j.detail.clamp.code].filter(Boolean).join(' ')}`
+        ? `${j.clamps.missing.length ? `${j.clamps.fitted}/${j.clamps.planned}` : j.clamps.fitted}× ${[j.detail.clamp.name, j.detail.clamp.code].filter(Boolean).join(' ')}`
         : tr('earthwork.noClamp');
   const guard = (j: (typeof joints)[number]) =>
     j.detail?.protection.kind === 'product'
@@ -1191,7 +1192,12 @@ function earthing({ p, f, t, tr, marks, open, ghost, plan }: Context): Step[] {
       },
     ],
   };
-  return [main, ...(cuts.some((x) => x.cut.bins.length) ? [lists] : []), covering];
+  return [
+    main,
+    ...clampSteps({ p, t, tr, marks }),
+    ...(cuts.some((x) => x.cut.bins.length) ? [lists] : []),
+    covering,
+  ];
 }
 
 /** Potrubí ze skutečných dílů: půdorys se značkami, profily, díly, nářez a kontrola. */
