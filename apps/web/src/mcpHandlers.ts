@@ -82,6 +82,7 @@ import {
   airBalance,
   irrigationZones,
   serviceQuantities,
+  pipeSizing,
   serviceReport,
 } from '@ed/services';
 import {
@@ -940,6 +941,16 @@ const handlers: Handlers = {
   service_check(p, _item, { view, offset, limit }) {
     const report = serviceReport(p);
     if (view === 'balance') return airBalance(p);
+    if (view === 'sizing') {
+      const { routes, paths, fans } = pipeSizing(p, report);
+      const { waterDemand = 'sum', sizing = {} } = p.serviceSettings ?? {};
+      return {
+        settings: { waterDemand, sizing },
+        fans,
+        routes: page(routes, { offset, limit }),
+        paths: page(paths, { offset, limit }),
+      };
+    }
     const rows: object[] =
       view === 'zones'
         ? irrigationZones(p, report)

@@ -585,6 +585,7 @@ export const scenarios: Scenario[] = [
     name: 'Vzduchotechnika, voda, kanalizace a závlaha',
     files: [
       'editor/ServicesDialog.tsx',
+      'editor/PipeSizing.tsx',
       'editor/UnitLayer.tsx',
       'editor/UnitProperties.tsx',
       'serviceText.ts',

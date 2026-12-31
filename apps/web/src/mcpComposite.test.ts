@@ -22,7 +22,7 @@ import {
   updateRackDevice,
 } from '@ed/lowvoltage';
 import { loadBuiltinProfile } from '@ed/rules';
-import { saveUnit } from '@ed/services';
+import { saveUnit, setServiceSettings } from '@ed/services';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Proposal } from './mcpData';
 import { openDb } from './db';
@@ -1646,6 +1646,18 @@ describe('propojení přístrojů ve dvou racích', () => {
       'portOpen',
       'portOpen',
     ]);
+
+    store().dispatch(
+      setServiceSettings({
+        sizing: { air: { maxMs: 2, sizes: [{ outerMm: 125, boreMm: 125 }], source: 'podklad' } },
+      }),
+    );
+    expect(await check('sizing')).toMatchObject({
+      settings: { waterDemand: 'sum', sizing: { air: { maxMs: 2, source: 'podklad' } } },
+      routes: { items: [{ proposed: { boreMm: 125 } }, { proposed: { boreMm: 125 } }] },
+      paths: { items: [{ pipePa: null }, { pipePa: null }] },
+    });
+    store().undo();
 
     const routes = Object.values(project().routes).filter((r) => r.medium);
     const space = (await call('space_check', { limit: 200 })) as {

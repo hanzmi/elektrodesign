@@ -635,10 +635,10 @@ export const features = {
   service_check: {
     mode: 'read',
     description:
-      'Potrubní rozvody: vzduchotechnika, voda, kanalizace a závlaha. view: issues = nálezy (nenapojená přípojka, chybějící průtok, smyčka, protispád, malý spád, zóna nad dostupný průtok…), edges = délka, průtok, rychlost a spád úseků, ports = přípojky zařízení, balance = bilance přívodu a odvodu po místnostech, zones = závlahové zóny, quantities = soupis potrubí, tvarovek a zařízení. Průtok vzduchu je v m³/h, kapalin v l/min, součet je bez současnosti. Zařízení zapisují příkazy unit.save a unit.remove, potrubí route.addPath s pipe {discipline, medium, diameterMm, boreMm}. Přípojka se napojí na uzel stejného média do 300 mm.',
+      'Potrubní rozvody: vzduchotechnika, voda, kanalizace a závlaha. view: issues = nálezy (nenapojená přípojka, chybějící průtok, smyčka, protispád, malý spád, zóna nad dostupný průtok…), edges = délka, průtok, rychlost a spád úseků, ports = přípojky zařízení, balance = bilance přívodu a odvodu po místnostech, zones = závlahové zóny, quantities = soupis potrubí, tvarovek a zařízení, sizing = dimenzování vody, závlahy a vzduchu: podklady, návrh průměru tras (routes), tlaková ztráta a přebytek tlaku cest (paths) a tlak ventilátorů (fans), ztráty v Pa. Podklady zapisuje project.setServices {waterDemand, sizing: {water | irrigation | air: {maxMs, roughnessMm, localFactor, supply, outlet, device, sizes, source}}}: skupina se nahradí celá, tlaky vody v kPa, vzduchu v Pa; hodnoty dodá uživatel, nevymýšlejte je. Průměr zapisuje route.setDiscipline {id, diameterMm, boreMm}. Průtok vzduchu je v m³/h, kapalin v l/min; flow je součet, design počítá se souběhem. Zařízení zapisují příkazy unit.save a unit.remove, potrubí route.addPath s pipe {discipline, medium, diameterMm, boreMm}. Přípojka se napojí na uzel stejného média do 300 mm.',
     schema: z.strictObject({
       view: z
-        .enum(['issues', 'edges', 'ports', 'balance', 'zones', 'quantities'])
+        .enum(['issues', 'edges', 'ports', 'balance', 'zones', 'quantities', 'sizing'])
         .default('issues'),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),

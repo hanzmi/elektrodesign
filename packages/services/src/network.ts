@@ -10,7 +10,7 @@ import {
 } from '@ed/core';
 import { pointInPolygon, resolveFloorRooms } from '@ed/geometry';
 import { isEarthingUnit } from './earthing';
-import { flowM3s, isAir, portSpec, unitsOf } from './units';
+import { flowM3s, isAir, portSpec, sizingGroup, unitsOf } from './units';
 
 /** Přípojka se napojí na nejbližší uzel stejného média do této půdorysné vzdálenosti, mm. */
 export const CONNECT_MM = 300;
@@ -40,7 +40,9 @@ export type ServiceIssueCode =
   /** Potřeba závlahové zóny je vyšší než dostupný průtok. */
   | 'zoneFlow'
   /** Jednotka má menší návrhový průtok než součet vyústek. */
-  | 'unitFlow';
+  | 'unitFlow'
+  /** Rychlost v potrubí je nad hodnotou projektanta. */
+  | 'highVelocity';
 export interface ServiceIssue {
   code: ServiceIssueCode;
   medium: PipeMedium | null;
@@ -50,7 +52,7 @@ export interface ServiceIssue {
   floorId: Id;
   x: number;
   y: number;
-  /** Naměřená hodnota a mez, podle druhu nálezu (%, mm, l/min nebo m³/h). */
+  /** Naměřená hodnota a mez, podle druhu nálezu (%, mm, m/s, l/min nebo m³/h). */
   value?: number;
   limit?: number;
 }
@@ -61,7 +63,11 @@ export interface EdgeResult {
   lengthMm: number;
   /** Součtový průtok (m³/h vzduch, l/min kapaliny); null = nejde určit. */
   flow: number | null;
-  /** Rychlost v m/s; null bez průtoku nebo vnitřního průměru. */
+  /** Výpočtový průtok po zohlednění souběhu odběru; bez něj stejný jako součtový. */
+  design: number | null;
+  /** Uzel blíž kořeni sítě; null, když se tok z geometrie určit nedá. */
+  upNode: Id | null;
+  /** Rychlost výpočtového průtoku v m/s; null bez průtoku nebo vnitřního průměru. */
   velocity: number | null;
   /** Spád kanalizace ve směru toku, %; null u svislého úseku a jiných médií. */
   slopePct: number | null;
@@ -95,8 +101,20 @@ export interface ServiceReport {
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const size = (a: V3) => Math.hypot(a[0], a[1], a[2]);
-const sum = (list: (number | null)[]) =>
-  list.reduce<number | null>((s, v) => (s === null || v === null ? null : s + v), 0);
+/** Odběr sítě: součet, součet čtverců odběrů se souběhem a trvalé odběry bez něj. */
+interface Draw {
+  q: number;
+  squares: number;
+  steady: number;
+}
+const sum = (list: (Draw | null)[]) =>
+  list.reduce<Draw | null>(
+    (s, v) =>
+      s === null || v === null
+        ? null
+        : { q: s.q + v.q, squares: s.squares + v.squares, steady: s.steady + v.steady },
+    { q: 0, squares: 0, steady: 0 },
+  );
 
 export function serviceReport(p: Project): ServiceReport {
   const nodes = effectiveRouteNodes(p);
@@ -147,7 +165,11 @@ export function serviceReport(p: Project): ServiceReport {
     }),
   );
   type Port = (typeof ports)[number];
-  const flows = new Map<Port, number | null>();
+  const flows = new Map<Port, Draw | null>();
+  const designOf = (d: Draw) =>
+    p.serviceSettings?.waterDemand === 'root'
+      ? Math.min(d.q, Math.sqrt(d.squares) + d.steady)
+      : d.q;
   const at = (u: ServiceUnit) => ({ unitId: u.id, floorId: u.floorId, x: u.x, y: u.y });
 
   // závislé sítě napřed: závlaha určuje potřebu ventilu, teplá voda potřebu ohřívače
@@ -162,8 +184,13 @@ export function serviceReport(p: Project): ServiceReport {
     for (const e of edges) for (const n of [e.a, e.b]) adj.set(n, [...(adj.get(n) ?? []), e]);
     const portsAt = (n: Id) => own.filter((x) => x.nodeId === n);
     /** Potřeba koncového prvku; odvozená z navazující sítě téhož zařízení. */
-    const demand = (x: Port): number | null => {
-      if (!x.spec.auto) return x.port.flow;
+    const demand = (x: Port): Draw | null => {
+      if (!x.spec.auto) {
+        const q = x.port.flow;
+        // souběh se týká jen výtoků studené a teplé vody
+        const steady = sizingGroup(medium) !== 'water';
+        return q === null ? null : { q, squares: steady ? 0 : q * q, steady: steady ? q : 0 };
+      }
       const next = ports.find(
         (y) =>
           y.unit === x.unit &&
@@ -200,6 +227,13 @@ export function serviceReport(p: Project): ServiceReport {
       const roots = part.flatMap(portsAt).filter((x) => x.spec.role === 'root');
       const loop = partEdges.length >= part.length;
       const [root] = roots;
+      // jediná mřížka jednotky vede všechen vzduch přívodu nebo odvodu
+      const grilles = part.flatMap(portsAt).filter((x) => x.spec.auto && isAir(medium));
+      if (root && grilles.length === 1) {
+        const inner = medium === 'outdoorAir' ? 'supplyAir' : 'extractAir';
+        const main = ports.find((x) => x.unit === root.unit && x.port.medium === inner);
+        flows.set(grilles[0]!, (main && flows.get(main)) ?? null);
+      }
       const issue = (code: ServiceIssueCode, node = start, rest: Partial<ServiceIssue> = {}) =>
         out.issues.push({ code, medium, ...place(node), ...rest });
       if (!roots.length) issue('noSource');
@@ -213,7 +247,7 @@ export function serviceReport(p: Project): ServiceReport {
         if (!touches) issue('circulationOpen');
       }
       const solved = root && roots.length === 1 && !loop;
-      const flow = new Map<Id, number | null>();
+      const flow = new Map<Id, Draw | null>();
       const upstream = new Map<Id, Id>();
       if (solved) {
         // průchod od listů ke kořeni
@@ -229,7 +263,7 @@ export function serviceReport(p: Project): ServiceReport {
             upstream.set(e.id, n);
             queue.push(m);
           }
-        const total = new Map<Id, number | null>();
+        const total = new Map<Id, Draw | null>();
         for (const n of [...queue].reverse()) {
           const below = adj
             .get(n)!
@@ -248,7 +282,8 @@ export function serviceReport(p: Project): ServiceReport {
       for (const e of partEdges.sort((a, b) => (a.id < b.id ? -1 : 1))) {
         const route = p.routes[e.routeId]!;
         const [a, b] = [pos(e.a), pos(e.b)];
-        const q = flow.get(e.id) ?? null;
+        const draw = flow.get(e.id) ?? null;
+        const design = draw && designOf(draw);
         const flat = Math.hypot(a[0] - b[0], a[1] - b[1]);
         let slopePct: number | null = null;
         const up = upstream.get(e.id);
@@ -262,14 +297,23 @@ export function serviceReport(p: Project): ServiceReport {
           else if (limit && slopePct < limit - 1e-9) issue('lowSlope', e.a, { ...rest, limit });
         }
         const bore = route.boreMm;
+        const velocity =
+          design !== null && bore
+            ? flowM3s(medium, design) / ((Math.PI / 4) * (bore / 1000) ** 2)
+            : null;
+        const group = sizingGroup(medium);
+        const limit = group ? p.serviceSettings?.sizing?.[group]?.maxMs : undefined;
+        if (velocity !== null && limit !== undefined && velocity > limit + 1e-9)
+          issue('highVelocity', e.a, { edgeId: e.id, value: velocity, limit });
         out.edges.push({
           edgeId: e.id,
           routeId: route.id,
           medium,
           lengthMm: size(sub(a, b)),
-          flow: q,
-          velocity:
-            q !== null && bore ? flowM3s(medium, q) / ((Math.PI / 4) * (bore / 1000) ** 2) : null,
+          flow: draw && draw.q,
+          design,
+          upNode: up ?? null,
+          velocity,
           slopePct,
         });
       }
@@ -280,7 +324,7 @@ export function serviceReport(p: Project): ServiceReport {
         if (x.nodeId && x.spec.role === 'leaf' && x.port.zMm !== null && x.dz < 0)
           out.issues.push({ code: 'portBelow', medium, ...at(x.unit), value: -x.dz });
     for (const x of own) {
-      const q = flows.get(x) ?? null;
+      const q = flows.get(x)?.q ?? null;
       out.ports.push({
         unitId: x.unit.id,
         medium,
@@ -340,7 +384,8 @@ export function serviceReport(p: Project): ServiceReport {
   const inlet = ports.filter((x) => x.unit.kind === 'waterInlet' && x.port.flow !== null);
   if (inlet.length === 1)
     for (const x of ports) {
-      const q = x.unit.kind === 'irrigationValve' && x.port.medium === 'irrigation' && flows.get(x);
+      const q =
+        x.unit.kind === 'irrigationValve' && x.port.medium === 'irrigation' && flows.get(x)?.q;
       const limit = inlet[0]!.port.flow!;
       if (q && q > limit + 1e-9)
         out.issues.push({ code: 'zoneFlow', medium: 'irrigation', ...at(x.unit), value: q, limit });

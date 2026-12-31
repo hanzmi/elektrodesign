@@ -39,6 +39,7 @@ import {
   ROUTE_LAYINGS,
   AUTO_ROUTE_MODES,
   SOCKET_TOPOLOGIES,
+  SIZING_GROUPS,
   cableSizingPatch,
   deviceProtectionSchema,
   protectionDefaultsSchema,
@@ -257,6 +258,26 @@ export const passageSchema = z.strictObject({
   widthMm: z.number().positive(),
   heightMm: z.number().positive(),
   approval: z.strictObject({ by: z.string().min(1), on: z.iso.date() }).nullable(),
+});
+
+// stejný tvar kontroluje i příkaz project.setServices
+const pipeSizingSchema = z.strictObject({
+  maxMs: z.number().positive().max(100).optional(),
+  roughnessMm: z.number().nonnegative().max(10).optional(),
+  localFactor: z.number().min(1).max(20).optional(),
+  supply: z.number().nonnegative().optional(),
+  outlet: z.number().nonnegative().optional(),
+  device: z.number().nonnegative().optional(),
+  sizes: z
+    .array(z.strictObject({ outerMm: z.number().positive(), boreMm: z.number().positive() }))
+    .max(50)
+    .optional(),
+  source: z.string().optional(),
+});
+export const serviceSettingsSchema = z.strictObject({
+  minSlopePct: z.number().positive().max(100).optional(),
+  waterDemand: z.enum(['sum', 'root']).optional(),
+  sizing: z.partialRecord(z.enum(SIZING_GROUPS), pipeSizingSchema).optional(),
 });
 
 export const heatSettingsSchema = z.strictObject({
@@ -1091,9 +1112,7 @@ export const projectSchema = z
     heat: heatSettingsSchema.optional(),
     energy: energySettingsSchema.optional(),
     earthing: earthingSettingsSchema.optional(),
-    serviceSettings: z
-      .strictObject({ minSlopePct: z.number().positive().max(100).optional() })
-      .optional(),
+    serviceSettings: serviceSettingsSchema.optional(),
     passages: z.record(z.string(), passageSchema),
     protectionZones: z.record(
       z.string(),
