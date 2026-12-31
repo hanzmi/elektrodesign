@@ -10,6 +10,7 @@ export * from './cost-commands';
 export * from './finish-commands';
 export * from './foundation';
 export * from './roof';
+export * from './stairs';
 export * from './history';
 export * from './disciplines';
 export * from './links';

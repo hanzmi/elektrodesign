@@ -787,6 +787,7 @@ const projectFields = {
   earthing: true,
   foundation: true,
   roofs: true,
+  stairs: true,
   cableReserves: false,
   autoRoute: true,
   ledMaxDropPct: true,

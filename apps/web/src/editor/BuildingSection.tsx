@@ -26,6 +26,7 @@ export const SOLID_COLORS: Record<SolidKind, string> = {
   footing: '#9a8f86',
   baseSlab: '#8f959c',
   baseLayer: '#cdbb93',
+  stair: '#b9a58c',
 };
 export const ROOF_COLOR = '#c98a6b';
 const metres = (mm: number) =>

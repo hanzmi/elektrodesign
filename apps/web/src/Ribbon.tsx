@@ -19,6 +19,7 @@ import {
 } from '@fluentui/react-components';
 import {
   ArrowRoutingRegular,
+  ArrowStepInRegular,
   ArrowUploadRegular,
   BoxRegular,
   ClipboardTaskListLtrRegular,
@@ -91,6 +92,9 @@ const FoundationDialog = lazy(() =>
 );
 const RoofDialog = lazy(() =>
   import('./editor/RoofDialog').then((m) => ({ default: m.RoofDialog })),
+);
+const StairsDialog = lazy(() =>
+  import('./editor/StairsDialog').then((m) => ({ default: m.StairsDialog })),
 );
 const FinishDialog = lazy(() =>
   import('./editor/FinishDialog').then((m) => ({ default: m.FinishDialog })),
@@ -615,6 +619,12 @@ export function Ribbon(props: {
           onClick={() => runFunction('plan.roof')}
           testId="open-roof"
         />
+        <Big
+          icon={<ArrowStepInRegular />}
+          label={t('stairs.title')}
+          onClick={() => runFunction('plan.stairs')}
+          testId="open-stairs"
+        />
       </Group>
       <Divider vertical className="ribbon-sep" />
       <Group label={t('finish.group')}>
@@ -982,6 +992,11 @@ export function Ribbon(props: {
         {dialog === 'roof' && (
           <Suspense fallback={null}>
             <RoofDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'stairs' && (
+          <Suspense fallback={null}>
+            <StairsDialog onClose={closeDialog} />
           </Suspense>
         )}
         {dialog === 'finishes' && (

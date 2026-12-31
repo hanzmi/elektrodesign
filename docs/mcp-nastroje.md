@@ -42,6 +42,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Vzduchotechnika, voda, kanalizace a závlaha | `service_check`, `bill_of_materials`                                                                                                                                                                                | `preview_pipes`, příkazy (3)                                                                                                                                           | –                                                                                                                                                                                                                                      |
 | Základy                                     | `foundation_check`, `bill_of_materials`, `space_check`                                                                                                                                                              | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Střecha                                     | `roof_check`, `bill_of_materials`, `cost_report`                                                                                                                                                                    | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
+| Schody                                      | `stair_check`, `bill_of_materials`, `cost_report`                                                                                                                                                                   | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Dokončovací práce                           | `finish_check`, `bill_of_materials`, `cost_report`                                                                                                                                                                  | příkazy (1)                                                                                                                                                            | povrchy XLSX: `finish_check`                                                                                                                                                                                                           |
 | Tepelné ztráty a vytápění                   | `heat_check`, `bill_of_materials`                                                                                                                                                                                   | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
 | Fotovoltaika, baterie a řízení spotřeby     | `energy_check`                                                                                                                                                                                                      | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                      |
@@ -545,7 +546,7 @@ Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osv
 - `limit`: integer
 - `roomId`: string
 - `entityId`: string
-- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / pipe / fitting / unit / insulation / layer / foundation / roof / finish / drywall / work
+- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / pipe / fitting / unit / insulation / layer / foundation / stairs / roof / finish / drywall / work
 - `sources`: boolean
 
 ### cost_report
@@ -933,6 +934,12 @@ Odkaz: čtení.
 
 Střecha: části (inputs), výměry ploch, hran, krokví a výšek (roofs), půdorysy k zakrytí (sites) a řádky výkazu (materials). Výšky jsou v mm nad ±0, délky hran v m, štít (gable) v m². Část uloží roof.save: bez id nová s outline ze sites, s id mění jen poslaná pole. eaveSide je pořadí strany outline s okapem. edges pojmenuje materiál hrany pro výkaz. issues: noPitch = chybí sklon, notRect = tvar potřebuje obdélník, outline = půdorys neodpovídá stěnám, noFloor = podlaží chybí. Sklon, skladbu a průřezy zadává uživatel z projektu, nenavrhuj je. Prořez mění cost.setGroupWaste (roof).
 
+### stair_check
+
+Odkaz: čtení.
+
+Schodiště: zadání, výška stupně, 2 × výška + šířka (ruleMm), sklon, obrys, výstupní čára, výměry a řádky výkazu (materials). Uloží stair.save: bez id nové, s id mění jen poslaná pole. x a y je střed první hrany, rotationDeg směr výstupu (0 = vpravo, 90 = dolů ve výkresu), flights počty výšek v ramenech, riseMm null = do vyššího podlaží. shape: straight = přímé, quarter = lomené o 90°, half = dvě ramena o 180°. riserMm null = chybí výška. Rozměry zadává uživatel, soulad s normou aplikace neposuzuje.
+
 ### finish_check
 
 Odkaz: čtení.
@@ -1142,6 +1149,7 @@ Schémata vrací `list_editor_commands`.
 - Vzduchotechnika, voda, kanalizace a závlaha: `project.setServices`, `unit.remove`, `unit.save`
 - Základy: `foundation.removeStrip`, `foundation.saveStrip`, `foundation.set`
 - Střecha: `roof.remove`, `roof.save`
+- Schody: `stair.remove`, `stair.save`
 - Dokončovací práce: `finish.set`
 - Tepelné ztráty a vytápění: `heat.setRoom`, `project.setHeat`
 - Fotovoltaika, baterie a řízení spotřeby: `project.setEnergy`

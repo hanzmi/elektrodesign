@@ -69,7 +69,8 @@ export function budgetView(
       r.spec.group !== 'finish' &&
       r.spec.group !== 'drywall' &&
       r.spec.group !== 'foundation' &&
-      r.spec.group !== 'roof',
+      r.spec.group !== 'roof' &&
+      r.spec.group !== 'stairs',
   );
   const unfinished = new Set(
     bom.finishIssues.flatMap((i) => (scope === 'all' || scope === i.roomId ? [i.roomId] : [])),

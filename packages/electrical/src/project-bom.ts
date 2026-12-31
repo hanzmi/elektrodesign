@@ -24,6 +24,7 @@ import {
   finishQuantities,
   foundationTakeoff,
   roofTakeoff,
+  stairTakeoff,
   masonryQuantities,
   resolveDevice,
   type MasonryIssue,
@@ -114,6 +115,7 @@ export type BomSpec =
   | { group: 'foundation'; kind: FoundationKind; name: string; thickness?: number }
   /** Střecha; `size` je tloušťka vrstvy, průřez dřeva nebo rozměr okna v mm. */
   | { group: 'roof'; kind: RoofPart; name: string; size: number[] }
+  | { group: 'stairs'; kind: StairPart; name: string }
   | {
       group: 'work';
       job:
@@ -127,7 +129,8 @@ export type BomSpec =
         | 'finish'
         | 'drywall'
         | FoundationJob
-        | RoofJob;
+        | RoofJob
+        | StairPart;
       category?: CatalogCategory;
       slot?: FinishSlot;
     };
@@ -142,6 +145,9 @@ export const ROOF_PARTS = ['rafter', 'timber', 'layer', 'window', ...ROOF_EDGES]
 export type RoofPart = (typeof ROOF_PARTS)[number];
 export const ROOF_JOBS = ['carpentry', 'roofing'] as const;
 export type RoofJob = (typeof ROOF_JOBS)[number];
+
+export const STAIR_PARTS = ['concrete', 'tread', 'riser', 'railing'] as const;
+export type StairPart = (typeof STAIR_PARTS)[number];
 
 /** Podíl jedné entity na řádku. Součet přes všechny zdroje dává množství řádku. */
 export interface BomLineSource {
@@ -531,8 +537,8 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     });
   }
 
-  // ------------------------------------------------------------------ základy, střecha a dokončovací práce
-  const surfaces = [...foundationLines(p), ...roofLines(p), ...finishLines(p)];
+  // ------------------------------------------------------------------ základy, schody, střecha a dokončovací práce
+  const surfaces = [...foundationLines(p), ...stairLines(p), ...roofLines(p), ...finishLines(p)];
   const addFinishes = (work: boolean) => {
     for (const l of surfaces)
       if ((l.spec.group === 'work') === work)
@@ -689,6 +695,41 @@ export function foundationLines(p: Project): BomLine[] {
       ? FOUNDATION_KINDS.indexOf(spec.kind)
       : spec.group === 'work'
         ? 100 + FOUNDATION_JOBS.indexOf(spec.job as FoundationJob)
+        : 50;
+  return [...lines.values()]
+    .map((row) => withSources(row, row.sources))
+    .sort((a, b) => order(a) - order(b));
+}
+
+/** Schodiště: beton a pojmenované povrchy, ke každému řádek práce. */
+export function stairLines(p: Project): BomLine[] {
+  const { lines, add } = constructionLines();
+  for (const stair of p.stairs ?? []) {
+    const t = stairTakeoff(p, stair);
+    const rows: [StairPart, string | null, BomLine['unit'], number | null][] = [
+      ['concrete', stair.slab?.concrete ?? null, 'm³', t.concreteM3],
+      ['tread', stair.tread || null, 'm²', t.treadM2],
+      ['riser', stair.riser || null, 'm²', t.riserM2],
+      ['railing', stair.railing || null, 'm', t.railingM],
+    ];
+    for (const [kind, name, unit, qty] of rows) {
+      if (name === null || !qty) continue;
+      const source = {
+        id: stair.id,
+        at: { kind: 'floor' as const, id: stair.floorId },
+        label: stair.name,
+        roomId: null,
+        qty,
+      };
+      add('stairs:' + JSON.stringify([kind, name]), { group: 'stairs', kind, name }, unit, source);
+      add('work:stairs:' + kind, { group: 'work', job: kind }, unit, source);
+    }
+  }
+  const order = ({ spec }: BomLine) =>
+    spec.group === 'stairs'
+      ? STAIR_PARTS.indexOf(spec.kind)
+      : spec.group === 'work'
+        ? 100 + STAIR_PARTS.indexOf(spec.job as StairPart)
         : 50;
   return [...lines.values()]
     .map((row) => withSources(row, row.sources))

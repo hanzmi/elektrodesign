@@ -9,6 +9,7 @@ import { wallOutlines } from './outline';
 import { floorWalls } from './plan';
 import { pointInPolygon } from './polygon';
 import { roomFloors } from './resolve';
+import { stairTakeoff } from './stairs';
 import { type Vec2, distance, lerp } from './vec2';
 
 /**
@@ -27,6 +28,7 @@ export const SOLID_KINDS = [
   'footing',
   'baseSlab',
   'baseLayer',
+  'stair',
 ] as const;
 export type SolidKind = (typeof SOLID_KINDS)[number];
 
@@ -69,6 +71,7 @@ const INPUTS = [
   'openings',
   'rooms',
   'foundation',
+  'stairs',
 ] as const;
 let last: { project: Project; model: BuildingModel } | undefined;
 export function buildingModel(p: Project): BuildingModel {
@@ -264,7 +267,49 @@ function build(p: Project): BuildingModel {
     }
   }
   foundationSolids(p, solids);
+  stairSolids(p, solids);
   return { solids, issues };
+}
+
+/** Stupně a podesty a pod nimi deska; ve stropě nad schodištěm vznikne otvor. */
+function stairSolids(p: Project, solids: Solid[]) {
+  for (const stair of p.stairs ?? []) {
+    const floor = p.floors[stair.floorId];
+    if (!floor) continue;
+    const { riserMm, riseMm, steps, outline } = stairTakeoff(p, stair);
+    if (riserMm === null || riseMm === null) continue;
+    const el = floor.elevationMm;
+    const slab = stair.slab?.thicknessMm ?? 0;
+    const inclined = slab * Math.hypot(1, riserMm / stair.treadMm);
+    const crossed = (s: Solid) =>
+      s.kind === 'slab' || s.kind === 'ceilingLayer'
+        ? s.floorId === stair.floorId
+        : s.kind === 'floorLayer' && p.floors[s.floorId]!.elevationMm === el + riseMm;
+    for (const s of solids)
+      if (
+        crossed(s) &&
+        // otvor musí ležet celý v ploše a nesmí se křížit s jiným
+        outline.every((q) => pointInPolygon(q, s.polygon)) &&
+        !s.holes.some(
+          (h) =>
+            h.some((q) => pointInPolygon(q, outline)) || outline.some((q) => pointInPolygon(q, h)),
+        )
+      )
+        s.holes = [...s.holes, outline];
+    steps.forEach((x, i) =>
+      solids.push({
+        id: `${stair.id}:${i}`,
+        kind: 'stair',
+        floorId: stair.floorId,
+        sourceId: stair.id,
+        name: stair.name,
+        polygon: x.polygon,
+        holes: [],
+        z0: el + Math.max(0, x.topMm - (x.landing ? Math.max(slab, riserMm) : riserMm + inclined)),
+        z1: el + x.topMm,
+      }),
+    );
+  }
 }
 
 function foundationSolids(p: Project, solids: Solid[]) {

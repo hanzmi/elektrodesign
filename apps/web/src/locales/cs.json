@@ -105,7 +105,8 @@
       "slab": "Stropní deska",
       "footing": "Základový pas",
       "baseSlab": "Základová deska",
-      "baseLayer": "Vrstva pod deskou"
+      "baseLayer": "Vrstva pod deskou",
+      "stair": "Schodiště"
     },
     "issue": {
       "wallShort": "{{floor}}: stěn {{n}}, nahoře chybí {{mm}} mm ke stropu. Výška stěny se měří od hrubé desky.",
@@ -231,6 +232,7 @@
       "insulation": "Izolace",
       "layer": "Vrstvy stěn",
       "foundation": "Základy",
+      "stairs": "Schody",
       "roof": "Střecha",
       "finish": "Povrchy",
       "drywall": "Sádrokartonové příčky"
@@ -460,7 +462,11 @@
     "concreting": "Betonáž základů",
     "blockwork": "Zdění ztraceného bednění",
     "carpentry": "Montáž krovu",
-    "roofing": "Pokládka skladby střechy"
+    "roofing": "Pokládka skladby střechy",
+    "concrete": "Betonáž schodiště",
+    "tread": "Obložení stupnic",
+    "riser": "Obložení podstupnic",
+    "railing": "Montáž zábradlí"
   },
   "wallPdf": {
     "room": "Stáhnout stěny místnosti v PDF",
@@ -6304,7 +6310,8 @@
         "earthing": "hromosvod LPS zemnič svod jímač pospojování MET zemnění",
         "finishes": "omítka malba malování obklad dlažba podlaha sokl sádrokarton podhled strop povrchy výměry",
         "foundation": "základový pas deska beton výkop ztracené bednění síť štěrk základovka",
-        "roof": "krov krokve krytina tašky hřeben okap štít sedlová valbová pultová plochá sklon úžlabí"
+        "roof": "krov krokve krytina tašky hřeben okap štít sedlová valbová pultová plochá sklon úžlabí",
+        "stairs": "schodiště stupně stupnice podstupnice podesta zábradlí rameno výstup"
       },
       "wiring": {
         "topology": "schéma strom napájení",
@@ -6687,6 +6694,10 @@
       "roof": {
         "save": "Uložit část střechy",
         "remove": "Smazat část střechy"
+      },
+      "stair": {
+        "save": "Uložit schodiště",
+        "remove": "Smazat schodiště"
       }
     }
   },
@@ -7694,5 +7705,69 @@
       "noFloor": "{{name}}: podlaží bylo smazáno."
     },
     "note": "Plochy a délky jsou skutečné, po sklonu a s přesahy, bez prořezu a překrytí. Okna se odečítají od skladby. Prořez jde zadat v rozpočtu."
+  },
+  "stairs": {
+    "title": "Schody",
+    "hint": "Rozměry zadejte podle projektu. Aplikace počítá výšku stupně a výměry, soulad s normou ani podchodnou výšku neposuzuje.",
+    "nothing": "Zatím není zadané žádné schodiště.",
+    "add": "Nové schodiště",
+    "place": "Vložit do výkresu",
+    "remove": "Smazat schodiště",
+    "materials": "Výkaz schodů",
+    "namePlaceholder": "Např. Hlavní schodiště",
+    "rotate": "Otočit o 90°",
+    "noRise": "Nad podlažím není další, zadejte výšku schodiště",
+    "noSlab": "bez betonu",
+    "riserPreview": "Výška podlaží {{rise}} mm, stupeň {{h}} mm.",
+    "shape": {
+      "straight": "Přímé",
+      "quarter": "Lomené o 90°",
+      "half": "Dvouramenné o 180°"
+    },
+    "turn": {
+      "right": "vpravo",
+      "left": "vlevo"
+    },
+    "sides": {
+      "one": "jedna strana",
+      "two": "obě strany"
+    },
+    "field": {
+      "floor": "Z podlaží",
+      "room": "Vložit do místnosti",
+      "risers": "Počet výšek",
+      "flight": "Výšek v rameni {{n}}",
+      "flights": "Počet ramen",
+      "turn": "Zatáčí",
+      "widthMm": "Šířka ramene (mm)",
+      "treadMm": "Šířka stupně (mm)",
+      "landingMm": "Hloubka podesty (mm)",
+      "gapMm": "Zrcadlo (mm)",
+      "riseMm": "Výška schodiště (mm)",
+      "rotationDeg": "Směr výstupu (°)",
+      "slab": "Betonová deska (mm)",
+      "railingSides": "Zábradlí"
+    },
+    "part": {
+      "concrete": "Beton schodiště",
+      "tread": "Povrch stupnic",
+      "riser": "Povrch podstupnic",
+      "railing": "Zábradlí"
+    },
+    "placeholder": {
+      "tread": "např. dubová stupnice",
+      "riser": "např. dlažba",
+      "railing": "např. ocelové zábradlí"
+    },
+    "result": {
+      "riser": "{{n}} výšek po {{v}} mm",
+      "rule": "2 × výška + šířka = {{v}} mm",
+      "slope": "sklon {{v}}°",
+      "tread": "stupnice a podesty {{v}} m²",
+      "risers": "podstupnice {{v}} m²",
+      "railing": "zábradlí {{v}} m",
+      "concrete": "beton {{v}} m³"
+    },
+    "note": "Ve výkresu schodiště přetáhnete, ke stěnám se přichytí. Klepnutím na něj otevřete toto okno. Zábradlí se počítá po délce ramen, podesty přidejte sami. Do výkazu jdou jen pojmenované povrchy a beton."
   }
 }

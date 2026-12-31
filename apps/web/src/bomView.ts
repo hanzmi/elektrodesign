@@ -157,6 +157,8 @@ function specName({ spec, sources }: BomLine, t: TFunction): string {
         ],
         ' · ',
       );
+    case 'stairs':
+      return join([t(`stairs.part.${spec.kind}`), spec.name], ' · ');
     case 'roof':
       return join(
         [t(`roof.part.${spec.kind}`), spec.name, spec.size.length > 0 && mm(...spec.size)],

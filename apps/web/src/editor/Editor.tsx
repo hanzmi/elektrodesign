@@ -11,6 +11,7 @@ import { arrows, nudge } from './nudge';
 import { transferDevices } from './deviceTransfer';
 import { SocketDimensions } from './SocketDimensions';
 import { EquipmentTools } from './EquipmentTools';
+import { StairLayer } from './StairLayer';
 import { openPlanMenu } from './ObjectMenu';
 import { useBulkStore } from '../bulkEdit';
 import { openPlanDetail, planActions, removeObjects, selectedTargets } from '../objectActions';
@@ -2302,6 +2303,15 @@ export function Editor(props: {
               );
             })}
 
+            {floorId && (
+              <StairLayer
+                project={project}
+                floorId={floorId}
+                px={px}
+                active={selectable && !pick}
+                snapMm={settings.snapping ? Math.min(150, tolMm) : 0}
+              />
+            )}
             {Object.values(project.equipment)
               .filter((e) => e.floorId === floorId)
               .map((e) => (

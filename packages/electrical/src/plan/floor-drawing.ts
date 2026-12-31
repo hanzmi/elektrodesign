@@ -16,6 +16,7 @@ import {
   sub,
   distance,
   resolveDevice,
+  stairTakeoff,
   wallJoints,
   wallOutlines,
 } from '@ed/geometry';
@@ -253,6 +254,22 @@ export function floorDrawing(
   for (const j of wallJoints(walls, outlines))
     if (j.length >= 3) line('wall', j.map(P), { closed: true, fill: true });
 
+  // ---- schodiště: stupně a výstupní čára se šipkou, ve vyšším podlaží nic
+  for (const s of p.stairs ?? []) {
+    if (s.floorId !== floorId) continue;
+    const { steps, line: path, risers, riserMm } = stairTakeoff(p, s);
+    for (const x of steps) line('symbol', x.polygon.map(P), { closed: true });
+    line('symbol', path.map(P));
+    const [from, to] = [path.at(-2)!, path.at(-1)!];
+    const u = normalize(sub(to, from));
+    const back = sub(to, vscale(u, 2 * o.scale));
+    const n = vscale(perpLeft(u), o.scale);
+    line('symbol', [P(add(back, n)), P(to), P(sub(back, n))]);
+    if (riserMm !== null) {
+      const at = P(steps[0]!.polygon[0]!);
+      text(at[0], at[1] - 1, `${risers} × ${Math.round(riserMm)}/${Math.round(s.treadMm)}`, 2);
+    }
+  }
   tag('walls');
   // ---- otvory
   const wallById = new Map(walls.map((w) => [w.id, w]));

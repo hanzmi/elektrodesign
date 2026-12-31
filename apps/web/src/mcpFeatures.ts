@@ -703,6 +703,12 @@ export const features = {
       'Střecha: části (inputs), výměry ploch, hran, krokví a výšek (roofs), půdorysy k zakrytí (sites) a řádky výkazu (materials). Výšky jsou v mm nad ±0, délky hran v m, štít (gable) v m². Část uloží roof.save: bez id nová s outline ze sites, s id mění jen poslaná pole. eaveSide je pořadí strany outline s okapem. edges pojmenuje materiál hrany pro výkaz. issues: noPitch = chybí sklon, notRect = tvar potřebuje obdélník, outline = půdorys neodpovídá stěnám, noFloor = podlaží chybí. Sklon, skladbu a průřezy zadává uživatel z projektu, nenavrhuj je. Prořez mění cost.setGroupWaste (roof).',
     schema: z.strictObject({}),
   },
+  stair_check: {
+    mode: 'read',
+    description:
+      'Schodiště: zadání, výška stupně, 2 × výška + šířka (ruleMm), sklon, obrys, výstupní čára, výměry a řádky výkazu (materials). Uloží stair.save: bez id nové, s id mění jen poslaná pole. x a y je střed první hrany, rotationDeg směr výstupu (0 = vpravo, 90 = dolů ve výkresu), flights počty výšek v ramenech, riseMm null = do vyššího podlaží. shape: straight = přímé, quarter = lomené o 90°, half = dvě ramena o 180°. riserMm null = chybí výška. Rozměry zadává uživatel, soulad s normou aplikace neposuzuje.',
+    schema: z.strictObject({}),
+  },
   finish_check: {
     mode: 'read',
     description:
