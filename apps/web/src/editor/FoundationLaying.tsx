@@ -6,12 +6,13 @@ import {
   type Id,
   saveBlockWalls,
 } from '@ed/core';
-import type { BlockLayout, LaidBlock, LayingIssue } from '@ed/geometry';
+import { type BlockLayout, type LaidBlock, type LayingIssue, blockFill } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
 import { type BlockView, pieceFill, usePieceLabel } from './FoundationBlocksMap';
+import { FoundationFill } from './FoundationFill';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 
 const fmt = (n: number, digits = 0) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -19,13 +20,14 @@ interface Props {
   layout: BlockLayout;
   view: BlockView;
   setView: (v: BlockView) => void;
+  wallName: (id: Id) => string;
 }
 /** Výšky řad zdola nahoru. */
 export const courseLevels = (layout: BlockLayout) =>
   [...new Set(layout.pieces.map((x) => Math.round(x.z0)))].sort((a, b) => a - b);
 
 /** Kladečský plán: řady, pohled na běh, úprava kusu a nálezy. */
-export function FoundationLaying({ layout, view, setView }: Props) {
+export function FoundationLaying({ layout, view, setView, wallName }: Props) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
   const { blockTypes, blockWalls } = p.foundation!;
@@ -89,6 +91,8 @@ export function FoundationLaying({ layout, view, setView }: Props) {
           ))}
         </tbody>
       </table>
+      <FoundationFill fill={blockFill(p)} view={view} setView={setView} wallName={wallName} />
+      <h5>{t('foundation.blocks.lay.byRow')}</h5>
       <div className="foundation-picks">
         <Action
           small
@@ -204,6 +208,7 @@ function Elevation({
   const own = layout.pieces.filter((x) => x.lineId === lineId);
   if (!own.length) return null;
   const k = 0.1;
+  const only = view.only && new Set(view.only);
   const x0 = Math.min(0, ...own.map((x) => x.x0));
   const x1 = Math.max(...own.map((x) => x.x1));
   const [z0, z1] = [Math.min(...own.map((x) => x.z0)), Math.max(...own.map((x) => x.z1))];
@@ -223,7 +228,12 @@ function Elevation({
             const on = x.id === view.piece;
             const text = label(x);
             return (
-              <g key={x.id} onClick={() => onPick(x)} data-testid="elevation-block">
+              <g
+                key={x.id}
+                onClick={() => onPick(x)}
+                data-testid="elevation-block"
+                {...(only && !only.has(x.id) && { opacity: 0.25 })}
+              >
                 <rect
                   x={(x.x0 - x0) * k}
                   y={(z1 - x.z1) * k}

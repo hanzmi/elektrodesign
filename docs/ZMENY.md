@@ -79,7 +79,9 @@
 
 **Ztracené bednění nad pasem.** Základy → Základové pasy → Bednění. Zadáte typ tvárnice podle výrobce, vyberete pasy a počet řad. Řez hned ukáže šířku, spodní a horní výšku, polohu na pasu a mezeru k desce. K cílové výšce aplikace napíše, kolik celých řad se vejde a kolik milimetrů zbývá. Upozorní na přesah mimo pas i na kolizi s deskou. Bednění je vidět i ve 3D a v řezu.
 
-**Kladečský plán ztraceného bednění.** Na záložce Bednění aplikace rozkreslí každou řadu na kusy: střídá průchod stěn v rozích, křížení a napojení, hlídá posun spár, vynechá otvory a dva dořezy dá z jedné tvárnice, když to prořez dovolí. Řady listujete šipkami, pod nimi je pohled na celý běh. Kus jde posunout, zkrátit nebo zamknout, zbytek se dopočítá. Co povolené kusy nevyplní, se ukáže jako mezera s rozměrem. Výkaz bere počet tvárnic ke koupi i položených dílů. Beton výplně zatím chybí.
+**Kladečský plán ztraceného bednění.** Na záložce Bednění aplikace rozkreslí každou řadu na kusy: střídá průchod stěn v rozích, křížení a napojení, hlídá posun spár, vynechá otvory a dva dořezy dá z jedné tvárnice, když to prořez dovolí. Řady listujete šipkami, pod nimi je pohled na celý běh. Kus jde posunout, zkrátit nebo zamknout, zbytek se dopočítá. Co povolené kusy nevyplní, se ukáže jako mezera s rozměrem. Výkaz bere počet tvárnic ke koupi i položených dílů.
+
+**Výplňový beton a palety.** Pod kladečským plánem je objem výplně po řadách, úsecích, typech i etapách. Počítá se z každého položeného dílu podle spotřeby od výrobce nebo z rozměrů dutin. Dokud chybí údaj třeba pro dořezy, ukáže se jen doložená část a počet dílů bez údaje. Vedle toho je počet palet a zbylých kusů po odečtení toho, co už máte. Etapu jde dát jen vybraným řadám a výplň jde vybrat do objednávky betonu.
 
 **Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
 

@@ -12,6 +12,8 @@ export interface BlockView {
   /** Podkreslit předchozí řadu. */
   below: boolean;
   piece: string | null;
+  /** Díly započítané do vybraného čísla; ostatní zesvětlají. */
+  only: string[] | null;
   mark: Point | null;
 }
 export const NO_BLOCK_VIEW: BlockView = {
@@ -19,6 +21,7 @@ export const NO_BLOCK_VIEW: BlockView = {
   z: null,
   below: true,
   piece: null,
+  only: null,
   mark: null,
 };
 export interface BlockDrawing {
@@ -60,6 +63,7 @@ export function BlockShapes({
 }) {
   const label = usePieceLabel();
   const laid = value && value.view.z !== null ? value : null;
+  const only = value?.view.only && new Set(value.view.only);
   const world = (v: Point) => localToWorld(v, value!.placement);
   return (
     <g data-testid="block-walls" {...(!value && { pointerEvents: 'none' })}>
@@ -94,7 +98,7 @@ export function BlockShapes({
         const deg = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
         const across = Math.abs((((deg % 180) + 180) % 180) - 90) < 45;
         return (
-          <g key={x.id}>
+          <g key={x.id} {...(only && !only.has(x.id) && { opacity: 0.25 })}>
             <polygon
               points={points(poly)}
               data-block-id={x.wallId}

@@ -5,6 +5,7 @@ import {
   type BlockOpening,
   type FormBlockPiece,
   type FormBlockType,
+  type FormBlockWall,
   type Id,
   addBlockWalls,
   removeBlockType,
@@ -140,7 +141,15 @@ export function FoundationBlocks({
         />
       )}
       {layout.pieces.length > 0 && (
-        <FoundationLaying layout={layout} view={view} setView={setView} />
+        <FoundationLaying
+          layout={layout}
+          view={view}
+          setView={setView}
+          wallName={(id) => {
+            const x = walls.find((v) => v.wall.id === id);
+            return x ? nameOf(x) : '';
+          }}
+        />
       )}
     </div>
   );
@@ -323,6 +332,41 @@ function Walls({
             </Action>
           )}
         </p>
+      )}
+      <Disclosure
+        reveal={false}
+        testId="block-row-stages"
+        summary={t('foundation.blocks.rowStages', { n: wall.rowStages.length })}
+      >
+        <EditTable<FormBlockWall['rowStages'][number]>
+          testId="block-row-stage"
+          columns={(['from', 'to', 'stage'] as const).map((key) => ({
+            key,
+            label: t(`foundation.blocks.rowStage.${key}`),
+          }))}
+          rows={wall.rowStages}
+          addLabel={t('foundation.blocks.rowStage.add')}
+          onChange={(rowStages) => save({ rowStages })}
+        />
+      </Disclosure>
+      {ids.length === 1 && (
+        <Disclosure
+          reveal={false}
+          testId="block-fixes"
+          summary={t('foundation.blocks.fixes', { n: wall.fillFixes.length })}
+        >
+          <p className="hint">{t('foundation.blocks.fixHint')}</p>
+          <EditTable<FormBlockWall['fillFixes'][number]>
+            testId="block-fix"
+            columns={[
+              { key: 'litres', label: t('foundation.blocks.fix.litres') },
+              { key: 'note', label: t('foundation.blocks.fix.note'), text: true },
+            ]}
+            rows={wall.fillFixes}
+            addLabel={t('foundation.blocks.fix.add')}
+            onChange={(fillFixes) => save({ fillFixes })}
+          />
+        </Disclosure>
       )}
       {ids.length === 1 && (
         <Disclosure
@@ -520,6 +564,8 @@ const NO_PIECE = {
   cavities: null,
   groovesL: null,
   fill: null,
+  perPallet: null,
+  stock: 0,
 };
 const JOINTS = ['bedJointMm', 'headJointMm', 'beddingMm'] as const;
 type Method = (typeof BLOCK_FILL_METHODS)[number];
@@ -576,12 +622,12 @@ function Type({ value: x, used }: { value: FormBlockType; used: boolean }) {
           />
         ))}
         <OptionalNumberField
-          label={t('foundation.blocks.field.perPallet')}
-          integer
+          label={t('foundation.blocks.field.maxPourMm')}
           min={1}
-          value={x.perPallet}
+          value={x.maxPourMm}
           placeholder={t('foundation.unset')}
-          onCommit={(perPallet) => save({ perPallet })}
+          testId="block-max-pour"
+          onCommit={(maxPourMm) => save({ maxPourMm })}
         />
         <SelectField
           label={t('foundation.blocks.fill.method')}
@@ -596,7 +642,15 @@ function Type({ value: x, used }: { value: FormBlockType; used: boolean }) {
           onChange={(v) =>
             // číslo v jiné jednotce by znamenalo něco jiného, proto se s metodou maže
             save({
-              fill: v ? { method: v as Method, perM2: null, note: x.fill?.note ?? '' } : null,
+              fill: v
+                ? {
+                    method: v as Method,
+                    perM2: null,
+                    note: x.fill?.note ?? '',
+                    cuts: [],
+                    byLength: false,
+                  }
+                : null,
               pieces: x.pieces.map((y) => ({ ...y, fill: null })),
             })
           }
@@ -628,6 +682,37 @@ function Type({ value: x, used }: { value: FormBlockType; used: boolean }) {
           <input type="date" value={x.date} onChange={(e) => save({ date: e.target.value })} />
         </label>
       </div>
+      {x.fill && !perArea(x.fill.method) && (
+        <>
+          <h5>{t('foundation.blocks.fill.cuts')}</h5>
+          <EditTable<{ lengthMm: number; fill: number }>
+            testId="block-cut-fill"
+            columns={[
+              { key: 'lengthMm', label: t('foundation.blocks.field.lengthMm') },
+              {
+                key: 'fill',
+                label: t(
+                  x.fill.method === 'm3PerPiece'
+                    ? 'foundation.blocks.fill.unit.m3PerPiece'
+                    : 'foundation.blocks.fill.unit.lPerPiece',
+                ),
+              },
+            ]}
+            rows={x.fill.cuts}
+            addLabel={t('foundation.blocks.fill.cutAdd')}
+            onChange={(cuts) => save({ fill: { ...x.fill!, cuts } })}
+          />
+          <label className="foundation-check">
+            <input
+              type="checkbox"
+              data-testid="block-fill-ratio"
+              checked={x.fill.byLength}
+              onChange={(e) => save({ fill: { ...x.fill!, byLength: e.target.checked } })}
+            />
+            {t('foundation.blocks.fill.byLength')}
+          </label>
+        </>
+      )}
       <h5>{t('foundation.blocks.lay.rules')}</h5>
       <LayingFields value={x.laying} save={(laying) => save({ laying })} />
       <h5>{t('foundation.blocks.pieces')}</h5>
@@ -656,6 +741,25 @@ function Type({ value: x, used }: { value: FormBlockType; used: boolean }) {
                 onCommit={(n) => savePiece(i, method === 'cavity' ? { groovesL: n } : { fill: n })}
               />
             )}
+          </div>
+          <div className="heat-fields">
+            <OptionalNumberField
+              label={t('foundation.blocks.field.perPallet')}
+              integer
+              min={1}
+              value={v.perPallet}
+              placeholder={t('foundation.unset')}
+              testId="block-pallet"
+              onCommit={(perPallet) => savePiece(i, { perPallet })}
+            />
+            <NumberField
+              label={t('foundation.blocks.field.stock')}
+              integer
+              min={0}
+              value={v.stock}
+              testId="block-stock"
+              onCommit={(stock) => savePiece(i, { stock })}
+            />
           </div>
           <Disclosure
             reveal={false}

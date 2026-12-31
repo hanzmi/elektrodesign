@@ -192,7 +192,7 @@ export const foundationLayerSchema = z.strictObject({
 const orderFields = {
   name: name.min(1),
   /** Části betonáže: `strip:<id>:<etapa>` nebo `slab`. */
-  parts: z.array(z.string().max(120)).max(500),
+  parts: z.array(z.string().max(300)).max(500),
   date: z.string().max(10),
   reservePct: pct,
   /** Pevné navýšení, například na čerpání, m³. */
@@ -317,7 +317,7 @@ const joinBlocks = (d: D, stripId: Id, from: Id[], runId: Id, shifts: number[]) 
     JSON.stringify({
       ...w,
       ...{ id: 0, place: 0, startExtMm: 0, endExtMm: 0, startJoin: 0, endJoin: 0 },
-      ...{ openings: 0, starts: 0, fixed: 0 },
+      ...{ openings: 0, starts: 0, fixed: 0, fillFixes: 0 },
     });
   const [first, ...rest] = lists.map((x) => x[0]);
   if (
@@ -340,6 +340,7 @@ const joinBlocks = (d: D, stripId: Id, from: Id[], runId: Id, shifts: number[]) 
     endJoin,
     openings: moved.flatMap((x) => x.openings),
     fixed: moved.flatMap((x) => x.fixed),
+    fillFixes: parts.flatMap((x) => x.fillFixes),
   });
   first!.place = { kind: 'strip', stripId, runId };
   const gone = new Set(rest.map((x) => x!.id));
@@ -502,6 +503,8 @@ export const splitFoundationSegment = defineCommand<{
         startExtMm: 0,
         startJoin: 'bond',
         starts: [],
+        // oprava výplně zůstane jednou, u první části
+        fillFixes: [],
         openings: second.openings.flatMap((x) =>
           x.toMm > cut
             ? [
@@ -883,7 +886,7 @@ export const saveBlockType = defineCommand<z.infer<typeof typeInput>>(
       beddingMm: 0,
       fill: null,
       laying: { cuts: null, cutAtMm: [], minCutMm: null, kerfMm: null, bondMm: null },
-      perPallet: null,
+      maxPourMm: null,
       source: '',
       date: '',
       ...old,
@@ -958,6 +961,8 @@ export const addBlockWalls = defineCommand<z.infer<typeof addBlocksInput>>(
         openings: [],
         starts: [],
         fixed: [],
+        rowStages: [],
+        fillFixes: [],
         ...defined(fields),
         place,
         id: ctx.ids.next(),

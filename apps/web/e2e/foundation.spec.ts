@@ -611,8 +611,28 @@ test('ztracené bednění nad pasem: typ, řady, cíl a kolize s deskou', async 
   }
   await expect(base.getByTestId('lay-missing')).toHaveCount(0);
   await expect(base.getByTestId('lay-issues-title')).toHaveCount(0);
+  // výplň: bez údaje pro dořezy zůstane neúplná
+  await expect(base.getByTestId('fill-total')).toContainText('Chybí spotřeba výplně');
+  await rules.getByTestId('block-fill').selectOption('lPerPiece');
+  await rules.getByTestId('block-piece-fill').fill('15');
+  await rules.getByTestId('block-piece-fill').press('Enter');
+  await rules.getByTestId('block-pallet').fill('30');
+  await rules.getByTestId('block-pallet').press('Enter');
+  await expect(base.getByTestId('fill-total')).toContainText(
+    'Doloženo 1,020 m³, chybí údaj pro díly: 6',
+  );
+  await rules.getByTestId('block-fill-ratio').check();
+  await expect(base.getByTestId('fill-total')).toContainText('Výplň 1,0');
+  await expect(base.getByTestId('fill-pallets')).toContainText(
+    'dokoupit 73 ks. Celé palety 2 a 13 ks',
+  );
   await base.getByTestId('lay-next').click();
   await expect(base.getByTestId('lay-course')).toContainText('Řada 1 z 2');
+  await base.getByTestId('fill-by').selectOption('walls');
+  await base.getByTestId('fill-group').first().click();
+  await expect(base.getByTestId('fill-group').first()).toHaveAttribute('aria-pressed', 'true');
+  await base.getByTestId('fill-total').scrollIntoViewIfNeeded();
+  if (shot) await page.screenshot({ path: `${shot}-blocks-fill.png` });
   await base.getByTestId('lay-next').click();
   await expect(base.getByTestId('lay-next')).toBeDisabled();
   const laid = base.getByTestId('laid-block');

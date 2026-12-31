@@ -593,6 +593,32 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 75,
     };
   },
+  // výplň dořezů, palety po kusech, etapy po řadách a opravy výplně
+  75: (raw) => {
+    type Piece = { kind?: string };
+    type Type = { perPallet?: number | null; pieces?: Piece[]; fill?: object | null };
+    const f = raw['foundation'] as { blockTypes?: Type[]; blockWalls?: object[] } | undefined;
+    return {
+      ...raw,
+      ...(f && {
+        foundation: {
+          ...f,
+          blockTypes: (f.blockTypes ?? []).map(({ perPallet = null, ...x }) => ({
+            ...x,
+            maxPourMm: null,
+            fill: x.fill ? { ...x.fill, cuts: [], byLength: false } : null,
+            pieces: (x.pieces ?? []).map((v) => ({
+              ...v,
+              perPallet: v.kind === 'normal' ? perPallet : null,
+              stock: 0,
+            })),
+          })),
+          blockWalls: (f.blockWalls ?? []).map((x) => ({ ...x, rowStages: [], fillFixes: [] })),
+        },
+      }),
+      schemaVersion: 76,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {
