@@ -99,6 +99,20 @@ Tažení hran myší, kóty diagonál, zobrazení volných konců u neuzavřené
 odsazení pro jednotlivé vrstvy (část 4b). Ve 3D a v řezu není vidět otvor, který sahá do okraje desky
 nebo se dotýká jiného; výměry ho počítají.
 
+## Část 4b: dovoz vrstev a objednávky betonu
+
+- Vrstva má nepovinný vlastní přesah a údaje dodavatele (`supply`). Přepočet je koeficient sypaný /
+  zhutněný, sednutí ze sypaného objemu, přirážka ke zhutněnému, nebo přímo tuny na zhutněný m³.
+- Jízda se naplní podle toho, co dojde dřív, nosnost nebo objem. Bez hustoty nebo některé kapacity
+  aplikace jízdy neurčí a napíše proč.
+- Části betonáže jsou pas v jedné etapě, výplň tvarovek a deska. Každá je nejvýš v jedné objednávce,
+  samy se neslučují. Různé směsi, chybějící objem a zmizelá část se u objednávky ohlásí.
+- Pořadí výpočtu: základ, rezerva, pevné navýšení, zaokrouhlení nahoru, mixy. Rezerva zůstává
+  v objednávce, rozpočet počítá čistou výměru s vlastním prořezem.
+
+Verze 69 přidává prázdný seznam objednávek. Zbývá místní oblast vrstvy (například jen garáž) a
+zaokrouhlení štěrku na m³.
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a

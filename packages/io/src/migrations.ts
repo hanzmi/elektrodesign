@@ -533,6 +533,11 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 68,
     };
   },
+  // objednávky betonu a dovoz vrstev
+  68: (raw) => {
+    const f = raw['foundation'] as Raw | undefined;
+    return { ...raw, ...(f && { foundation: { ...f, orders: [] } }), schemaVersion: 69 };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

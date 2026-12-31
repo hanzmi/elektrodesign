@@ -122,6 +122,7 @@ export interface StripTakeoff {
   walls: { wallId: Id | null; share: number }[];
 }
 export interface FoundationLayerTakeoff {
+  polygons: Vec2[][];
   name: string;
   thicknessMm: number;
   /** Ekvivalentní plocha při plné tloušťce: čistý objem dělený tloušťkou. */
@@ -167,6 +168,7 @@ interface Piece extends FootingPiece {
   joint: boolean;
 }
 
+const NO_SLAB = { thicknessMm: 1, concrete: '', mesh: '', meshLayers: 1 };
 const INPUTS = ['foundation', 'floors', 'floorOrder', 'walls', 'wallNodes', 'rooms'] as const;
 let last: { project: Project; result: FoundationTakeoff } | undefined;
 /** Tvar a výměry základů. */
@@ -603,13 +605,24 @@ function compute(p: Project): FoundationTakeoff {
     ? f.layers.map((l): FoundationLayerTakeoff => {
         const z1 = z;
         z -= l.thicknessMm;
+        // vrstva s vlastním přesahem má vlastní obrys, jinak dědí obrys desky
+        const own =
+          l.overhangMm === undefined
+            ? null
+            : slabOutline(source, { ...NO_SLAB, overhangMm: l.overhangMm }, [], () => null);
+        if (own?.lost) issues.push({ code: 'outlineBroken' });
+        const outline = own?.polygons ?? polygons;
+        const n = outline.length;
+        const layerShapes = [...outline, ...plateShapes];
         const displaced = { openings: 0, slab: 0, strips: 0 };
         let volumeM3 = 0;
         for (const b of bands(z, z1, [...pieces, ...features])) {
           const inSlab = concreteIn(b);
-          const shapes = [...plateShapes, ...pieces.filter(inBand(b)).map((x) => x.polygon)];
-          const m3 = ownedAreasM2(shapes, 4, (inside) => {
-            if (!inOutline(inside)) return -1;
+          const shapes = [...layerShapes, ...pieces.filter(inBand(b)).map((x) => x.polygon)];
+          const m3 = ownedAreasM2(shapes, 4, (all) => {
+            const first = all.indexOf(true);
+            if (first < 0 || first >= n) return -1;
+            const inside = all.slice(n);
             if (inOpening(inside, 'cutsLayers')) return 1;
             if (inSlab(inside)) return 2;
             return inside.indexOf(true, nOut + nFeat) >= 0 ? 3 : 0;
@@ -619,9 +632,10 @@ function compute(p: Project): FoundationTakeoff {
           displaced.slab += m3[2]!;
           displaced.strips += m3[3]!;
         }
-        const grossM3 = (slabArea * l.thicknessMm) / 1000;
+        const grossM3 = (sum(outline, areaM2) * l.thicknessMm) / 1000;
         return {
           ...l,
+          polygons: outline,
           z0: z,
           z1,
           grossM3,
@@ -654,7 +668,10 @@ function compute(p: Project): FoundationTakeoff {
     // jáma sahá od dna až k povrchu
     const pits = [
       ...pieces.map(({ polygon, z0 }) => ({ polygon, z0, z1: f.groundMm! })),
-      ...polygons.map((polygon) => ({ polygon, z0: z, z1: f.groundMm! })),
+      ...polygons.map((polygon) => ({ polygon, z0: slabBottom, z1: f.groundMm! })),
+      ...layers.flatMap((l) =>
+        l.polygons.map((polygon) => ({ polygon, z0: l.z0, z1: f.groundMm! })),
+      ),
       ...(polygons.length ? features : [])
         .filter((x) => x.kind === 'thickening')
         .map(({ polygon, z0 }) => ({ polygon, z0, z1: f.groundMm! })),

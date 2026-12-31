@@ -410,6 +410,38 @@ test('deska: otvor, zesílení, přesah strany a vlastní obrys', async ({ page 
   await base.getByTestId('foundation-layers-new-thicknessMm').fill('200');
   await base.getByTestId('foundation-layers-add').click();
   await expect(base.getByTestId('layer-volume')).toContainText('0,2 m³ v zesílení desky');
+
+  // dovoz štěrku podle dodavatele: bez hustoty chybí tuny, pak i jízdy
+  await base.getByTestId('layer-supply').click();
+  await base.getByTestId('supply-basis').selectOption('factor');
+  const supply = async (k: string, v: string) => {
+    await base.getByTestId(`supply-${k}`).fill(v);
+    await base.getByTestId(`supply-${k}`).press('Enter');
+  };
+  await supply('value', '1,2');
+  await expect(base.getByTestId('supply-result')).toContainText('sypaný objem');
+  await expect(base.getByTestId('supply-result')).not.toContainText(' t ');
+  await supply('densityTm3', '1,6');
+  await supply('truckM3', '10');
+  await supply('truckT', '4');
+  await expect(base.getByTestId('supply-result')).toContainText('jízdy:');
+
+  // objednávka betonu ve výkazu
+  await base.getByTestId('base-bill').click();
+  await expect(base.getByTestId('orders-free')).toContainText('deska');
+  await base.getByTestId('order-new').fill('Deska');
+  await base.getByTestId('order-add').click();
+  const order = base.getByTestId('foundation-order');
+  await order.getByRole('checkbox', { name: /deska/ }).check();
+  await order.getByTestId('order-reservePct').fill('5');
+  await order.getByTestId('order-reservePct').press('Enter');
+  await order.getByTestId('order-stepM3').fill('0,5');
+  await order.getByTestId('order-stepM3').press('Enter');
+  await order.getByTestId('order-truckM3').fill('2');
+  await order.getByTestId('order-truckM3').press('Enter');
+  await expect(order.getByTestId('order-result')).toContainText(/Objednat \d+(,5)? m³ · mixy:/);
+  await order.scrollIntoViewIfNeeded();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-orders.png' });
   await base.getByTestId('level-slab').click();
   await expect(base.getByTestId('foundation-issues')).toContainText('Otvor skrz: určete');
   await base.getByTestId('foundation-issues').getByRole('button', { name: 'Ukázat' }).click();
