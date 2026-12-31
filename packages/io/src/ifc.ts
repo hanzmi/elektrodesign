@@ -106,6 +106,11 @@ export function lostInIfc(p: Project): IfcExport['lost'] {
   );
 }
 
+const IFC_STAIR = {
+  straight: 'STRAIGHT_RUN_STAIR',
+  quarter: 'QUARTER_TURN_STAIR',
+  half: 'HALF_TURN_STAIR',
+} as const;
 type P2 = [number, number];
 type P3 = [number, number, number];
 
@@ -156,7 +161,7 @@ export function writeIfc(p: Project, at: string): IfcExport {
     f.add('IFCRECTANGLEPROFILEDEF', e('AREA'), null, at2(), w, h);
   const solid = (area: StepRef, position: StepRef, depth: number) =>
     f.add('IFCEXTRUDEDAREASOLID', area, position, dir([0, 0, 1]), depth);
-  const shape = (body: StepRef, axis?: [P2, P2]) =>
+  const shape = (body: StepRef | StepRef[], axis?: [P2, P2]) =>
     f.add('IFCPRODUCTDEFINITIONSHAPE', null, null, [
       ...(axis
         ? [
@@ -165,7 +170,7 @@ export function writeIfc(p: Project, at: string): IfcExport {
             ]),
           ]
         : []),
-      f.add('IFCSHAPEREPRESENTATION', context, 'Body', 'SweptSolid', [body]),
+      f.add('IFCSHAPEREPRESENTATION', context, 'Body', 'SweptSolid', [body].flat()),
     ]);
   /** Šikmé desky střechy: spodní a horní plocha ve výškách roviny a svislé boky. */
   const brep = (faces: readonly RoofFace[], base: number) =>
@@ -475,6 +480,31 @@ export function writeIfc(p: Project, at: string): IfcExport {
         data(guid, footing, { computed: true });
         inside.push(footing);
       });
+    for (const stair of p.stairs ?? []) {
+      const parts = solids.filter((s) => s.kind === 'stair' && s.sourceId === stair.id);
+      if (stair.floorId !== floorId || !parts.length) continue;
+      const guid = idToGuid(stair.id);
+      const ref = root(
+        'IFCSTAIR',
+        guid,
+        stair.name,
+        null,
+        place(storeyPlace, [0, 0, 0]),
+        shape(
+          parts.map((s) =>
+            solid(
+              profile(s.polygon.map((q): P2 => [q.x, -q.y])),
+              axes([0, 0, s.z0 - floor.elevationMm]),
+              s.z1 - s.z0,
+            ),
+          ),
+        ),
+        null,
+        e(IFC_STAIR[stair.shape]),
+      );
+      data(guid, ref, { computed: true });
+      inside.push(ref);
+    }
     for (const roof of p.roofs ?? []) {
       const faces = roofFaces.filter((x) => x.roofId === roof.id);
       if (roof.floorId !== floorId || !faces.length) continue;

@@ -6,6 +6,7 @@ import {
   createProject,
   createSeededIdGenerator,
   execute,
+  saveStair,
 } from '@ed/core';
 import {
   addOpening,
@@ -141,6 +142,32 @@ describe('výkres podlaží (M8b)', () => {
     expect(d.sheet.items.some((i) => i.kind === 'line' && i.stroke === 'hidden')).toBe(true);
   });
 
+  it('schodiště: stupně, výstupní čára a počet výšek jen v podlaží, odkud vede', () => {
+    const { p, floorId, labels } = setup();
+    const before = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META)
+      .sheet.items.length;
+    const ids = createSeededIdGenerator(9);
+    const next = execute(
+      p,
+      saveStair({
+        name: 'Schody',
+        floorId,
+        x: 500,
+        y: 1000,
+        flights: [4],
+        widthMm: 900,
+        treadMm: 250,
+        riseMm: 720,
+      }),
+      { ids, actor: 'user' },
+    ).state;
+    const {
+      sheet: { items },
+    } = floorDrawing(next, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META);
+    // tři stupně, čára, šipka a popisek
+    expect(items).toHaveLength(before + 6);
+    expect(items.some((i) => i.kind === 'text' && i.text === '4 × 180/250')).toBe(true);
+  });
   it('místnost, štítky obvodů a výška jen u výjimky', () => {
     const { p, floorId, labels } = setup();
     const d = floorDrawing(p, floorId, { scale: 50, format: 'A3' }, itemOf, labels, tr, META);

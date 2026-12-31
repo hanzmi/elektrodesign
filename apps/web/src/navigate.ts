@@ -199,6 +199,7 @@ interface NavStore {
     | 'finishes'
     | 'foundation'
     | 'roof'
+    | 'stairs'
     | 'heat'
     | 'energy'
     | 'earthing'

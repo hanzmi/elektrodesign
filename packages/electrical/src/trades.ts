@@ -89,6 +89,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   heat: 'services',
   foundation: 'construction',
   roofs: 'construction',
+  stairs: 'construction',
   energy: 'electrical',
   earthing: 'electrical',
 };

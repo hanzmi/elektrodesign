@@ -28,6 +28,7 @@ import {
   knxFunctionRole,
   foundationSchema,
   roofSchema,
+  stairSchema,
   roomFinishSchema,
   IMPORT_STYLE_CLASSES,
   INSTALL_MODES,
@@ -1159,6 +1160,7 @@ export const projectSchema = z
     earthing: earthingSettingsSchema.optional(),
     foundation: foundationSchema.optional(),
     roofs: z.array(roofSchema).optional(),
+    stairs: z.array(stairSchema).optional(),
     serviceSettings: serviceSettingsSchema.optional(),
     passages: z.record(z.string(), passageSchema),
     protectionZones: z.record(

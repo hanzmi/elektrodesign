@@ -84,4 +84,33 @@ Přidělený půdorys se uloží. Když se stěny posunou, aplikace nesoulad ohl
 
 ## Část 3: schody
 
-Podrobný návrh vznikne před částí 3.
+### Zadání (`Project.stairs`)
+
+- Schodiště vede z podlaží do nejbližšího vyššího. Výška se bere z výšek podlaží, nebo se zadá.
+- **Tvar**: přímé, lomené o 90° (vlevo nebo vpravo) a dvouramenné o 180° se zrcadlem. Ramena jsou
+  zadaná počtem výšek, mezi nimi je podesta.
+- **Rozměry**: šířka ramene, šířka stupně, hloubka podesty (prázdná = šířka ramene).
+- **Poloha**: střed první hrany a směr výstupu. Nové schodiště se vloží do místnosti, v půdorysu se
+  přetáhne a přichytí ke stěnám.
+- **Betonová deska**: tloušťka a beton. Bez ní se beton nepočítá (dřevěné, ocelové schodiště).
+- Názvy povrchu stupnic, podstupnic a zábradlí dostanou výměru do výkazu.
+
+### Výpočet (`packages/geometry/src/stairs.ts`)
+
+| Výměra            | Jak se počítá                                                          |
+| ----------------- | ---------------------------------------------------------------------- |
+| výška stupně      | výška podlaží / počet výšek                                            |
+| 2 × výška + šířka | jen číslo k porovnání s projektem, aplikace schodiště neposuzuje       |
+| beton             | stupně jako trojúhelníky + šikmá deska kolmé tloušťky + podesty        |
+| stupnice          | stupně a podesty v m², poslední výška končí na podlaze vyššího podlaží |
+| podstupnice       | počet výšek × šířka × výška stupně                                     |
+| zábradlí          | šikmá délka ramen × počet stran, podesty se nepočítají                 |
+
+- V modelu je každý stupeň hranol. Ve stropě, který schodiště prochází, je otvor v celém půdorysu
+  schodiště.
+
+### Mimo rozsah
+
+- Kosé stupně, točité a obloukové schodiště, víc než tři ramena.
+- Posouzení podle norem a podchodná výška.
+- Výztuž, bednění a odpočet podlahy pod schodištěm.

@@ -485,7 +485,8 @@ function Floor({
             {model.solids.map((s) => {
               const flat = s.kind === 'ceilingLayer' || s.kind === 'slab';
               const wall =
-                !flat && !['floorLayer', 'baseSlab', 'baseLayer', 'footing'].includes(s.kind);
+                !flat &&
+                !['floorLayer', 'baseSlab', 'baseLayer', 'footing', 'stair'].includes(s.kind);
               if ((flat && !flags.roof) || (wall && hidden.includes(s.wallId))) return null;
               const clear = !wall || flags.ghost;
               return (
@@ -509,7 +510,7 @@ function Floor({
                     depthWrite={!clear}
                     opacity={!clear ? 1 : wall ? (s.kind === 'wall' ? 0.32 : 0.5) : 0.44}
                   />
-                  {(wall || s.kind === 'footing') && (
+                  {(wall || s.kind === 'footing' || s.kind === 'stair') && (
                     <Edges color="#607992" transparent opacity={0.55} />
                   )}
                 </mesh>

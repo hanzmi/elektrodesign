@@ -983,6 +983,19 @@ export const actions: Action[] = [
     'Střecha',
   ),
   a(
+    'stairs.edit',
+    'Vložit schodiště, posunout ho ve výkresu a spočítat stupně a materiál',
+    'Stavba → Schody, schodiště ve výkresu',
+    'tažení',
+    {
+      'Ribbon.tsx': ['stairs.title'],
+      'editor/StairsDialog.tsx': ['*'],
+      'editor/StairLayer.tsx': ['*'],
+    },
+    'stairs',
+    'Schody',
+  ),
+  a(
     'finish.takeoff',
     'Zadat povrchy místností a spočítat dokončovací práce',
     'Stavba → Dokončovací práce, vybraná místnost → Povrchy a výměry',

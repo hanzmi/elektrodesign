@@ -6,10 +6,11 @@ import {
   createSeededIdGenerator,
   execute,
   saveRoof,
+  saveStair,
 } from '@ed/core';
 import { addWalls, roofSites } from '@ed/geometry';
 import { expect, it } from 'vitest';
-import { roofLines } from './project-bom';
+import { roofLines, stairLines } from './project-bom';
 
 it('střecha dá do výkazu jen zadané: skladbu bez oken, dřevo v m³ a pojmenované hrany', () => {
   const ids = createSeededIdGenerator(1);
@@ -55,4 +56,35 @@ it('střecha dá do výkazu jen zadané: skladbu bez oken, dřevo v m³ a pojmen
     'work:roofing': expect.closeTo(156, 2),
   });
   expect(lines[0]!.sources[0]).toMatchObject({ at: { kind: 'floor', id: floorId } });
+});
+
+it('schody dají do výkazu beton a jen pojmenované povrchy, ke každému práci', () => {
+  const ids = createSeededIdGenerator(1);
+  let p: Project = createProject({ name: 'Dům' }, ids);
+  const run = (c: Command) => (p = execute(p, c, { ids, actor: 'user' }).state);
+  run(addFloor({ name: 'Přízemí', elevationMm: 0, clearHeightMm: 2600 }));
+  run(
+    saveStair({
+      name: 'Schody',
+      floorId: p.floorOrder[0]!,
+      x: 0,
+      y: 0,
+      flights: [11],
+      widthMm: 1000,
+      treadMm: 300,
+      riseMm: 1650,
+      slab: { thicknessMm: 100, concrete: 'C25/30' },
+      railing: 'Nerez',
+    }),
+  );
+  const slope = Math.hypot(0.3, 0.15);
+  const qty = Object.fromEntries(stairLines(p).map((l) => [l.key, l.qty]));
+  const concrete = expect.closeTo(10 * (0.0225 + slope * 0.1), 2);
+  const railing = expect.closeTo(10 * slope, 2);
+  expect(qty).toEqual({
+    'stairs:["concrete","C25/30"]': concrete,
+    'stairs:["railing","Nerez"]': railing,
+    'work:stairs:concrete': concrete,
+    'work:stairs:railing': railing,
+  });
 });

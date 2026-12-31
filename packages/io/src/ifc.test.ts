@@ -7,6 +7,7 @@ import {
   execute,
   saveFoundationStrip,
   saveRoof,
+  saveStair,
 } from '@ed/core';
 import {
   type BuildingData,
@@ -34,7 +35,7 @@ beforeEach(() => {
   ).project;
 });
 
-it('základy a střecha se zapíšou, zpět se nečtou a nehlásí se jako ztráta', () => {
+it('základy, schody a střecha se zapíšou, zpět se nečtou a nehlásí se jako ztráta', () => {
   let p = house;
   const floorId = p.floorOrder.at(-1)!;
   const wallIds = Object.values(p.walls).map((w) => w.id);
@@ -54,7 +55,22 @@ it('základy a střecha se zapíšou, zpět se nečtou a nehlásí se jako ztrá
       pitchDeg: 35,
     }),
   );
+  p = run(
+    p,
+    saveStair({
+      name: 'Schody',
+      floorId,
+      x: 1000,
+      y: 1000,
+      flights: [8, 8],
+      shape: 'half',
+      widthMm: 900,
+      treadMm: 250,
+      riseMm: 2880,
+    }),
+  );
   const { text, written } = writeIfc(p, AT);
+  expect(written['IFCSTAIR']).toBe(1);
   expect(written['IFCROOF']).toBe(1);
   expect(written['IFCFOOTING']).toBeGreaterThan(0);
   // dvě roviny po čtyřech bocích, spodku a vršku

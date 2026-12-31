@@ -4,6 +4,7 @@ import type { Contract } from './contracts';
 import type { Defect } from './defects';
 import type { Foundation } from './foundation';
 import type { Roof } from './roof';
+import type { Stair } from './stairs';
 import type { Tender } from './tenders';
 import type { DiaryEntry, Site } from './site';
 import type { SiteCosts } from './site-costs';
@@ -21,7 +22,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 63;
+export const SCHEMA_VERSION = 64;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1691,6 +1692,7 @@ export interface Project {
   foundation?: Foundation;
   /** Části střechy. */
   roofs?: Roof[];
+  stairs?: Stair[];
   readonly id: Id;
   schemaVersion: number;
   name: string;

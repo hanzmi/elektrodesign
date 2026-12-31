@@ -13,6 +13,7 @@ import {
   siteSpending,
   foundationLines,
   roofLines,
+  stairLines,
   lineCost,
 } from '@ed/electrical';
 import { productRows } from './productRows';
@@ -100,6 +101,8 @@ import {
   foundationTakeoff,
   roofSites,
   roofTakeoff,
+  stairTakeoff,
+  type StairTakeoff,
   masonryQuantities,
   ringTotals,
   masonryView,
@@ -1041,6 +1044,20 @@ const handlers: Handlers = {
         return { key: l.key, name, unit, qty: l.qty };
       }),
       issues,
+    };
+  },
+  stair_check(p) {
+    return {
+      stairs: (p.stairs ?? []).map((s) => {
+        const x: Partial<StairTakeoff> = { ...stairTakeoff(p, s) };
+        delete x.stair;
+        delete x.steps;
+        return { ...s, ...x };
+      }),
+      materials: stairLines(p).map((l) => {
+        const { name, unit } = bomRow(p, l, i18n.t);
+        return { key: l.key, name, unit, qty: l.qty };
+      }),
     };
   },
   finish_check(p, _item, { view, kind, offset, limit }) {
