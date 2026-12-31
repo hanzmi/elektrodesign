@@ -246,6 +246,16 @@ describe('pokládka', () => {
     const twice = two.map((x) => ({ ...x, sheet: 1 }));
     expect(checkMesh(setup(), twice).issues.map((x) => x.code)).toContain('source');
   });
+  it('po zmenšení desky díl přes okraj ohlásí, výřez u otvoru ne', () => {
+    slab(rect(0, 0, 5700, 3700));
+    mesh();
+    const pieces = lay().variants[0]!.pieces;
+    slab(rect(0, 0, 5700, 3000));
+    const { issues } = checkMesh(setup(), pieces);
+    expect(issues.map((x) => x.code)).toEqual(['over', 'over']);
+    expect(issues[0]).toMatchObject({ sizeMm: expect.closeTo(700, 6) });
+    expect(checkMesh(setup(), lay().variants[0]!.pieces).issues).toEqual([]);
+  });
   it('bez řezání navrhne jen to, co vyjde z celých tabulí', () => {
     mesh({}, { allowCuts: false });
     expect(lay().variants[0]!.check).toMatchObject({ sheets: 4, issues: [] });

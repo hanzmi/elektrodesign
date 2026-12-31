@@ -37,6 +37,8 @@ export interface BlockFill {
   /** Ruční opravy, které už jsou v součtu. */
   fixedLitres: number;
   walls: FillGroup[];
+  /** Úsek bednění v jedné etapě. */
+  parts: FillGroup[];
   rows: FillGroup[];
   types: FillGroup[];
   /** Betonáže: etapa a označení betonu. */
@@ -103,6 +105,12 @@ export function blockFill(p: Project): BlockFill {
   };
   const pourKey = (stage: number | null, concrete: string) => `${stage ?? ''}:${concrete}`;
   const walls = groups((x) => ({ key: x.wallId, wallId: x.wallId }));
+  const partKey = (id: Id, stage: number | null) => `${id}/${stage ?? ''}`;
+  const parts = groups((x) => ({
+    key: partKey(x.wallId, x.stage),
+    wallId: x.wallId,
+    stage: x.stage,
+  }));
   const pours = groups((x) => {
     const { concrete } = wallOf.get(x.wallId)!;
     return { key: pourKey(x.stage, concrete), stage: x.stage, concrete };
@@ -117,6 +125,7 @@ export function blockFill(p: Project): BlockFill {
     if (!litres || !own) continue;
     fixedLitres += litres;
     own.litres += litres;
+    parts.find((g) => g.key === partKey(w.id, blockRowStage(w, 1)))!.litres += litres;
     pours.find((g) => g.key === pourKey(blockRowStage(w, 1), w.concrete))!.litres += litres;
     types.find((g) => g.key === w.typeId)!.litres += litres;
   }
@@ -141,6 +150,7 @@ export function blockFill(p: Project): BlockFill {
     },
     fixedLitres,
     walls,
+    parts,
     rows: rows.sort((a, b) => a.row! - b.row!),
     types,
     pours: pours.sort((a, b) => (a.stage ?? 0) - (b.stage ?? 0)),

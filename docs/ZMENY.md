@@ -87,6 +87,8 @@
 
 **Jeden výkaz základů.** Základy → Výkaz teď ukazuje i uzemnění a u každé položky čisté množství a množství k nákupu. Nákup vychází z nářezu, kladečského plánu, pokládky sítí nebo objednávky betonu, takže se k němu nepřičte ještě plošný prořez. Po rozbalení je vidět, kolik je to tyčí, rolí, tabulí, palet nebo tun, co položce chybí a ze kterých částí stavby se skládá. Klepnutím na část se ukáže ve výkresu, i z Rozpočtu. Jde filtrovat podle druhu, etapy a neúplných položek.
 
+**Nákupní sešit základů.** Základy → Výkaz → Objednat stáhne sešit XLSX. První list řekne, jestli je zadání úplné a co chybí, další mají nákup, zdroje množství podle částí a etap, betonáže, řezy tvárnic a prutů, tabule sítě, dělení pásoviny, spoje a vývody. Platí stejný výběr etapy jako u výkazu a ceny jsou jen na vlastním listu, když je zapnete. Každá část má krátkou značku, třeba P1.2 pro úsek pasu nebo S1-T3 pro tabuli sítě. Neúplný sešit má v názvu Rozpracováno. Pokládka sítě nově ohlásí díly, které po zmenšení desky přečnívají.
+
 **Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
 
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.

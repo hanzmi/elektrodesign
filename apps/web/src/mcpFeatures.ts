@@ -102,7 +102,7 @@ export const features = {
   export_document: {
     mode: 'read',
     description:
-      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen). scale, paper a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno). scale, paper a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
     schema: z.strictObject({
       document: z
         .enum([
@@ -114,9 +114,10 @@ export const features = {
           'rackDocs',
           'walls',
           'complete',
+          'foundationOrder',
         ])
         .optional(),
-      format: z.enum(['pdf', 'svg', 'dxf', 'glb', 'ifc']).optional(),
+      format: z.enum(['pdf', 'svg', 'dxf', 'glb', 'ifc', 'xlsx']).optional(),
       floorId: id.optional(),
       panelId: id.optional(),
       roomId: id.optional(),
@@ -126,6 +127,8 @@ export const features = {
       paper: z.enum(['A3', 'A2']).optional(),
       rackId: id.optional(),
       trade: z.enum(FLOOR_TRADES).optional(),
+      stage: z.union([z.int().min(1).max(99), z.literal('none')]).optional(),
+      prices: z.boolean().optional(),
       documentId: id.optional(),
       part: z.int().positive().optional(),
     }),

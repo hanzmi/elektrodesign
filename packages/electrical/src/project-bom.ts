@@ -703,10 +703,17 @@ export function earthingLines(p: Project): BomLine[] {
         l.spec.material &&
         earthMaterialKey(l.spec.material) === earthMaterialKey(material),
     );
-    // různě psané označení téhož vodiče jsou dva řádky a nákup mezi ně nejde rozdělit
-    if (own.length !== 1 || issues.some((x) => x.code === 'tooLong')) continue;
+    if (!own.length || issues.some((x) => x.code === 'tooLong')) continue;
     if (!pieces.length || pieces.some((x) => x.bin === null)) continue;
-    addPurchase(own[0]!, own[0]!.qty, totals.boughtMm / 1000, 'plan');
+    // zemnič a vývody ze stejných rolí: nákup se dělí podle délky, poslední řádek dorovná součet
+    const sum = own.reduce((n, l) => n + l.qty, 0);
+    let left = totals.boughtMm;
+    own.forEach((l, i) => {
+      const mm =
+        i === own.length - 1 ? left : Math.round(sum ? (totals.boughtMm * l.qty) / sum : 0);
+      left -= mm;
+      addPurchase(l, l.qty, mm / 1000, 'plan');
+    });
   }
   return rows;
 }
@@ -793,8 +800,10 @@ export function foundationLines(p: Project): BomLine[] {
         roomId: null,
         qty,
       });
-      material('concrete', strip.concrete, 'm³', at((concreteM3 ?? 0) * w.share));
-      job('concreting', 'm³', at((concreteM3 ?? 0) * w.share));
+      if (strip.blocks) {
+        material('concrete', strip.concrete, 'm³', at((concreteM3 ?? 0) * w.share));
+        job('concreting', 'm³', at((concreteM3 ?? 0) * w.share));
+      }
       // celé kusy: průběžné zaokrouhlení, aby součet stěn dal počet za pas
       share += w.share;
       const pieces = Math.round(blocks * share) - done;
@@ -806,13 +815,19 @@ export function foundationLines(p: Project): BomLine[] {
       // odhad se s pruty nesčítá
       if (!rebar.strips.has(strip.id)) material('rebar', '', 'kg', at((rebarKg ?? 0) * w.share));
     }
-    for (const r of runs)
-      job('formwork', 'm²', {
+    for (const r of runs) {
+      const at = (qty: number) => ({
         ...source(r.wallId),
         ...part('strip', strip.id, r.stage),
         roomId: null,
-        qty: r.formworkM2 ?? 0,
+        qty,
       });
+      if (!strip.blocks) {
+        material('concrete', strip.concrete, 'm³', at(r.volumeM3));
+        job('concreting', 'm³', at(r.volumeM3));
+      }
+      job('formwork', 'm²', at(r.formworkM2 ?? 0));
+    }
   }
   // tvárnice nad pasem podle kladečského plánu; řezaný kus se kupuje jednou
   if (p.foundation?.blockWalls.length) {
@@ -841,12 +856,12 @@ export function foundationLines(p: Project): BomLine[] {
       job('blockwork', 'ks', { ...at, qty: 1 });
     }
     // jen doložená výplň; díly bez údaje hlásí nezadané údaje základů
-    for (const g of blockFill(p).walls) {
+    for (const g of blockFill(p).parts) {
       const wall = p.foundation.blockWalls.find((v) => v.id === g.wallId)!;
       const x = layout.pieces.find((v) => v.wallId === wall.id)!;
       const at = {
         ...sourceOf(x),
-        ...part('blocks', wall.id, wall.stage),
+        ...part('blocks', wall.id, g.stage),
         roomId: null,
         qty: g.litres / 1000,
       };

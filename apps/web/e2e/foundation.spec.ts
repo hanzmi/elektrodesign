@@ -518,6 +518,12 @@ test('síť: přesah v okách, návrh pokládky, nářez, ruční posun a výkaz
 
   await base.getByTestId('base-bill').click();
   await expect(base.getByTestId('foundation-materials')).toContainText('Síť A 3000 × 2000 mm');
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    base.getByTestId('order-xlsx').click(),
+  ]);
+  expect(file.suggestedFilename()).toMatch(/^Základy – nákup.*\.xlsx$/);
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-order.png' });
   await base.getByTestId('base-mesh').click();
 
   // ruční posun díl zamkne a chybu hned ohlásí

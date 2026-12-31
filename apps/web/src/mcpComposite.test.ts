@@ -24,6 +24,10 @@ import {
 import { loadBuiltinProfile } from '@ed/rules';
 import { saveUnit, setServiceSettings } from '@ed/services';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readXlsx } from '@ed/io';
+import { buildHouseA } from '../../../fixtures/foundation/house-a';
+import { foundationSheets } from './export/foundation-xlsx';
+import i18n from './i18n';
 import type { Proposal } from './mcpData';
 import { openDb } from './db';
 import { PART_BYTES, exportDocument } from './mcpDocuments';
@@ -922,6 +926,27 @@ describe('export dokumentace', () => {
     await expect(
       call('export_document', { document: 'floor', format: 'svg', trade: 'ventilation' }),
     ).rejects.toThrow('nic nakresleného');
+  });
+
+  it('nákupní sešit základů vydá bez DOM a stejný jako aplikace', async () => {
+    const house = buildHouseA();
+    store().replace(house);
+    reopen();
+    const { data, resource } = await content('export_document', {
+      document: 'foundationOrder',
+      stage: 1,
+    });
+    expect(data).toMatchObject({ fileName: expect.stringMatching(/^Z.klady.*\.xlsx$/) });
+    const sheets = readXlsx(Uint8Array.from(atob(resource!.blob!), (c) => c.charCodeAt(0)));
+    const own = foundationSheets(house, { stage: 1, prices: false }, i18n.t);
+    expect(sheets.map((x) => x.name)).toEqual(own.map((x) => x.name));
+    expect(sheets.find((x) => x.name === 'Nákup')!.rows.flat()).toContain(8.75);
+    await expect(
+      call('export_document', { document: 'foundationOrder', format: 'pdf' }),
+    ).rejects.toThrow('Formát pdf');
+    await expect(call('export_document', { document: 'floor', stage: 1 })).rejects.toThrow(
+      'nepatří',
+    );
   });
 
   it('odmítne nesmyslné kombinace a cizí dokument', async () => {

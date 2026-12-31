@@ -54,6 +54,7 @@ export interface ReportFact {
     | 'volume'
     | 'tons'
     | 'rolls'
+    | 'shared'
     | 'rest'
     | 'lapM'
     | 'packs';
@@ -125,6 +126,11 @@ function describe(p: Project, line: BomLine): Pick<ReportRow, 'gaps' | 'facts'> 
         rolls.set(id, row);
       }
       facts.push(...[...rolls.values()].map((values) => ({ key: 'rolls' as const, values })));
+      const n = earthingLines(p).filter(
+        (x) =>
+          x.spec.group === 'pipe' && x.spec.material && earthMaterialKey(x.spec.material) === key,
+      ).length;
+      if (n > 1) facts.push({ key: 'shared', values: { n } });
       const rest = cut.totals.restMm + cut.totals.wasteMm;
       if (rest > 0.5) facts.push({ key: 'rest', values: { m: rest / 1000 } });
     }
