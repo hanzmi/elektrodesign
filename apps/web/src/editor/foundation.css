@@ -101,7 +101,7 @@ dialog.foundation .roof-preview {
 .foundation-bar > [hidden] {
   display: none;
 }
-.foundation-view .linklike {
+.app .foundation-view button.linklike {
   min-height: 24px;
   padding: 0;
   border: 0;
@@ -111,11 +111,21 @@ dialog.foundation .roof-preview {
   text-decoration: underline;
   color: var(--ui-accent-strong);
 }
-.foundation-view .foundation-panel td:is(.wide, td) .field {
-  width: 100%;
+.foundation-panel [data-testid='foundation-layers'] {
+  table-layout: fixed;
 }
-.foundation-panel [data-testid='foundation-layers'] td:not(.wide) {
-  width: 84px;
+.foundation-panel [data-testid='foundation-layers'] :is(td, th) {
+  padding: 4px 4px 4px 0;
+}
+.foundation-panel [data-testid='foundation-layers'] th:nth-child(2) {
+  width: 92px;
+}
+.foundation-panel [data-testid='foundation-layers'] th:last-child {
+  width: 88px;
+}
+.foundation-panel td :is(.field, .fui-Input, input) {
+  min-width: 0;
+  width: 100%;
 }
 .foundation-panel .foundation-picks {
   margin-bottom: 12px;

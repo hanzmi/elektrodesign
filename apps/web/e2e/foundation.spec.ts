@@ -78,6 +78,7 @@ test('základy: převzetí stěn, kóta v řezu, výkaz a stejný objem po nové
   await page.getByTestId('foundation-layers-add').click();
   await enter(page, 'foundation-ground', '-100');
   await expect(page.getByTestId('total-excavation')).toContainText('m³');
+  expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
   if (shot) await page.screenshot({ path: `${shot}-section.png` });
 
   await page.getByTestId('mode-table').click();

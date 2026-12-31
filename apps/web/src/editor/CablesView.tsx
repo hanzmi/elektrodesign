@@ -205,9 +205,7 @@ export function CablesView() {
           </details>
         </div>
         <div className="electro-links">
-          <button onClick={() => openFoundation('earthing')}>
-            {t('earthing.title')}
-          </button>
+          <button onClick={() => openFoundation('earthing')}>{t('earthing.title')}</button>
           <button onClick={() => useNavStore.setState({ dialog: 'energy' })}>
             {t('energy.title')}
           </button>
