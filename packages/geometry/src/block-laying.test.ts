@@ -26,6 +26,8 @@ const normal = {
   cavities: null,
   groovesL: null,
   fill: null,
+  perPallet: null,
+  stock: 0,
 };
 const HALVES: BlockLaying = {
   cuts: 'marked',

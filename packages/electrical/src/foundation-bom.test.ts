@@ -12,7 +12,7 @@ import {
   saveMeshSheet,
   setFoundation,
 } from '@ed/core';
-import { addWalls, proposeLayer } from '@ed/geometry';
+import { addWalls, foundationGaps, proposeLayer } from '@ed/geometry';
 import { expect, it } from 'vitest';
 import { foundationLines } from './project-bom';
 
@@ -161,7 +161,7 @@ it('tvárnice nad pasem: dořezy z jednoho kusu se koupí jednou, práce je po p
       name: 'T25',
       heightMm: 250,
       widthMm: 250,
-      pieces: [{ ...piece, cavities: null, groovesL: null, fill: null }],
+      pieces: [{ ...piece, cavities: null, groovesL: null, fill: null, perPallet: null, stock: 0 }],
       laying: { cuts: 'marked', cutAtMm: [250], minCutMm: null, kerfMm: 0, bondMm: 250 },
     }),
   );
@@ -182,4 +182,17 @@ it('tvárnice nad pasem: dořezy z jednoho kusu se koupí jednou, práce je po p
   );
   const qty = Object.fromEntries(foundationLines(p).map((l) => [l.key, l.qty]));
   expect(qty).toEqual({ 'foundation:["blocks","T25"]': 40, 'work:blockwork': 41 });
+  // do betonu jde jen doložená výplň: 39 celých kusů po 15 l, dořezy zatím ne
+  const type = p.foundation!.blockTypes[0]!;
+  run(
+    saveBlockType({
+      id: type.id,
+      pieces: [{ ...type.pieces[0]!, fill: 15 }],
+      fill: { method: 'lPerPiece', perM2: null, note: '', cuts: [], byLength: false },
+    }),
+  );
+  const filled = Object.fromEntries(foundationLines(p).map((l) => [l.key, l.qty]));
+  expect(filled['foundation:["concrete",""]']).toBeCloseTo(0.585, 9);
+  expect(filled['work:concreting']).toBeCloseTo(0.585, 9);
+  expect(foundationGaps(p).map((g) => g.field)).toContain('blockFill');
 });

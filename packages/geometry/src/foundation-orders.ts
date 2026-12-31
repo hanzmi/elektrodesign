@@ -1,4 +1,5 @@
 import type { FoundationOrder, FoundationSupply, Id, Project } from '@ed/core';
+import { blockFill } from './block-fill';
 import { foundationTakeoff } from './foundation';
 
 const roundUp = (v: number, step: number | null) => (step ? Math.ceil(v / step - 1e-9) * step : v);
@@ -63,10 +64,10 @@ export function supplyOf(compactedM3: number, s: FoundationSupply): SupplyResult
   return { looseM3: net, tons, orderM3, orderT, trips: run, missing };
 }
 
-/** Část betonáže: pas v jedné etapě, výplň tvarovek, nebo deska. */
+/** Část betonáže: pas v jedné etapě, výplň tvarovek, ztracené bednění nad pasem, nebo deska. */
 export interface PourPart {
   key: string;
-  kind: 'strip' | 'fill' | 'slab';
+  kind: 'strip' | 'fill' | 'blocks' | 'slab';
   stripId: Id | null;
   name: string;
   stage: number | null;
@@ -126,6 +127,17 @@ export function foundationOrders(p: Project): {
       volumeM3: runs.filter((r) => r.stage === stage).reduce((s, r) => s + r.volumeM3, 0),
     }));
   });
+  if (f?.blockWalls.length)
+    for (const x of blockFill(p).pours)
+      parts.push({
+        key: `blocks:${x.key}`,
+        kind: 'blocks',
+        stripId: null,
+        name: '',
+        stage: x.stage ?? null,
+        concrete: x.concrete ?? '',
+        volumeM3: x.missing ? null : x.litres / 1000,
+      });
   if (t.slab && f?.slab)
     parts.push({
       key: 'slab',

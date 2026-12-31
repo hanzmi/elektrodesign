@@ -104,6 +104,7 @@ import {
   masonryPlan,
   finishQuantities,
   foundationGaps,
+  blockFill,
   blockLayout,
   foundationBlocks,
   foundationMeshes,
@@ -1151,6 +1152,12 @@ const handlers: Handlers = {
           laid: pieces.length,
           ...(blockPieces && { pieces: pieces.map(({ polygon: _polygon, ...y }) => y) }),
         }))(blockLayout(p)),
+        fill: (({ total, fixedLitres, purchase, tooHigh, ...groups }) => ({
+          ...{ total, fixedLitres, purchase, tooHigh },
+          ...Object.fromEntries(
+            Object.entries(groups).map(([k, v]) => [k, v.map(({ ids: _ids, ...g }) => g)]),
+          ),
+        }))(blockFill(p)),
       }))(foundationBlocks(p)),
       excavationM3: t.excavationM3,
       materials: foundationLines(p).map((l) => {

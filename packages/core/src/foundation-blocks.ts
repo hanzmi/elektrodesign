@@ -24,6 +24,9 @@ export const blockPieceSchema = z.strictObject({
   groovesL: z.number().min(0).max(10_000).nullable(),
   /** Výplň tohoto kusu v jednotce zvolené metody. */
   fill: z.number().positive().max(10_000).nullable(),
+  /** Kusů na paletě a kusů, které už jsou na skladě. */
+  perPallet: z.int().min(1).max(10_000).nullable(),
+  stock: z.int().min(0).max(1_000_000),
 });
 export const BLOCK_FILL_METHODS = [
   'lPerPiece',
@@ -68,12 +71,19 @@ export const blockTypeFields = {
       method: z.enum(BLOCK_FILL_METHODS),
       /** Spotřeba na m² jedné pohledové strany; u ostatních metod null. */
       perM2: z.number().positive().max(100_000).nullable(),
+      /** Doložená výplň dořezů podle délky, v jednotce metody na kus. */
+      cuts: z
+        .array(z.strictObject({ lengthMm: size, fill: z.number().positive().max(10_000) }))
+        .max(50),
+      /** Výrobce dovoluje počítat dořez poměrem délky. */
+      byLength: z.boolean(),
       /** Na jakou skladbu se spotřeba vztahuje a odkud je. */
       note: z.string().trim().max(500),
     })
     .nullable(),
   laying: blockLayingSchema,
-  perPallet: z.int().min(1).max(10_000).nullable(),
+  /** Nejvyšší výška jedné betonáže podle výrobce; null = neudává. */
+  maxPourMm: size.nullable(),
   source: z.string().trim().max(500),
   date: z.string().max(10),
 };
@@ -128,7 +138,27 @@ export const blockWallFields = {
   /** Délka prvního kusu řady zvolená ručně. */
   starts: z.array(z.strictObject({ row: rowNumber, lengthMm: size })).max(100),
   fixed: z.array(blockFixedSchema).max(5000),
+  /** Řady betonované v jiné etapě než zbytek úseku. */
+  rowStages: z
+    .array(
+      z
+        .strictObject({ from: rowNumber, to: rowNumber, stage: z.int().min(1).max(99) })
+        .refine((v) => v.to >= v.from, 'Poslední řada je před první.'),
+    )
+    .max(100),
+  /** Ruční opravy výplně v litrech, kladné přidávají; bez důvodu nejdou. */
+  fillFixes: z
+    .array(
+      z.strictObject({
+        litres: z.number().min(-1_000_000).max(1_000_000),
+        note: name.min(1),
+      }),
+    )
+    .max(100),
 };
+/** Etapa řady; vlastní rozsah má přednost před etapou úseku. */
+export const blockRowStage = (w: Pick<FormBlockWall, 'stage' | 'rowStages'>, row: number) =>
+  w.rowStages.find((x) => row >= x.from && row <= x.to)?.stage ?? w.stage;
 export const blockWallSchema = z.strictObject({ id, place: blockPlaceSchema, ...blockWallFields });
 export type FormBlockPiece = z.infer<typeof blockPieceSchema>;
 export type FormBlockType = z.infer<typeof blockTypeSchema>;

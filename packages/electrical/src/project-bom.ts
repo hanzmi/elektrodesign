@@ -26,6 +26,7 @@ import {
   type FinishIssue,
   finishQuantities,
   type LaidBlock,
+  blockFill,
   blockLayout,
   foundationMeshes,
   foundationTakeoff,
@@ -742,21 +743,30 @@ export function foundationLines(p: Project): BomLine[] {
   if (p.foundation?.blockWalls.length) {
     const layout = blockLayout(p);
     const shared = new Set(layout.sources.flatMap((s) => s.pieces.slice(1)));
-    for (const x of layout.pieces) {
-      const type = p.foundation.blockTypes.find((v) => v.id === x.typeId)!;
-      const wall = p.foundation.blockWalls.find((v) => v.id === x.wallId)!;
-      const { place } = wall;
+    const sourceOf = (x: LaidBlock) => {
+      const { place } = p.foundation!.blockWalls.find((v) => v.id === x.wallId)!;
       const run =
         place.kind === 'strip'
           ? t.strips.flatMap((s) => s.runs).find((r) => r.id === place.runId)
           : null;
       const floorId = layout.lines.find((l) => l.id === x.lineId)!.floorId;
-      const source = run?.wallId
+      return run?.wallId
         ? { id: run.wallId, at: { kind: 'wall' as const, id: run.wallId }, wallId: run.wallId }
         : { id: floorId, at: { kind: 'floor' as const, id: floorId } };
-      const at = { ...source, roomId: null, qty: shared.has(x.id) ? 0 : 1 };
+    };
+    for (const x of layout.pieces) {
+      const type = p.foundation.blockTypes.find((v) => v.id === x.typeId)!;
+      const at = { ...sourceOf(x), roomId: null, qty: shared.has(x.id) ? 0 : 1 };
       material('blocks', blockName(type, x), 'ks', at);
       job('blockwork', 'ks', { ...at, qty: 1 });
+    }
+    // jen doložená výplň; díly bez údaje hlásí nezadané údaje základů
+    for (const g of blockFill(p).walls) {
+      const wall = p.foundation.blockWalls.find((v) => v.id === g.wallId)!;
+      const x = layout.pieces.find((v) => v.wallId === wall.id)!;
+      const at = { ...sourceOf(x), roomId: null, qty: g.litres / 1000 };
+      material('concrete', wall.concrete, 'm³', at);
+      job('concreting', 'm³', at);
     }
   }
   if (t.floorId) {

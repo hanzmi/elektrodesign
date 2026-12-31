@@ -214,6 +214,22 @@ z jiného projektu, export do IFC, kreslení samostatné stěny na plánu (jde p
 Verze 75 přidává pravidla kladení, napojení, otvory a ruční kusy. Zbývá: otočení nesymetrického kusu,
 nesouosé dutiny nad sebou (část 7d s pruty), převzetí prostupů z nakreslených tras, tažení kusu myší.
 
+## Část 7c: výplňový beton, palety a etapy (#288)
+
+- Výplň se sčítá v litrech po položených dílech, na m³ se převádí až součet. Kus bez doloženého údaje se
+  neodhaduje: ukáže se doložený objem a počet chybějících dílů. Neúplná výplň nemá v objednávce betonu
+  objem.
+- Dořez má vlastní doloženou hodnotu podle délky, zbytek dutin, nebo poměr délky, když ho výrobce výslovně
+  dovolí. U plochy se bere pohledová plocha dílu, bez spár.
+- Sklad a paleta patří kusu v rodině. Do rozpočtu jde počet spotřebovaných tvárnic, sklad mění jen návrh
+  dokoupení.
+- Etapa patří úseku, vybrané řady mohou mít jinou. Dořezy se mezi etapami nesdílejí. Výška jedné betonáže
+  se jen porovná s údajem výrobce.
+- Oprava výplně má litry, znaménko a důvod a počítá se do etapy první řady úseku.
+
+Verze 76 přesouvá počet na paletě z typu na běžný kus a přidává sklad, výplň dořezů, etapy řad a opravy.
+Zbývá: objem výztuže se neodečítá, kus s prostupem má plnou spotřebu a opraví se ručně.
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a

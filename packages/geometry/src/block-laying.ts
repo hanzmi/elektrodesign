@@ -1,4 +1,11 @@
-import type { FormBlockPiece, FormBlockType, FormBlockWall, Id, Project } from '@ed/core';
+import {
+  type FormBlockPiece,
+  type FormBlockType,
+  type FormBlockWall,
+  type Id,
+  type Project,
+  blockRowStage,
+} from '@ed/core';
 import { foundationTakeoff } from './foundation';
 import type { BlockWallShape } from './foundation-blocks';
 import { type CutNeed, shareCuts } from './masonry-order';
@@ -233,7 +240,10 @@ const partAt = (l: Line, course: number, x: number) => {
   const gap = (p: Part) => Math.max(p.from - x, x - p.to, 0);
   return partsAt(l, course).reduce((a, b) => (gap(b) < gap(a) ? b : a));
 };
-const stageAt = (l: Line, course: number, x: number) => partAt(l, course, x).shape.wall.stage;
+const stageAt = (l: Line, course: number, x: number) => {
+  const part = partAt(l, course, x);
+  return blockRowStage(part.shape.wall, course - part.first + 1);
+};
 /** Souvislé části řady, kde úseky opravdu stojí. */
 function spans(l: Line, course: number) {
   const out: { from: number; to: number; parts: Part[] }[] = [];
@@ -911,7 +921,7 @@ export function layBlocks(shapes: readonly BlockWallShape[]): BlockLayout {
           end: need?.end ?? null,
           fixed: b.fixed,
           source: null,
-          stage: wall.stage,
+          stage: blockRowStage(wall, r.course - part.first + 1),
           detail: part.shape.wall.openings.some((o) => {
             if (o.bottomMm >= z1 - TOL || o.topMm <= z0 + TOL) return false;
             const [from, to] = part.flip
@@ -926,10 +936,10 @@ export function layBlocks(shapes: readonly BlockWallShape[]): BlockLayout {
         pieces.push(piece);
         if (need) {
           // zbytky se sdílejí jen u téhož výrobku a v téže etapě
-          const key = `${l.type.id}/${b.piece.kind}/${b.piece.code}/${b.piece.lengthMm}/${wall.stage}`;
+          const key = `${l.type.id}/${b.piece.kind}/${b.piece.code}/${b.piece.lengthMm}/${piece.stage}`;
           cuts.set(key, [
             ...(cuts.get(key) ?? []),
-            { type: l.type, stage: wall.stage, need, piece },
+            { type: l.type, stage: piece.stage, need, piece },
           ]);
         }
       });

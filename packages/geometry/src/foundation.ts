@@ -1,5 +1,6 @@
 import type { FoundationFormwork, FoundationSegment, FoundationStrip, Id, Project } from '@ed/core';
 import { exposedEdgeMm } from './exposed-edge';
+import { blockFill } from './block-fill';
 import { blockLayout } from './block-laying';
 import { type BlockWallShape, blockWallShapes } from './foundation-blocks';
 import { joinAxes } from './join-axes';
@@ -709,7 +710,14 @@ export interface FoundationGap {
   /** Pohled pracovní plochy, ve kterém se údaj zadává. */
   part: 'strips' | 'slab';
   field:
-    'concrete' | 'rebarKgPerM' | 'concreteM3' | 'groundMm' | 'mesh' | 'blockRules' | 'blockIssues';
+    | 'concrete'
+    | 'rebarKgPerM'
+    | 'concreteM3'
+    | 'groundMm'
+    | 'mesh'
+    | 'blockRules'
+    | 'blockIssues'
+    | 'blockFill';
   stripId?: Id;
 }
 /** Nezadané údaje, bez kterých výkaz není úplný. */
@@ -720,6 +728,9 @@ export function foundationGaps(p: Project): FoundationGap[] {
   const laid = f.blockWalls.length ? blockLayout(p) : null;
   return [
     ...(laid?.missing.length ? [{ part: 'strips', field: 'blockRules' } as const] : []),
+    ...(laid && blockFill(p).total.missing
+      ? [{ part: 'strips', field: 'blockFill' } as const]
+      : []),
     ...(laid?.issues.length ? [{ part: 'strips', field: 'blockIssues' } as const] : []),
     ...f.strips.flatMap((s): FoundationGap[] => {
       const own = { part: 'strips', stripId: s.id } as const;

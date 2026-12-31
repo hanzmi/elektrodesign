@@ -76,6 +76,8 @@
   min-width: 0;
 }
 .foundation .foundation-runs {
+  margin: 8px 0;
+  padding: 0;
   max-height: 260px;
   overflow: auto;
 }

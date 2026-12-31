@@ -7641,7 +7641,8 @@
       "groundMm": "úroveň výkopu",
       "mesh": "typ sítě",
       "blockRules": "pravidla kladení tvárnic",
-      "blockIssues": "nevyřešená místa v kladečském plánu"
+      "blockIssues": "nevyřešená místa v kladečském plánu",
+      "blockFill": "výplň tvárnic"
     },
     "underSlab": "pod deskou",
     "unset": "nezadáno",
@@ -7859,7 +7860,8 @@
       },
       "clean": "Odebrat zmizelé",
       "remove": "Smazat objednávku",
-      "needReason": "Množství půjde přepsat, až napíšete důvod."
+      "needReason": "Množství půjde přepsat, až napíšete důvod.",
+      "blocks": "výplň ztraceného bednění"
     },
     "mesh": {
       "tab": "Síť",
@@ -8041,7 +8043,9 @@
         "beddingMm": "Zakládací vrstva (mm)",
         "perPallet": "Kusů na paletě",
         "source": "Zdroj údajů",
-        "date": "Údaje ze dne"
+        "date": "Údaje ze dne",
+        "maxPourMm": "Nejvyšší výška betonáže (mm)",
+        "stock": "Už mám (ks)"
       },
       "fill": {
         "method": "Spotřeba výplně",
@@ -8057,7 +8061,10 @@
           "lPerM2": "Výplň (l/m²)",
           "m3PerM2": "Výplň (m³/m²)",
           "cavity": "Plněné drážky (l/ks)"
-        }
+        },
+        "cuts": "Výplň dořezů",
+        "cutAdd": "Přidat dořez",
+        "byLength": "Výrobce dovoluje počítat dořez podle délky"
       },
       "pieces": "Kusy v rodině",
       "kind": {
@@ -8197,7 +8204,42 @@
         "lock": "Zamknout kus",
         "unlock": "Vrátit k návrhu",
         "lockRow": "Zamknout řadu",
-        "unlockRow": "Uvolnit řadu"
+        "unlockRow": "Uvolnit řadu",
+        "byRow": "Řady"
+      },
+      "rowStages": "Jiná etapa pro vybrané řady ({{n}})",
+      "rowStage": {
+        "from": "Od řady",
+        "to": "Do řady",
+        "stage": "Etapa",
+        "add": "Přidat řady"
+      },
+      "fixes": "Opravy výplně ({{n}})",
+      "fixHint": "Uzavřená dutina, záslepka nebo dobetonávka. Kladné litry přidají, záporné uberou. Neodečítejte, co už ve spotřebě odečetl výrobce.",
+      "fix": {
+        "litres": "Litry",
+        "note": "Důvod a zdroj",
+        "add": "Přidat opravu"
+      },
+      "pour": {
+        "title": "Výplňový beton a palety",
+        "none": "Chybí spotřeba výplně, zadejte ji u typu tvárnice.",
+        "partial": "Doloženo {{m3}} m³, chybí údaj pro díly: {{n}}.",
+        "full": "Výplň {{m3}} m³.",
+        "fixed": "Z toho ruční opravy {{m3}} m³.",
+        "buy": "{{name}}: dokoupit {{n}} ks. Celé palety {{pallets}} a {{pieces}} ks, nebo {{whole}} celých palet a {{extra}} ks navíc.",
+        "high": "{{name}}: jedna betonáž má výšku {{mm}} mm, výrobce uvádí nejvýš {{max}} mm.",
+        "by": "Rozpad",
+        "group": {
+          "rows": "po řadách",
+          "walls": "po úsecích",
+          "types": "po typech",
+          "pours": "po etapách"
+        },
+        "row": "Řada {{n}}",
+        "noStage": "bez etapy",
+        "pieces": "dílů {{n}}",
+        "hint": "Kliknutím na řádek zvýrazníte započítané díly. Rezerva a zaokrouhlení se zadávají až v objednávce betonu."
       }
     }
   },
