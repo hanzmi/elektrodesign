@@ -2134,6 +2134,34 @@ describe('propojení přístrojů ve dvou racích', () => {
     store().undo();
     store().redo();
     expect(project().pipework).toEqual(before.pipework);
+    await edit([
+      command('route.addPath', {
+        floorId,
+        points: [
+          { x: -60000, y: 0 },
+          { x: -58200, y: 0 },
+        ],
+        laying: 'floorConduit',
+        zMm: -1000,
+        pipe: { discipline: 'waste', diameterMm: 110 },
+      }),
+    ]);
+    session.approve(pending!);
+    const start = Object.values(project().routeNodes).find((n) => n.x === -60000)!;
+    const routeId = Object.values(project().routeEdges).find(
+      (e) => e.a === start.id || e.b === start.id,
+    )!.routeId;
+    expect(
+      await view('pipeRuns', {
+        split: { routeId, fromNodeId: start.id, profileId, joint: 'socket' },
+      }),
+    ).toMatchObject({
+      estimatedEdgeIds: [],
+      boughtMm: 2000,
+      cuts: 1,
+      command: { type: 'pipework.layRun' },
+    });
+    expect(project().pipework).toEqual(before.pipework);
   });
 
   it('odvětrání podloží: pole, cesta ven, způsob ochrany a doklad přes MCP', async () => {

@@ -491,6 +491,10 @@ function dogleg(
 }
 
 export interface PipeRouteSplit {
+  boughtMm: number;
+  restMm: number;
+  /** Úseky zvolené trasy, které ve výkazu dál zůstávají odhadem. */
+  estimatedEdgeIds: Id[];
   run: Pick<
     PipeRun,
     'floorId' | 'start' | 'from' | 'startEnd' | 'startTarget' | 'replaces' | 'use'
@@ -506,6 +510,11 @@ export interface PipeRouteSplit {
 }
 /** Nejvyšší rozdíl úhlu kolena a lomu trasy; konec se vždy porovná s cílem. */
 const ANGLE_TOLERANCE = 1;
+export function remainingPipeEdges(p: Project, routeId: Id) {
+  const taken = new Set(p.pipework?.runs.flatMap((r) => r.replaces));
+  return Object.values(p.routeEdges).filter((e) => e.routeId === routeId && !taken.has(e.id));
+}
+
 /** Rozloží nakreslenou trasu od jednoho konce na trubky a kolena. Trasu nemění. */
 export function splitPipeRoute(
   p: Project,
@@ -513,7 +522,7 @@ export function splitPipeRoute(
   prices: PipePrices = () => null,
 ): PipeRouteSplit | null {
   const nodes = effectiveRouteNodes(p);
-  const edges = Object.values(p.routeEdges).filter((e) => e.routeId === x.routeId);
+  const edges = remainingPipeEdges(p, x.routeId);
   const at = (n: Id) => edges.filter((e) => e.a === n || e.b === n);
   const chain: Id[] = [x.fromNodeId];
   const used: Id[] = [];
@@ -556,7 +565,7 @@ export function splitPipeRoute(
     from: x.joint === 'socket' ? 'outlet' : 'inlet',
     startEnd: { joint: x.joint, profileId: x.profileId },
     startTarget: { kind: 'node', id: x.fromNodeId },
-    replaces: used,
+    replaces: [],
   };
   const kit = kitFor(p, { ...run, id: '' as Id } as unknown as PipeRun, prices);
   let mate: PipeMate = {
@@ -566,6 +575,7 @@ export function splitPipeRoute(
     laid: false,
   };
   const bits: (Straight | PipePartInput)[] = [];
+  let reached = 0;
   let stop: PipeRouteSplit['stop'] = null;
   for (let i = 1; i < points.length && !stop; i++) {
     const node = chain[i]!;
@@ -573,6 +583,7 @@ export function splitPipeRoute(
     if (lastPoint) {
       const found = line(kit, mate, dot(minus(points[i]!, mate.at), mate.dir), 'joints');
       if (found) {
+        reached = i;
         bits.push(found);
         mate = walk(kit, mate, found.parts);
       } else
@@ -624,12 +635,23 @@ export function splitPipeRoute(
     const dirAt = (rollDeg: number) => walk(kit, mate, [{ productId: elbow.id, own, rollDeg }]).dir;
     const rollDeg = (Math.atan2(dot(dirAt(90), side), dot(dirAt(0), side)) * 180) / Math.PI;
     const piece = { productId: elbow.id, own, rollDeg };
+    reached = i;
     bits.push(piece);
     mate = walk(kit, mate, [piece]);
   }
+  // Průchod grafem zná celou větev předem. Nahrazovat lze jen úseky po poslední sestavený lom.
+  run.replaces = used.slice(0, reached);
+  const estimatedEdgeIds = edges.map((e) => e.id).filter((id) => !run.replaces.includes(id));
   const plan = join('joints', kit, bits);
   return {
-    ...{ run, parts: plan.parts, stop },
+    ...{
+      run,
+      parts: plan.parts,
+      stop,
+      estimatedEdgeIds,
+      boughtMm: plan.boughtMm,
+      restMm: plan.restMm,
+    },
     gap: gapTo(mate.at, mate.dir, points.at(-1)!),
     ...{ joints: plan.joints, cuts: plan.cuts, priceCzk: plan.priceCzk },
   };

@@ -227,6 +227,32 @@ describe('rozložení nakreslené trasy', () => {
     expect(Math.min(...slopes)).toBeGreaterThan(1.9);
     expect(Object.keys(k.p.routeEdges)).toHaveLength(2);
   });
+  it('při chybějícím druhém kolenu zachová odhad a dovolí dopracovat zbytek', () => {
+    const k = kit();
+    k.pipe(1000);
+    k.elbow(45);
+    const routeId = route(k, [
+      { x: 0, y: 0, zMm: -1000 },
+      { x: 2000, y: 0, zMm: -1000 },
+      { x: 4000, y: 2000, zMm: -1000 },
+      { x: 2000, y: 4000, zMm: -1000 },
+    ]);
+    const start = Object.values(k.p.routeNodes).find((n) => n.x === 0)!.id;
+    const corner = Object.values(k.p.routeNodes).find((n) => n.x === 2000 && n.y === 0)!.id;
+    const args = { routeId, profileId: k.a, joint: 'socket' as const };
+    const first = splitPipeRoute(k.p, { ...args, fromNodeId: start })!;
+    expect(first.stop?.reason).toBe('angle');
+    expect(first.run.replaces).toHaveLength(1);
+    expect(first.estimatedEdgeIds).toHaveLength(2);
+    expect(first.boughtMm).toBeGreaterThan(0);
+    k.run(savePipeRun(first.run));
+    k.run(addPipeParts({ runId: k.p.pipework!.runs[0]!.id, on: null, parts: first.parts }));
+    expect(splitPipeRoute(k.p, { ...args, fromNodeId: start })).toBeNull();
+    k.elbow(90);
+    const next = splitPipeRoute(k.p, { ...args, fromNodeId: corner })!;
+    expect(next.run.replaces).toEqual(first.estimatedEdgeIds);
+    expect(next.estimatedEdgeIds).toEqual([]);
+  });
   it('bez vhodného kolena se zastaví a řekne kde', () => {
     const k = kit();
     k.pipe(1000);
@@ -240,6 +266,8 @@ describe('rozložení nakreslené trasy', () => {
     const x = splitPipeRoute(k.p, { routeId, fromNodeId, profileId: k.a, joint: 'socket' })!;
     expect(x.stop).toMatchObject({ reason: 'angle' });
     expect(x.stop!.angleDeg).toBeCloseTo(90);
+    expect(x.run.replaces).toEqual([]);
+    expect(x.estimatedEdgeIds).toHaveLength(2);
   });
 });
 
