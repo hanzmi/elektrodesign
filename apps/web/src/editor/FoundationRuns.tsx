@@ -10,7 +10,7 @@ import {
   splitFoundationSegment,
 } from '@ed/core';
 import { type FoundationRun, type StripTakeoff, distance, lerp } from '@ed/geometry';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
@@ -27,6 +27,30 @@ export const currentRun = <T extends { id: Id; wallId: Id | null }>(
   selected: Id | null,
 ): T | undefined =>
   runs.find((r) => r.id === selected) ?? runs.find((r) => r.wallId && r.wallId === selected);
+
+/** Rozbalovací část, která se výběrem ve výkresu otevře a jeho zrušením nezavře. */
+export function Disclosure({
+  reveal,
+  summary,
+  testId,
+  children,
+}: {
+  reveal: boolean;
+  summary: string;
+  testId: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(reveal);
+  useEffect(() => {
+    if (reveal) setOpen(true);
+  }, [reveal]);
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary data-testid={testId}>{summary}</summary>
+      {children}
+    </details>
+  );
+}
 
 /** Které líce se bední; nezaškrtnuté leží u zeminy. */
 export function FormworkFields({
@@ -77,8 +101,11 @@ export function FoundationRuns({
       ),
   );
   return (
-    <details open={!!run || undefined}>
-      <summary data-testid="strip-runs">{t('foundation.runs.title', { n: runs.length })}</summary>
+    <Disclosure
+      reveal={!!run}
+      testId="strip-runs"
+      summary={t('foundation.runs.title', { n: runs.length })}
+    >
       {own.length > 0 && (
         <p className="hint">
           {t('foundation.runs.scopeType', { n: runs.length - own.length, own: own.length })}
@@ -115,7 +142,7 @@ export function FoundationRuns({
           onSelect={onSelect}
         />
       )}
-    </details>
+    </Disclosure>
   );
 }
 

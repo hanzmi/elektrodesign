@@ -13,7 +13,7 @@ import { expect, it } from 'vitest';
 import { migrateProject } from './migrations';
 import { projectSchema } from './schema';
 
-it('verze 66 na 67: pasy ze staršího souboru dají stejný výkaz', () => {
+it('verze 66: pasy ze staršího souboru dají stejný výkaz', () => {
   const ids = createSeededIdGenerator(1);
   let p: Project = createProject({ name: 'Dům' }, ids);
   const run = (c: Command) => (p = execute(p, c, { ids, actor: 'user' }).state);
@@ -41,7 +41,7 @@ it('verze 66 na 67: pasy ze staršího souboru dají stejný výkaz', () => {
   // tak pas ukládala verze 66
   const old = JSON.parse(JSON.stringify(p));
   old.schemaVersion = 66;
-  delete old.foundation.skippedWallIds;
+  for (const k of ['skippedWallIds', 'outline', 'features']) delete old.foundation[k];
   for (const s of old.foundation.strips) {
     delete s.segments;
     delete s.formwork;

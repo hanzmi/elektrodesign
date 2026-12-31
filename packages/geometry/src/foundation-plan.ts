@@ -106,6 +106,12 @@ export function foundationPlan(p: Project) {
       return { id, stripId, wallId, floorId, a: from, b: to, axisM, widthMm, offsetMm };
     }),
   );
+  const toBase = (v: Point) => (base ? applyPlacement(v, base.placement) : v);
+  const sides = t.sides.map((x) => ({ ...x, a: toBase(x.a), b: toBase(x.b) }));
+  const features = t.features.flatMap(({ id, polygon }) => {
+    const x = p.foundation!.features.find((y) => y.id === id);
+    return x ? [{ id, kind: x.kind, name: x.name, polygon: polygon.map(toBase) }] : [];
+  });
   /** Obvodové a nosné stěny bez pasu, které uživatel vědomě nevynechal. */
   const uncovered = t.issues.find((x) => x.code === 'uncovered')?.wallIds ?? [];
   const nodes = effectiveRouteNodes(p);
@@ -141,7 +147,31 @@ export function foundationPlan(p: Project) {
       },
     ];
   });
-  return { levels, floors, pieces, runs, uncovered, polygons, routes, lowerFaceMm };
+  // Průchody tras deskou jsou jen nabídka; otvor z nich založí až uživatel.
+  const crossings = t.slab
+    ? routes.flatMap((r) => {
+        const zMm = (t.slab!.z0 + t.slab!.z1) / 2;
+        const [low, high] = [Math.min(r.a.zMm, r.b.zMm), Math.max(r.a.zMm, r.b.zMm)];
+        if (r.discipline === 'earthing' || low > t.slab!.z0 || high < t.slab!.z1) return [];
+        const at = lerp(r.a, r.b, (zMm - r.a.zMm) / (r.b.zMm - r.a.zMm));
+        if (features.some((x) => x.kind === 'opening' && pointInPolygon(at, x.polygon))) return [];
+        const { diameterMm = null } = p.routes[r.routeId]!;
+        return [{ edgeId: r.id, label: r.label, x: at.x, y: at.y, diameterMm }];
+      })
+    : [];
+  return {
+    levels,
+    floors,
+    pieces,
+    runs,
+    uncovered,
+    polygons,
+    sides,
+    features,
+    crossings,
+    routes,
+    lowerFaceMm,
+  };
 }
 export type FoundationPlan = ReturnType<typeof foundationPlan>;
 

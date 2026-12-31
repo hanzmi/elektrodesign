@@ -6710,7 +6710,9 @@
         "joinSegments": "Spojit úseky základového pasu",
         "removeSegment": "Odebrat úsek základového pasu",
         "resetWall": "Vrátit pas pod stěnou podle typu",
-        "cleanStrip": "Odebrat z pasu smazané stěny"
+        "cleanStrip": "Odebrat z pasu smazané stěny",
+        "saveFeature": "Změnit otvor nebo zesílení desky",
+        "removeFeature": "Odebrat otvor nebo zesílení desky"
       },
       "roof": {
         "save": "Uložit část střechy",
@@ -7644,7 +7646,12 @@
       "overlap": "{{name}}: {{volume}} m³ zabírá stejné místo jako {{other}} z jiného materiálu nebo etapy. Upravte výšku, šířku nebo konec úseku.",
       "lostWall": "{{name}}: {{n}} stěn pasu už v půdorysu není.",
       "zeroLength": "{{name}}: úsek po změně stěny leží mimo její délku a nepočítá se.",
-      "sharpJoint": "{{name}}: pasy se stýkají ve velmi ostrém úhlu a roh zůstal otevřený. Upravte přesah konce."
+      "sharpJoint": "{{name}}: pasy se stýkají ve velmi ostrém úhlu a roh zůstal otevřený. Upravte přesah konce.",
+      "noStripOutline": "Pasy netvoří uzavřený obvod, deska a vrstvy se nepočítají.",
+      "outlineBroken": "Obrys desky se kříží nebo ho přesah zrušil. Deska a vrstvy se nepočítají.",
+      "featureOutside": "{{feature}}: {{area}} m² leží mimo desku a nepočítá se.",
+      "featureCross": "{{feature}}: tvar se kříží sám se sebou. Nakreslete ho znovu.",
+      "featureImpact": "{{feature}}: určete, zda otvor vynechá i vrstvy pod deskou a síť. Zatím se neodečítají."
     },
     "kind": {
       "concrete": "Beton základů",
@@ -7696,7 +7703,68 @@
       "uncovered": "Nechat vědomě bez pasu",
       "skipped": "Stěny vědomě bez pasu: {{n}}",
       "unskip": "Znovu hlídat",
-      "show": "Ukázat úsek"
+      "show": "Ukázat úsek",
+      "feature": "Ukázat"
+    },
+    "outline": {
+      "title": "Obrys",
+      "source": "Obrys desky a vrstev",
+      "walls": "podle vnějšího líce stěn",
+      "strips": "podle vnějšího líce pasů",
+      "own": "vlastní obrys",
+      "draw": "Nakreslit obrys",
+      "drawing": "Klikejte rohy. Kliknutím na první bod tvar uzavřete, Esc kreslení ukončí.",
+      "sides": "Strany obrysu: {{n}}",
+      "overhang": "přesah {{v}} mm",
+      "sideOverhang": "Přesah této strany (mm)",
+      "moveBy": "Posunout stranu ven o (mm)",
+      "move": "Posunout",
+      "remove": "Odebrat tuto část obrysu"
+    },
+    "feature": {
+      "title": "Otvory, kapsy a zesílení",
+      "kind": "Co přidat",
+      "shape": "Tvar",
+      "opening": "Otvor skrz",
+      "pocket": "Kapsa shora",
+      "thickening": "Zesílení dolů",
+      "raise": "Zvýšená část",
+      "rect": "obdélník",
+      "circle": "kruh",
+      "polygon": "vlastní tvar",
+      "name": "Název",
+      "widthMm": "Šířka (mm)",
+      "lengthMm": "Délka (mm)",
+      "diameterMm": "Průměr (mm)",
+      "x": "Střed X (mm)",
+      "y": "Střed Y (mm)",
+      "rotationDeg": "Otočení (°)",
+      "depth": {
+        "pocket": "Hloubka (mm)",
+        "thickening": "Zesílit o (mm)",
+        "raise": "Zvýšit o (mm)"
+      },
+      "total": "Celková tloušťka (mm)",
+      "place": "Umístit do plánu",
+      "placing": "Klikněte na střed tvaru. Polohu pak můžete upřesnit čísly.",
+      "cutsLayers": "Vynechat i vrstvy pod deskou",
+      "cutsMesh": "Vynechat i síť",
+      "cut": {
+        "null": "neurčeno",
+        "true": "ano",
+        "false": "ne"
+      },
+      "remove": "Odebrat",
+      "crossings": "Trasy procházející deskou: {{n}}",
+      "crossingsHint": "Otvor vznikne až po převzetí a má průměr potrubí. Vůli kolem potrubí doplňte.",
+      "noDiameter": "bez průměru",
+      "take": "Převzít jako otvor"
+    },
+    "layer": {
+      "gross": "{{v}} m³ celkem",
+      "strips": "{{v}} m³ v pasech",
+      "slab": "{{v}} m³ v zesílení desky",
+      "openings": "{{v}} m³ v otvorech"
     }
   },
   "roof": {

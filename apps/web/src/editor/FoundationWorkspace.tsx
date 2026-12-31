@@ -21,7 +21,8 @@ import { useModules } from '../professions';
 import { useProjectStore } from '../store';
 import { toNumber } from '../ui/number';
 import { localToWorld, worldToLocal } from './view';
-import { FoundationMap } from './FoundationMap';
+import { FoundationMap, type MapTool } from './FoundationMap';
+import type { SlabTool } from './FoundationSlab';
 import { BuildingSection } from './BuildingSection';
 import { EarthingPanel } from './EarthingPanel';
 import { type FoundationDrawing, FoundationPanel } from './FoundationPanel';
@@ -217,10 +218,13 @@ export function FoundationWorkspace() {
   const [draft, setDraft] = useState<Id[] | null>(null);
   const [axes, setAxes] = useState<FoundationDrawing | null>(null);
   const [run, setRun] = useState<Id | null>(null);
-  const stopDrawing = useCallback(
-    () => setAxes((v) => (v?.stripId === null && v.axes.length ? { ...v, active: false } : null)),
-    [],
-  );
+  const [slabTool, setSlabTool] = useState<SlabTool | null>(null);
+  const [feature, setFeature] = useState<Id | null>(null);
+  const [side, setSide] = useState<number | null>(null);
+  const stopDrawing = useCallback(() => {
+    setAxes((v) => (v?.stripId === null && v.axes.length ? { ...v, active: false } : null));
+    setSlabTool(null);
+  }, []);
   const [compact, setCompact] = useState(false);
   const [opacity, setOpacity] = useState(28);
   const [overlayId, setOverlay] = useState<string | null>(totals.floorId);
@@ -255,6 +259,7 @@ export function FoundationWorkspace() {
     );
   const choose = (l: FoundationLevel) => {
     setCut(false);
+    setSlabTool(null);
     if (l === overlay) setOverlay(level.id);
     setActive(l.id);
     setPanel('edit');
@@ -282,6 +287,17 @@ export function FoundationWorkspace() {
     else setAxes({ ...axes, axes: [...axes.axes, axis] });
   };
   const base = plan.floors.find((f) => f.floorId === level.floorId)!;
+  const mapTool: MapTool | null = drawingAxes
+    ? { kind: 'axis', onDone: addAxis }
+    : part === 'slab' && slabTool
+      ? {
+          kind: slabTool.kind,
+          onDone: (v: Point | Point[]) => {
+            slabTool.onDone([v].flat().map((x) => worldToLocal(x, placement)));
+            setSlabTool(null);
+          },
+        }
+      : null;
   const floorHit = probe?.floors.find((f) => f.floorId === level.floorId);
   const hitNames =
     probe &&
@@ -392,7 +408,13 @@ export function FoundationWorkspace() {
                   }))
                 : []
             }
-            onAxis={drawingAxes ? addAxis : null}
+            tool={mapTool}
+            feature={feature}
+            side={part === 'slab' ? side : null}
+            onFeature={(id) => {
+              setFeature(id);
+              if (id) setPanel('edit');
+            }}
             onStop={stopDrawing}
             earth={earth}
             opacity={opacity / 100}
@@ -613,6 +635,19 @@ export function FoundationWorkspace() {
                 setCut(false);
                 setSelected(v?.stripId ?? null);
                 setRun(null);
+              }}
+              slab={{
+                plan,
+                tool: slabTool,
+                setTool: (v) => {
+                  setCut(false);
+                  setSlabTool(v);
+                },
+                feature,
+                setFeature,
+                side,
+                setSide,
+                placement,
               }}
               run={run}
               onRun={(strip, id) => {

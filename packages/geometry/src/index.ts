@@ -49,3 +49,4 @@ export * from './room-openings';
 export * from './exchange';
 export * from './site-place';
 export * from './foundation-plan';
+export * from './foundation-slab';

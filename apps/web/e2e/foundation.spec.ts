@@ -326,3 +326,101 @@ test('vlastní úseky: rozdělení se stupněm, bednění, nakreslený pas a vyn
   await page.setViewportSize({ width: 390, height: 820 });
   await expect(middle).toBeVisible();
 });
+
+test('deska: otvor, zesílení, přesah strany a vlastní obrys', async ({ page }) => {
+  test.setTimeout(45_000);
+  await newProject(page);
+  await startWalls(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  const map = base.getByTestId('base-map');
+  const click = async (x: number, y: number) => {
+    const [tx, ty, k] = (await map.locator(':scope > g').getAttribute('transform'))!
+      .match(/-?[\d.]+(?:e-?\d+)?/g)!
+      .map(Number);
+    const box = (await map.boundingBox())!;
+    const v = { x: box.x + tx! + x * k!, y: box.y + ty! + y * k! };
+    await page.mouse.move(v.x, v.y);
+    await page.mouse.click(v.x, v.y);
+  };
+  const commit = async (id: string, value: string) => {
+    await base.getByTestId(id).fill(value);
+    await base.getByTestId(id).press('Enter');
+  };
+  await base.getByTestId('level-slab').click();
+  await commit('slab-thickness', '200');
+  const result = base.getByTestId('foundation-slab-result');
+  const before = await result.textContent();
+  // vlastní obrys 5 × 2 m
+  await base.getByTestId('slab-draw').click();
+  for (const [x, y] of [
+    [500, 500],
+    [5500, 500],
+    [5500, 2500],
+    [500, 2500],
+    [500, 500],
+  ] as const)
+    await click(x, y);
+  await expect(result).toHaveText('Plocha 10 m², beton 2 m³.');
+  await expect(base.getByTestId('slab-outline')).toHaveValue('own');
+
+  await base.getByTestId('feature-new-widthMm').fill('1000');
+  await base.getByTestId('feature-new-lengthMm').fill('500');
+  await base.getByTestId('feature-place').click();
+  await click(1500, 1500);
+  await expect(result).toHaveText('Plocha 9,5 m², beton 1,9 m³.');
+  await base.getByTestId('feature-kind').selectOption('thickening');
+  await base.getByTestId('feature-new-widthMm').fill('1000');
+  await base.getByTestId('feature-new-lengthMm').fill('1000');
+  await base.getByTestId('feature-new-depthMm').fill('100');
+  await base.getByTestId('feature-place').click();
+  await click(4000, 1500);
+  await expect(result).toHaveText('Plocha 9,5 m², beton 2 m³.');
+  // výběr ve výkresu a celková tloušťka místo přírůstku
+  await click(4000, 1500);
+  await commit('feature-total', '400');
+  await expect(base.getByTestId('feature-depth')).toHaveValue('200');
+  await expect(result).toHaveText('Plocha 9,5 m², beton 2,1 m³.');
+  if (shot) await page.screenshot({ path: `${shot}-slab.png` });
+
+  // strana vlastního obrysu o 500 mm ven
+  await base.getByTestId('slab-sides').click();
+  await base.getByTestId('slab-side').first().click();
+  await expect(base.getByTestId('base-side')).toHaveCount(1);
+  await base.getByTestId('slab-side-by').fill('500');
+  await base.getByTestId('slab-side-move').click();
+  await expect(result).toContainText('Plocha 12 m²');
+
+  // otvor do štěrku: neurčený dopad se ohlásí
+  await base.getByTestId('level-layers').click();
+  await base.getByTestId('foundation-layers-new-name').fill('Štěrk');
+  await base.getByTestId('foundation-layers-new-thicknessMm').fill('200');
+  await base.getByTestId('foundation-layers-add').click();
+  await expect(base.getByTestId('layer-volume')).toContainText('0,2 m³ v zesílení desky');
+  await base.getByTestId('level-slab').click();
+  await expect(base.getByTestId('foundation-issues')).toContainText('Otvor skrz: určete');
+  await base.getByTestId('foundation-issues').getByRole('button', { name: 'Ukázat' }).click();
+  await base.getByTestId('feature-cutsLayers').selectOption('true');
+  await expect(base.getByTestId('foundation-issues')).toHaveCount(0);
+
+  await base.getByTestId('slab-outline').selectOption('walls');
+  await base.getByTestId('feature-remove').click();
+  await expect(base.getByTestId('slab-feature')).toHaveCount(1);
+  expect(await result.textContent()).not.toBe(before);
+  await base.getByTestId('slab-side').first().click();
+  await commit('slab-side-overhang', '300');
+  await expect(base.getByTestId('slab-side').first()).toContainText('přesah 300 mm');
+});

@@ -695,7 +695,7 @@ export function foundationLines(p: Project): BomLine[] {
     if (t.slab && slab) {
       material('concrete', slab.concrete, 'm³', at(t.slab.concreteM3));
       job('concreting', 'm³', at(t.slab.concreteM3));
-      if (slab.mesh) material('mesh', slab.mesh, 'm²', at(t.slab.areaM2 * slab.meshLayers));
+      if (slab.mesh) material('mesh', slab.mesh, 'm²', at(t.slab.meshM2 * slab.meshLayers));
     }
     for (const l of t.layers) material('layer', l.name, 'm²', at(l.areaM2), l.thicknessMm);
     job('excavation', 'm³', at(t.excavationM3 ?? 0));

@@ -524,6 +524,15 @@ export const migrations: Readonly<Record<number, Migration>> = {
     }));
     return { ...raw, foundation: { ...f, strips, skippedWallIds: [] }, schemaVersion: 67 };
   },
+  // deska má vlastní obrys, otvory a zesílení
+  67: (raw) => {
+    const f = raw['foundation'] as Raw | undefined;
+    return {
+      ...raw,
+      ...(f && { foundation: { ...f, outline: null, features: [] } }),
+      schemaVersion: 68,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

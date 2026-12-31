@@ -1,6 +1,7 @@
 import {
   type Foundation,
   type FoundationBlocks,
+  type FoundationFeature,
   type FoundationStrip,
   type Id,
   type Point,
@@ -29,6 +30,7 @@ import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
 import { EditTable } from './EditTable';
+import { FoundationSlab, type SlabView } from './FoundationSlab';
 import { BottomField, FormworkFields, FoundationRuns } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
@@ -60,8 +62,10 @@ export function FoundationPanel({
   run,
   onRun,
   onClose,
+  slab: slabView,
   ...drawn
 }: Draft & {
+  slab: SlabView;
   part: string;
   selected: Id | null;
   /** Vybraný úsek pasu. */
@@ -102,6 +106,8 @@ export function FoundationPanel({
     k,
     t(`foundation.pick.${k}`, { n: picked(k).length }),
   ]);
+  const featureName = (x: FoundationFeature | undefined) =>
+    x ? x.name || t(`foundation.feature.${x.kind}`) : '';
   const skipped = (f?.skippedWallIds ?? []).filter((id) => p.walls[id]);
   const names = new Map(f?.strips.map((s) => [s.id, s.name]));
   const issueText = (x: FoundationIssue) =>
@@ -111,8 +117,17 @@ export function FoundationPanel({
       volume: fmt(x.volumeM3 ?? 0, 3),
       other: x.otherId ? names.get(x.otherId) : t('foundation.slab').toLocaleLowerCase('cs'),
       floor: floorId ? p.floors[floorId]!.name : '',
+      feature: featureName(f?.features.find((v) => v.id === x.featureId)),
+      area: fmt(x.areaM2 ?? 0),
     });
   const fix = (x: FoundationIssue) => {
+    const { featureId } = x;
+    if (featureId && part === 'slab')
+      return (
+        <Action small onClick={() => slabView.setFeature(featureId)}>
+          {t('foundation.fix.feature')}
+        </Action>
+      );
     const { stripId, runId, wallIds = [] } = x;
     if (x.code === 'lostWall' && stripId)
       return (
@@ -283,6 +298,7 @@ export function FoundationPanel({
             })}
           </p>
         )}
+        <FoundationSlab view={slabView} />
       </div>
       <div hidden={part !== 'layers'}>
         <h4>{t('foundation.layers')}</h4>
@@ -302,7 +318,14 @@ export function FoundationPanel({
               {l.name} · {fmt(l.volumeM3, 3)} m³
             </b>
             <p>
-              {fmt(l.grossM3, 3)} m³ celkem − {fmt(l.displacedM3, 3)} m³ v pasech
+              {[
+                t('foundation.layer.gross', { v: fmt(l.grossM3, 3) }),
+                ...(['strips', 'slab', 'openings'] as const).flatMap((k) =>
+                  l.displaced[k] > 0
+                    ? [t(`foundation.layer.${k}`, { v: fmt(l.displaced[k], 3) })]
+                    : [],
+                ),
+              ].join(' − ')}
             </p>
             <small>
               Od {fmt(l.z1)} do {fmt(l.z0)} mm · bez nakypření
