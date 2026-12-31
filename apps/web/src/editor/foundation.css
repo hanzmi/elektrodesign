@@ -1,0 +1,40 @@
+dialog.foundation fieldset {
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+  margin: 0 0 12px;
+}
+dialog.foundation .foundation-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+dialog.foundation .foundation-walls {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 0 16px;
+  max-height: 220px;
+  overflow: auto;
+}
+dialog.foundation .foundation-walls li {
+  border: 0;
+  justify-content: flex-start;
+}
+dialog.foundation .foundation-walls label {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  align-items: center;
+  max-width: none;
+}
+dialog.foundation .foundation-walls input {
+  min-width: 0;
+  width: auto;
+}
+dialog.foundation summary {
+  cursor: pointer;
+  margin: 8px 0;
+}
+dialog.foundation fieldset > .heat-fields {
+  margin-bottom: 8px;
+}

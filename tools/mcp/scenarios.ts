@@ -597,6 +597,13 @@ export const scenarios: Scenario[] = [
     automation: { proposePipes: { mcp: ['preview_pipes'] } },
   },
   {
+    name: 'Základy',
+    files: ['editor/FoundationDialog.tsx'],
+    tools: ['foundation_check', 'bill_of_materials', 'space_check'],
+    commands: ['foundation.'],
+    ribbon: ['foundation.title'],
+  },
+  {
     name: 'Dokončovací práce',
     files: ['editor/FinishDialog.tsx', 'finishText.ts'],
     tools: ['finish_check', 'bill_of_materials', 'cost_report'],

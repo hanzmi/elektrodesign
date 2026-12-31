@@ -959,6 +959,18 @@ export const actions: Action[] = [
     'Vzduchotechnika, voda, kanalizace a závlaha',
   ),
   a(
+    'foundation.edit',
+    'Zadat základové pasy a desku a spočítat beton a výkop',
+    'Stavba → Základy',
+    '',
+    {
+      'Ribbon.tsx': ['foundation.title'],
+      'editor/FoundationDialog.tsx': ['*'],
+    },
+    'foundation',
+    'Základy',
+  ),
+  a(
     'finish.takeoff',
     'Zadat povrchy místností a spočítat dokončovací práce',
     'Stavba → Dokončovací práce, vybraná místnost → Povrchy a výměry',

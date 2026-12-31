@@ -76,10 +76,12 @@ const section = (id: string) => () => {
   showRow(id);
 };
 /** Okno nad výkresem, které drží lišta. */
-const dialog = (id: 'services' | 'finishes' | 'heat' | 'energy' | 'earthing' | 'drawing') => () => {
-  view('plan')();
-  useNavStore.setState({ dialog: id });
-};
+const dialog =
+  (id: 'services' | 'finishes' | 'foundation' | 'heat' | 'energy' | 'earthing' | 'drawing') =>
+  () => {
+    view('plan')();
+    useNavStore.setState({ dialog: id });
+  };
 const functionAreas: Record<string, FunctionArea> = {
   'plan.device': 'wiring',
   'plan.route': 'wiring',
@@ -150,6 +152,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
   ),
   f('plan.services', 'services.open', dialog('services'), BOTH),
   f('plan.heat', 'heat.title', dialog('heat'), BOTH),
+  f('plan.foundation', 'foundation.title', dialog('foundation'), BOTH),
   f('plan.finishes', 'finish.title', dialog('finishes'), BOTH),
   f('plan.energy', 'energy.open', dialog('energy')),
   f('plan.earthing', 'earthing.open', dialog('earthing')),

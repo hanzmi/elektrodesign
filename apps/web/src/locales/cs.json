@@ -101,7 +101,10 @@
       "ring": "Věnec",
       "floorLayer": "Skladba podlahy",
       "ceilingLayer": "Skladba stropu",
-      "slab": "Stropní deska"
+      "slab": "Stropní deska",
+      "footing": "Základový pas",
+      "baseSlab": "Základová deska",
+      "baseLayer": "Vrstva pod deskou"
     },
     "issue": {
       "wallShort": "{{floor}}: stěn {{n}}, nahoře chybí {{mm}} mm ke stropu. Výška stěny se měří od hrubé desky.",
@@ -226,6 +229,7 @@
       "ring": "Věnce",
       "insulation": "Izolace",
       "layer": "Vrstvy stěn",
+      "foundation": "Základy",
       "finish": "Povrchy",
       "drywall": "Sádrokartonové příčky"
     },
@@ -449,7 +453,10 @@
     "minutesFor": "Minuty na {{unit}} · {{name}}",
     "workRate": "Hodinová sazba (Kč/h)",
     "workHours": "Odhad práce {{hours}} h · Bez pracnosti: {{missing}}.",
-    "workRateNote": "Cena práce je pracnost v minutách na jednotku krát hodinová sazba. Vlastní cena za kus nebo metr má přednost."
+    "workRateNote": "Cena práce je pracnost v minutách na jednotku krát hodinová sazba. Vlastní cena za kus nebo metr má přednost.",
+    "excavation": "Výkop základů",
+    "concreting": "Betonáž základů",
+    "blockwork": "Zdění ztraceného bednění"
   },
   "wallPdf": {
     "room": "Stáhnout stěny místnosti v PDF",
@@ -6291,7 +6298,8 @@
         "energy": "fotovoltaika baterie spotřeba",
         "drawing": "výkresy podlaží export půdorys tisk",
         "earthing": "hromosvod LPS zemnič svod jímač pospojování MET zemnění",
-        "finishes": "omítka malba malování obklad dlažba podlaha sokl sádrokarton podhled strop povrchy výměry"
+        "finishes": "omítka malba malování obklad dlažba podlaha sokl sádrokarton podhled strop povrchy výměry",
+        "foundation": "základový pas deska beton výkop ztracené bednění síť štěrk základovka"
       },
       "wiring": {
         "topology": "schéma strom napájení",
@@ -6665,6 +6673,11 @@
       "defect": {
         "save": "Uložit vadu",
         "remove": "Smazat vadu"
+      },
+      "foundation": {
+        "saveStrip": "Uložit základový pas",
+        "removeStrip": "Smazat základový pas",
+        "set": "Změnit základovou desku a výkop"
       }
     }
   },
@@ -7497,5 +7510,79 @@
     "empty": "Zatím žádný úkol. Přidáte ho v zobrazení Osa a seznam.",
     "hint": "Kartu přetáhněte, nebo jí vyberte sloupec. Nadřazené úkoly karty nemají, jejich postup se počítá z podúkolů.",
     "hintStage": "Kartu přetáhněte, nebo jí vyberte sloupec. Podúkol přesunutý do jiné etapy tam bude samostatným úkolem."
+  },
+  "foundation": {
+    "title": "Základy",
+    "group": "Hrubá stavba",
+    "hint": "Rozměry, beton a výztuž zadejte podle projektu statika. Aplikace počítá výměry, únosnost neposuzuje.",
+    "show3d": "Ukázat ve 3D",
+    "nothing": "Zatím nejsou zadané žádné základy.",
+    "strips": "Základové pasy",
+    "slab": "Základová deska",
+    "layers": "Vrstvy pod deskou shora dolů",
+    "excavation": "Výkop",
+    "materials": "Výkaz základů",
+    "noWalls": "Nejnižší podlaží zatím nemá žádné stěny. Pasy se zadávají pod stěny.",
+    "under": "Pod stěnami",
+    "addStrip": "Přidat pas",
+    "removeStrip": "Smazat pas",
+    "addLayer": "Přidat vrstvu",
+    "namePlaceholder": "Např. Obvodový pas",
+    "pick": {
+      "exterior": "Obvodové ({{n}})",
+      "loadBearing": "Nosné vnitřní ({{n}})",
+      "both": "Obvodové a nosné ({{n}})"
+    },
+    "walls": "Stěny pasu: {{n}}",
+    "field": {
+      "name": "Název",
+      "widthMm": "Šířka (mm)",
+      "heightMm": "Výška (mm)",
+      "topMm": "Horní hrana nad ±0 (mm)",
+      "concrete": "Beton",
+      "rebarKgPerM": "Výztuž (kg/m)",
+      "thicknessMm": "Tloušťka (mm)",
+      "overhangMm": "Přesah přes líc stěn (mm)",
+      "mesh": "Síť",
+      "meshLayers": "Počet vrstev sítě",
+      "layer": "Vrstva",
+      "groundMm": "Úroveň výkopu nad ±0 (mm)"
+    },
+    "underSlab": "pod deskou",
+    "unset": "nezadáno",
+    "noSlab": "bez desky",
+    "noExcavation": "nepočítat",
+    "useBlocks": "Pas ze ztraceného bednění",
+    "noBlocks": "Bez ztraceného bednění",
+    "saveBlocks": "Použít tvarovku",
+    "block": {
+      "name": "Tvarovka",
+      "lengthMm": "Délka tvarovky (mm)",
+      "heightMm": "Výška tvarovky (mm)",
+      "concreteM3": "Beton na kus (m³)"
+    },
+    "result": {
+      "length": "délka {{v}} m",
+      "concrete": "beton {{v}} m³",
+      "noFill": "beton výplně chybí, zadejte beton na kus",
+      "blocks": "tvarovky {{n}} ks, řad {{rows}}",
+      "rebar": "výztuž {{v}} kg"
+    },
+    "slabResult": "Plocha {{area}} m², beton {{concrete}} m³.",
+    "issue": {
+      "noOutline": "{{floor}} nemá uzavřený obrys stěn, deska a vrstvy se nepočítají.",
+      "noWalls": "{{name}}: pas nemá žádnou stěnu. Vyberte je v části Stěny pasu.",
+      "duplicate": "{{name}}: {{n}} stěn má jiný pas se stejnou horní hranou, počítá se jen první z nich.",
+      "uncovered": "Obvodové a nosné stěny bez pasu: {{n}}.",
+      "blockHeight": "{{name}}: výška pasu není násobkem výšky tvarovky, řady se zaokrouhlují nahoru."
+    },
+    "kind": {
+      "concrete": "Beton základů",
+      "blocks": "Ztracené bednění",
+      "rebar": "Výztuž základů",
+      "mesh": "Síť do desky",
+      "layer": "Vrstva pod deskou"
+    },
+    "note": "Horní hrana desky je spodek skladby podlahy nejnižšího podlaží. Přesahy sítí, ztratné a nakypření zeminy výměra neobsahuje, prořez jde zadat v rozpočtu. Úroveň výkopu je povrch po sejmutí ornice."
   }
 }

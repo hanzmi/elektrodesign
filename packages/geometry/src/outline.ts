@@ -92,10 +92,16 @@ function setCorner(
  * Výplň styku v uzlu se třemi a více stěnami (T-styk, křížení) nebo se změnou směru:
  * hvězdicový polygon z rohů všech konců stěn kolem uzlu. Zakryje mezery mezi obrysy.
  */
-export function wallJoints(
+export const wallJoints = (
   walls: readonly WallAxis[],
   outlines: ReadonlyMap<Id, WallOutline>,
-): Vec2[][] {
+): Vec2[][] => wallJointsByNode(walls, outlines).map((j) => j.polygon);
+
+/** Totéž i s uzlem, ke kterému výplň patří. */
+export function wallJointsByNode(
+  walls: readonly WallAxis[],
+  outlines: ReadonlyMap<Id, WallOutline>,
+): { nodeId: Id; polygon: Vec2[] }[] {
   const byNode = new Map<Id, { node: Vec2; points: Vec2[] }>();
   const add = (id: Id, node: Vec2, pts: Vec2[]) => {
     const entry = byNode.get(id) ?? { node, points: [] };
@@ -108,14 +114,14 @@ export function wallJoints(
     add(w.startNode, w.a, [o[0], o[3]]);
     add(w.endNode, w.b, [o[1], o[2]]);
   }
-  const out: Vec2[][] = [];
-  for (const { node, points } of byNode.values()) {
+  const out: { nodeId: Id; polygon: Vec2[] }[] = [];
+  for (const [nodeId, { node, points }] of byNode) {
     if (points.length < 4) continue;
     const sorted = points
       .map((p) => ({ p, a: angle(sub(p, node)) }))
       .sort((x, y) => x.a - y.a)
       .map((x) => x.p);
-    out.push(sorted);
+    out.push({ nodeId, polygon: sorted });
   }
   return out;
 }

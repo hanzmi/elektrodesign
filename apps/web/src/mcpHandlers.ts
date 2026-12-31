@@ -11,6 +11,7 @@ import {
   costToFinish,
   materialBalance,
   siteSpending,
+  foundationLines,
   lineCost,
 } from '@ed/electrical';
 import { productRows } from './productRows';
@@ -95,6 +96,7 @@ import {
   buildingSection,
   masonryPlan,
   finishQuantities,
+  foundationTakeoff,
   masonryQuantities,
   ringTotals,
   masonryView,
@@ -1008,6 +1010,22 @@ const handlers: Handlers = {
       return { day };
     }
     return { energy: p.energy ?? {}, days: days.map(({ steps: _steps, ...rest }) => rest) };
+  },
+  foundation_check(p) {
+    const t = foundationTakeoff(p);
+    return {
+      foundation: p.foundation ?? null,
+      lowestFloorId: t.floorId,
+      strips: t.strips.map(({ strip, walls: _walls, ...x }) => ({ id: strip.id, ...x })),
+      slab: t.slab,
+      layers: t.layers,
+      excavationM3: t.excavationM3,
+      materials: foundationLines(p).map((l) => {
+        const { name, unit } = bomRow(p, l, i18n.t);
+        return { key: l.key, name, unit, qty: l.qty };
+      }),
+      issues: t.issues,
+    };
   },
   finish_check(p, _item, { view, kind, offset, limit }) {
     const { rooms, issues } = finishQuantities(p);

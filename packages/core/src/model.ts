@@ -2,6 +2,7 @@ import type { Inspection } from './inspections';
 import type { Contact } from './contacts';
 import type { Contract } from './contracts';
 import type { Defect } from './defects';
+import type { Foundation } from './foundation';
 import type { Tender } from './tenders';
 import type { DiaryEntry, Site } from './site';
 import type { SiteCosts } from './site-costs';
@@ -19,7 +20,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 61;
+export const SCHEMA_VERSION = 62;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1686,6 +1687,7 @@ export interface Project {
   heat?: HeatSettings;
   energy?: EnergySettings;
   earthing?: EarthingSettings;
+  foundation?: Foundation;
   readonly id: Id;
   schemaVersion: number;
   name: string;
