@@ -638,11 +638,12 @@ export const features = {
   space_check: {
     mode: 'read',
     description:
-      'Prostupy a kolize kabelů a potrubí se stavbou. items: wall a slab = prostup stěnou a stropem, lintel a ring = zásah do překladu a věnce, crossing = křížení potrubí s vedením. state: open = bez návrhu, planned = navržený, approved = schválený prostup. collisions jsou zásahy bez schválení a křížení. needMm je nejmenší rozměr bez izolace a dilatace. Prostup zapisují příkazy passage.save, passage.approve a passage.remove, potrubí je trasa s discipline water, waste, heating, ventilation nebo gas a diameterMm. issues hlásí rozdíly výšek stěn a podlaží. section vrátí svislý řez stavbou od from k to: tělesa s rozsahem podél řezu a výškami nad ±0.',
+      'Prostupy a kolize kabelů a potrubí se stavbou. items: wall a slab = prostup stěnou a stropem, lintel a ring = zásah do překladu a věnce, crossing = křížení potrubí s vedením. state: open = bez návrhu, planned = navržený, approved = schválený prostup. collisions jsou zásahy bez schválení a křížení. needMm je nejmenší rozměr bez izolace a dilatace. Prostup zapisují příkazy passage.save, passage.approve a passage.remove, potrubí je trasa s discipline water, waste, heating, ventilation nebo gas a diameterMm. issues hlásí rozdíly výšek stěn a podlaží. section vrátí svislý řez stavbou od from k to: tělesa s rozsahem podél řezu a výškami nad ±0. Pro řez skrz připnutý bod z foundation_check použij section.projectCoordinates=true (posun a otočení podlaží).',
     schema: z.strictObject({
       collisionsOnly: z.boolean().optional(),
       section: z
         .strictObject({
+          projectCoordinates: z.boolean().optional(),
           from: z.strictObject({ x: z.number(), y: z.number() }),
           to: z.strictObject({ x: z.number(), y: z.number() }),
         })
@@ -694,8 +695,17 @@ export const features = {
   foundation_check: {
     mode: 'read',
     description:
-      'Základy: zadání (foundation), výměry pasů, desky, vrstev a výkopu, řádky výkazu (materials). Výšky jsou v mm nad ±0. issues: noOutline = nejnižší podlaží nemá uzavřený obrys, noWalls = pas bez stěn, duplicate = stěna má dva pasy se stejnou horní hranou, uncovered = nosné stěny bez pasu, blockHeight = výška pasu není násobkem tvarovky. Pas uloží foundation.saveStrip (bez id nový, s id mění jen poslaná pole; topMm null = pod deskou), desku, vrstvy a úroveň výkopu foundation.set. Rozměry, beton a výztuž zadává uživatel z projektu statika, nenavrhuj je. Prořez mění cost.setGroupWaste (foundation).',
-    schema: z.strictObject({}),
+      'Základy: zadání (foundation), výměry pasů, desky, vrstev a výkopu, řádky výkazu (materials). Výšky jsou v mm nad ±0. issues: noOutline = nejnižší podlaží nemá uzavřený obrys, noWalls = pas bez stěn, duplicate = stěna má dva pasy se stejnou horní hranou, uncovered = nosné stěny bez pasu, blockHeight = výška pasu není násobkem tvarovky. Pas uloží foundation.saveStrip (bez id nový, s id mění jen poslaná pole; topMm null = pod deskou), desku, vrstvy a úroveň výkopu foundation.set. Rozměry, beton a výztuž zadává uživatel z projektu statika, nenavrhuj je. Prořez mění cost.setGroupWaste (foundation). levels jsou pohledy shora dolů. Vrstvy mají grossM3, displacedM3 a čistý volumeM3. probe je bod v projektových souřadnicích x,y v mm a volitelná toleranceMm pro osy tras. Vrátí půdorysné zásahy, nikoli potvrzení kolize nebo propojení. installations=true přidá spodní hranu desky (bez desky spodek podlahy) a úseky zasahující níže, včetně výšek v mm nad ±0.',
+    schema: z.strictObject({
+      installations: z.boolean().optional(),
+      probe: z
+        .strictObject({
+          x: z.number(),
+          y: z.number(),
+          toleranceMm: z.number().min(0).max(1000).optional(),
+        })
+        .optional(),
+    }),
   },
   roof_check: {
     mode: 'read',

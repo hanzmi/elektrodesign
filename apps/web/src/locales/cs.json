@@ -2542,6 +2542,8 @@
   },
   "view": {
     "plan": "Výkres",
+    "foundation": "Základy",
+    "earthing": "Uzemnění",
     "topology": "Topologie",
     "circuits": "Obvody",
     "knx": "KNX",

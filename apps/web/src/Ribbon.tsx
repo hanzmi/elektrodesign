@@ -21,7 +21,6 @@ import {
   ArrowRoutingRegular,
   ArrowStepInRegular,
   ArrowUploadRegular,
-  BoxRegular,
   ClipboardTaskListLtrRegular,
   CursorRegular,
   DocumentAddRegular,
@@ -83,12 +82,6 @@ const FloorDrawingDialog = lazy(() =>
 );
 const EnergyDialog = lazy(() =>
   import('./editor/EnergyDialog').then((m) => ({ default: m.EnergyDialog })),
-);
-const EarthingDialog = lazy(() =>
-  import('./editor/EarthingDialog').then((m) => ({ default: m.EarthingDialog })),
-);
-const FoundationDialog = lazy(() =>
-  import('./editor/FoundationDialog').then((m) => ({ default: m.FoundationDialog })),
 );
 const RoofDialog = lazy(() =>
   import('./editor/RoofDialog').then((m) => ({ default: m.RoofDialog })),
@@ -515,7 +508,9 @@ export function Ribbon(props: {
     }
     if (
       mainView !== 'plan' &&
-      (mainView === 'site' ? !siteOn : disabled.includes(mainView === 'ring' ? 'plan' : 'wiring'))
+      (mainView === 'site'
+        ? !siteOn
+        : disabled.includes(mainView === 'ring' || mainView === 'foundation' ? 'plan' : 'wiring'))
     ) {
       useProjectStore.setState({ mainView: 'plan', pick: null });
     }
@@ -541,14 +536,14 @@ export function Ribbon(props: {
   const area =
     mainView === 'plan'
       ? profession
-      : mainView === 'ring'
+      : mainView === 'ring' || mainView === 'foundation'
         ? 'plan'
         : mainView === 'site'
           ? null
           : 'wiring';
   const lastElectrical = useRef<MainView>('plan');
   useEffect(() => {
-    if (area === 'wiring') lastElectrical.current = mainView;
+    if (area === 'wiring' && mainView !== 'earthing') lastElectrical.current = mainView;
   }, [area, mainView]);
   const setTool = useProjectStore((s) => s.setTool);
 
@@ -607,12 +602,6 @@ export function Ribbon(props: {
     <>
       <Divider vertical className="ribbon-sep" />
       <Group label={t('foundation.group')}>
-        <Big
-          icon={<BoxRegular />}
-          label={t('foundation.title')}
-          onClick={() => runFunction('plan.foundation')}
-          testId="open-foundation"
-        />
         <Big
           icon={<HomeRegular />}
           label={t('roof.title')}
@@ -760,16 +749,17 @@ export function Ribbon(props: {
               homeViews
             ) : (
               <>
-                {building && (!props.simple || mainView === 'ring') && (
-                  <button
-                    type="button"
-                    data-testid="plan-plan"
-                    aria-pressed={plan}
-                    onClick={() => openArea('plan')}
-                  >
-                    {t('ribbon.draw')}
-                  </button>
-                )}
+                {building &&
+                  (!props.simple || mainView === 'ring' || mainView === 'foundation') && (
+                    <button
+                      type="button"
+                      data-testid="plan-plan"
+                      aria-pressed={plan}
+                      onClick={() => openArea('plan')}
+                    >
+                      {t('ribbon.draw')}
+                    </button>
+                  )}
                 {electro && !props.simple && (
                   <>
                     <button
@@ -799,6 +789,17 @@ export function Ribbon(props: {
                       </button>
                     ))}
                   </>
+                )}
+                {building && (
+                  <button
+                    type="button"
+                    data-testid="open-foundation"
+                    disabled={props.disabled}
+                    aria-pressed={mainView === 'foundation'}
+                    onClick={() => runFunction('plan.foundation')}
+                  >
+                    {t('foundation.title')}
+                  </button>
                 )}
                 {building && (
                   <button
@@ -977,16 +978,6 @@ export function Ribbon(props: {
         {dialog === 'energy' && (
           <Suspense fallback={null}>
             <EnergyDialog onClose={closeDialog} />
-          </Suspense>
-        )}
-        {dialog === 'earthing' && (
-          <Suspense fallback={null}>
-            <EarthingDialog onClose={closeDialog} />
-          </Suspense>
-        )}
-        {dialog === 'foundation' && (
-          <Suspense fallback={null}>
-            <FoundationDialog onClose={closeDialog} />
           </Suspense>
         )}
         {dialog === 'roof' && (

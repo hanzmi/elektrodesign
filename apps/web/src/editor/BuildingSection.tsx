@@ -1,4 +1,4 @@
-import type { Project } from '@ed/core';
+import type { Project, Point } from '@ed/core';
 import {
   type BuildingModel,
   type Solid,
@@ -66,6 +66,13 @@ export function BuildingSection(props: {
   items: readonly SpaceItem[];
   /** Místo, kterým řez vede po otevření. */
   focus: SpaceItem | null;
+  /** Řez konstrukcí skrz připnutý bod, v osách projektu. */
+  pin?: {
+    at: Point;
+    axis: 'x' | 'y';
+    setAxis: (axis: 'x' | 'y') => void;
+    onPick: (solid: Solid) => void;
+  };
 }) {
   const { t } = useTranslation();
   const { project: p, model, focus } = props;
@@ -74,7 +81,9 @@ export function BuildingSection(props: {
     if (focus) root.current?.scrollIntoView({ block: 'nearest' });
   }, [focus]);
   const [picked, pick] = useState<Solid | null>(null);
-  const { faces, roofs } = roofTakeoff(p);
+  const { pin } = props;
+  // Střecha i elektroinstalace v původním 3D pohledu pracují v souřadnicích podlaží.
+  const { faces, roofs } = pin ? { faces: [], roofs: [] } : roofTakeoff(p);
   const box = useMemo(() => {
     const points = [...model.solids, ...faces].flatMap((s) => s.polygon);
     const range = (k: 'x' | 'y') => {
@@ -91,18 +100,19 @@ export function BuildingSection(props: {
     };
   }, [model, faces, roofs]);
   // řez kolmo ke stěně ukáže prostup v celé tloušťce
-  const [axis, setAxis] = useState<'x' | 'y'>(() => {
+  const [freeAxis, setAxis] = useState<'x' | 'y'>(() => {
     const w = focus?.wallId ? p.walls[focus.wallId] : undefined;
     const [a, b] = [p.wallNodes[w?.startNode as never], p.wallNodes[w?.endNode as never]];
     return a && b && Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? 'y' : 'x';
   });
+  const axis = pin?.axis ?? freeAxis;
   const [share, setShare] = useState(() => {
     if (!focus) return 50;
     const o = axis === 'x' ? 'y' : 'x';
     return ((focus[o] - box[o][0]) * 100) / (box[o][1] - box[o][0] || 1);
   });
   const other = axis === 'x' ? 'y' : 'x';
-  const at = box[other][0] + ((box[other][1] - box[other][0]) * share) / 100;
+  const at = pin?.at[other] ?? box[other][0] + ((box[other][1] - box[other][0]) * share) / 100;
   const from = box[axis][0] - 500;
   const to = box[axis][1] + 500;
   const point = (s: number) => (axis === 'x' ? { x: s, y: at } : { x: at, y: s });
@@ -140,24 +150,33 @@ export function BuildingSection(props: {
           aria-label={t('space.direction')}
           data-testid="section-axis"
           value={axis}
-          onChange={(e) => setAxis(e.target.value as 'x' | 'y')}
+          onChange={(e) => {
+            pick(null);
+            (pin?.setAxis ?? setAxis)(e.target.value as 'x' | 'y');
+          }}
         >
           <option value="x">{t('space.alongX')}</option>
           <option value="y">{t('space.alongY')}</option>
         </select>
-        <label>
-          {t('space.position')}{' '}
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={0.5}
-            value={share}
-            data-testid="section-position"
-            onChange={(e) => setShare(Number(e.target.value))}
-          />{' '}
-          {((at - box[other][0]) / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} m
-        </label>
+        {pin ? (
+          <span>
+            {other.toUpperCase()} = {at.toLocaleString('cs-CZ', { maximumFractionDigits: 0 })} mm
+          </span>
+        ) : (
+          <label>
+            {t('space.position')}{' '}
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={0.5}
+              value={share}
+              data-testid="section-position"
+              onChange={(e) => setShare(Number(e.target.value))}
+            />{' '}
+            {((at - box[other][0]) / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} m
+          </label>
+        )}
       </div>
       <div className="section-view">
         <svg
@@ -180,6 +199,7 @@ export function BuildingSection(props: {
               onClick={(e) => {
                 e.stopPropagation();
                 pick(solid);
+                pin?.onPick(solid);
               }}
             >
               <title>{label(solid)}</title>
@@ -224,6 +244,19 @@ export function BuildingSection(props: {
               <title>{`${t(`space.item.${x.kind}`)} · ${t(`space.state.${x.state}`)}`}</title>
             </circle>
           ))}
+          {pin && (
+            <line
+              x1={pin.at[axis] - from}
+              x2={pin.at[axis] - from}
+              y1={0}
+              y2={z1 - z0}
+              stroke="#c65302"
+              vectorEffect="non-scaling-stroke"
+              strokeWidth="1.5"
+              strokeDasharray="5 3"
+              pointerEvents="none"
+            />
+          )}
           {p.floorOrder.map((id) => {
             const f = p.floors[id]!;
             return (
@@ -245,7 +278,9 @@ export function BuildingSection(props: {
           })}
         </svg>
       </div>
-      <p data-testid="section-picked">{picked ? label(picked) : t('space.pick')}</p>
+      <p data-testid="section-picked">
+        {picked && model.solids.includes(picked) ? label(picked) : t('space.pick')}
+      </p>
     </div>
   );
 }

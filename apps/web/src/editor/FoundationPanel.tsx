@@ -17,15 +17,13 @@ import {
   foundationTakeoff,
   lowestFloorId,
 } from '@ed/geometry';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { bomRow } from '../bomView';
 import { runFunction } from '../functions';
-import { useNavStore } from '../navigate';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
-import { Window, WindowHead } from '../ui/window';
 import { EditTable } from './EditTable';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
@@ -38,7 +36,22 @@ const PICKS = ['exterior', 'loadBearing', 'both'] as const;
 type Pick = (typeof PICKS)[number];
 
 /** Základové pasy, deska a vrstvy pod ní, výkop a výkaz materiálu. */
-export function FoundationDialog({ onClose }: { onClose: () => void }) {
+interface Draft {
+  draft: Id[] | null;
+  setDraft: (walls: Id[] | null) => void;
+}
+export function FoundationPanel({
+  part,
+  selected,
+  onClose,
+  draft,
+  setDraft,
+}: Draft & { part: string; selected: Id | null; onClose: () => void }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!selected || part !== 'strips') return;
+    panel.current?.querySelector('[data-current="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [selected, part]);
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const floorId = lowestFloorId(p);
@@ -79,171 +92,186 @@ export function FoundationDialog({ onClose }: { onClose: () => void }) {
     slab && dispatch(setFoundation({ slab: { ...slab, ...c } }));
 
   return (
-    <Window
-      className="services foundation"
-      label={t('foundation.title')}
-      kind="live"
-      onClose={onClose}
-    >
-      <WindowHead>
-        <Action
-          small
-          reason={f ? undefined : t('foundation.nothing')}
-          onClick={() => {
-            onClose();
-            if (floorId) useNavStore.setState({ model3: { floorId, focus: null } });
-          }}
-        >
-          {t('foundation.show3d')}
-        </Action>
-      </WindowHead>
-      <p className="hint">{t('foundation.hint')}</p>
-      {takeoff.issues.length > 0 && (
-        <ul data-testid="foundation-issues">
-          {takeoff.issues.map((x, i) => (
-            <li key={i}>{issueText(x)}</li>
-          ))}
-        </ul>
-      )}
-      <h4>{t('foundation.strips')}</h4>
-      {!walls.length ? (
-        <p>{t('foundation.noWalls')}</p>
-      ) : (
-        <>
-          {takeoff.strips.map((x) => (
-            <Strip key={x.strip.id} takeoff={x} walls={walls} picks={picks} picked={picked} />
-          ))}
-          <NewStrip picks={picks} picked={picked} />
-        </>
-      )}
-      <h4>{t('foundation.slab')}</h4>
-      <div className="heat-fields" data-testid="foundation-slab">
-        <OptionalNumberField
-          label={t('foundation.field.thicknessMm')}
-          min={1}
-          value={slab?.thicknessMm ?? null}
-          placeholder={t('foundation.noSlab')}
-          testId="slab-thickness"
-          onCommit={(v) =>
-            dispatch(
-              setFoundation({
-                slab: v
-                  ? {
-                      overhangMm: 0,
-                      concrete: '',
-                      mesh: '',
-                      meshLayers: 1,
-                      ...slab,
-                      thicknessMm: v,
-                    }
-                  : null,
-              }),
-            )
-          }
-        />
-        {slab && (
+    <section className="services foundation" ref={panel}>
+      <div hidden={part !== 'strips' && part !== 'slab' && part !== 'layers'}>
+        <p className="hint">{t('foundation.hint')}</p>
+        {takeoff.issues.length > 0 && (
+          <ul data-testid="foundation-issues">
+            {takeoff.issues.map((x, i) => (
+              <li key={i}>{issueText(x)}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div hidden={part !== 'strips'}>
+        <h4>{t('foundation.strips')}</h4>
+        {!walls.length ? (
+          <p>{t('foundation.noWalls')}</p>
+        ) : (
           <>
-            <NumberField
-              label={t('foundation.field.overhangMm')}
-              min={-2000}
-              value={slab.overhangMm}
-              testId="slab-overhang"
-              onCommit={(overhangMm) => setSlab({ overhangMm })}
-            />
-            <TextField
-              label={t('foundation.field.concrete')}
-              value={slab.concrete}
-              testId="slab-concrete"
-              onCommit={(v) => setSlab({ concrete: v.trim() })}
-            />
-            <TextField
-              label={t('foundation.field.mesh')}
-              value={slab.mesh}
-              testId="slab-mesh"
-              onCommit={(v) => setSlab({ mesh: v.trim() })}
-            />
-            {slab.mesh && (
-              <NumberField
-                label={t('foundation.field.meshLayers')}
-                integer
-                min={1}
-                max={4}
-                value={slab.meshLayers}
-                testId="slab-mesh-layers"
-                onCommit={(meshLayers) => setSlab({ meshLayers })}
+            {takeoff.strips.map((x) => (
+              <Strip
+                current={x.strip.id === selected}
+                key={x.strip.id}
+                takeoff={x}
+                walls={walls}
+                picks={picks}
+                picked={picked}
               />
-            )}
+            ))}
+            <NewStrip picks={picks} picked={picked} draft={draft} setDraft={setDraft} />
           </>
         )}
       </div>
-      {takeoff.slab && (
-        <p data-testid="foundation-slab-result">
-          {t('foundation.slabResult', {
-            area: fmt(takeoff.slab.areaM2),
-            concrete: fmt(takeoff.slab.concreteM3),
-          })}
-        </p>
-      )}
-      <h4>{t('foundation.layers')}</h4>
-      <EditTable<Foundation['layers'][number]>
-        testId="foundation-layers"
-        columns={[
-          { key: 'name', label: t('foundation.field.layer'), text: true },
-          { key: 'thicknessMm', label: t('foundation.field.thicknessMm') },
-        ]}
-        rows={f?.layers ?? []}
-        addLabel={t('foundation.addLayer')}
-        onChange={(layers) => dispatch(setFoundation({ layers }))}
-      />
-      <h4>{t('foundation.excavation')}</h4>
-      <div className="heat-fields">
-        <OptionalNumberField
-          label={t('foundation.field.groundMm')}
-          min={-50000}
-          value={f?.groundMm ?? null}
-          placeholder={t('foundation.noExcavation')}
-          testId="foundation-ground"
-          onCommit={(groundMm) => dispatch(setFoundation({ groundMm }))}
-        />
+      <div hidden={part !== 'slab'}>
+        <h4>{t('foundation.slab')}</h4>
+        <div className="heat-fields" data-testid="foundation-slab">
+          <OptionalNumberField
+            label={t('foundation.field.thicknessMm')}
+            min={1}
+            value={slab?.thicknessMm ?? null}
+            placeholder={t('foundation.noSlab')}
+            testId="slab-thickness"
+            onCommit={(v) =>
+              dispatch(
+                setFoundation({
+                  slab: v
+                    ? {
+                        overhangMm: 0,
+                        concrete: '',
+                        mesh: '',
+                        meshLayers: 1,
+                        ...slab,
+                        thicknessMm: v,
+                      }
+                    : null,
+                }),
+              )
+            }
+          />
+          {slab && (
+            <>
+              <NumberField
+                label={t('foundation.field.overhangMm')}
+                min={-2000}
+                value={slab.overhangMm}
+                testId="slab-overhang"
+                onCommit={(overhangMm) => setSlab({ overhangMm })}
+              />
+              <TextField
+                label={t('foundation.field.concrete')}
+                value={slab.concrete}
+                testId="slab-concrete"
+                onCommit={(v) => setSlab({ concrete: v.trim() })}
+              />
+              <TextField
+                label={t('foundation.field.mesh')}
+                value={slab.mesh}
+                testId="slab-mesh"
+                onCommit={(v) => setSlab({ mesh: v.trim() })}
+              />
+              {slab.mesh && (
+                <NumberField
+                  label={t('foundation.field.meshLayers')}
+                  integer
+                  min={1}
+                  max={4}
+                  value={slab.meshLayers}
+                  testId="slab-mesh-layers"
+                  onCommit={(meshLayers) => setSlab({ meshLayers })}
+                />
+              )}
+            </>
+          )}
+        </div>
+        {takeoff.slab && (
+          <p data-testid="foundation-slab-result">
+            {t('foundation.slabResult', {
+              area: fmt(takeoff.slab.areaM2),
+              concrete: fmt(takeoff.slab.concreteM3),
+            })}
+          </p>
+        )}
       </div>
-      <h4>{t('foundation.materials')}</h4>
-      {!lines.length ? (
-        <p>{t('foundation.nothing')}</p>
-      ) : (
-        <>
-          <table className="ui-table" data-testid="foundation-materials">
-            <thead>
-              <tr>
-                <th>{t('budget.item')}</th>
-                <th>{t('finish.qty')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((l) => {
-                const { name, unit } = bomRow(p, l, t);
-                return (
-                  <tr key={l.key}>
-                    <td>{name}</td>
-                    <td>
-                      {fmt(l.qty)} {unit}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <Action
-            onClick={() => {
-              onClose();
-              runFunction('budget.summary');
-            }}
-          >
-            {t('finish.budget')}
-          </Action>
-        </>
-      )}
-      <p className="hint">{t('foundation.note')}</p>
-    </Window>
+      <div hidden={part !== 'layers'}>
+        <h4>{t('foundation.layers')}</h4>
+        <EditTable<Foundation['layers'][number]>
+          testId="foundation-layers"
+          columns={[
+            { key: 'name', label: t('foundation.field.layer'), text: true },
+            { key: 'thicknessMm', label: t('foundation.field.thicknessMm') },
+          ]}
+          rows={f?.layers ?? []}
+          addLabel={t('foundation.addLayer')}
+          onChange={(layers) => dispatch(setFoundation({ layers }))}
+        />
+        {takeoff.layers.map((l, i) => (
+          <div key={i} className="base-volume" data-testid="layer-volume">
+            <b>
+              {l.name} · {fmt(l.volumeM3, 3)} m³
+            </b>
+            <p>
+              {fmt(l.grossM3, 3)} m³ celkem − {fmt(l.displacedM3, 3)} m³ v pasech
+            </p>
+            <small>
+              Od {fmt(l.z1)} do {fmt(l.z0)} mm · bez nakypření
+            </small>
+          </div>
+        ))}
+      </div>
+      <div hidden={part !== 'strips'}>
+        <h4>{t('foundation.excavation')}</h4>
+        <div className="heat-fields">
+          <OptionalNumberField
+            label={t('foundation.field.groundMm')}
+            min={-50000}
+            value={f?.groundMm ?? null}
+            placeholder={t('foundation.noExcavation')}
+            testId="foundation-ground"
+            onCommit={(groundMm) => dispatch(setFoundation({ groundMm }))}
+          />
+        </div>
+      </div>
+      <div hidden={part !== 'bill'}>
+        <h4>{t('foundation.materials')}</h4>
+        {!lines.length ? (
+          <p>{t('foundation.nothing')}</p>
+        ) : (
+          <>
+            <table className="ui-table" data-testid="foundation-materials">
+              <thead>
+                <tr>
+                  <th>{t('budget.item')}</th>
+                  <th>{t('finish.qty')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lines.map((l) => {
+                  const { name, unit } = bomRow(p, l, t);
+                  return (
+                    <tr key={l.key}>
+                      <td>{name}</td>
+                      <td>
+                        {fmt(l.qty)} {unit}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <Action
+              onClick={() => {
+                onClose();
+                runFunction('budget.summary');
+              }}
+            >
+              {t('finish.budget')}
+            </Action>
+          </>
+        )}
+        <p className="hint">{t('foundation.note')}</p>
+      </div>
+    </section>
   );
 }
 
@@ -252,13 +280,14 @@ interface Groups {
   picked: (pick: Pick) => Id[];
 }
 
-function NewStrip({ picks, picked }: Groups) {
+function NewStrip({ picks, picked, draft, setDraft }: Groups & Draft) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
   const [d, set] = useState({ name: '', widthMm: '', heightMm: '', pick: 'exterior' as Pick });
   const widthMm = toNumber(d.widthMm || 'x');
   const heightMm = toNumber(d.heightMm || 'x');
-  const ready = !!d.name.trim() && widthMm > 0 && heightMm > 0;
+  const wallIds = draft ?? picked(d.pick);
+  const ready = wallIds.length > 0 && !!d.name.trim() && widthMm > 0 && heightMm > 0;
   return (
     <form
       className="heat-fields"
@@ -271,12 +300,37 @@ function NewStrip({ picks, picked }: Groups) {
             name: d.name.trim(),
             widthMm,
             heightMm,
-            wallIds: picked(d.pick),
+            wallIds,
           }),
         );
+        setDraft(null);
         set({ ...d, name: '', widthMm: '', heightMm: '' });
       }}
     >
+      <div className="base-pick">
+        <button
+          type="button"
+          className={draft === null ? 'primary' : ''}
+          data-testid="base-import"
+          onClick={() => {
+            if (draft !== null) {
+              setDraft(null);
+              return;
+            }
+            const pick = picked(d.pick).length ? d.pick : 'both';
+            set({ ...d, pick });
+            setDraft(picked(pick));
+          }}
+        >
+          {draft === null ? 'Převzít z půdorysu' : 'Zrušit ruční výběr'}
+        </button>
+        {draft !== null && (
+          <p role="status">
+            Vybrané stěny · {wallIds.length}. Kliknutím v plánu stěny přidejte nebo odeberte.
+            Uložíte tlačítkem Přidat pas.
+          </p>
+        )}
+      </div>
       <label>
         {t('foundation.field.name')}
         <input
@@ -302,7 +356,10 @@ function NewStrip({ picks, picked }: Groups) {
         value={d.pick}
         options={picks}
         testId="strip-new-pick"
-        onChange={(v) => set({ ...d, pick: v as Pick })}
+        onChange={(v) => {
+          set({ ...d, pick: v as Pick });
+          if (draft !== null) setDraft(picked(v as Pick));
+        }}
       />
       <button disabled={!ready} data-testid="strip-add">
         {t('foundation.addStrip')}
@@ -312,11 +369,13 @@ function NewStrip({ picks, picked }: Groups) {
 }
 
 function Strip({
+  current,
   takeoff: x,
   walls,
   picks,
   picked,
 }: Groups & {
+  current: boolean;
   takeoff: StripTakeoff;
   walls: { id: Id; type: WallType; thicknessMm: number; lengthMm: number }[];
 }) {
@@ -329,7 +388,7 @@ function Strip({
     save({ wallIds: on ? [...strip.wallIds, id] : strip.wallIds.filter((w) => w !== id) });
   const count = strip.wallIds.filter((id) => walls.some((w) => w.id === id)).length;
   return (
-    <fieldset data-testid="foundation-strip">
+    <fieldset data-testid="foundation-strip" data-current={current}>
       <legend>{strip.name}</legend>
       <div className="heat-fields">
         <TextField

@@ -12,8 +12,9 @@ import {
   setFoundation,
 } from '@ed/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { buildingModel } from './building-model';
-import { addWalls } from './commands';
+import { buildingModel, placedBuildingModel, buildingSection } from './building-model';
+import { foundationLevels, foundationPlan, foundationProbe } from './foundation-plan';
+import { addWalls, setFloorPlacement } from './commands';
 import { clippedAreaM2, foundationTakeoff, offsetPolygon } from './foundation';
 
 let p: Project;
@@ -160,12 +161,52 @@ describe('deska, vrstvy a výkop', () => {
     expect(t.layers[0]!.areaM2).toBeCloseTo(9.5 * 7.5, 6);
     expect(t.excavationM3).toBeNull();
   });
+  it('odečte jen část výšky vrstvy a rozdělí odběr na styku dvou vrstev', () => {
+    run(
+      setFoundation({
+        layers: [
+          { name: 'A', thicknessMm: 150 },
+          { name: 'B', thicknessMm: 100 },
+        ],
+      }),
+    );
+    run(saveFoundationStrip({ ...strip, wallIds: walls('exterior'), topMm: -450, heightMm: 100 }));
+    const [a, b] = foundationTakeoff(p).layers;
+    const gross = 10.3 * 8.3,
+      loss = (gross - 9.5 * 7.5) * 0.05;
+    expect(a!.grossM3).toBeCloseTo(gross * 0.15, 6);
+    expect(a!.displacedM3).toBeCloseTo(loss, 6);
+    expect(b!.volumeM3).toBeCloseTo(gross * 0.1 - loss, 6);
+    expect(a!.areaM2 * 0.15).toBeCloseTo(a!.volumeM3, 6);
+  });
+  it('dva pasy na stejné ose nepřičtou druhý odpočet ve společném pásmu', () => {
+    for (const topMm of [-350, -400])
+      run(saveFoundationStrip({ ...strip, wallIds: walls('exterior'), topMm, heightMm: 100 }));
+    expect(foundationTakeoff(p).layers[0]!.volumeM3).toBeCloseTo(9.5 * 7.5 * 0.15, 6);
+  });
   it('výkop počítá rýhy do spodku nejnižších pasů a plochu mezi nimi', () => {
     run(saveFoundationStrip({ ...strip, wallIds: walls('exterior') }));
     run(saveFoundationStrip({ ...strip, topMm: -1150, heightMm: 200, wallIds: walls('exterior') }));
     run(setFoundation({ groundMm: -300 }));
     expect(foundationTakeoff(p).excavationM3).toBeCloseTo(
       18 * (1.35 - 0.3) + 9.5 * 7.5 * (0.5 - 0.3),
+      6,
+    );
+  });
+  it('výkop pro širší horní stupeň započte jednou i mimo desku', () => {
+    run(saveFoundationStrip({ ...strip, wallIds: walls('exterior') }));
+    run(
+      saveFoundationStrip({
+        ...strip,
+        widthMm: 300,
+        topMm: -1150,
+        heightMm: 200,
+        wallIds: walls('exterior'),
+      }),
+    );
+    run(setFoundation({ groundMm: -300 }));
+    expect(foundationTakeoff(p).excavationM3).toBeCloseTo(
+      36 * (0.5 * 0.85 + 0.3 * 0.2) + 9.5 * 7.5 * 0.2,
       6,
     );
   });
@@ -216,4 +257,42 @@ it('offset a ořez zvládnou lomený obrys', () => {
     4.2 * 2.2 + 2.2 * 2,
     6,
   );
+});
+
+it('pohledy jsou řazené výškou, suterén je základnou, data podlaží se nemění', () => {
+  run(addFloor({ name: 'Půda', elevationMm: 3100 }));
+  run(addFloor({ name: 'Sklep', elevationMm: -2500 }));
+  const before = JSON.stringify(p);
+  const levels = foundationLevels(p);
+  expect(levels.map((v) => v.name)).toEqual([
+    'Půda',
+    'Přízemí',
+    'Sklep',
+    'Základová deska',
+    'Pod deskou',
+    'Instalace',
+    'Základové pasy',
+  ]);
+  expect(levels.slice(-4).every((l) => l.floorId === p.floorOrder[2])).toBe(true);
+  expect(JSON.stringify(p)).toEqual(before);
+});
+
+it('projekci bodu počítá až po posunu a otočení podlaží', () => {
+  const floorId = p.floorOrder[0]!;
+  run(saveFoundationStrip({ ...strip, wallIds: walls('exterior') }));
+  run(setFoundation({ layers: [{ name: 'Podklad', thicknessMm: 200 }] }));
+  run(setFloorPlacement({ floorId, rotationDeg: 90, offsetMm: { x: 20000, y: 12000 } }));
+  run(addFloor({ name: 'Patro', elevationMm: 3000 }));
+  const plan = foundationPlan(p);
+  const on = foundationProbe(plan, { x: 20000, y: 16000 });
+  expect(on.insideOutline).toBe(true);
+  const cut = buildingSection(
+    placedBuildingModel(p),
+    { x: 19000, y: 16000 },
+    { x: 21000, y: 16000 },
+  );
+  expect(cut.filter((x) => x.solid.kind === 'footing')).toMatchObject([{ from: 750, to: 1250 }]);
+  expect(on.strips).toHaveLength(1);
+  expect(on.floors.find((x) => x.floorId === floorId)?.wallIds).toHaveLength(1);
+  expect(foundationProbe(plan, { x: 4000, y: 0 }).strips).toHaveLength(0);
 });

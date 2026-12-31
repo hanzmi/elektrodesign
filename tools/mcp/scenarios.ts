@@ -609,10 +609,19 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Základy',
-    files: ['editor/FoundationDialog.tsx'],
-    tools: ['foundation_check', 'bill_of_materials', 'space_check'],
+    files: [
+      'editor/FoundationPanel.tsx',
+      'editor/FoundationWorkspace.tsx',
+      'editor/FoundationMap.tsx',
+    ],
+    tools: [
+      'foundation_check',
+      'bill_of_materials',
+      'space_check',
+      'service_check',
+      'earthing_check',
+    ],
     commands: ['foundation.'],
-    ribbon: ['foundation.title'],
   },
   {
     name: 'Střecha',
@@ -665,7 +674,7 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Uzemnění, hromosvod a pospojování',
-    files: ['editor/EarthingDialog.tsx'],
+    files: ['editor/EarthingPanel.tsx'],
     tools: ['earthing_check', 'space_check', 'bill_of_materials'],
     commands: ['project.setEarthing'],
     ribbon: ['earthing.open'],

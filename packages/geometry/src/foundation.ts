@@ -41,8 +41,13 @@ export interface StripTakeoff {
   walls: { wallId: Id; share: number }[];
 }
 export interface FoundationLayerTakeoff {
+  /** Čistý objem ve skladbě, bez nákupní rezervy nebo nakypření. */
+  volumeM3: number;
+  grossM3: number;
+  displacedM3: number;
   name: string;
   thicknessMm: number;
+  /** Ekvivalentní plocha při plné tloušťce pro původní výkaz v m². */
   areaM2: number;
   z0: number;
   z1: number;
@@ -187,34 +192,68 @@ function compute(p: Project): FoundationTakeoff {
     ? floor.outlines.map((o) => offsetPolygon(o, f.slab?.overhangMm ?? 0))
     : [];
   const slabArea = polygons.reduce((s, o) => s + areaM2(o), 0);
-  /** Plocha desky, do které v dané výšce zasahují pasy; pasy nad sebou se počítají jednou. */
-  const taken = (z0: number, z1: number) => {
-    const seen = new Map<Id, number>();
+  // Ořez půdorysu je stejný pro všechny vrstvy. Na jedné ose může být více
+  // pasů nad sebou, s odlišnou šířkou a horní hranou.
+  const clipped = new Map<Id, { z0: number; z1: number; area: number; fullArea: number }[]>();
+  if (f.layers.length || f.groundMm !== null) {
     for (const x of pieces) {
-      if (x.z1 < z0 + 1 || x.z0 > z1 - 1) continue;
-      const m2 = polygons.reduce((s, o) => s + clippedAreaM2(o, x.polygon), 0);
-      seen.set(x.sourceId, Math.max(seen.get(x.sourceId) ?? 0, m2));
+      const area = polygons.reduce((s, o) => s + clippedAreaM2(o, x.polygon), 0);
+
+      const runs = clipped.get(x.sourceId) ?? [];
+      runs.push({ z0: x.z0, z1: x.z1, area, fullArea: x.areaM2 });
+      clipped.set(x.sourceId, runs);
     }
-    return [...seen.values()].reduce((s, a) => s + a, 0);
+  }
+  const volumeBetween = (bottom: number, top: number, mode: 'layer' | 'overlap' | 'trench') => {
+    let volume = 0;
+    for (const runs of clipped.values()) {
+      // Rýha vede až k terénu, i když pas končí níže.
+      const slices = runs
+        .map((r) => ({
+          low: Math.max(bottom, r.z0),
+          high: mode === 'layer' ? Math.min(top, r.z1) : top,
+          area: mode === 'trench' ? r.fullArea : r.area,
+        }))
+        .filter((r) => r.high > r.low);
+      if (!slices.length) continue;
+      const cuts = [...new Set(slices.flatMap((r) => [r.low, r.high]))].sort((a, b) => a - b);
+      for (let i = 1; i < cuts.length; i++) {
+        const lo = cuts[i - 1]!,
+          hi = cuts[i]!;
+        let occupied = 0;
+        for (const r of slices)
+          if (r.low <= lo && r.high >= hi) occupied = Math.max(occupied, r.area);
+        volume += (occupied * (hi - lo)) / 1000;
+      }
+    }
+    return mode === 'trench' ? volume : Math.min(volume, (slabArea * (top - bottom)) / 1000);
   };
   let z = slabBottom;
   const layers = polygons.length
     ? f.layers.map((l): FoundationLayerTakeoff => {
         const z1 = z;
         z -= l.thicknessMm;
-        return { ...l, z0: z, z1, areaM2: Math.max(0, slabArea - taken(z, z1)) };
+        const grossM3 = (slabArea * l.thicknessMm) / 1000;
+        const displacedM3 = Math.min(grossM3, volumeBetween(z, z1, 'layer'));
+        const volumeM3 = grossM3 - displacedM3;
+        return {
+          ...l,
+          z0: z,
+          z1,
+          grossM3,
+          displacedM3,
+          volumeM3,
+          areaM2: (volumeM3 * 1000) / l.thicknessMm,
+        };
       })
     : [];
 
   // ---- výkop
   let dug = 0;
   if (f.groundMm !== null) {
-    const deepest = new Map<Id, FootingPiece>();
-    for (const x of pieces)
-      if (x.z0 < (deepest.get(x.sourceId)?.z0 ?? Infinity)) deepest.set(x.sourceId, x);
-    for (const x of deepest.values()) dug += (x.areaM2 * Math.max(0, f.groundMm - x.z0)) / 1000;
+    dug = volumeBetween(-Infinity, f.groundMm, 'trench');
     if (polygons.length && f.groundMm > z)
-      dug += (Math.max(0, slabArea - taken(z, f.groundMm)) * (f.groundMm - z)) / 1000;
+      dug += (slabArea * (f.groundMm - z)) / 1000 - volumeBetween(z, f.groundMm, 'overlap');
   }
   return {
     floorId,

@@ -1,4 +1,5 @@
 import type { Id, Project, Wall } from '@ed/core';
+import { applyPlacement } from './calibration';
 import { foundationTakeoff } from './foundation';
 import { interiorPoint } from './interior';
 import { lintelObstacles } from './lintel-routing';
@@ -57,6 +58,19 @@ export interface SpaceIssue {
 export interface BuildingModel {
   solids: Solid[];
   issues: SpaceIssue[];
+}
+
+/** Stejná tělesa v souřadnicích projektu pro řez přes zarovnaná podlaží. */
+export function placedBuildingModel(p: Project): BuildingModel {
+  const model = buildingModel(p);
+  return {
+    ...model,
+    solids: model.solids.map((s) => {
+      const f = p.floors[s.floorId]!;
+      const world = (v: Vec2) => applyPlacement(v, f.placement);
+      return { ...s, polygon: s.polygon.map(world), holes: s.holes.map((h) => h.map(world)) };
+    }),
+  };
 }
 
 /** Horní hrana stěny nad čistou podlahou, mm. Výška stěny se měří od hrubé desky. */

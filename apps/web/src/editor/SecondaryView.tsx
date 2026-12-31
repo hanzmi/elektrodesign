@@ -4,7 +4,12 @@ import { useTranslation } from 'react-i18next';
 import { type MainView, useProjectStore } from '../store';
 import { ViewBoundary } from './LazyPart';
 
+const foundations = lazy(() =>
+  import('./FoundationWorkspace').then((m) => ({ default: m.FoundationWorkspace })),
+);
 const views = {
+  foundation: foundations,
+  earthing: foundations,
   ring: lazy(() => import('./RingReport').then((m) => ({ default: m.RingReport }))),
   topology: lazy(() => import('./Topology').then((m) => ({ default: m.Topology }))),
   circuits: lazy(() => import('./CircuitsView').then((m) => ({ default: m.CircuitsView }))),
@@ -49,4 +54,7 @@ export const CablesView = () => <SecondaryView view="cables" />;
 export const PanelView = () => <SecondaryView view="panel" />;
 export const RackView = () => <SecondaryView view="rack" />;
 export const AlarmView = () => <SecondaryView view="alarm" />;
+export const FoundationView = ({ view }: { view: 'foundation' | 'earthing' }) => (
+  <SecondaryView view={view} />
+);
 export const RingView = () => <SecondaryView view="ring" />;
