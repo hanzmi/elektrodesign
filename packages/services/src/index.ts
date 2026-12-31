@@ -9,3 +9,5 @@ export * from './sizing';
 export * from './water';
 export * from './radiators';
 export * from './heat-source';
+export * from './auto-pipes';
+export * from './pipe-groups';

@@ -5,6 +5,7 @@ import { INSTALL_MODES } from '../../../packages/core/src/model';
 import { SOCKET_LOAD_TYPES } from '../../../packages/core/src/socket-load';
 import { BULK_FIELDS } from '../../../packages/electrical/src/bulk-fields';
 import { FLOOR_TRADES } from '../../../packages/electrical/src/plan/floor-trades';
+import { AUTO_PIPE_GROUPS } from '../../../packages/services/src/pipe-groups';
 import { SEARCH_KINDS } from '../../../packages/electrical/src/search-kinds';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
@@ -39,6 +40,10 @@ export const derivedProduct = z.strictObject({
   speedMbps: z.int().positive().optional(),
 });
 const backupId = z.strictObject({ backupId: id });
+const pipeLevel = z.strictObject({
+  laying: z.enum(['floorConduit', 'ceilingConduit']),
+  zMm: z.number().min(-10_000).max(20_000).optional(),
+});
 /** Návrhy, jejichž výsledek jde spočítat předem. Zálohy výkres nemění. */
 export const COMPARABLE = [
   'preview_edit',
@@ -57,6 +62,7 @@ export const COMPARABLE = [
   'preview_phase_balance',
   'preview_cable_remedy',
   'preview_route_network',
+  'preview_pipes',
   'preview_strip_swap',
   'preview_replace_product',
   'preview_bulk_edit',
@@ -463,6 +469,19 @@ export const features = {
     schema: z.strictObject({
       routesOnly: z.boolean().optional(),
       manualSocketCircuit: z.string().trim().min(1).max(200).optional(),
+    }),
+  },
+  preview_pipes: {
+    mode: 'proposal',
+    description:
+      'Automatický návrh tras kanalizace, studené a teplé vody a vzduchu podél stěn od zdroje k zařízením z unit.save. Nahradí jen dřívější automatické úseky zvolených groups, ruční a zamčené zůstanou a návrh na ně naváže. levels: laying floorConduit nebo ceilingConduit a zMm výška osy nad podlahou, u waste výška u napojení. Kanalizace potřebuje nejmenší spád z project.setServices minSlopePct, vyžádej si ho od uživatele. shaftUnitId = zařízení, u kterého vede šachta mezi podlažími, jinak se vybere nejkratší. Upozornění jsou na začátku changes, potom délky, křížení a nálezy kontroly po použití. Průměry nenavrhuje, viz service_check view sizing. Cirkulaci, závlahu a topné potrubí neřeší.',
+    schema: z.strictObject({
+      groups: z.array(z.enum(AUTO_PIPE_GROUPS)).min(1).optional(),
+      levels: z.partialRecord(z.enum(AUTO_PIPE_GROUPS), pipeLevel).optional(),
+      wallOffsetMm: z.number().min(0).max(5000).optional(),
+      spacingMm: z.number().min(0).max(5000).optional(),
+      allowWalls: z.boolean().optional(),
+      shaftUnitId: id.optional(),
     }),
   },
   preview_strip_swap: {

@@ -201,7 +201,15 @@ export function plannedEdges(p: Project): Set<Id> {
   };
   return new Set(
     Object.values(p.routeEdges)
-      .filter((e) => e.laying !== 'riser' && canAutomationModify(e) && own(e.a) && own(e.b))
+      .filter(
+        (e) =>
+          e.laying !== 'riser' &&
+          // potrubí má vlastní návrh
+          !isPipe(p.routes[e.routeId]?.discipline ?? 'all') &&
+          canAutomationModify(e) &&
+          own(e.a) &&
+          own(e.b),
+      )
       .map((e) => e.id),
   );
 }

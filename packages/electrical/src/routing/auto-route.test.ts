@@ -21,6 +21,7 @@ import {
   addRoutePath,
   detectFloorRooms,
   addWalls,
+  applyPipeNet,
   applyRouteNet,
   distance,
   floorWallCrossings,
@@ -1812,5 +1813,40 @@ describe('datové kabely do racku', () => {
     const cables = data(preview);
     expect(cables.every((c) => c.status === 'route')).toBe(true);
     expect(cables.some((c) => c.edgeIds.some((e) => own.has(e)))).toBe(false);
+  });
+});
+
+describe('potrubí', () => {
+  it('návrh kabelových tras automatické potrubí nemění', () => {
+    const s = house([
+      {
+        points: [
+          [0, 0],
+          [8000, 0],
+          [8000, 4000],
+          [0, 4000],
+        ],
+        closed: true,
+      },
+    ]);
+    s.breaker('F1');
+    s.socket('Z1', [6000, 50], 'F1');
+    const [a, b, routeId, edge] = [s.ids.next(), s.ids.next(), s.ids.next(), s.ids.next()];
+    const at = { floorId: s.floorId, y: 2000, zMm: 0 };
+    s.run(
+      applyPipeNet({
+        removeEdges: [],
+        nodes: [
+          { id: a, x: 1000, ...at },
+          { id: b, x: 5000, ...at },
+        ],
+        routes: [{ id: routeId, discipline: 'water', medium: 'cold' }],
+        edges: [{ id: edge, routeId, a, b, laying: 'floorConduit' }],
+      }),
+      'automation',
+    );
+    const { preview } = s.propose();
+    expect(preview.routeEdges[edge]).toEqual(s.p.routeEdges[edge]);
+    expect(Object.values(preview.cables).some((c) => JSON.stringify(c).includes(edge))).toBe(false);
   });
 });

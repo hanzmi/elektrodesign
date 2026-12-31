@@ -1,6 +1,10 @@
 import {
+  canAutomationModify,
+  isId,
   isPipe,
   MEDIA_OF,
+  PIPE_MEDIA,
+  ROUTE_LAYINGS,
   type PipeMedium,
   type Route,
   type CommandContext,
@@ -21,12 +25,14 @@ import {
   removeRouteNodeCascade,
 } from '@ed/core';
 import type { Draft } from 'immer';
+import { z } from 'zod';
 import { floorWalls } from './plan';
 import { type Vec2, distance, dot, normalize, sub } from './vec2';
 
 /** Příkazy kabelových tras a stoupaček (M4 C1, C2). */
 
 type D = Draft<Project>;
+const id = z.string().refine((v): v is Id => isId(v), 'Neplatné ID');
 
 const originFor = (ctx: CommandContext, explicit?: Origin): Origin =>
   explicit ?? (ctx.actor === 'automation' ? 'auto' : 'manual');
@@ -486,3 +492,76 @@ export const applyRouteNet = defineCommand<ApplyRouteNetPayload>('route.applyNet
     };
   }
 });
+
+export interface ApplyPipeNetPayload {
+  /** Dřívější automatické úseky, které návrh nahrazuje. */
+  removeEdges: Id[];
+  nodes: { id: Id; floorId: Id; x: number; y: number; zMm: number }[];
+  routes: {
+    id: Id;
+    discipline: 'water' | 'waste' | 'ventilation';
+    medium?: PipeMedium | undefined;
+  }[];
+  edges: { id: Id; routeId: Id; a: Id; b: Id; laying: RouteLaying }[];
+}
+
+/** Použije navržené potrubí jedním krokem; ruční a zamčené úseky ani uzly nemění. */
+export const applyPipeNet = defineCommand<ApplyPipeNetPayload>(
+  'route.applyPipes',
+  (d, p) => {
+    const auto = { origin: 'auto' as const, locked: false };
+    for (const id of p.removeEdges) {
+      const e = edgeOf(d, id);
+      if (!canAutomationModify(e) || !isPipe(d.routes[e.routeId]!.discipline))
+        throw new CommandError('Návrh potrubí smí nahradit jen vlastní úseky.');
+      removeRouteEdgeCascade(d, id);
+    }
+    for (const n of p.nodes) {
+      if (!d.floors[n.floorId]) throw new CommandError(`Podlaží ${n.floorId} neexistuje.`);
+      if (d.routeNodes[n.id]) throw new CommandError(`Uzel trasy ${n.id} už existuje.`);
+      d.routeNodes[n.id] = { ...n, ...auto };
+    }
+    for (const r of p.routes) {
+      if (d.routes[r.id]) throw new CommandError(`Trasa ${r.id} už existuje.`);
+      d.routes[r.id] = {
+        id: r.id,
+        ...auto,
+        label: nextRouteLabel(d as Project, 'T'),
+        discipline: 'all',
+        lvSeparation: null,
+      };
+      applyPipe(d.routes[r.id]!, {
+        discipline: r.discipline,
+        ...(r.medium ? { medium: r.medium } : {}),
+      });
+    }
+    for (const e of p.edges) {
+      const a = nodeOf(d, e.a);
+      const b = nodeOf(d, e.b);
+      if (!d.routes[e.routeId]) throw new CommandError(`Trasa ${e.routeId} neexistuje.`);
+      if (d.routeEdges[e.id]) throw new CommandError(`Úsek trasy ${e.id} už existuje.`);
+      d.routeEdges[e.id] = {
+        ...e,
+        ...auto,
+        wallId: a.floorId === b.floorId ? wallAlong(d as Project, a.floorId, a, b) : null,
+        maxCables: null,
+      };
+    }
+  },
+  z.strictObject({
+    removeEdges: z.array(id),
+    nodes: z.array(
+      z.strictObject({ id, floorId: id, x: z.number(), y: z.number(), zMm: z.number() }),
+    ),
+    routes: z.array(
+      z.strictObject({
+        id,
+        discipline: z.enum(['water', 'waste', 'ventilation']),
+        medium: z.enum(PIPE_MEDIA).optional(),
+      }),
+    ),
+    edges: z.array(
+      z.strictObject({ id, routeId: id, a: id, b: id, laying: z.enum(ROUTE_LAYINGS) }),
+    ),
+  }),
+);

@@ -135,3 +135,58 @@ test('dimenzování: podklady, návrh průměru jedním krokem a tlak u výtoku'
   await dialog.getByTestId('services-tab-sizing').click();
   await expect(row).toHaveAttribute('data-state', 'missing');
 });
+
+test('návrh tras: voda a kanalizace jedním krokem s náhledem výsledku', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.getByTestId('area-water').click();
+  await useTool(page, 'Zařízení TZB');
+  for (const [kind, x, y] of [
+    ['waterInlet', 600, 600],
+    ['sewerOutlet', 600, 2400],
+    ['wc', 3400, 600],
+    ['tap', 3400, 2400],
+  ] as const) {
+    await page.getByTestId('unit-kind').selectOption(kind);
+    await clickMm(page, x, y);
+  }
+  await page.getByTestId('open-services').click();
+  const dialog = page.getByRole('dialog', { name: 'Kontrola potrubních rozvodů' });
+  await dialog.getByTestId('services-tab-routes').click();
+  await dialog.getByTestId('pipe-routes-run').click();
+  const result = dialog.getByTestId('pipe-routes-result');
+  await expect(result).toContainText('Kanalizace: zadejte nejmenší spád');
+  await expect(result).toContainText('Studená voda: připojí 2');
+
+  await dialog.getByTestId('pipe-routes-slope').fill('2');
+  await dialog.getByTestId('pipe-routes-slope').press('Enter');
+  // změna projektu starý návrh zahodí
+  await expect(result).toHaveCount(0);
+  await dialog.getByTestId('pipe-routes-run').click();
+  await expect(result).toContainText('Kanalizace: připojí 1');
+  await result.scrollIntoViewIfNeeded();
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-routes1.png` });
+  await dialog.getByTestId('pipe-routes-apply').click();
+  await expect(result).toHaveCount(0);
+
+  await dialog.getByTestId('services-tab-check').click();
+  await expect(dialog.getByTestId('service-portOpen')).toHaveCount(0);
+  await expect(dialog.getByTestId('service-backfall')).toHaveCount(0);
+  await expect(dialog.getByTestId('services-pipes').locator('tbody tr').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-routes2.png` });
+
+  await page.keyboard.press('Control+z');
+  await page.getByTestId('open-services').click();
+  await expect(dialog.getByTestId('service-portOpen')).toHaveCount(5);
+});

@@ -247,6 +247,11 @@ describe('síť podlahových koridorů', () => {
     expect(connected(corridorNet(s.p, s.floorId, ends, OPTS), 'a', 'b')).toBe(true);
     s.run(saveProtection({ ...zone, targets: ['power'] }));
     expect(connected(corridorNet(s.p, s.floorId, ends, OPTS), 'a', 'b')).toBe(false);
+    // potrubí omezuje jen oblast zakázaná pro všechno
+    const pipes = { ...OPTS, pipes: true };
+    expect(connected(corridorNet(s.p, s.floorId, ends, pipes), 'a', 'b')).toBe(true);
+    s.run(saveProtection(zone));
+    expect(connected(corridorNet(s.p, s.floorId, ends, pipes), 'a', 'b')).toBe(false);
   });
 
   it('stejný vstup dá stejnou síť', () => {

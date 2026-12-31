@@ -138,7 +138,7 @@ dialog.services .heat-assembly .heat-fields .field {
   margin: 8px 0;
 }
 
-.pipe-sizing fieldset {
+:is(.pipe-sizing, .pipe-routes) fieldset {
   border: 1px solid var(--line, #e4e7ec);
   border-radius: 6px;
   margin: 8px 0;
