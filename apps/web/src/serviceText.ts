@@ -1,4 +1,5 @@
-import type { ServiceQuantity } from '@ed/services';
+import type { Id } from '@ed/core';
+import type { AutoPipePlan, ServiceQuantity } from '@ed/services';
 import type { TFunction } from 'i18next';
 
 /** Název řádku soupisu potrubí, tvarovky nebo zařízení. */
@@ -41,4 +42,36 @@ export function parseSizes(text: string): { outerMm: number; boreMm: number }[] 
     out.push({ outerMm, boreMm });
   }
   return out.sort((a, b) => a.boreMm - b.boreMm);
+}
+
+/** Výsledek automatického návrhu tras po řádcích; stejný v okně i v návrhu přes MCP. */
+export function pipePlanLines(
+  plan: AutoPipePlan,
+  unitName: (id: Id) => string,
+  t: TFunction,
+): string[] {
+  const issues = new Map<string, number>();
+  for (const x of plan.issues) issues.set(x.code, (issues.get(x.code) ?? 0) + 1);
+  return [
+    ...plan.warnings.map((w) =>
+      t(`pipeRoutes.warning.${w.code}`, {
+        medium: t(`services.medium.${w.medium}`),
+        units: w.unitIds.map(unitName).join(', '),
+      }),
+    ),
+    ...(plan.commands.length
+      ? plan.media.map((m) =>
+          t('pipeRoutes.medium', {
+            medium: t(`services.medium.${m.medium}`),
+            n: m.connected,
+            length: (m.lengthMm / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 1 }),
+            crossings: m.crossings,
+          }),
+        )
+      : [t('pipeRoutes.nothing')]),
+    ...(plan.removed ? [t('pipeRoutes.replaced', { n: plan.removed })] : []),
+    ...[...issues].map(([code, n]) =>
+      t('pipeRoutes.issue', { name: t(`services.issue.${code}`), n }),
+    ),
+  ];
 }

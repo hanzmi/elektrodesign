@@ -84,6 +84,10 @@ dialog.model3 .model-detail label {
   left: 0;
   visibility: hidden;
 }
+/* pravidlo tlačítek dává pod myší světlý podklad, bílý popisek by na něm zmizel */
+.app .model3 button.cabinet-pin:is(:hover, :active):not(:disabled) {
+  background: var(--ui-accent-strong);
+}
 .model3 button.cabinet-pin::after {
   content: '';
   position: absolute;

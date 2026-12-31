@@ -62,7 +62,8 @@ test('3D náhled jde otevřít na celou obrazovku a Esc ho jen zmenší', async 
   const toggle = dialog.getByTestId('model3-full');
   await toggle.click();
   await expect(toggle).toHaveText('Zmenšit');
-  await expect.poll(height).toBeGreaterThan(before + 50);
+  // o kolik, záleží na zalomení ovládání nad náhledem podle písma
+  await expect.poll(height).toBeGreaterThan(before + 10);
   const win = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
   const box = (await dialog.boundingBox())!;
   expect([Math.round(box.width), Math.round(box.height)]).toEqual(win);

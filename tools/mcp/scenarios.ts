@@ -586,13 +586,15 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/ServicesDialog.tsx',
       'editor/PipeSizing.tsx',
+      'editor/PipeRoutes.tsx',
       'editor/UnitLayer.tsx',
       'editor/UnitProperties.tsx',
       'serviceText.ts',
     ],
-    tools: ['service_check', 'bill_of_materials'],
+    tools: ['service_check', 'preview_pipes', 'bill_of_materials'],
     commands: ['unit.', 'project.setServices'],
     ribbon: ['services.open'],
+    automation: { proposePipes: { mcp: ['preview_pipes'] } },
   },
   {
     name: 'Dokončovací práce',

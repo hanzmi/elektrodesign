@@ -148,6 +148,7 @@ type Handlers = {
     | 'preview_phase_balance'
     | 'preview_cable_remedy'
     | 'preview_route_network'
+    | 'preview_pipes'
     | 'preview_strip_swap'
     | 'preview_replace_product'
     | 'preview_bulk_edit'
@@ -807,6 +808,7 @@ const handlers: Handlers = {
   preview_circuits: (p, _, a, o) => auto.circuits(p, options(o), a),
   preview_route_network: (p, _, a, o) =>
     auto.routeNetwork(p, options(o), a.manualSocketCircuit, a.routesOnly),
+  preview_pipes: (p, _, a) => auto.pipes(p, a),
   preview_strip_swap: auto.stripSwap,
   preview_replace_product: auto.replaceProduct,
   preview_bulk_edit: auto.bulkEdit,

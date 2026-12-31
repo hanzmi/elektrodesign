@@ -950,6 +950,15 @@ export const actions: Action[] = [
     'Vzduchotechnika, voda, kanalizace a závlaha',
   ),
   a(
+    'services.routes',
+    'Navrhnout trasy vody, kanalizace a vzduchu',
+    'Voda a odpady, Vytápění nebo Větrání → Kontrola rozvodů → Návrh tras',
+    '',
+    { 'editor/PipeRoutes.tsx': ['*'] },
+    'services',
+    'Vzduchotechnika, voda, kanalizace a závlaha',
+  ),
+  a(
     'finish.takeoff',
     'Zadat povrchy místností a spočítat dokončovací práce',
     'Stavba → Dokončovací práce, vybraná místnost → Povrchy a výměry',

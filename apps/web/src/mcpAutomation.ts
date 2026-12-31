@@ -28,7 +28,9 @@ import {
   withoutSharedCorridors,
 } from '@ed/electrical';
 import { setRackDeviceModel } from '@ed/lowvoltage';
+import { type AutoPipeOptions, proposePipes } from '@ed/services';
 import i18n from './i18n';
+import { pipePlanLines } from './serviceText';
 import type { Proposal } from './mcpData';
 import { metres, tableFor } from './editor/routing';
 import { refusalOf } from './refusal';
@@ -100,6 +102,24 @@ export function phaseBalance(p: Project, itemOf: ItemOf): Proposal {
       t('loads.change', { circuit: c.circuit, from: c.from ?? '—', to: c.to, w: w(c.demandW) }),
     ),
   );
+  return draft(p, plan.commands, lines, true);
+}
+
+/** Stejný návrh tras potrubí jako v Kontrole rozvodů. */
+export function pipes(
+  p: Project,
+  args: Omit<AutoPipeOptions, 'ids' | 'shaftUnitId'> & { shaftUnitId?: string | undefined },
+): Proposal {
+  const shaft = args.shaftUnitId;
+  if (shaft && !Object.hasOwn(p.units, shaft)) throw Error('Neznámé zařízení ' + shaft);
+  const plan = proposePipes(p, {
+    ...args,
+    shaftUnitId: (shaft ?? null) as Id | null,
+    ids: createUlidGenerator(),
+  });
+  const name = (id: Id) => p.units[id]!.name || t(`services.kind.${p.units[id]!.kind}`);
+  const lines = pipePlanLines(plan, name, t);
+  if (!plan.commands.length) throw Error(lines.join(' '));
   return draft(p, plan.commands, lines, true);
 }
 

@@ -7,6 +7,20 @@
 3. U zařízení zadejte návrhový průtok a výšku napojení. Přípojka se napojí na nejbližší uzel stejného média do 300 mm, ve stejném podlaží.
 4. **Kontrola rozvodů** ukáže nálezy se skokem, bilanci vzduchu, průtoky, rychlosti, spády, závlahové zóny a soupis.
 
+## Návrh tras
+
+**Kontrola rozvodů → Návrh tras** spojí vložená zařízení se zdrojem: studenou vodu od přívodu, teplou od ohřívače, odpady k napojení kanalizace, vyústky a venkovní mřížky k jednotce.
+
+- Trasy vedou podél stěn, dveřmi nebo kolmým prostupem, stejnou sítí jako automatické kabelové trasy. Respektují zakázané oblasti platné pro všechno. Souběžná média mají zadaný rozestup.
+- U každé skupiny zvolíte vedení v podlaze nebo pod stropem a případně výšku osy. Bez výšky se použije výška vedení ve skladbě podlaží.
+- Kanalizace stoupá od napojení zadaným nejmenším spádem. Bez něj se nenavrhne. Ve vyšším podlaží začíná u stoupačky znovu ve výšce vedení.
+- Podlaží spojí šachta u zvoleného zařízení, jinak tam, kde vyjde nejkratší potrubí. Voda a kanalizace mají společnou, vzduch vlastní.
+- Ruční a zamčené potrubí zůstane a návrh na něj naváže. Nahradí se jen dřívější automatické úseky vybraných skupin. Automatický návrh kabelů potrubí nemění.
+- Před použitím je vidět délka, křížení, nenapojená zařízení a nálezy kontroly po použití. **Použít návrh tras** je jeden krok Zpět.
+- Každá část mezi odbočkami je vlastní trasa bez průměru. Průměry doplní Dimenzování.
+
+Cirkulaci, závlahu a topné potrubí návrh neřeší. Nosné konstrukce, tvarovky, čisticí kusy, odvětrání kanalizace a skutečné rozměry potrubí nehlídá.
+
 ## Dimenzování vody a vzduchu
 
 **Kontrola rozvodů → Dimenzování.** Pro vodu, závlahu a vzduch zadejte podklady ze zdroje, který uvedete:

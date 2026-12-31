@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { quantityName } from '../serviceText';
 import { useProjectStore } from '../store';
+import { PipeRoutesPanel } from './PipeRoutes';
 import { PipeSizingPanel } from './PipeSizing';
 import { OptionalNumberField } from './fields';
 import './services.css';
@@ -23,7 +24,7 @@ const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFracti
 export function ServicesDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const store = useProjectStore();
-  const [tab, setTab] = useState<'check' | 'sizing'>('check');
+  const [tab, setTab] = useState<'check' | 'routes' | 'sizing'>('check');
   const p = store.project;
   const { report, balance, zones, quantities } = useMemo(() => {
     const report = serviceReport(p);
@@ -71,7 +72,7 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
   return (
     <Window className="services" label={t('services.title')} kind="live" onClose={onClose}>
       <div className="energy-buttons">
-        {(['check', 'sizing'] as const).map((x) => (
+        {(['check', 'routes', 'sizing'] as const).map((x) => (
           <button
             key={x}
             aria-pressed={tab === x}
@@ -83,7 +84,9 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
           </button>
         ))}
       </div>
-      {tab === 'sizing' ? (
+      {tab === 'routes' ? (
+        <PipeRoutesPanel unitName={unitName} />
+      ) : tab === 'sizing' ? (
         <PipeSizingPanel
           report={report}
           unitName={unitName}

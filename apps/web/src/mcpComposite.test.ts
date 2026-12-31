@@ -1862,6 +1862,33 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(loadEdc(saveEdc(project())).project).toEqual(project());
   });
 
+  it('trasy potrubí: návrh, schválení a vrácení', async () => {
+    const at = { floorId: project().floorOrder[0]!, name: '' };
+    await edit([
+      command('project.setServices', { minSlopePct: 2 }),
+      command('unit.save', { ...at, x: 500, y: 500, kind: 'waterInlet' }),
+      command('unit.save', { ...at, x: 5500, y: 500, kind: 'sewerOutlet' }),
+      command('unit.save', { ...at, x: 5500, y: 2500, kind: 'wc' }),
+    ]);
+    session.approve(pending!);
+    const state = project();
+    const next = (await call('preview_pipes', { groups: ['water', 'waste'] })) as {
+      proposalId: string;
+    };
+    expect(pending!.lines.join(' ')).toMatch(/Studená voda: připojí 1, délka/);
+    expect(project()).toBe(state);
+    session.approve(pending!);
+    const added = Object.values(project().routeEdges).filter((e) => !state.routeEdges[e.id]);
+    expect(added.length).toBeGreaterThan(1);
+    expect(added.every((e) => e.origin === 'auto')).toBe(true);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId: next.proposalId });
+    session.approve(pending!);
+    expect(project().routeEdges).toEqual(state.routeEdges);
+    await expect(call('preview_pipes', { groups: ['air'] })).rejects.toThrow('Není co navrhnout');
+    await expect(call('preview_pipes', { shaftUnitId: 'x' })).rejects.toThrow('Neznámé zařízení');
+  });
+
   it('energie: letní a zimní den s wallboxem a výpadkem, schválení, .edc, vrácení a zastarání', async () => {
     const hourly = (kw: number) => new Array<number>(24).fill(kw);
     const energy = {

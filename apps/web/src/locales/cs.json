@@ -4702,7 +4702,8 @@
     "floorPipe": "Trubka podlahového vytápění",
     "tab": {
       "check": "Kontrola",
-      "sizing": "Dimenzování"
+      "sizing": "Dimenzování",
+      "routes": "Návrh tras"
     }
   },
   "pipeSizing": {
@@ -4774,6 +4775,39 @@
       "device": "ztráta ohřívače nebo ventilu"
     },
     "scope": "Tření podle Darcyho a Colebrooka, studená voda 10 °C, teplá 55 °C, vzduch 20 °C. Trasa má jeden průměr, rozhoduje její nejvyšší průtok. Místní odpory zahrnuje jen zadaný násobek. Vodoměr a filtr odečtěte od přetlaku v přípojce. Cirkulaci, kanalizaci a hluk výpočet neřeší."
+  },
+  "pipeRoutes": {
+    "hint": "Spojí zařízení ve výkresu se zdrojem podél stěn. Ruční a zamčené potrubí zůstane a návrh na něj naváže, dřívější automatické nahradí. Průměry pak doplní Dimenzování.",
+    "group": {
+      "waste": "Kanalizace",
+      "water": "Studená a teplá voda",
+      "air": "Vzduch"
+    },
+    "level": "Vedení",
+    "laying": {
+      "floorConduit": "V podlaze",
+      "ceilingConduit": "Pod stropem"
+    },
+    "height": "Výška osy nad podlahou (mm)",
+    "heightWaste": "Výška u napojení (mm)",
+    "wallOffset": "Odstup od stěny (mm)",
+    "spacing": "Rozestup souběžných tras (mm)",
+    "shaft": "Šachta mezi podlažími",
+    "shaftAuto": "Vybrat nejkratší",
+    "walls": "Povolit kolmý prostup stěnou",
+    "run": "Navrhnout trasy",
+    "result": "Návrh",
+    "apply": "Použít návrh tras",
+    "nothing": "Není co navrhnout.",
+    "medium": "{{medium}}: připojí {{n}}, délka {{length}} m, křížení {{crossings}}.",
+    "replaced": "Nahradí {{n}} dřívějších automatických úseků.",
+    "warning": {
+      "noRoot": "{{medium}}: ve výkresu chybí zdroj nebo napojení. Bez trasy zůstává {{units}}.",
+      "noPath": "{{medium}}: cesta se nenašla k {{units}}.",
+      "noSlope": "{{medium}}: zadejte nejmenší spád, bez něj se nenavrhne. Bez trasy zůstává {{units}}."
+    },
+    "issue": "Po použití kontrola najde: {{name}} ({{n}}).",
+    "scope": "Návrh je předběžný. Nosné konstrukce, tvarovky, čisticí kusy, odvětrání kanalizace a skutečné rozměry potrubí nehlídá. Cirkulaci, závlahu a topné potrubí nakreslete ručně."
   },
   "heat": {
     "open": "Tepelné ztráty",
@@ -6564,7 +6598,8 @@
         "setEdgeLocked": "Zamknout nebo odemknout úsek trasy",
         "setEdgeRoute": "Zařadit úsek k trase",
         "splitEdge": "Rozdělit úsek trasy",
-        "updateEdge": "Upravit úsek trasy"
+        "updateEdge": "Upravit úsek trasy",
+        "applyPipes": "Použít navržené potrubí"
       },
       "site": {
         "removeCost": "Smazat výdaj",

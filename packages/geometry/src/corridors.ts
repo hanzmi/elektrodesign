@@ -22,6 +22,8 @@ export interface CorridorOptions {
   allowWalls?: boolean;
   /** Výška roviny vedení nad podlahou (kvůli výškám zakázaných oblastí), mm. */
   zMm: number;
+  /** Síť pro potrubí: platí jen zakázané oblasti pro všechno, ne ty jen pro kabely. */
+  pipes?: boolean;
 }
 
 /** Místo, které má být v síti dostupné (prvek, rozvaděč, uzel nakreslené trasy). */
@@ -245,7 +247,7 @@ export function corridorNet(
   const passages = opts.allowDoors ? floorPassages(p, floorId) : new Map<Id, Opening[]>();
   const solids = solidsOf(walls, passages);
   const zones: ProtectionZone[] = Object.values(p.protectionZones).filter(
-    (z) => z.floorId === floorId && applies(z, 'power'),
+    (z) => z.floorId === floorId && (opts.pipes ? !z.targets : applies(z, 'power')),
   );
   const box = bbox([
     ...walls.flatMap((w) => [w.a, w.b]),
