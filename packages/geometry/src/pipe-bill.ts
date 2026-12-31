@@ -51,6 +51,11 @@ export interface PipeBill {
   seals: { profileId: Id; name: string; count: number; parts: { partId: Id; mark: string }[] }[];
   cuts: PipeCutBar[];
   issues: { code: PipeBillIssue; partId: Id; mark: string }[];
+  /**
+   * Ventilátory, které se s potrubím nekupují: mode = způsob ochrany ventilátor nemá, device =
+   * kupuje se jako prvek v Elektru.
+   */
+  skipped: { partId: Id; mark: string; why: 'mode' | 'device' }[];
   lengths: {
     /** Délka osy mezi čely spojů pro hydrauliku a skutečná délka namontovaných trubek, mm. */
     axisMm: number;
@@ -63,7 +68,7 @@ export interface PipeBill {
 export function pipeBill(p: Project, runId?: Id): PipeBill {
   const work = p.pipework;
   const out: PipeBill = {
-    ...{ rows: [], seals: [], cuts: [], issues: [] },
+    ...{ rows: [], seals: [], cuts: [], issues: [], skipped: [] },
     lengths: { axisMm: 0, fittedMm: 0, boughtMm: 0 },
   };
   if (!work) return out;
@@ -108,6 +113,15 @@ export function pipeBill(p: Project, runId?: Id): PipeBill {
     if (stick && minPieceMm !== null && x.lengthMm !== null && x.lengthMm < minPieceMm - 0.05)
       report('shortPiece', x);
     if ((part.trimMm || part.plainMm !== null) && inexact.has(part.id)) report('inexact', x);
+    if (product.family === 'fan' && p.radon) {
+      const { mode, fan } = p.radon;
+      const why =
+        mode && mode !== 'active' ? 'mode' : fan.boughtInElectro && fan.deviceId ? 'device' : null;
+      if (why) {
+        out.skipped.push({ partId: part.id, mark: x.mark, why });
+        continue;
+      }
+    }
     if (part.plainMm !== null && part.from) continue;
     if (part.plainMm !== null) report('noSource', x);
     const row = rows.get(product.id) ?? { product, count: 0, parts: [], packs: null };

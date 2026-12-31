@@ -15,6 +15,11 @@ const fmt = (n: number, digits = 0) => n.toLocaleString('cs-CZ', { maximumFracti
 export const PIPE_COLORS: Record<PipeUse, string> = { sewage: '#9c4a26', radon: '#5b6b1f' };
 const GHOST = '#1672c5';
 const CHOSEN = '#c65302';
+/** Stav pole; text s názvem je vždy vedle, barva sama nic neznamená. */
+const FIELD_COLORS: Record<string, string> = {
+  ...{ connected: '#00867a', linked: '#00867a', exempt: '#7b7b7b' },
+  ...{ blocked: '#b3261e', empty: '#b3261e', lost: '#b3261e' },
+};
 const HALO = {
   stroke: 'white',
   paintOrder: 'stroke',
@@ -33,7 +38,17 @@ export interface PipeDrawing {
   ghost: PlacedPipe[];
   clashes: PipeClash[];
   /** Místo, ke kterému se přeskočilo z nálezu. */
-  spot: { runId: Id; at: V3 } | null;
+  spot: Point | null;
+  /** Pole propustné vrstvy a trasa z vybraného dílu ven; jen u odvětrání podloží. */
+  fields: {
+    key: string;
+    name: string;
+    state: string;
+    polygons: Point[][];
+    at: Point;
+    on: boolean;
+  }[];
+  trail: ReadonlySet<Id>;
   onPart: (runId: Id, partId: Id) => void;
   onEnd: (runId: Id, on: { partId: Id; end: number }) => void;
 }
@@ -63,6 +78,25 @@ export function PipeShapes({ value: v, px }: { value: PipeDrawing; px: number })
     });
   return (
     <g data-testid="pipe-map">
+      {v.fields.map((f) => (
+        <g key={f.key} data-testid="radon-region" data-state={f.state} pointerEvents="none">
+          {f.polygons.map((k, i) => (
+            <polygon
+              key={i}
+              points={k.map((q) => `${q.x},${q.y}`).join(' ')}
+              fill={FIELD_COLORS[f.state] ?? '#7b7b7b'}
+              fillOpacity={f.on ? 0.4 : 0.18}
+              stroke={FIELD_COLORS[f.state] ?? '#7b7b7b'}
+              strokeOpacity={0.5}
+              strokeWidth={px}
+              strokeDasharray={f.state === 'region' ? `${px * 6} ${px * 4}` : undefined}
+            />
+          ))}
+          <text x={f.at.x} y={f.at.y + px * 18} fontSize={px * 13} strokeWidth={px * 3} {...HALO}>
+            {f.name}
+          </text>
+        </g>
+      ))}
       {v.list.map(({ a, placement, faint }) =>
         a.parts.map((x) => {
           const mine = a.run.id === v.runId;
@@ -77,6 +111,24 @@ export function PipeShapes({ value: v, px }: { value: PipeDrawing; px: number })
               opacity={faint ? 0.3 : mine || !chosen ? 1 : 0.55}
             >
               <title>{`${x.mark} · ${x.product.name}`}</title>
+              {v.trail.has(x.part.id) &&
+                pipeBodies(x).map((b, i) => {
+                  const [q, w] = [
+                    localToWorld(point(b.a), placement),
+                    localToWorld(point(b.b), placement),
+                  ];
+                  return (
+                    <line
+                      key={`t${i}`}
+                      data-testid="radon-trail"
+                      {...{ x1: q.x, y1: q.y, x2: w.x, y2: w.y }}
+                      stroke="#ffb300"
+                      strokeOpacity={0.6}
+                      strokeWidth={(b.r ?? 0) * 2 + px * 12}
+                      strokeLinecap="round"
+                    />
+                  );
+                })}
               {body(x, placement, x.part.id === v.partId ? CHOSEN : PIPE_COLORS[a.run.use])}
               <circle cx={joint.x} cy={joint.y} r={px * 2.5} fill="white" pointerEvents="none" />
               {mine && Math.hypot(...span(x)) / px > 26 && (
@@ -92,7 +144,11 @@ export function PipeShapes({ value: v, px }: { value: PipeDrawing; px: number })
         const e = chosen.a.parts.find((x) => x.part.id === partId)!.ends[end]!;
         const at = localToWorld(point(e.at), chosen.placement);
         const active = v.on?.partId === partId && v.on.end === end;
-        const label = t(e.mark ? `pipework.state.${e.mark.state}` : 'pipework.build.openEnd');
+        const label = t(
+          e.mark
+            ? `pipework.stateOf.${chosen.a.run.use}.${e.mark.state}`
+            : 'pipework.build.openEnd',
+        );
         return (
           <g
             key={`${partId}/${end}`}
@@ -140,24 +196,18 @@ export function PipeShapes({ value: v, px }: { value: PipeDrawing; px: number })
           />
         );
       })}
-      {v.spot &&
-        (() => {
-          const place = v.list.find((k) => k.a.run.id === v.spot!.runId)?.placement;
-          if (!place) return null;
-          const at = localToWorld(point(v.spot.at), place);
-          return (
-            <circle
-              cx={at.x}
-              cy={at.y}
-              r={px * 20}
-              fill="none"
-              stroke="#b3261e"
-              strokeWidth={px * 3}
-              pointerEvents="none"
-              data-testid="pipe-spot"
-            />
-          );
-        })()}
+      {v.spot && (
+        <circle
+          cx={v.spot.x}
+          cy={v.spot.y}
+          r={px * 20}
+          fill="none"
+          stroke="#b3261e"
+          strokeWidth={px * 3}
+          pointerEvents="none"
+          data-testid="pipe-spot"
+        />
+      )}
     </g>
   );
 }

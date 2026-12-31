@@ -11,6 +11,7 @@ export * from './finish-commands';
 export * from './energy';
 export * from './earthwork';
 export * from './pipework';
+export * from './radon';
 export * from './foundation';
 export * from './foundation-mesh';
 export * from './foundation-blocks';

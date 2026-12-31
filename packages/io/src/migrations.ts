@@ -637,6 +637,20 @@ export const migrations: Readonly<Record<number, Migration>> = {
   },
   // 77 → 78: potrubí složené z dílů; starší projekt ho nemá
   77: (raw) => ({ ...raw, schemaVersion: 78 }),
+  // v79: odvětrání podloží a u prostupu zvlášť utěsnění a návaznost na izolaci
+  78: (raw) => {
+    const work = raw['pipework'] as { passages?: object[] } | undefined;
+    return {
+      ...raw,
+      ...(work && {
+        pipework: {
+          ...work,
+          passages: (work.passages ?? []).map((x) => ({ ...x, seal: '', barrier: '' })),
+        },
+      }),
+      schemaVersion: 79,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

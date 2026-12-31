@@ -4733,7 +4733,9 @@
       "routes": "Návrh tras"
     },
     "fromParts": "Kanalizace z dílů",
-    "fromPartsHint": "Ležatou kanalizaci pod domem složíte ze skutečných trubek a tvarovek v Základech, na úrovni Instalace."
+    "fromPartsHint": "Ležatou kanalizaci pod domem složíte ze skutečných trubek a tvarovek v Základech, na úrovni Instalace.",
+    "radonParts": "Odvětrání podloží",
+    "radonPartsHint": "Sběrné potrubí pod deskou a stoupačku složíte v Základech, na úrovni Instalace."
   },
   "pipeSizing": {
     "none": "V projektu není potrubí vody, závlahy ani vzduchu.",
@@ -6797,6 +6799,16 @@
         "markEnd": "Určení konce potrubí",
         "insertPart": "Vložení tvarovky do trubky",
         "savePassage": "Řešení prostupu potrubí"
+      },
+      "radon": {
+        "save": "Podklady odvětrání podloží",
+        "saveField": "Pole odvětrání",
+        "removeField": "Odebrané pole odvětrání",
+        "saveLink": "Propojení polí",
+        "addDivider": "Předěl pole",
+        "removeDivider": "Odebraný předěl",
+        "saveRecord": "Doklad odvětrání",
+        "removeRecord": "Odebraný doklad odvětrání"
       }
     }
   },
@@ -8651,7 +8663,9 @@
         "pipe": "osa potrubí",
         "pipeJoint": "spoj",
         "invert": "dno",
-        "crown": "vnitřní vrch"
+        "crown": "vnitřní vrch",
+        "radonField": "pole propustné vrstvy",
+        "radonSolid": "plné potrubí"
       },
       "missed": "Některé popisky se nevešly, jsou vypsané na dalším listu.",
       "missedList": "Popisky, které se do výkresu nevešly",
@@ -8682,7 +8696,8 @@
         "pipes": "Potrubí {{mark}} {{name}}: půdorys a díly",
         "pipeProfile": "Potrubí {{mark}} {{name}}: podélný profil",
         "pipeBranch": "Profil větve z dílu {{mark}}",
-        "pipeCuts": "Potrubí {{mark}} {{name}}: nářez, nákup a kontrola"
+        "pipeCuts": "Potrubí {{mark}} {{name}}: nářez, nákup a kontrola",
+        "radon": "Odvětrání podloží: pole, cesty ven a doklady"
       },
       "table": {
         "runs": "Úseky pasů",
@@ -8700,7 +8715,9 @@
         "covering": "Kontrola před zakrytím",
         "pipes": "Díly v pořadí montáže",
         "pipeCuts": "Nářez trubek",
-        "pipeBuy": "Nákup"
+        "pipeBuy": "Nákup",
+        "radonFields": "Pole s cestou k vyústění: {{n}} z {{of}}",
+        "radonBasis": "Podklady a doklady"
       },
       "col": {
         "mark": "Značka",
@@ -8761,7 +8778,9 @@
         "slope": "Spád (%)",
         "invertFrom": "Dno začátek",
         "invertTo": "Dno konec",
-        "after": "Za dílem"
+        "after": "Za dílem",
+        "radonArea": "Plocha (m²)",
+        "radonState": "Odvětrání"
       },
       "note": {
         "strips": "Kóta úseku je délka jeho osy. Souřadnice na okraji jsou stejné ve všech plánech.",
@@ -8784,7 +8803,8 @@
         "covering": "Zaškrtněte na stavbě, vyfoťte a zapište do stavebního deníku.",
         "pipes": "Číslo dílu je pořadí montáže. Délky a výšky vycházejí z rozměrů výrobků v katalogu projektu.",
         "pipeProfile": "Délky jsou rozvinuté v ose, výšky jsou zvětšené {{k}}krát.",
-        "pipeCuts": "Řeže se jen hladký konec. Před řezem ověřte hloubku zasunutí na skutečném hrdle."
+        "pipeCuts": "Řeže se jen hladký konec. Před řezem ověřte hloubku zasunutí na skutečném hrdle.",
+        "radon": "List dokládá jen napojení a podklady. Koncentraci radonu ani těsnost provedení neposuzuje."
       },
       "check": {
         "joint": "Spoj {{mark}} ({{kind}}): {{clamp}}, ochrana: {{guard}}",
@@ -8794,7 +8814,8 @@
         "diary": "Zápis ve stavebním deníku, datum a podpis",
         "pipeJoints": "Všechny spoje zasunuté a utěsněné, dílů: {{n}}",
         "passage": "Díl {{mark}} {{where}}",
-        "pipePhoto": "Fotografie potrubí a prostupů před zakrytím"
+        "pipePhoto": "Fotografie potrubí a prostupů před zakrytím",
+        "radonPhoto": "Fotografie sběrného potrubí a prostupů před zakrytím"
       },
       "fileName": "Základy – montážní listy",
       "stage": "etapa: {{v}}",
@@ -9823,11 +9844,7 @@
     "state": {
       "title": "Co bude s tímto koncem",
       "what": "Konec",
-      "target": "Kam vede",
-      "outlet": "odtok",
-      "inlet": "přívod od spotřebiče",
-      "closed": "zaslepeno",
-      "reserve": "rezerva"
+      "target": "Kam vede"
     },
     "part": {
       "length": "kus {{mm}} mm",
@@ -9929,6 +9946,10 @@
         "inexact": "délku kvůli neznámé hloubce hrdla nejde nařezat přesně",
         "seal": "u výrobku není uvedené těsnění",
         "stockCount": "zbytek ze skladu je použitý víckrát, než kolik je kusů"
+      },
+      "skipped": {
+        "mode": "{{mark}}: ventilátor se u zvoleného způsobu ochrany neobjedná.",
+        "device": "{{mark}}: ventilátor se kupuje v Elektru."
       }
     },
     "rules": {
@@ -9981,7 +10002,8 @@
       "unlock": "Odemknout sestavu",
       "remove": "Odebrat sestavu",
       "replaces": "Ve výkazu nahrazuje úseky nakreslené trasy: {{n}}.",
-      "keepRoute": "Počítat dál podle trasy"
+      "keepRoute": "Počítat dál podle trasy",
+      "startTarget": "Kam začátek navazuje"
     },
     "new": {
       "title": "Nová sestava",
@@ -9994,6 +10016,214 @@
       "stop": "Dál to nejde: {{why}}{{angle}}",
       "nothing": "Nejde vložit ani první díl.",
       "use": "Vložit sestavu"
+    },
+    "stateOf": {
+      "sewage": {
+        "outlet": "odtok",
+        "inlet": "přívod od spotřebiče",
+        "closed": "zaslepeno",
+        "reserve": "rezerva"
+      },
+      "radon": {
+        "outlet": "cesta ven: vyústění nebo další sestava",
+        "inlet": "přípoj další větve",
+        "closed": "zaslepeno",
+        "reserve": "rezerva"
+      }
+    },
+    "uses": "Druh potrubí"
+  },
+  "radon": {
+    "unnamed": "nepotvrzené pole",
+    "unset": "nezadáno",
+    "summary": {
+      "fields": "{{n}} ze {{of}} polí napojeno",
+      "fieldsAll": "{{n}} ze {{of}} polí napojena",
+      "fieldsNone": "Žádné potvrzené pole",
+      "fieldsHint": "pole s cestou k vyústění",
+      "passages": "Prostupy bez úplného detailu: {{n}} z {{of}}",
+      "passagesNone": "Žádný prostup",
+      "effect": "Účinnost"
+    },
+    "effects": {
+      "unverified": "neověřená, měření není zapsané",
+      "measured": "měření zapsané, výsledek posoudí odborník",
+      "recheck": "k prověření, provedení se po měření změnilo"
+    },
+    "warning": "Aplikace kontroluje napojení a úplnost podkladů. Výsledek není posouzení koncentrace radonu.",
+    "settings": "Způsob ochrany a podklady",
+    "mode": "Způsob ochrany",
+    "modes": {
+      "passive": "pasivní, bez ventilátoru",
+      "prepared": "příprava pro pozdější ventilátor",
+      "active": "aktivní odtah ventilátorem"
+    },
+    "layer": "Propustná vrstva",
+    "survey": "Radonový průzkum",
+    "surveyDate": "Datum průzkumu",
+    "surveyAuthor": "Autor průzkumu",
+    "surveySource": "Zdroj nebo číslo průzkumu",
+    "design": "Projekt a použité vydání normy",
+    "condensate": "Řešení kondenzátu podle projektu",
+    "lengths": "Délky",
+    "lengthsText": "sběrné {{drain}} m, plné {{solid}} m",
+    "levels": "Stoupačka prochází: {{list}}",
+    "fields": {
+      "title": "Pole propustné vrstvy ({{n}})",
+      "noLayer": "Vyberte propustnou vrstvu. Vrstvy zadáte v Základech na úrovni Vrstvy.",
+      "unconfirmed": "Nepotvrzená část {{area}} m²",
+      "confirm": "Potvrdit jako pole",
+      "name": "Název pole",
+      "exempt": "Výjimka a její důvod",
+      "link": "Propojit s polem",
+      "linkPick": "vyberte",
+      "linkReason": "Čím a podle čeho jsou propojená",
+      "linkSave": "Schválit propojení",
+      "linkMissing": "Vyberte pole a napište důvod.",
+      "linked": "Propojeno s {{name}}: {{reason}}",
+      "unlink": "Zrušit propojení",
+      "remove": "Odebrat pole",
+      "split": "Rozdělit předělem v nákresu",
+      "splitPick": "Klepněte na začátek předělu",
+      "splitPick2": "Klepněte na konec předělu",
+      "divider": "Předěl {{n}}",
+      "removeDivider": "Odebrat předěl",
+      "facts": "{{area}} m² · {{state}}",
+      "collectors": "sběrná místa {{list}}",
+      "edit": "Upravit, propojit nebo odebrat"
+    },
+    "state": {
+      "connected": "má cestu k vyústění",
+      "linked": "odvětrá se přes propojené pole",
+      "blocked": "sběrné místo nemá cestu ven",
+      "empty": "bez sběrného místa",
+      "exempt": "výjimka",
+      "lost": "místo pole už ve vrstvě neleží"
+    },
+    "findings": "Nálezy odvětrání ({{n}})",
+    "noFindings": "Odvětrání bez nálezů",
+    "issue": {
+      "mode": "Není zvolený způsob ochrany",
+      "survey": "Chybí datum nebo autor radonového průzkumu",
+      "design": "Chybí projekt, podle kterého se ochrana dělá",
+      "layer": "Není vybraná propustná vrstva",
+      "region": "Část vrstvy {{value}} m² není potvrzená jako pole",
+      "fieldLost": "{{name}}: místo pole už ve vrstvě neleží",
+      "fieldTwice": "{{name}}: leží v jedné souvislé části vrstvy",
+      "fieldEmpty": "{{name}}: chybí sběrné místo",
+      "fieldBlocked": "{{name}}: větev nemá cestu k vyústění",
+      "offLayer": "{{name}}: leží ve výšce {{value}} mm mimo propustnou vrstvu",
+      "drainPlace": "{{name}}: děrovaná trubka zasahuje mimo pole",
+      "passage": "{{name}}: u prostupu chybí {{gaps}}",
+      "lowPoint": "{{name}}: nejnižší místo trasy, chybí řešení kondenzátu",
+      "fanMissing": "Aktivní odtah nemá ventilátor",
+      "fanExtra": "{{name}}: ventilátor k tomuto způsobu ochrany nepatří a neobjedná se",
+      "fanReserve": "Není vybrané místo pro pozdější ventilátor",
+      "fanDirection": "{{name}}: ventilátor tlačí proti směru k vyústění",
+      "fanBypass": "{{name}}: cesta ven ventilátor míjí",
+      "fanData": "{{name}}: chybí průtok, tlak nebo zdroj údajů ventilátoru",
+      "fanPower": "{{name}}: ventilátor nemá napájení z Elektra",
+      "fanService": "{{name}}: chybí přístup pro servis nebo kontrola chodu",
+      "distance": "Odstup {{name}} je {{value}} mm, projekt chce {{limit}} mm",
+      "distanceUnknown": "Odstup {{name}} nejde změřit, projekt chce {{limit}} mm",
+      "record": "Doklad z {{name}} je k prověření"
+    },
+    "next": {
+      "mode": "Zvolte ho podle projektu.",
+      "survey": "Doplňte údaje z průzkumu.",
+      "design": "Doplňte název nebo číslo projektu.",
+      "layer": "Vyberte vrstvu pod deskou.",
+      "region": "Potvrďte ji jako pole, nebo k poli přidejte předěl.",
+      "fieldLost": "Pole odeberte a potvrďte znovu.",
+      "fieldTwice": "Jedno pole odeberte, nebo je oddělte předělem.",
+      "fieldEmpty": "Vložte děrovanou trubku nebo odsávací místo, případně zapište propojení či výjimku.",
+      "fieldBlocked": "Napojte konec větve na sběrač nebo stoupačku.",
+      "offLayer": "Upravte výšku začátku větve.",
+      "drainPlace": "V pasu a desce použijte plnou trubku.",
+      "passage": "Doplňte řešení podle projektu.",
+      "lowPoint": "Zapište řešení, nebo změňte spád.",
+      "fanMissing": "Vložte ventilátor do společné trubky.",
+      "fanExtra": "Odeberte ho, nebo změňte způsob ochrany.",
+      "fanReserve": "Vyberte díl, na jehož místo se později osadí.",
+      "fanDirection": "Otočte ventilátor, výtlak je druhý konec výrobku.",
+      "fanBypass": "Přesuňte ventilátor za napojení všech větví.",
+      "fanData": "Opište je z technického listu.",
+      "fanPower": "Vyberte prvek v Elektru.",
+      "fanService": "Zapište, kudy se k němu dostat a jak se pozná porucha.",
+      "distance": "Posuňte vyústění, nebo ověřte požadavek projektu.",
+      "distanceUnknown": "Doplňte střechu, okna nebo sání, ke kterým se odstup měří.",
+      "record": "Ověřte provedení a doklad potvrďte znovu."
+    },
+    "gap": {
+      "solution": "řešení prostupu",
+      "seal": "utěsnění",
+      "barrier": "návaznost na izolaci"
+    },
+    "passages": {
+      "title": "Prostupy odvětrání a kanalizace ({{n}})",
+      "ok": "detail úplný",
+      "missing": "chybí {{gaps}}",
+      "seal": "Systém utěsnění",
+      "barrier": "Návaznost na izolaci proti radonu"
+    },
+    "fan": "Ventilátor",
+    "fans": {
+      "part": "Místo ventilátoru",
+      "device": "Prvek v Elektru",
+      "bought": "Kupuje se v Elektru, potrubí ho neobjedná",
+      "airflow": "Průtok (m³/h)",
+      "pressure": "Tlak (Pa)",
+      "source": "Zdroj provozních údajů",
+      "service": "Přístup pro servis",
+      "monitoring": "Kontrola chodu"
+    },
+    "distance": {
+      "aboveRoof": "nad střechou",
+      "window": "od oken a dveří",
+      "intake": "od sání vzduchu"
+    },
+    "distances": {
+      "title": "Odstupy vyústění",
+      "min": "{{what}}: nejméně (mm)",
+      "source": "Zdroj požadavku",
+      "edition": "Vydání",
+      "scope": "Na co se vztahuje",
+      "hint": "Bez zadané hodnoty se odstup neposuzuje. Střešní okna nemají v projektu polohu, do odstupu se nepočítají.",
+      "actual": "skutečnost {{mm}} mm",
+      "unknown": "skutečnost nejde změřit",
+      "add": "Přidat požadavek",
+      "remove": "Odebrat",
+      "missing": "Zadejte hodnotu a její zdroj."
+    },
+    "distanceIs": "{{value}} mm, požadavek {{limit}} mm ({{source}})",
+    "distanceOpen": "neměřitelný, požadavek {{limit}} mm ({{source}})",
+    "effect": "Účinnost",
+    "record": {
+      "inspection": "Kontrola před zakrytím",
+      "photo": "Fotografie",
+      "protocol": "Protokol",
+      "measurement": "Měření"
+    },
+    "records": {
+      "title": "Doklady ({{n}})",
+      "kind": "Druh dokladu",
+      "part": "Čeho se týká",
+      "whole": "celé odvětrání",
+      "date": "Datum",
+      "person": "Kdo ho provedl",
+      "value": "Naměřená hodnota",
+      "unit": "Jednotka",
+      "note": "Poznámka nebo číslo dokladu",
+      "photos": "Fotky ze stavebního deníku",
+      "add": "Zapsat doklad",
+      "missing": "Zadejte datum. K naměřené hodnotě patří i jednotka.",
+      "reviewed": "Potvrdit pro dnešní stav",
+      "remove": "Odebrat"
+    },
+    "recordState": {
+      "valid": "platí pro dnešní provedení",
+      "changed": "k prověření, provedení se změnilo",
+      "gone": "k prověření, díl už v sestavě není"
     }
   }
 }

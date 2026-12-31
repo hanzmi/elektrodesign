@@ -623,9 +623,11 @@ export const scenarios: Scenario[] = [
       'editor/PipePartForm.tsx',
       'editor/PipeProducts.tsx',
       'editor/PipeTarget.tsx',
+      'editor/Radon.tsx',
+      'editor/RadonRecords.tsx',
     ],
     tools: ['service_check', 'foundation_check', 'bill_of_materials', 'export_document'],
-    commands: ['pipework.'],
+    commands: ['pipework.', 'radon.'],
     automation: {
       proposePipeFill: {
         mcp: ['service_check'],

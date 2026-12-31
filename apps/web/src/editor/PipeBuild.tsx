@@ -111,7 +111,7 @@ export function PipeBuild({
               `${x.partId}/${x.end}`,
               [
                 endName(a, x, t),
-                endOf(a, x)?.mark && t(`pipework.state.${endOf(a, x)!.mark!.state}`),
+                endOf(a, x)?.mark && t(`pipework.stateOf.${a.run.use}.${endOf(a, x)!.mark!.state}`),
               ]
                 .filter(Boolean)
                 .join(' · '),
@@ -471,7 +471,7 @@ function EndState({
         testId="pipe-end-kind"
         options={[
           ['', t('pipework.build.openEnd')],
-          ...states.map((k): [string, string] => [k, t(`pipework.state.${k}`)]),
+          ...states.map((k): [string, string] => [k, t(`pipework.stateOf.${now.a.run.use}.${k}`)]),
         ]}
         onChange={(v) =>
           dispatch(

@@ -354,7 +354,33 @@ Limity: značky K1.3 se po vložení dílu doprostřed přečíslují. Tvar odbo
 3D modelu výrobce. Hydraulika ani normový spád se neposuzují, porovnává se jen spád zadaný
 v pravidlech projektu. Fixture `fixtures/pipework` je umělá, na skutečné stavbě to vyzkoušené není.
 
-### 9b Radon a 9c dvojité svorky (#302 až #305)
+### 9b Odvětrání podloží (#302, #303)
+
+- Potrubí používá stejné díly a skládání jako KG, jen s účelem radon a značkami R1.1. Podklady,
+  pole a doklady jsou v `packages/core/src/radon.ts`, kontrola v `packages/geometry/src/radon.ts`.
+- Pole jsou souvislé části vybrané propustné vrstvy mezi pasy, stěnami z tvárnic a ručními předěly.
+  Rozděluje i konstrukce, která vrstvou prochází jen zčásti. Pole potvrdí uživatel, propojení dvou
+  polí a výjimka chtějí důvod. Zbytky menší než 0,1 m² se nehlásí.
+- Pole obsluhuje jen děrovaná trubka nebo odsávací místo, jehož střed v něm leží i výškou. Plná
+  trubka ve stejném půdorysu nestačí.
+- Cesta ven vede jen přes platné spoje dílů a výslovně navázané sestavy odvětrání. Kanalizace ani
+  větrání se do ní nedostanou, ani když mají stejný průměr a místo.
+- Tři informace jsou oddělené: napojená pole, prostupy bez úplného detailu a doložená účinnost.
+  Zapsané měření aplikace ukáže, ale neposuzuje.
+- Prostup odvětrání chce řešení, utěsnění a u desky i návaznost na izolaci. Navazující díly v téže
+  desce jsou jeden prostup. U kanalizace se detail desky hlídá, jen když projekt odvětrání má.
+- Pasivní způsob a příprava ventilátor neobjednají. Aktivnímu stačí koupit ho jednou, v potrubí,
+  nebo jako prvek v Elektru. Výtlak je druhý konec výrobku.
+- Doklad si pamatuje otisk provedení. Posun dílu, jiný výrobek nebo jiné řešení prostupu ho označí
+  k prověření, dokud ho uživatel nepotvrdí pro nový stav.
+- MCP: `service_check` s pohledem `radon`, zápis příkazy `radon.*` ke schválení.
+
+Limity: výška nad střechou se měří svisle proti rovině střechy v projektu. Odstup od oken bere okna a
+dveře v obvodových stěnách, střešní okna v projektu polohu nemají. Nízké místo se hledá z výšek dna,
+úplně vodorovný úsek se nehlásí. Dosah větve, výkon ventilátoru ani těsnost se nepočítají. Ověřeno na
+umělém domě `fixtures/radon`, ne na skutečné stavbě.
+
+### 9c Dvojité svorky (#304, #305)
 
 Zatím nezačaté.
 
@@ -366,3 +392,5 @@ Zatím nezačaté.
 - Smí se tabule po délce i po šířce řezat bez omezení, nebo má mít nejmenší dořez výchozí hodnotu?
 - Od kterého výrobce KG budete kupovat? S jeho technickým listem jde vyplnit profily hrdel a díly.
 - Jaký nejmenší a největší spád ležaté kanalizace má projekt hlídat? Bez zadání se nekontroluje.
+- Podle kterého projektu a vydání ČSN 73 0601 se bude odvětrání podloží dělat? Požadavky na odstupy
+  vyústění a řešení prostupů jsou zatím nezadané a aplikace je proto neposuzuje.

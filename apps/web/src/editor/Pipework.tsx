@@ -19,6 +19,7 @@ import { PipeBuild } from './PipeBuild';
 import { PipeCuts, PipeFindings } from './PipeFindings';
 import { PipePartForm } from './PipePartForm';
 import { PipeProducts } from './PipeProducts';
+import { PipeTargetPicker } from './PipeTarget';
 import { PipeProfile } from './PipeworkMap';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import { NO_PIPE_VIEW, type PipePick, type PipeView, currentPipes } from './pipeView';
@@ -55,7 +56,7 @@ export function Pipework({
       runId: a!.run.id,
       partId: x.partId,
       draft: null,
-      spot: { runId: a!.run.id, at: x.at },
+      spot: { floorId: a!.run.floorId, at: x.at },
     });
   return (
     <div className="foundation" data-testid="pipework">
@@ -140,7 +141,7 @@ export function Pipework({
             testId="pipe-run-settings"
             summary={t('pipework.run.settings', { mark: a.mark })}
           >
-            <RunForm key={a.run.id} run={a.run} pick={pick} />
+            <RunForm key={a.run.id} a={a} pick={pick} />
           </Disclosure>
         </>
       )}
@@ -174,7 +175,8 @@ function runFacts(x: PipeAssembly, t: TFunction) {
 }
 
 /** Začátek a společné údaje sestavy. */
-function RunForm({ run, pick }: { run: PipeRun; pick: PipePick }) {
+function RunForm({ a, pick }: { a: PipeAssembly; pick: PipePick }) {
+  const { run } = a;
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const { start, startEnd } = run;
@@ -291,6 +293,14 @@ function RunForm({ run, pick }: { run: PipeRun; pick: PipePick }) {
           onCommit={(note) => save({ note: note.trim() })}
         />
       </div>
+      <PipeTargetPicker
+        a={a}
+        value={run.startTarget}
+        label={t('pipework.run.startTarget')}
+        name="startTarget"
+        pick={pick}
+        onChange={(startTarget) => save({ startTarget })}
+      />
       <div className="foundation-picks">
         <Action
           small

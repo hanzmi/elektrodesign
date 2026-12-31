@@ -23,6 +23,7 @@ import {
   type Project,
   type RackDeviceKind,
   type RackLinkMedium,
+  type PipeUse,
 } from '@ed/core';
 import {
   MASONRY_AUX_UNIT,
@@ -189,6 +190,8 @@ export interface FoundationPart {
   stage: number | null;
   /** Jeden úsek pasu; u uzemnění je `id` uzel spoje nebo vývod. */
   runId?: Id;
+  /** U potrubí bez ID účel, který se má otevřít. */
+  use?: PipeUse;
 }
 
 /** Podíl jedné entity na řádku. Součet přes všechny zdroje dává množství řádku. */

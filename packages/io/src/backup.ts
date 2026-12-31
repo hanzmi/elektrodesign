@@ -118,6 +118,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   earthing: 'settings',
   earthwork: 'settings',
   pipework: 'building',
+  radon: 'building',
   foundation: 'building',
   roofs: 'building',
   stairs: 'building',

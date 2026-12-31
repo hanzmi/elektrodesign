@@ -2122,6 +2122,69 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(project().pipework).toEqual(before.pipework);
   });
 
+  it('odvětrání podloží: pole, cesta ven, způsob ochrany a doklad přes MCP', async () => {
+    const strip = (name: string, axes: number[][]) =>
+      command('foundation.saveStrip', {
+        ...{ name, widthMm: 400, heightMm: 800 },
+        axes: axes.map(([ax, ay, bx, by]) => ({
+          floorId: project().floorOrder[0]!,
+          a: { x: ax! + 200_000, y: ay! },
+          b: { x: bx! + 200_000, y: by! },
+        })),
+      });
+    const box = [
+      { x: 200_000, y: 0 },
+      { x: 208_000, y: 0 },
+      { x: 208_000, y: 6000 },
+      { x: 200_000, y: 6000 },
+    ];
+    await edit([
+      strip('Obvod radon', [
+        [0, 0, 8000, 0],
+        [8000, 0, 8000, 6000],
+        [8000, 6000, 0, 6000],
+        [0, 6000, 0, 0],
+      ]),
+      strip('Střed radon', [[4000, 0, 4000, 6000]]),
+      command('foundation.set', {
+        outline: { kind: 'own', polygons: [box] },
+        slab: { thicknessMm: 150, overhangMm: 0, concrete: '', mesh: '', meshLayers: 1 },
+        layers: [{ name: 'Štěrk', thicknessMm: 200 }],
+      }),
+      command('radon.save', { mode: 'passive', layer: 'Štěrk' }),
+    ]);
+    session.approve(pending!);
+    const read = () => call('service_check', { view: 'radon' }) as Promise<Record<string, never>>;
+    const before = await read();
+    expect(before['regions']).toMatchObject([{ areaM2: 20.16 }, { areaM2: 20.16 }]);
+    expect(JSON.stringify(before['items'])).toContain('není potvrzená jako pole');
+    await edit(
+      (before['regions'] as unknown as { at: object }[]).map((x) =>
+        command('radon.saveField', { at: x.at }),
+      ),
+    );
+    session.approve(pending!);
+    const after = await read();
+    expect(after).toMatchObject({
+      ...{ connected: 0, total: 2, proof: { effect: 'unverified' } },
+      fields: [{ state: 'empty' }, { state: 'empty' }],
+    });
+    expect(after['note']).toContain('není posouzení koncentrace');
+    await edit([
+      command('radon.saveRecord', {
+        ...{ kind: 'measurement', date: '2026-10-01', person: 'Měřič', value: 90, unit: 'Bq/m³' },
+      }),
+    ]);
+    session.approve(pending!);
+    await edit([command('radon.save', { mode: 'active' })]);
+    session.approve(pending!);
+    expect(await read()).toMatchObject({
+      proof: { effect: 'recheck' },
+      records: [{ state: 'changed' }],
+    });
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+  });
+
   it('zemnič podle pasů a spoje: cesta z kontroly, provedení, výjimka a nákup bez okna', async () => {
     const floorId = project().floorOrder[0]!;
     const corner = [
