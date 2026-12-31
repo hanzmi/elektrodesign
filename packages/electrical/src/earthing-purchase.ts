@@ -1,10 +1,10 @@
-import type { Id, Project } from '@ed/core';
+import type { EarthLeadItemKind, Id, Project } from '@ed/core';
 import { type EarthJoint, earthingNetwork } from '@ed/services';
 import { cutStock } from './cut-stock';
 
 /** Klíč řádku výkazu; pod ním je i cena. */
 export const earthJointKey = (
-  kind: 'clamp' | 'protection',
+  kind: 'clamp' | 'protection' | EarthLeadItemKind,
   name: string,
   code: string,
   unit: 'ks' | 'g' | 'm',

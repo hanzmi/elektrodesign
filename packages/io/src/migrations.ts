@@ -558,6 +558,15 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 72,
     };
   },
+  // vývody ze zemniče
+  72: (raw) => {
+    const work = raw['earthwork'] as object | undefined;
+    return {
+      ...raw,
+      ...(work && { earthwork: { ...work, leads: [] } }),
+      schemaVersion: 73,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

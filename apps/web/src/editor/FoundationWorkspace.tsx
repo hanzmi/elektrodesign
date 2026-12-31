@@ -15,6 +15,7 @@ import {
   PanelLeftContractRegular,
   PanelLeftExpandRegular,
 } from '@fluentui/react-icons';
+import { earthLeads } from '@ed/electrical';
 import { earthingNetwork } from '@ed/services';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -229,6 +230,7 @@ export function FoundationWorkspace() {
   const stopDrawing = useCallback(() => {
     setAxes((v) => (v?.stripId === null && v.axes.length ? { ...v, active: false } : null));
     setSlabTool(null);
+    setLeadPick(null);
   }, []);
   const [compact, setCompact] = useState(false);
   const [opacity, setOpacity] = useState(28);
@@ -243,6 +245,8 @@ export function FoundationWorkspace() {
   );
   const [mesh, setMesh] = useState<MeshView>(NO_MESH_VIEW);
   const [joint, setJoint] = useState<Id | null>(null);
+  const [lead, setLead] = useState<Id | null>(null);
+  const [leadPick, setLeadPick] = useState<{ done: (at: Point) => void } | null>(null);
   const [earthCut, setEarthCut] = useState<EarthCutDrawing | null>(null);
   const inspector = useRef<HTMLDivElement>(null);
   const level = plan.levels.find((l) => l.id === active) ?? plan.levels.at(-1);
@@ -307,7 +311,15 @@ export function FoundationWorkspace() {
             setSlabTool(null);
           },
         }
-      : null;
+      : earth && leadPick
+        ? {
+            kind: 'point',
+            onDone: (v) => {
+              leadPick.done(worldToLocal(v, placement));
+              setLeadPick(null);
+            },
+          }
+        : null;
   const floorHit = probe?.floors.find((f) => f.floorId === level.floorId);
   const hitNames =
     probe &&
@@ -339,6 +351,21 @@ export function FoundationWorkspace() {
     ],
     selected: joint,
     onPick: setJoint,
+    leads: earthLeads(p).flatMap(({ lead: x, end, issues, dims }) => {
+      if (!end) return [];
+      const at = (v: Point) => localToWorld(v, p.floors[end.floorId]!.placement);
+      return [
+        {
+          id: x.id,
+          name: x.name,
+          at: at(end),
+          ready: !issues.length,
+          dims: x.id === lead ? dims.map((v) => ({ mm: v.mm, to: at(v.to) })) : [],
+        },
+      ];
+    }),
+    lead,
+    onLead: setLead,
   };
   const lines = plan.routes.filter((r) => r.below && r.discipline !== 'earthing');
   const amount = level.kind === 'strips' ? totals.strips.reduce((a, s) => a + s.lengthM, 0) : 0;
@@ -600,7 +627,21 @@ export function FoundationWorkspace() {
             <p role="alert">{t('editor.commandRejected', { message: commandError })}</p>
           )}
           {earth && (
-            <EarthingPanel onDraw={drawing} joint={joint} onJoint={setJoint} onCut={setEarthCut} />
+            <EarthingPanel
+              onDraw={drawing}
+              joint={joint}
+              onJoint={setJoint}
+              onCut={setEarthCut}
+              leads={{
+                selected: lead,
+                onSelect: setLead,
+                picking: !!leadPick,
+                pick: (done) => {
+                  setCut(false);
+                  setLeadPick(done && { done });
+                },
+              }}
+            />
           )}
           {part === 'floor' && (
             <>

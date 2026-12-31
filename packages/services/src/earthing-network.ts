@@ -71,6 +71,15 @@ export interface EarthCrossing {
   /** Svislá vzdálenost vedení; do 1 mm je jde spojit. */
   gapMm: number;
 }
+export interface EarthLeadPath {
+  id: Id;
+  /** Úseky od zemniče ke konci, reverse = proti směru úseku. */
+  edges: { id: Id; reverse: boolean }[];
+  startNodeId: Id;
+  endNodeId: Id;
+  /** Cesta začíná na zemniči. */
+  earthed: boolean;
+}
 export interface EarthNetwork {
   edges: EarthEdge[];
   joints: EarthJoint[];
@@ -82,6 +91,8 @@ export interface EarthNetwork {
   bends: { nodeId: Id; at: EarthPoint; deg: number }[];
   /** Vodiče, které uzlem procházejí vcelku. */
   passes: { nodeId: Id; edgeIds: [Id, Id]; deg: number }[];
+  /** Cesty vývodů od zemniče ke konci; ztracený konec cestu nemá. */
+  leads: EarthLeadPath[];
   /** Uzavřená smyčka: každý uzel zemniče má aspoň dvě větve, null = bez zemniče. */
   closed: boolean | null;
 }
@@ -202,6 +213,35 @@ function compute(p: Project): EarthNetwork {
   };
 
   const work = p.earthwork;
+  const leads = (work?.leads ?? []).flatMap((x): EarthLeadPath[] => {
+    // uzel mohl splynout s jinou trasou na stejném místě
+    const end =
+      edges.find((e) => p.routeEdges[e.id]!.a === x.endNodeId)?.a ??
+      edges.find((e) => p.routeEdges[e.id]!.b === x.endNodeId)?.b;
+    // konec na zemniči nebo v rozvětvení není vývod
+    if (!end || at.get(end)?.length !== 1) return [];
+    let edge: EarthEdge | undefined = at.get(end)![0];
+    const path: EarthLeadPath['edges'] = [];
+    let node = end;
+    while (edge) {
+      const last: EarthEdge = edge;
+      path.unshift({ id: last.id, reverse: last.b !== node });
+      node = last.a === node ? last.b : last.a;
+      const list: EarthEdge[] = at.get(node)!;
+      const next = list.find((e) => e.id !== last.id);
+      const goesOn =
+        list.length === 2 && next && (next.medium !== 'electrode' || last.medium === 'electrode');
+      edge = goesOn && !path.some((v) => v.id === next.id) ? next : undefined;
+    }
+    const used = new Set(path.map((v) => v.id));
+    const earthed = at.get(node)!.some((e) => e.medium === 'electrode' && !used.has(e.id));
+    return [{ id: x.id, edges: path, startNodeId: node, endNodeId: end, earthed }];
+  });
+  const spare = new Set(
+    leads.flatMap((x) =>
+      work!.leads.find((v) => v.id === x.id)!.purpose === 'spare' ? [x.endNodeId] : [],
+    ),
+  );
   const details = new Map(work?.details.map((x) => [x.id, x]));
   const joints: EarthJoint[] = [];
   const bends: EarthNetwork['bends'] = [];
@@ -240,7 +280,7 @@ function compute(p: Project): EarthNetwork {
     let kind: EarthJointKind | null = null;
     if (list.length === 1) {
       if (rods.has(nodeId)) kind = 'rod';
-      else if (!ended.has(nodeId) && !atDevice(p, here))
+      else if (!ended.has(nodeId) && !spare.has(nodeId) && !atDevice(p, here))
         openEnds.push({ nodeId, edgeId: list[0]!.id, at: here });
     } else if (through.length === 1 && !left.length) {
       if (rods.has(nodeId)) kind = 'rod';
@@ -325,7 +365,7 @@ function compute(p: Project): EarthNetwork {
         ring.set(x, (ring.get(x) ?? new Set()).add(y));
   const closed = ring.size ? hasLoop(ring) : null;
   joints.sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1));
-  return { edges, joints, crossings, openEnds, bends, passes, closed };
+  return { edges, joints, crossings, openEnds, bends, passes, leads, closed };
 }
 
 /** Shoda označení vodiče bez ohledu na mezery a znak násobení. */

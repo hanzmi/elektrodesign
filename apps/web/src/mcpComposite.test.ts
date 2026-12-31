@@ -2037,6 +2037,25 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect((await check('cut')).items).toMatchObject([
       { totals: { pieces: 2, joints: 2, bought: 2, boughtMm: 40_000 }, issues: [] },
     ]);
+
+    const edge = Object.values(project().routeEdges).find(
+      (e) => project().routes[e.routeId]!.discipline === 'earthing',
+    )!;
+    const { x, y } = project().routeNodes[edge.a]!;
+    await edit([
+      command('earthing.addLead', {
+        edgeId: edge.id,
+        x,
+        y,
+        endZMm: 300,
+        purpose: 'spare',
+        parts: [{ material: 'CYA 25', finish: 'insulated', toZMm: null }],
+      }),
+    ]);
+    session.approve(pending!);
+    expect((await check('leads')).items).toMatchObject([
+      { lead: { name: 'V01' }, heightMm: 300, sections: [{ finish: 'insulated' }] },
+    ]);
     expect(loadEdc(saveEdc(project())).project).toEqual(project());
   });
 

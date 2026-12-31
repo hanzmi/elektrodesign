@@ -49,7 +49,7 @@ export function earthingQuantities(p: Project): ServiceQuantity[] {
     old.sources.push(source);
     rows.set(id, old);
   };
-  const laps = earthLaps(earthingNetwork(p));
+  const laps = earthLaps(p);
   for (const e of earthingNetwork(p).edges)
     if (e.medium)
       add(

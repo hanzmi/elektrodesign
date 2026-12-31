@@ -8,6 +8,7 @@ import {
   type PanelAccessoryKind,
 } from '@ed/catalog';
 import {
+  type EarthLeadItemKind,
   FINISH_SLOTS,
   ROOF_EDGES,
   isCompany,
@@ -47,6 +48,7 @@ import {
   type BomPanelDeviceRow,
   type BomSource,
 } from './bom';
+import { earthLeadItems } from './earthing-leads';
 import { earthJointKey, earthingPurchase } from './earthing-purchase';
 import { stripParts } from './led-run';
 import { deviceInfos } from './proposal';
@@ -120,8 +122,13 @@ export type BomSpec =
   /** Střecha; `size` je tloušťka vrstvy, průřez dřeva nebo rozměr okna v mm. */
   | { group: 'roof'; kind: RoofPart; name: string; size: number[] }
   | { group: 'stairs'; kind: StairPart; name: string }
-  /** Svorky a protikorozní ochrana spojů uzemnění. */
-  | { group: 'earthJoint'; kind: 'clamp' | 'protection'; name: string; code: string }
+  /** Svorky a protikorozní ochrana spojů uzemnění, díly vývodů. */
+  | {
+      group: 'earthJoint';
+      kind: 'clamp' | 'protection' | EarthLeadItemKind;
+      name: string;
+      code: string;
+    }
   /** Fotovoltaické panely rozložené na střeše. */
   | { group: 'pv'; name: string; wp: number }
   | {
@@ -523,6 +530,23 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
         missing: 0,
       });
     }
+  }
+
+  for (const { kind, name, code, unit, sources } of earthLeadItems(p)) {
+    const row = line(
+      earthJointKey(kind, name, code, unit),
+      { group: 'earthJoint', kind, name, code },
+      'electrical',
+      unit,
+    );
+    for (const x of sources)
+      add(row, {
+        id: x.leadId,
+        at: { kind: 'routeEdge', id: x.edgeId },
+        roomId: null,
+        qty: x.qty,
+        missing: 0,
+      });
   }
 
   // ------------------------------------------------------------------ zdivo

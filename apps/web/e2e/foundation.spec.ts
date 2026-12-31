@@ -611,4 +611,30 @@ test('zemnič podle pasů: obvod, spoje, provedení a nákup', async ({ page }) 
   await expect(base.getByTestId('earthwork-buy')).toContainText('4 ks');
   await base.getByTestId('earth-cut-pieces').scrollIntoViewIfNeeded();
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-earth-cut.png' });
+
+  // vývod: kliknutí na zemnič nakreslí holou a izolovanou část
+  await base.getByTestId('earth-lead-new').click();
+  await expect(base.getByTestId('earth-lead-pick')).toBeDisabled();
+  await base.getByTestId('earth-lead-new-purpose').selectOption('spare');
+  await base.getByTestId('earth-lead-new-height').fill('500');
+  await base.getByTestId('earth-lead-new-kind').selectOption('both');
+  await base.getByTestId('earth-lead-new-bare').fill('FeZn 30 × 4');
+  await base.getByTestId('earth-lead-new-insulated').fill('CYA 25');
+  await base.getByTestId('earth-lead-new-change').fill('0');
+  await base.getByTestId('earth-lead-pick').click();
+  const mark = (await base.getByTestId('earth-joint-mark').first().boundingBox())!;
+  const map = (await base.getByTestId('base-map').boundingBox())!;
+  await page.mouse.click(map.x + map.width / 2, mark.y + mark.height / 2);
+  await expect(base.getByTestId('earth-lead')).toContainText('V01 · připravená rezerva');
+  await expect(base.getByTestId('earth-lead')).toContainText('500 mm nad podlahou');
+  await base.getByTestId('earth-lead-mark').click();
+  await expect(base.getByTestId('earth-lead-dim')).toHaveText(['250', /^32\d\d$/]);
+  await commit('earth-lead-extra', '300');
+  await base.getByTestId('earth-lead-item-name').fill('Chránička 50');
+  await base.getByTestId('earth-lead-item-length').fill('500');
+  await base.getByTestId('earth-lead-item-add').click();
+  await expect(base.getByTestId('earth-lead-items')).toContainText('délka 500 mm');
+  await expect(base.getByTestId('earthing-quantities')).toContainText('CYA 25');
+  await base.getByTestId('earth-lead').scrollIntoViewIfNeeded();
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-earth-lead.png' });
 });

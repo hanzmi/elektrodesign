@@ -1,5 +1,13 @@
 import {
   CommandError,
+  type CommandContext,
+  EARTH_FINISHES,
+  type EarthFinish,
+  type EarthLeadInput,
+  earthLeadInputFields,
+  emptyEarthwork,
+  nextRouteLabel,
+  putEarthLead,
   type Id,
   type Project,
   EARTH_CUT_GOALS,
@@ -11,7 +19,9 @@ import {
 import { type Draft } from 'immer';
 import { z } from 'zod';
 import { splitEarthwork, wallAlong } from './route-commands';
-import { distance } from './vec2';
+import { resolveDevice } from './devices';
+import { projectOnSegment } from './segment';
+import { type Vec2, distance } from './vec2';
 
 const id = z.string().refine((v): v is Id => isId(v), 'Neplatné ID');
 type D = Draft<Project>;
@@ -49,6 +59,40 @@ function dropAuto(d: D, material: string) {
   }
 }
 
+/** Vloží do úseku uzel ve vzdálenosti od začátku; tvar ani výška vedení se nezmění. */
+function splitAt(d: D, ctx: CommandContext, e: D['routeEdges'][Id], atMm: number) {
+  const [a, b] = [d.routeNodes[e.a]!, d.routeNodes[e.b]!];
+  const len = Math.hypot(distance(a, b), b.zMm - a.zMm);
+  if (e.laying === 'riser' || a.floorId !== b.floorId || distance(a, b) < 1 || atMm >= len)
+    throw new CommandError('Místo musí ležet uvnitř vodorovného nebo šikmého úseku.');
+  const t = atMm / len;
+  const mid = ctx.ids.next();
+  d.routeNodes[mid] = {
+    id: mid,
+    origin: 'auto',
+    locked: false,
+    floorId: a.floorId,
+    x: a.x + (b.x - a.x) * t,
+    y: a.y + (b.y - a.y) * t,
+    zMm: a.zMm + (b.zMm - a.zMm) * t,
+  };
+  const rest = ctx.ids.next();
+  d.routeEdges[rest] = {
+    id: rest,
+    origin: e.origin,
+    locked: false,
+    routeId: e.routeId,
+    a: mid,
+    b: e.b,
+    laying: e.laying,
+    wallId: e.wallId,
+    maxCables: e.maxCables,
+  };
+  splitEarthwork(d, e.id, rest, e.b);
+  e.b = mid;
+  return { mid, rest };
+}
+
 const place = z.union([
   /** Spoj ve stávajícím uzlu; over = úsek, jehož díl nese přesah. */
   z.strictObject({ nodeId: id, over: id.optional() }),
@@ -81,13 +125,7 @@ export const applyEarthCut = defineCommand<ApplyEarthCut>(
   (d, { material, joints, goal }, ctx) => {
     const key = earthMaterialKey(material);
     dropAuto(d, key);
-    const work = (d.earthwork ??= {
-      details: [],
-      defaults: {},
-      joints: {},
-      stock: [],
-      noJoint: [],
-    });
+    const work = (d.earthwork ??= emptyEarthwork());
     const stock = work.stock.find((x) => earthMaterialKey(x.material) === key);
     if (goal && stock) stock.goal = goal;
     // nejdřív uzly, pak úseky od konce, ať začátek drží původní ID
@@ -112,35 +150,7 @@ export const applyEarthCut = defineCommand<ApplyEarthCut>(
         throw new CommandError('Spoj neleží na vybraném vodiči.');
       if (e.locked || work.noJoint.includes(e.id))
         throw new CommandError('Na zamčeném nebo vyloučeném úseku spoj být nemůže.');
-      const [a, b] = [d.routeNodes[e.a]!, d.routeNodes[e.b]!];
-      const len = Math.hypot(distance(a, b), b.zMm - a.zMm);
-      if (e.laying === 'riser' || a.floorId !== b.floorId || distance(a, b) < 1 || x.atMm >= len)
-        throw new CommandError('Spoj musí ležet uvnitř vodorovného nebo šikmého úseku.');
-      const t = x.atMm / len;
-      const mid = ctx.ids.next();
-      const auto = { origin: 'auto' as const, locked: false };
-      d.routeNodes[mid] = {
-        id: mid,
-        floorId: a.floorId,
-        x: a.x + (b.x - a.x) * t,
-        y: a.y + (b.y - a.y) * t,
-        zMm: a.zMm + (b.zMm - a.zMm) * t,
-        ...auto,
-      };
-      const rest = ctx.ids.next();
-      d.routeEdges[rest] = {
-        id: rest,
-        origin: e.origin,
-        locked: false,
-        routeId: e.routeId,
-        a: mid,
-        b: e.b,
-        laying: e.laying,
-        wallId: e.wallId,
-        maxCables: e.maxCables,
-      };
-      splitEarthwork(d, e.id, rest, e.b);
-      e.b = mid;
+      const { mid, rest } = splitAt(d, ctx, e, x.atMm);
       work.joints[mid] = {
         detailId: null,
         split: true,
@@ -179,4 +189,107 @@ export const moveEarthJoint = defineCommand<{ nodeId: Id; byMm: number }>(
     delete joint.auto;
   },
   z.strictObject({ nodeId: id, byMm: z.number() }),
+);
+
+const leadPart = z.strictObject({
+  material: z.string().trim().min(1).max(120),
+  finish: z.enum(EARTH_FINISHES).nullable(),
+  /** Výška, ve které část končí a začíná další; u poslední části null. */
+  toZMm: z.number().nullable(),
+});
+const addLeadInput = z.strictObject({
+  /** Úsek zemniče a místo napojení v souřadnicích podlaží. */
+  edgeId: id,
+  x: z.number(),
+  y: z.number(),
+  /** Výška konce nad podlahou podlaží. */
+  endZMm: z.number().min(-100_000).max(100_000),
+  parts: z.array(leadPart).min(1).max(5),
+  ...earthLeadInputFields,
+});
+export type AddEarthLead = EarthLeadInput & {
+  edgeId: Id;
+  x: number;
+  y: number;
+  endZMm: number;
+  parts: z.infer<typeof leadPart>[];
+};
+/**
+ * Nakreslí vývod ze zemniče: svisle do výšky konce a k cílovému prvku. Každá část s jiným vodičem je
+ * vlastní trasa, takže na přechodu vznikne skutečný spoj.
+ */
+export const addEarthLead = defineCommand<AddEarthLead>(
+  'earthing.addLead',
+  (d, { edgeId, x, y, endZMm, parts, ...lead }, ctx) => {
+    const e = d.routeEdges[edgeId];
+    if (!e || d.routes[e.routeId]?.discipline !== 'earthing')
+      throw new CommandError('Vyberte místo na zemniči.');
+    if (e.locked) throw new CommandError('Úsek zemniče je zamčený.');
+    const [a, b] = [d.routeNodes[e.a]!, d.routeNodes[e.b]!];
+    const { floorId } = a;
+    const len = Math.hypot(distance(a, b), b.zMm - a.zMm);
+    const at = Math.min(1, Math.max(0, projectOnSegment({ x, y }, a, b).t)) * len;
+    const start = at <= 1 ? a.id : at >= len - 1 ? b.id : splitAt(d, ctx, e, at).mid;
+    const from = d.routeNodes[start]!;
+
+    const { target } = lead;
+    let goal: Vec2 | null = null;
+    if (target) {
+      const item = (target.kind === 'unit' ? d.units : d.devices)[target.id];
+      if (!item) throw new CommandError('Cílový prvek vývodu neexistuje.');
+      if (item.floorId !== floorId)
+        throw new CommandError('Cílový prvek je na jiném podlaží než zemnič.');
+      const { x: ux, y: uy } =
+        target.kind === 'unit'
+          ? d.units[target.id]!
+          : (resolveDevice(d as Project, d.devices[target.id]!)?.pose ?? from);
+      goal = { x: ux, y: uy };
+    }
+    const own = { origin: 'manual' as const, locked: false };
+    const finish: Record<string, EarthFinish> = {};
+    let node: Id = start;
+    let z = from.zMm;
+    const step = (routeId: Id, to: Vec2, zMm: number) => {
+      const prev = d.routeNodes[node]!;
+      if (Math.hypot(distance(prev, to), zMm - prev.zMm) < 1) return;
+      const nodeId = ctx.ids.next();
+      d.routeNodes[nodeId] = { id: nodeId, ...own, floorId, x: to.x, y: to.y, zMm };
+      const edge = ctx.ids.next();
+      d.routeEdges[edge] = {
+        id: edge,
+        ...own,
+        routeId,
+        a: node,
+        b: nodeId,
+        laying: 'floorConduit',
+        wallId: wallAlong(d as Project, floorId, prev, to),
+        maxCables: null,
+      };
+      node = nodeId;
+    };
+    const up = Math.sign(endZMm - z) || 1;
+    parts.forEach((part, i) => {
+      const last = i === parts.length - 1;
+      const to = last ? endZMm : part.toZMm;
+      if (to === null || (!last && ((to - z) * up <= 0 || (endZMm - to) * up <= 0)))
+        throw new CommandError('Přechod vodičů musí ležet mezi zemničem a koncem vývodu.');
+      const routeId = ctx.ids.next();
+      d.routes[routeId] = {
+        id: routeId,
+        ...own,
+        label: nextRouteLabel(d as Project, 'T'),
+        discipline: 'earthing',
+        lvSeparation: null,
+        medium: lead.purpose === 'down' ? 'downConductor' : 'bonding',
+        material: part.material,
+      };
+      if (part.finish) finish[routeId] = part.finish;
+      step(routeId, from, to);
+      if (last && goal) step(routeId, goal, to);
+      z = to;
+    });
+    if (node === start) throw new CommandError('Konec vývodu je v místě napojení.');
+    putEarthLead(d, () => ctx.ids.next(), { ...lead, finish, endNodeId: node });
+  },
+  addLeadInput,
 );

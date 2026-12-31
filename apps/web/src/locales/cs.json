@@ -6745,7 +6745,10 @@
         "saveStock": "Změnit délky a pravidla dělení vodiče",
         "setNoJoint": "Změnit úsek bez spoje",
         "applyCut": "Použít dělení vodiče",
-        "moveJoint": "Posunout spoj uzemnění"
+        "moveJoint": "Posunout spoj uzemnění",
+        "saveLead": "Změnit vývod ze zemniče",
+        "removeLead": "Zrušit popis vývodu",
+        "addLead": "Přidat vývod ze zemniče"
       }
     }
   },
@@ -8583,7 +8586,11 @@
     "tooLong": "kus je delší než role",
     "bom": {
       "clamp": "Svorka uzemnění",
-      "protection": "Ochrana spoje"
+      "protection": "Ochrana spoje",
+      "sleeve": "Chránička vývodu",
+      "guard": "Návlek vývodu",
+      "seal": "Těsnění prostupu",
+      "label": "Štítek vývodu"
     },
     "cut": {
       "title": "Dělení na role a tyče",
@@ -8668,6 +8675,92 @@
       "move": "Posunout o (mm)",
       "moveDo": "Posunout",
       "drop": "Zrušit navržené spoje"
+    },
+    "lead": {
+      "title": "Vývody ze zemniče",
+      "count": "Vývodů: {{n}}, nevyřešených {{open}}",
+      "add": "Nový vývod",
+      "pick": "Vybrat místo na zemniči",
+      "picking": "Klikněte v nákresu na zemnič",
+      "far": "Klikněte blíž k zemniči.",
+      "purpose": "Účel",
+      "purposes": {
+        "met": "hlavní přípojnice",
+        "down": "svod",
+        "bonding": "pospojování",
+        "test": "zkušební místo",
+        "device": "technologické zařízení",
+        "spare": "připravená rezerva"
+      },
+      "target": "Kam vede",
+      "noTarget": "nevybráno",
+      "freeEnd": "volný konec",
+      "heightFrom": "Výšku měřit od",
+      "from": {
+        "floor": "podlahy",
+        "ground": "terénu"
+      },
+      "height": "Výška konce (mm)",
+      "heightValue": {
+        "floor": "{{v}} mm nad podlahou",
+        "ground": "{{v}} mm nad terénem"
+      },
+      "kind": "Provedení",
+      "kinds": {
+        "bare": "holý",
+        "insulated": "izolovaný",
+        "both": "kombinovaný"
+      },
+      "bare": "Holý vodič",
+      "insulated": "Izolovaný vodič",
+      "change": "Výška přechodu (mm)",
+      "existing": "Doplnit stávající vedení",
+      "existingHint": "Popíše nakreslený konec jako vývod. Trasu, materiál ani svorku nepřidá.",
+      "describe": "Popsat jako vývod",
+      "name": "Označení",
+      "startExtra": "Přídavek u zemniče (mm)",
+      "endExtra": "Přídavek na konci (mm)",
+      "included": "Přídavky už jsou v nakreslené délce",
+      "strip": "Odizolovat konec (mm)",
+      "note": "Poznámka na štítek",
+      "finish": "{{label}} · {{material}}",
+      "finishUnset": "neurčeno",
+      "section": "{{material}} · {{finish}} · {{m}} m",
+      "length": "celkem {{m}} m",
+      "dims": "od hran {{list}} mm",
+      "mesh": "Prochází deskou v místě sítě. Prostup výztuží vyřešte se statikem, sám se nevyřízne.",
+      "state": {
+        "spare": "připravená rezerva",
+        "ok": "připojeno: {{v}}",
+        "open": "nevyřešeno"
+      },
+      "items": "Chráničky a díly",
+      "item": {
+        "sleeve": "chránička",
+        "guard": "návlek na vodiči",
+        "seal": "těsnění",
+        "label": "štítek"
+      },
+      "itemName": "Výrobek",
+      "itemFrom": "Začátek od zemniče (mm)",
+      "itemLength": "Délka (mm)",
+      "itemAdd": "Přidat díl",
+      "itemRemove": "Odebrat",
+      "itemAt": "od {{from}} mm, délka {{length}} mm",
+      "pull": "Dotáhnout k cíli",
+      "remove": "Zrušit popis vývodu",
+      "show": "Ukázat",
+      "issue": {
+        "lost": "Konec vývodu v nákresu už není. Zrušte popis, nebo vedení znovu nakreslete.",
+        "noStart": "Vedení nevede k zemniči.",
+        "noTarget": "Vyberte, kam vývod vede, nebo ho označte jako rezervu.",
+        "targetLost": "Cílový prvek byl smazán. Vedení zůstalo.",
+        "targetFar": "Konec vývodu k cílovému prvku nedosahuje.",
+        "finish": "Určete, která část je holá a která izolovaná.",
+        "joint": "Některý spoj na vývodu není vyřešený.",
+        "itemOut": "Chránička nebo díl přesahuje délku vývodu.",
+        "ground": "Zadejte úroveň terénu v Základech."
+      }
     }
   }
 }

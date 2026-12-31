@@ -124,6 +124,7 @@ import {
   rowBalance,
 } from '@ed/geometry';
 import {
+  earthLeads,
   earthMaterials,
   earthingCut,
   earthingPurchase,
@@ -1040,6 +1041,7 @@ const handlers: Handlers = {
       };
     }
     if (layCut !== undefined) return { ...proposeEarthCut(p, layCut) };
+    if (view === 'leads') return page<object>(earthLeads(p), { offset, limit });
     if (view === 'cut')
       return page<object>(
         earthMaterials(p).map((material) => earthingCut(p, material)),

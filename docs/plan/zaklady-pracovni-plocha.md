@@ -167,7 +167,20 @@ Verze 71 nic nepřevádí, provedení spojů je nové nepovinné pole.
 - Bilance: koupené a skladové délky = díly s přesahy + řezy + zbytky + odpad.
 
 Verze 72 přidává k uzemnění prázdné délky a zakázané úseky. Zbývá: spotřeba skladového zbytku se neodečítá
-ze skladu v Řízení, výkaz materiálu má dál metry a ne role, spoj nejde táhnout myší. Dál vývody (#285).
+ze skladu v Řízení, výkaz materiálu má dál metry a ne role, spoj nejde táhnout myší.
+
+## Část 6c: vývody (#285)
+
+- Vývod je popis nad skutečnou trasou: drží jen koncový uzel, účel, cíl, přídavky a díly. Cesta
+  k zemniči, materiál, délky a spoje se berou z nákresu, takže se nic nezapisuje dvakrát.
+- Nový vývod vede svisle do výšky konce a pak k cíli. Každý jiný vodič je vlastní trasa, na přechodu je
+  skutečný spoj. Návlek na souvislém vodiči spoj ani dělení nepřidá.
+- Přídavky na koncích jdou do dělení i do výkazu, pokud už nejsou v nakreslené délce.
+- Rezerva se nepočítá jako připojení přípojnice, i když u ní končí. Smazaný cíl nechá trasu a ohlásí se.
+- Průchod deskou se sítí se jen ohlásí, výztuž se nevyřezává.
+
+Verze 73 přidává prázdný seznam vývodů. Zbývá: střet s pruty ve ztraceném bednění (část 7), obcházení
+konstrukcí při návrhu cesty, tisk štítků (část 8).
 
 ## Otázky pro uživatele
 

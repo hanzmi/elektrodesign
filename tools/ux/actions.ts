@@ -1062,6 +1062,7 @@ export const actions: Action[] = [
       'editor/EarthingPanel.tsx': ['*'],
       'editor/EarthingJoints.tsx': ['*'],
       'editor/EarthingCut.tsx': ['*'],
+      'editor/EarthingLeads.tsx': ['*'],
       'editor/Panels.tsx': ['route-tool-material'],
     },
     'earthing',
