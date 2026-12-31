@@ -995,6 +995,7 @@ export const actions: Action[] = [
       'editor/FoundationOrders.tsx': ['*'],
       'editor/FoundationMesh.tsx': ['*'],
       'editor/FoundationBlocks.tsx': ['*'],
+      'editor/FoundationLaying.tsx': ['*'],
     },
     'foundation',
     'Základy',

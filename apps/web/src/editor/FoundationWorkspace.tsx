@@ -1,5 +1,6 @@
 import { type Id, type Point, saveFoundationStrip } from '@ed/core';
 import {
+  blockLayout,
   foundationBlocks,
   foundationMeshes,
   foundationPlan,
@@ -26,6 +27,8 @@ import { useProjectStore } from '../store';
 import { toNumber } from '../ui/number';
 import { localToWorld, worldToLocal } from './view';
 import { FoundationBlocks, toggleBlock } from './FoundationBlocks';
+import { type BlockDrawing, type BlockView, NO_BLOCK_VIEW } from './FoundationBlocksMap';
+import { courseLevels } from './FoundationLaying';
 import { FoundationMesh } from './FoundationMesh';
 import { type MeshView, NO_MESH_VIEW } from './FoundationMeshMap';
 import { FoundationMap, type MapTool } from './FoundationMap';
@@ -246,7 +249,7 @@ export function FoundationWorkspace() {
     mainView === 'earthing' ? 'earth' : 'edit',
   );
   const [mesh, setMesh] = useState<MeshView>(NO_MESH_VIEW);
-  const [blockIds, setBlockIds] = useState<Id[]>([]);
+  const [blockView, setBlockView] = useState<BlockView>(NO_BLOCK_VIEW);
   const [joint, setJoint] = useState<Id | null>(null);
   const [lead, setLead] = useState<Id | null>(null);
   const [leadPick, setLeadPick] = useState<{ done: (at: Point) => void } | null>(null);
@@ -335,6 +338,29 @@ export function FoundationWorkspace() {
     ].filter(Boolean);
   const meshes = part === 'mesh' ? foundationMeshes(p) : [];
   const meshLayer = meshes.find((x) => x.layer.id === mesh.layerId) ?? meshes[0];
+  const layout = part === 'blocks' ? blockLayout(p) : null;
+  const onLevel = (x: { floorId: Id }) => x.floorId === level.floorId;
+  const courses = layout ? courseLevels(layout) : [];
+  const rowAt = (z: number | undefined) =>
+    layout?.pieces.filter(
+      (x) => Math.round(x.z0) === z && onLevel(layout.lines.find((l) => l.id === x.lineId)!),
+    ) ?? [];
+  const blocks: BlockDrawing | null = layout && {
+    view: blockView,
+    faulty: new Set([
+      ...foundationBlocks(p).issues.map((x) => x.wallId),
+      ...layout.issues.map((x) => x.wallId),
+    ]),
+    row: blockView.z === null ? [] : rowAt(blockView.z),
+    below: blockView.z === null ? [] : rowAt(courses[courses.indexOf(blockView.z) - 1]),
+    starts: layout.lines.filter(onLevel),
+    placement,
+    onPick: (id, piece) => {
+      if (piece && id) setBlockView({ ...blockView, ids: [id], piece, mark: null });
+      else if (id && blockView.z === null)
+        setBlockView({ ...blockView, ids: toggleBlock(blockView.ids, id), mark: null });
+    },
+  };
   const network = earth ? earthingNetwork(p) : null;
   const earthMarks = network && {
     list: [
@@ -500,15 +526,7 @@ export function FoundationWorkspace() {
                   }
                 : null
             }
-            blocks={
-              part === 'blocks'
-                ? {
-                    selected: blockIds,
-                    faulty: new Set(foundationBlocks(p).issues.map((x) => x.wallId)),
-                    onPick: (id) => id && setBlockIds(toggleBlock(blockIds, id)),
-                  }
-                : null
-            }
+            blocks={blocks}
             earth={earth}
             joints={earth ? earthMarks : null}
             cut={earth ? earthCut : null}
@@ -544,7 +562,7 @@ export function FoundationWorkspace() {
                     else if (s.kind === 'baseLayer') setActive('layers');
                     else if (s.kind === 'formBlock') {
                       setActive('strips');
-                      setBlockIds([s.sourceId]);
+                      setBlockView({ ...NO_BLOCK_VIEW, ids: [s.sourceId] });
                       setPanel('blocks');
                       return;
                     } else setActive(s.floorId);
@@ -760,9 +778,9 @@ export function FoundationWorkspace() {
               ))}
             </>
           )}
-          {part === 'blocks' && (
+          {part === 'blocks' && layout && (
             <div className="foundation">
-              <FoundationBlocks selected={blockIds} onSelect={setBlockIds} />
+              <FoundationBlocks layout={layout} view={blockView} setView={setBlockView} />
             </div>
           )}
           {part === 'mesh' && (

@@ -576,6 +576,23 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 74,
     };
   },
+  // pravidla kladení tvárnic a ruční zásahy do kladečského plánu
+  74: (raw) => {
+    const f = raw['foundation'] as { blockTypes?: object[]; blockWalls?: object[] } | undefined;
+    const laying = { cuts: null, cutAtMm: [], minCutMm: null, kerfMm: null, bondMm: null };
+    const own = { startJoin: 'bond', endJoin: 'bond', openings: [], starts: [], fixed: [] };
+    return {
+      ...raw,
+      ...(f && {
+        foundation: {
+          ...f,
+          blockTypes: (f.blockTypes ?? []).map((x) => ({ ...x, laying })),
+          blockWalls: (f.blockWalls ?? []).map((x) => ({ ...x, ...own })),
+        },
+      }),
+      schemaVersion: 75,
+    };
+  },
 };
 
 export function schemaVersionOf(raw: Raw): number {

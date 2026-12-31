@@ -77,7 +77,9 @@
 
 **Vývody ze zemniče.** Vývod V01, V02… přidáte kliknutím na zemnič: vyberete účel, cílový prvek, výšku konce od podlahy nebo terénu a holé, izolované či kombinované provedení. U vybraného vývodu nákres ukáže dvě kóty od hran. Zadat jde přídavky na zakončení, chráničky, návleky, těsnění a štítky, vše se propíše do výkazu. Už nakreslené vedení popíšete jako vývod bez další trasy. Aplikace ohlásí smazaný nebo posunutý cíl a připravenou rezervu nepočítá jako připojení.
 
-**Ztracené bednění nad pasem.** Základy → Základové pasy → Bednění. Zadáte typ tvárnice podle výrobce, vyberete pasy a počet řad. Řez hned ukáže šířku, spodní a horní výšku, polohu na pasu a mezeru k desce. K cílové výšce aplikace napíše, kolik celých řad se vejde a kolik milimetrů zbývá. Upozorní na přesah mimo pas i na kolizi s deskou. Bednění je vidět i ve 3D a v řezu. Kusy a beton výplně přidá kladečský plán.
+**Ztracené bednění nad pasem.** Základy → Základové pasy → Bednění. Zadáte typ tvárnice podle výrobce, vyberete pasy a počet řad. Řez hned ukáže šířku, spodní a horní výšku, polohu na pasu a mezeru k desce. K cílové výšce aplikace napíše, kolik celých řad se vejde a kolik milimetrů zbývá. Upozorní na přesah mimo pas i na kolizi s deskou. Bednění je vidět i ve 3D a v řezu.
+
+**Kladečský plán ztraceného bednění.** Na záložce Bednění aplikace rozkreslí každou řadu na kusy: střídá průchod stěn v rozích, křížení a napojení, hlídá posun spár, vynechá otvory a dva dořezy dá z jedné tvárnice, když to prořez dovolí. Řady listujete šipkami, pod nimi je pohled na celý běh. Kus jde posunout, zkrátit nebo zamknout, zbytek se dopočítá. Co povolené kusy nevyplní, se ukáže jako mezera s rozměrem. Výkaz bere počet tvárnic ke koupi i položených dílů. Beton výplně zatím chybí.
 
 **Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
 

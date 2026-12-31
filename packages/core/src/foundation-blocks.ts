@@ -32,6 +32,19 @@ export const BLOCK_FILL_METHODS = [
   'm3PerM2',
   'cavity',
 ] as const;
+export const BLOCK_CUT_RULES = ['none', 'marked', 'any'] as const;
+/** Pravidla kladení podle výrobce; null = nezadané. */
+export const blockLayingSchema = z.strictObject({
+  /** none = kusy se neřežou, marked = jen v povolených místech, any = kdekoli. */
+  cuts: z.enum(BLOCK_CUT_RULES).nullable(),
+  /** Povolená místa řezu od levého čela běžného kusu. */
+  cutAtMm: z.array(size).max(50),
+  minCutMm: size.nullable(),
+  /** Prořez jednoho řezu; null = dořezy se mezi sebou nesdílejí. */
+  kerfMm: z.number().min(0).max(100).nullable(),
+  /** Nejmenší posun styčných spár sousedních řad. */
+  bondMm: size.nullable(),
+});
 export const blockTypeFields = {
   name: name.min(1),
   maker: name,
@@ -59,6 +72,7 @@ export const blockTypeFields = {
       note: z.string().trim().max(500),
     })
     .nullable(),
+  laying: blockLayingSchema,
   perPallet: z.int().min(1).max(10_000).nullable(),
   source: z.string().trim().max(500),
   date: z.string().max(10),
@@ -71,6 +85,27 @@ export const blockPlaceSchema = z.discriminatedUnion('kind', [
   /** Samostatná stěna v souřadnicích podlaží, výška nad ±0. */
   z.strictObject({ kind: z.literal('own'), floorId: id, a: point, b: point, baseMm: level }),
 ]);
+const rowNumber = z.int().min(1).max(100);
+/** Otvor nebo prostup; poloha od začátku úseku, výšky nad ±0. */
+export const blockOpeningSchema = z
+  .strictObject({
+    name,
+    fromMm: z.number().finite(),
+    toMm: z.number().finite(),
+    bottomMm: level,
+    topMm: level,
+  })
+  .refine((v) => v.toMm > v.fromMm && v.topMm > v.bottomMm, 'Otvor má nulový rozměr.');
+/** Ručně položený nebo zamčený kus; návrh ho nemění. */
+export const blockFixedSchema = z.strictObject({
+  row: rowNumber,
+  /** Levý okraj od začátku úseku; v rohu může být záporný. */
+  atMm: z.number().min(-20_000).max(1_000_000),
+  lengthMm: size,
+  kind: z.enum(BLOCK_PIECE_KINDS),
+  code: name,
+});
+export const BLOCK_JOINS = ['bond', 'butt'] as const;
 export const blockWallFields = {
   typeId: id,
   /** Který líc nebo osa tvárnice lícuje s pasem, ve směru osy. */
@@ -86,9 +121,19 @@ export const blockWallFields = {
   /** Označení výplňového betonu. */
   concrete: name,
   stage: z.int().min(1).max(99).nullable(),
+  /** Napojení konců na jiné bednění: provázat po řadách, nebo na tupo. */
+  startJoin: z.enum(BLOCK_JOINS),
+  endJoin: z.enum(BLOCK_JOINS),
+  openings: z.array(blockOpeningSchema).max(200),
+  /** Délka prvního kusu řady zvolená ručně. */
+  starts: z.array(z.strictObject({ row: rowNumber, lengthMm: size })).max(100),
+  fixed: z.array(blockFixedSchema).max(5000),
 };
 export const blockWallSchema = z.strictObject({ id, place: blockPlaceSchema, ...blockWallFields });
 export type FormBlockPiece = z.infer<typeof blockPieceSchema>;
 export type FormBlockType = z.infer<typeof blockTypeSchema>;
 export type FormBlockPlace = z.infer<typeof blockPlaceSchema>;
 export type FormBlockWall = z.infer<typeof blockWallSchema>;
+export type BlockLaying = z.infer<typeof blockLayingSchema>;
+export type BlockOpening = z.infer<typeof blockOpeningSchema>;
+export type BlockFixed = z.infer<typeof blockFixedSchema>;

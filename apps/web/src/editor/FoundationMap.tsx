@@ -308,6 +308,7 @@ export function FoundationMap({
     piece: number | null;
     joint: Id | null;
     block: Id | null;
+    laid: string | null;
     lead: Id | null;
     wall: Id | null;
     moved: boolean;
@@ -386,6 +387,7 @@ export function FoundationMap({
             feature: ((e.target as SVGElement).dataset['featureId'] as Id | undefined) ?? null,
             lead: ((e.target as SVGElement).dataset['leadId'] as Id | undefined) ?? null,
             block: ((e.target as SVGElement).dataset['blockId'] as Id | undefined) ?? null,
+            laid: (e.target as SVGElement).dataset['laidId'] ?? null,
             joint: ((e.target as SVGElement).dataset['nodeId'] as Id | undefined) ?? null,
             piece: (([v]) => (v ? Number(v) : null))([(e.target as SVGElement).dataset['piece']]),
             run: ((e.target as SVGElement).dataset['runId'] as Id | undefined) ?? null,
@@ -436,7 +438,7 @@ export function FoundationMap({
           } else if (mesh) mesh.onPiece(d.piece);
           else if (joints && d.lead) joints.onLead(d.lead);
           else if (joints) joints.onPick(d.joint);
-          else if (blocks) blocks.onPick(d.block);
+          else if (blocks) blocks.onPick(d.block, d.laid);
           else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
           else if (level.kind === 'slab') onFeature(d.feature);
         }}

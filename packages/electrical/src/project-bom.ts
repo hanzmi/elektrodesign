@@ -14,6 +14,7 @@ import {
   isCompany,
   type FinishSlot,
   type Id,
+  type FormBlockType,
   type MeshSheet,
   type PriceInfo,
   type Project,
@@ -24,6 +25,8 @@ import {
   MASONRY_AUX_UNIT,
   type FinishIssue,
   finishQuantities,
+  type LaidBlock,
+  blockLayout,
   foundationMeshes,
   foundationTakeoff,
   pvLayout,
@@ -735,6 +738,27 @@ export function foundationLines(p: Project): BomLine[] {
     for (const r of runs)
       job('formwork', 'm²', { ...source(r.wallId), roomId: null, qty: r.formworkM2 ?? 0 });
   }
+  // tvárnice nad pasem podle kladečského plánu; řezaný kus se kupuje jednou
+  if (p.foundation?.blockWalls.length) {
+    const layout = blockLayout(p);
+    const shared = new Set(layout.sources.flatMap((s) => s.pieces.slice(1)));
+    for (const x of layout.pieces) {
+      const type = p.foundation.blockTypes.find((v) => v.id === x.typeId)!;
+      const wall = p.foundation.blockWalls.find((v) => v.id === x.wallId)!;
+      const { place } = wall;
+      const run =
+        place.kind === 'strip'
+          ? t.strips.flatMap((s) => s.runs).find((r) => r.id === place.runId)
+          : null;
+      const floorId = layout.lines.find((l) => l.id === x.lineId)!.floorId;
+      const source = run?.wallId
+        ? { id: run.wallId, at: { kind: 'wall' as const, id: run.wallId }, wallId: run.wallId }
+        : { id: floorId, at: { kind: 'floor' as const, id: floorId } };
+      const at = { ...source, roomId: null, qty: shared.has(x.id) ? 0 : 1 };
+      material('blocks', blockName(type, x), 'ks', at);
+      job('blockwork', 'ks', { ...at, qty: 1 });
+    }
+  }
   if (t.floorId) {
     const floorId = t.floorId;
     const at = (qty: number) => ({
@@ -768,6 +792,12 @@ export function foundationLines(p: Project): BomLine[] {
     .map((row) => withSources(row, row.sources))
     .sort((a, b) => order(a) - order(b));
 }
+
+/** Běžný kus pod názvem typu, ostatní i se svým kódem nebo délkou. */
+const blockName = (t: FormBlockType, x: LaidBlock) =>
+  x.kind === 'normal' && !x.code
+    ? t.name
+    : `${t.name} ${x.code || `${t.pieces.find((v) => v.kind === x.kind)?.lengthMm ?? x.lengthMm} mm`}`;
 
 /** Označení tabule i s rozměrem, ať se dva formáty téže sítě nesečtou. */
 const sheetName = (s: MeshSheet) => `${s.name} ${s.lengthMm} × ${s.widthMm} mm`;

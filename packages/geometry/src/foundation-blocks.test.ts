@@ -128,6 +128,37 @@ describe('bednění nad pasem', () => {
     expect(blocks().walls.map((x) => x.lengthMm)).toEqual([before]);
   });
 
+  it('otvory a zamčené kusy drží při dělení i spojení své místo', () => {
+    const at = (fromMm: number, toMm: number) => ({
+      ...{ name: 'O', bottomMm: -800, topMm: -550 },
+      ...{ fromMm, toMm },
+    });
+    const kus = (atMm: number) => ({
+      ...{ row: 1, lengthMm: 500, kind: 'normal' as const, code: '' },
+      atMm,
+    });
+    const openings = [at(1000, 1500), at(3500, 4500)];
+    const fixed = [kus(0), kus(5000)];
+    run(
+      addBlockWalls({
+        ...{ typeId: types()[0]!.id, places: places().slice(0, 1), rows: 2 },
+        ...{ openings, fixed, startExtMm: -200 },
+      }),
+    );
+    run(splitFoundationSegment({ stripId: strip().id, wallId: strip().wallIds[0]!, atMm: 4200 }));
+    const [a, b] = p.foundation!.blockWalls;
+    // bednění začíná o 200 mm dál než pas, dělí se tedy v 4000 mm
+    expect(a).toMatchObject({ openings: [openings[0], at(3500, 4000)], fixed: [kus(0)] });
+    expect(b).toMatchObject({ openings: [at(0, 500)], fixed: [kus(1000)], startExtMm: 0 });
+    run(joinFoundationSegments({ stripId: strip().id, ids: strip().segments.map((s) => s.id) }));
+    expect(p.foundation!.blockWalls).toHaveLength(1);
+    expect(p.foundation!.blockWalls[0]).toMatchObject({
+      openings: [openings[0], at(3500, 4000), at(4000, 4500)],
+      fixed,
+      startExtMm: -200,
+    });
+  });
+
   it('místo ve štěrku pod deskou zabere jednou', () => {
     run(setFoundation({ slab: slab(100), layers: [{ name: 'Štěrk', thicknessMm: 200 }] }));
     const before = foundationTakeoff(p).layers[0]!.volumeM3;

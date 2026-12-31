@@ -197,3 +197,14 @@
   max-height: 260px;
   margin: 8px 0;
 }
+.foundation .block-elevation {
+  margin: 10px 0;
+}
+.foundation .block-elevation > div {
+  overflow-x: auto;
+  border: 1px solid var(--line, #e4e7ec);
+  border-radius: 6px;
+}
+.foundation .block-elevation g {
+  cursor: pointer;
+}

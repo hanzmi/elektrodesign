@@ -196,6 +196,24 @@ konstrukcí při návrhu cesty, tisk štítků (část 8).
 Verze 74 přidává prázdné typy tvárnic a úseky bednění. Zbývá: cena se zadává až v rozpočtu, převzetí typu
 z jiného projektu, export do IFC, kreslení samostatné stěny na plánu (jde přes MCP), natočení kusu.
 
+## Část 7b: kladečský plán (#287)
+
+- Plán se neukládá, počítá se vždy ze zadání. Uložené jsou jen ruční zásahy: zamčené kusy, první kus
+  řady, napojení konců a otvory. Návrh tak zamčený kus nikdy nepřepíše.
+- Úseky téhož typu v jedné přímce a se stejným rastrem řad jsou jeden běh, i když jeden stojí o celé
+  řady níž. V rozích, u T a X se po řadách střídá, která stěna prochází; která začne, se vybere podle
+  výsledku celého plánu. Na tupo jde nastavit u každého konce.
+- Pořadí hledisek: žádná mezera, dodržený posun spár, méně tvárnic, vhodný koncový kus, méně řezů.
+- Dořez vznikne jen z povoleného řezu. Bez zadaného prořezu se zbytky nesdílejí. Z jedné tvárnice jsou
+  nejvýš dva díly, každý s jedním původním čelem, a jen v téže etapě.
+- Prostup, který nezabírá celou řadu, stěnu nepřeruší a jen označí kus. Stejně tak roh mimo pravý úhel
+  a řady v různé výšce se ohlásí a neřeší se odhadem.
+- Pro porovnání proti zdivu: `masonryPlan` počítá stěny s překlady a děrovanými cihlami, převzaté je z něj
+  jen sdílení dořezů (`shareCuts`).
+
+Verze 75 přidává pravidla kladení, napojení, otvory a ruční kusy. Zbývá: otočení nesymetrického kusu,
+nesouosé dutiny nad sebou (část 7d s pruty), převzetí prostupů z nakreslených tras, tažení kusu myší.
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a

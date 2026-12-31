@@ -7639,7 +7639,9 @@
       "rebarKgPerM": "výztuž",
       "concreteM3": "beton na tvarovku",
       "groundMm": "úroveň výkopu",
-      "mesh": "typ sítě"
+      "mesh": "typ sítě",
+      "blockRules": "pravidla kladení tvárnic",
+      "blockIssues": "nevyřešená místa v kladečském plánu"
     },
     "underSlab": "pod deskou",
     "unset": "nezadáno",
@@ -8020,7 +8022,7 @@
     "blocks": {
       "tab": "Bednění",
       "title": "Ztracené bednění nad pasem",
-      "hint": "Tvárnice stojí na betonovém pasu. Rozměry, spáry a spotřebu betonu opište z podkladu výrobce, nic se nedoplňuje. Tvárnice místo celého pasu se zadávají dál u pasu.",
+      "hint": "Tvárnice stojí na betonovém pasu. Rozměry, spáry, řezání a spotřebu betonu opište z podkladu výrobce, nic se nedoplňuje. Tvárnice místo celého pasu se zadávají dál u pasu.",
       "types": "Typy tvárnic ({{n}})",
       "saveType": "Uložit typ",
       "copy": "Vytvořit kopii typu",
@@ -8107,7 +8109,6 @@
       "section": "Řez bedněním na pasu",
       "slabAt": "deska {{mm}}",
       "show": "Vybrat ({{n}})",
-      "noBill": "Kusy, řezy a beton výplně zatím ve výkazu nejsou, připraví je kladečský plán.",
       "issue": {
         "lostStrip": "Úsek pasu, na kterém bednění stálo, už není.",
         "replaces": "Pas je sám zadaný jako tvárnice místo betonu. Zkontrolujte, zda mají stát nad sebou.",
@@ -8116,6 +8117,87 @@
         "target": "Do cílové výšky zbývá {{mm}} mm.",
         "target_over": "Bednění je {{mm}} mm nad cílovou výškou.",
         "overlap": "Bednění zabírá stejné místo jako jiné bednění nebo pas ({{area}} m²)."
+      },
+      "startJoin": "Napojení na začátku",
+      "endJoin": "Napojení na konci",
+      "join": {
+        "bond": "provázat po řadách",
+        "butt": "na tupo"
+      },
+      "openings": "Otvory a prostupy ({{n}})",
+      "openingHint": "Poloha od začátku úseku, výšky nad ±0. Otvor přes celou výšku řady kusy vynechá, menší prostup se jen označí k dořešení.",
+      "opening": {
+        "name": "Název",
+        "fromMm": "Od (mm)",
+        "toMm": "Do (mm)",
+        "bottomMm": "Spodek (mm)",
+        "topMm": "Vršek (mm)",
+        "add": "Přidat otvor"
+      },
+      "short": {
+        "half": "½",
+        "end": "K",
+        "corner": "R",
+        "special": "S"
+      },
+      "lay": {
+        "title": "Kladečský plán",
+        "rules": "Pravidla kladení",
+        "cuts": "Řezání kusů",
+        "rule": {
+          "none": "neřezat",
+          "marked": "jen v označených místech",
+          "any": "kdekoli"
+        },
+        "cutAt": "Místa řezu od čela (mm; středník)",
+        "minCut": "Nejkratší dořez (mm)",
+        "kerf": "Prořez (mm)",
+        "bond": "Nejmenší posun spár (mm)",
+        "missing": "{{name}}: chybí {{fields}}.",
+        "need": {
+          "cuts": "zda se smí řezat (plán zatím používá jen celé kusy)",
+          "kerfMm": "prořez (zbytky se zatím nesdílejí)",
+          "bondMm": "posun spár (hlídá se jen spára nad spárou)"
+        },
+        "total": "Položených dílů {{laid}}, z toho dořezů {{cuts}}. Koupit {{bought}} ks.",
+        "col": {
+          "product": "Kus",
+          "full": "Celé",
+          "cuts": "Dořezy",
+          "bought": "Koupit"
+        },
+        "prev": "Předchozí řada",
+        "next": "Další řada",
+        "close": "Skrýt řadu",
+        "pickCourse": "Další řadou zobrazíte kusy v půdorysu.",
+        "course": "Řada {{n}} z {{of}} · {{from}} až {{to}} mm",
+        "below": "Podkreslit předchozí řadu",
+        "pickLine": "Pohled na běh ukáže vybraný úsek.",
+        "elevation": "Pohled na běh",
+        "issues": "K dořešení ({{n}})",
+        "more": "a dalších {{n}}",
+        "issue": {
+          "gap": "Řada {{row}}: zůstala mezera {{mm}} mm, povolené kusy ji nevyplní.",
+          "bond": "Řada {{row}}: spára je jen {{mm}} mm od spáry pod ní, požaduje se {{need}} mm.",
+          "bond_same": "Řada {{row}}: spára leží nad spárou.",
+          "angle": "Řada {{row}}: roh mimo pravý úhel potřebuje vlastní detail.",
+          "mismatch": "Řada {{row}}: stýkající se stěny nemají řady ve stejné výšce, napojení je na tupo.",
+          "opening": "Řada {{row}}: prostup nezabírá celou výšku řady, doplňte detail.",
+          "fixed": "Řada {{row}}: ručně položený kus přesahuje o {{mm}} mm."
+        },
+        "where": "Řada {{row}}, od začátku úseku {{at}} mm, výška {{from}} až {{to}} mm.",
+        "source": "Řez z tvárnice č. {{n}}, zbude {{left}} mm.",
+        "source_shared": "Řez z tvárnice č. {{n}} spolu s dílem {{mm}} mm v řadě {{row}}, zbude {{left}} mm.",
+        "detail": "Zasahuje do něj prostup.",
+        "piece": "Kus",
+        "length": "Délka (mm)",
+        "at": "Od začátku úseku (mm)",
+        "first": "První kus řady {{n}} (mm)",
+        "auto": "podle návrhu",
+        "lock": "Zamknout kus",
+        "unlock": "Vrátit k návrhu",
+        "lockRow": "Zamknout řadu",
+        "unlockRow": "Uvolnit řadu"
       }
     }
   },
