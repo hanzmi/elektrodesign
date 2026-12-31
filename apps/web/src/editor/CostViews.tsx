@@ -220,6 +220,9 @@ export function Costing({ lines }: { lines: readonly BomLine[] }) {
                   </td>
                   <td>
                     {amount(r.buyQty)} {row.unit}
+                    {(r.buyFrom === 'plan' || r.buyFrom === 'order') && (
+                      <small> {t(`cost.buyFrom.${r.buyFrom}`)}</small>
+                    )}
                   </td>
                   <td>{cash(r.costCents)}</td>
                   {company && (

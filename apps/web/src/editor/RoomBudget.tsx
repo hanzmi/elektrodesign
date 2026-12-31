@@ -43,7 +43,14 @@ import {
   downloadPricing,
   formatCzk as money,
 } from '../budgetView';
-import { filterBudget, openArea, PRICE_FILTERS, showFromArea, useNavStore } from '../navigate';
+import {
+  filterBudget,
+  openArea,
+  PRICE_FILTERS,
+  showFromArea,
+  showFoundationPart,
+  useNavStore,
+} from '../navigate';
 import { shortDay } from './siteText';
 
 export function Budget({
@@ -167,7 +174,9 @@ export function Budget({
     const part = opening.offsetMm / (distance(a, b) || 1);
     return { floorId: wall.floorId, points: [lerp(a, b, part)], heightMm: null };
   }
-  function sourceName({ at, label }: BomLineSource) {
+  function sourceName({ at, label, part }: BomLineSource) {
+    if (part && part.kind !== 'earthing')
+      return [t(`foundation.report.part.${part.kind}`), label].filter(Boolean).join(' · ');
     if (at.kind === 'device') {
       const device = project.devices[at.id];
       const item = device && byCode.get(device.catalogCode);
@@ -197,19 +206,20 @@ export function Budget({
     });
   }
   function show(source: BomLineSource, key: string) {
+    const back = {
+      ...{ kind: 'budget' as const, tab, scope, entityId, item: key },
+      ...(modal && { modal }),
+    };
+    if (source.part && source.part.kind !== 'earthing') {
+      showFoundationPart(source.part, back);
+      return;
+    }
     const place = placeOf(source);
     if (!place) return;
     if (alongCable(key)) useProjectStore.getState().updateSettings({ showRoutes: true });
     // podlaží se v půdorysu nevybírá, stačí na něj přejít
     const at = source.at.kind === 'floor' ? null : { kind: source.at.kind, id: source.at.id };
-    showFromArea(at, place.floorId, place.points, {
-      kind: 'budget',
-      tab,
-      scope,
-      entityId,
-      item: key,
-      ...(modal && { modal }),
-    });
+    showFromArea(at, place.floorId, place.points, back);
   }
   const statuses = useMemo(
     () =>
@@ -607,8 +617,17 @@ export function Budget({
                                   const place = placeOf(source);
                                   const device = source.at.kind === 'device';
                                   return (
-                                    <li key={source.id + (source.label ?? '')}>
-                                      <button disabled={!place} onClick={() => show(source, r.key)}>
+                                    <li
+                                      key={[
+                                        source.id,
+                                        source.label,
+                                        JSON.stringify(source.part),
+                                      ].join()}
+                                    >
+                                      <button
+                                        disabled={!place && !source.part}
+                                        onClick={() => show(source, r.key)}
+                                      >
                                         <strong>
                                           {(source.roomId && roomNames.get(source.roomId)) ??
                                             [

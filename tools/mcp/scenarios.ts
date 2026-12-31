@@ -623,6 +623,7 @@ export const scenarios: Scenario[] = [
       'editor/FoundationLaying.tsx',
       'editor/FoundationFill.tsx',
       'editor/FoundationRebar.tsx',
+      'editor/FoundationReport.tsx',
       'editor/FoundationRebarMap.tsx',
     ],
     tools: [

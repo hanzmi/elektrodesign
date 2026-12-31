@@ -747,6 +747,23 @@ test('výztuž po prutech: podélné pruty, rohy, třmínky a nářez', async ({
   await expect(base.getByTestId('rebar-states')).toContainText('Pas: podle prutů');
   await base.getByTestId('base-bill').click();
   await expect(base.getByTestId('foundation-materials')).toContainText('B500B ⌀12');
+  // nákup po tyčích, cena a odkaz zpět na položku
+  await base.getByTestId('report-kind').selectOption('rebar');
+  await base.getByTestId('report-row').click();
+  await expect(base.getByTestId('report-detail')).toContainText('× tyč 6 000 mm');
+  await expect(base.getByTestId('report-detail')).toContainText('Nákup vychází z plánu');
+  await commit('report-price', '30');
+  await expect(base.getByTestId('report-total')).toContainText('Materiál 1 980,00');
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-report.png' });
+  await base.getByTestId('report-source').filter({ hasText: 'Výztuž · R' }).click();
+  await expect(base.getByTestId('rebar-edit')).toContainText('Položka R');
+  // z rozpočtu na stejné místo a zpět
+  await base.getByTestId('base-bill').click();
+  await base.getByRole('button', { name: 'Otevřít rozpočet' }).click();
+  const row = page.locator('tr[data-item*="B500B"]');
+  await row.getByRole('button', { name: 'Najít ve výkresu' }).click();
+  await row.locator('li button', { hasText: 'Výztuž · T' }).click();
+  await expect(base.getByTestId('rebar-edit')).toContainText('Položka T');
 });
 
 test('zemnič podle pasů: obvod, spoje, provedení a nákup', async ({ page }) => {

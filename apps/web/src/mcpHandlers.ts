@@ -11,7 +11,7 @@ import {
   costToFinish,
   materialBalance,
   siteSpending,
-  foundationLines,
+  foundationReport,
   roofLines,
   stairLines,
   lineCost,
@@ -632,6 +632,7 @@ const handlers: Handlers = {
           wastePct: r.wastePct,
           packQty: r.packQty,
           buyQty: r.buyQty,
+          buyFrom: r.buyFrom,
           priceCzk: r.price,
           priceSource: r.source,
           priceInfo: r.info,
@@ -1176,10 +1177,18 @@ const handlers: Handlers = {
         })),
         estimateKg: Object.fromEntries(blockRebarKg(p)),
       }))(foundationRebar(p)),
-      materials: foundationLines(p).map((l) => {
-        const { name, unit } = bomRow(p, l, i18n.t);
-        return { key: l.key, name, unit, qty: l.qty };
-      }),
+      ...(({ rows, materialCents, workCents, ...sums }) => ({
+        materials: rows.map(({ line, cost, gaps, facts }) => {
+          const { name, unit } = bomRow(p, line, i18n.t);
+          const { qty, buyQty, buyFrom, wastePct, packQty, price, work } = cost;
+          return {
+            ...{ key: line.key, name, unit, qty, priceCzk: price, costCzk: czk(cost.costCents) },
+            ...(!work && { buyQty, buyFrom, wastePct, packQty }),
+            ...{ gaps, facts },
+          };
+        }),
+        report: { ...sums, materialCzk: czk(materialCents), workCzk: czk(workCents) },
+      }))(foundationReport(p)),
       issues: t.issues,
       gaps: foundationGaps(p),
     };

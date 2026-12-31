@@ -12,7 +12,7 @@ import {
   saveFoundationStrip,
   setFoundation,
 } from '@ed/core';
-import { foundationLines } from '@ed/electrical';
+import type { FoundationPart } from '@ed/electrical';
 import {
   type FoundationIssue,
   type StripTakeoff,
@@ -26,12 +26,12 @@ import {
 } from '@ed/geometry';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { bomRow } from '../bomView';
 import { runFunction } from '../functions';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
 import { EditTable } from './EditTable';
+import { FoundationReport } from './FoundationReport';
 import { FoundationOrders, LayerSupply } from './FoundationOrders';
 import { FoundationSlab, type SlabView } from './FoundationSlab';
 import { BottomField, FormworkFields, FoundationRuns } from './FoundationRuns';
@@ -65,6 +65,7 @@ export function FoundationPanel({
   run,
   onRun,
   onClose,
+  onShow,
   slab: slabView,
   ...drawn
 }: Draft & {
@@ -75,6 +76,8 @@ export function FoundationPanel({
   run: Id | null;
   onRun: (stripId: Id, run: Id | null) => void;
   onClose: () => void;
+  /** Ukáže část výkazu ve výkresu. */
+  onShow: (part: FoundationPart) => void;
 }) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -86,7 +89,6 @@ export function FoundationPanel({
   const floorId = lowestFloorId(p);
   const f = p.foundation;
   const takeoff = foundationTakeoff(p);
-  const lines = useMemo(() => foundationLines(p), [p]);
   const walls = useMemo(
     () =>
       floorId
@@ -360,40 +362,16 @@ export function FoundationPanel({
       </div>
       <div hidden={part !== 'bill'}>
         <h4>{t('foundation.materials')}</h4>
-        {!lines.length ? (
-          <p>{t('foundation.nothing')}</p>
-        ) : (
-          <>
-            <table className="ui-table" data-testid="foundation-materials">
-              <thead>
-                <tr>
-                  <th>{t('budget.item')}</th>
-                  <th>{t('finish.qty')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {lines.map((l) => {
-                  const { name, unit } = bomRow(p, l, t);
-                  return (
-                    <tr key={l.key}>
-                      <td>{name}</td>
-                      <td>
-                        {fmt(l.qty)} {unit}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <Action
-              onClick={() => {
-                onClose();
-                runFunction('budget.summary');
-              }}
-            >
-              {t('finish.budget')}
-            </Action>
-          </>
+        <FoundationReport onShow={onShow} />
+        {p.foundation && (
+          <Action
+            onClick={() => {
+              onClose();
+              runFunction('budget.summary');
+            }}
+          >
+            {t('finish.budget')}
+          </Action>
         )}
         {foundationMeshes(p).some((x) => !x.done) && (
           <p data-testid="mesh-bill-note">{t('foundation.mesh.billNote')}</p>

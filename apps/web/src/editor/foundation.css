@@ -255,3 +255,40 @@
 .foundation .rebar-bins i {
   flex-basis: 0;
 }
+
+.foundation .foundation-report td {
+  vertical-align: top;
+}
+.foundation .foundation-report td small {
+  display: block;
+}
+.foundation .foundation-report {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+}
+.foundation .foundation-report th {
+  white-space: normal;
+}
+.foundation .foundation-report th:not(:first-child) {
+  width: 27%;
+}
+.foundation .foundation-report td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.foundation .foundation-report.ui-table td[colspan] {
+  white-space: normal;
+}
+.foundation .foundation-report td .linklike {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  white-space: normal;
+}
+.foundation .foundation-detail p,
+.foundation .foundation-detail ul {
+  margin: 6px 0;
+}
