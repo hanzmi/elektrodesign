@@ -1272,6 +1272,16 @@ export const actions: Action[] = [
     FULL,
   ),
   a(
+    'dossier.export',
+    'Stáhnout dokumentaci pro elektrikáře v jednom PDF',
+    'Domů → Exporty → Dokumentace pro elektrikáře',
+    '',
+    { 'HomePage.tsx': ['export-dossier'] },
+    'dossier',
+    CABLES,
+    FULL,
+  ),
+  a(
     'cable.reserve',
     'Nastavit rezervy kabelů',
     'Elektro → Nastavení → rezervy',
@@ -1290,6 +1300,16 @@ export const actions: Action[] = [
     'sizing',
     CABLES,
     FULL,
+  ),
+  a(
+    'cable.remedy',
+    'Navrhnout nápravu přetížených kabelů',
+    'Elektro → Obvody → Dimenzování → Navrhnout nápravu',
+    '',
+    { 'editor/CableRemedy.tsx': ['*'] },
+    'cable-remedy',
+    CABLES,
+    { ...FULL, when: 'Některý síťový kabel překračuje meze.' },
   ),
   a(
     'route.draw',

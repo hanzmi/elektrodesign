@@ -34,7 +34,7 @@ import { cableTable } from './routing/table';
 const EPS = 1e-6;
 const isBreaker = (pd: PanelDevice) => pd.kind === 'breaker' || pd.kind === 'rcbo';
 /** Přístroj založený návrhem. Import zakládá také `auto`, ale vždy s výsledkem kontroly. */
-const isOurs = (pd: PanelDevice) =>
+export const isOurs = (pd: PanelDevice) =>
   canAutomationModify(pd) && pd.review === null && pd.confidence === null && !pd.modelCode;
 const byLabel = (a: PanelDevice, b: PanelDevice) =>
   a.label.localeCompare(b.label, 'cs', { numeric: true }) || (a.id < b.id ? -1 : 1);
@@ -162,6 +162,10 @@ export function proposeProtection(
       warnings.push({ code: 'protectionLoad', params: { ...params, current: round(amps) } });
       ratedCurrentA = null;
     } else if (iz !== undefined && pick.ratedCurrentA > iz + EPS) {
+      // nižší jistič z nápravy kabelů, který kabelu i příkonu vyhovuje, zůstane
+      const now = n.pd.ratedCurrentA;
+      if (now !== null && now < pick.ratedCurrentA && now <= iz + EPS && now >= amps - EPS)
+        continue;
       warnings.push({ code: 'protectionCable', params: { ...params, current: round(iz) } });
       ratedCurrentA = null;
     }

@@ -45,6 +45,8 @@ export * from './panel/tree';
 export * from './panel/conductors';
 export * from './compliance';
 export * from './cable-sizing';
+export * from './cable-remedy';
+export * from './dossier';
 export * from './load-balance';
 export * from './protection';
 export * from './protection-proposal';

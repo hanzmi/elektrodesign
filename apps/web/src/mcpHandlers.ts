@@ -138,6 +138,7 @@ type Handlers = {
     | 'preview_alarm'
     | 'preview_circuits'
     | 'preview_phase_balance'
+    | 'preview_cable_remedy'
     | 'preview_route_network'
     | 'preview_strip_swap'
     | 'preview_replace_product'
@@ -291,7 +292,11 @@ const handlers: Handlers = {
       (await listProposals(p.id)).map(({ projectId: _, ...row }) => row),
       args,
     ),
-  export_document: (p, _item, args, opts) => exportDocument(p, args, options(opts)),
+  export_document: (p, _item, args, opts, library) =>
+    exportDocument(p, args, options(opts), undefined, {
+      ...DEFAULT_CATALOG_CZ,
+      items: library ?? DEFAULT_CATALOG_CZ.items,
+    }),
   async list_backups(p, _item, { offset, limit }) {
     const rows = await listBackups(p.id);
     return {
@@ -789,6 +794,7 @@ const handlers: Handlers = {
     };
   },
   preview_phase_balance: (p, itemOf) => auto.phaseBalance(p, itemOf),
+  preview_cable_remedy: (p, _, a, o) => auto.cableRemedy(p, options(o), a),
   preview_circuits: (p, _, a, o) => auto.circuits(p, options(o), a),
   preview_route_network: (p, _, a, o) =>
     auto.routeNetwork(p, options(o), a.manualSocketCircuit, a.routesOnly),

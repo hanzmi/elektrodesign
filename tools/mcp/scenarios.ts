@@ -293,11 +293,24 @@ export const scenarios: Scenario[] = [
       'editor/CableFacts.tsx',
       'editor/CableExport.tsx',
       'editor/CableSizing.tsx',
+      'editor/CableRemedy.tsx',
       'editor/CableSection.tsx',
       'editor/CableEntry.tsx',
       'editor/BendHandles.tsx',
     ],
-    tools: ['list_cables', 'list_circuits', 'cable_sizing', 'preview_routing'],
+    tools: [
+      'list_cables',
+      'list_circuits',
+      'cable_sizing',
+      'preview_cable_remedy',
+      'preview_routing',
+    ],
+    automation: {
+      proposeCableRemedy: {
+        mcp: ['preview_cable_remedy'],
+        note: 'Jedna možnost pro všechny nebo vyjmenované obvody, různé volby po částech.',
+      },
+    },
     commands: ['cable.', 'project.setCableReserves', 'project.setCableSizing'],
     outputs: {
       'editor/CableExport.tsx': [{ what: 'kabelová tabulka XLSX', way: { mcp: ['list_cables'] } }],
@@ -357,6 +370,7 @@ export const scenarios: Scenario[] = [
       'editor/Panel3D.tsx',
       'editor/BlindGroups.tsx',
       'export/panel-docs.ts',
+      'export/dossier.ts',
       'export/panel-drawing.ts',
       'export/panel-glb.ts',
     ],

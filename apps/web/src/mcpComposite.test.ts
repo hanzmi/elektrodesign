@@ -413,6 +413,60 @@ describe('bilance příkonů a fází', () => {
   });
 });
 
+describe('náprava přetížených kabelů', () => {
+  const tight = command('project.setCableSizing', {
+    offRouteCircuits: 1,
+    powerFactor: 1,
+    unknownLoad: 'breaker',
+    temperature: { ambientC: 30, PVC: 0.5, XLPE: 0.5 },
+  });
+  type Rows = { total: number; items: { circuit: string; deviceId: Id; kind: string }[] };
+  const over = () => call('cable_sizing', { status: 'over', limit: 100 }) as Promise<Rows>;
+
+  it('bez přetížení nic nenavrhne, jinak zvětší průřez, jde vrátit a ruční kabel nechá', async () => {
+    await expect(call('preview_cable_remedy', { kind: 'section' })).rejects.toThrow(
+      'nepřekračuje meze',
+    );
+    await edit([
+      tight,
+      ...Object.values(reference.panelDevices)
+        .filter((d) => d.kind === 'breaker')
+        .map((d) => command('panelDevice.update', { id: d.id, ratedCurrentA: 16, poles: 1 })),
+    ]);
+    session.approve(pending!);
+    const rows = (await over()).items.filter((r) => r.kind === 'mains');
+    expect(rows.length).toBeGreaterThan(1);
+    await edit([
+      command('cable.setType', {
+        deviceId: rows[0]!.deviceId,
+        kind: 'power',
+        cableType: 'CYKY-J 3×1,5',
+      }),
+    ]);
+    session.approve(pending!);
+    const state = project();
+    const mine = Object.values(state.cables).find((c) => c.deviceId === rows[0]!.deviceId)!;
+    const { proposalId } = (await call('preview_cable_remedy', { kind: 'section' })) as {
+      proposalId: string;
+    };
+    expect(pending!.lines[0]).toMatch(/^Kabelů mimo meze: dnes \d+, po použití \d+\.$/);
+    expect(project()).toBe(state);
+    session.approve(pending!);
+    expect(project().cables[mine.id]).toBe(mine);
+    expect((await over()).total).toBeLessThan(rows.length);
+    await call('undo_proposal', { proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(state);
+    // jističe upravil uživatel
+    await expect(call('preview_cable_remedy', { kind: 'breaker' })).rejects.toThrow(
+      'Jistič je ruční',
+    );
+    await expect(
+      call('preview_cable_remedy', { kind: 'section', circuits: ['X'] }),
+    ).rejects.toThrow('Obvod X');
+  });
+});
+
 describe('konkrétní výrobek v rozvaděči', () => {
   const breaker = () => Object.values(project().panelDevices).find((d) => d.kind === 'breaker')!;
   const assign = (id: Id) => command('panelDevice.setModel', { id, modelCode: 'OEZ-41640' });
@@ -811,7 +865,25 @@ describe('export dokumentace', () => {
     const pdf = await getDocument({ data: new Uint8Array(file) }).promise;
     const panels = await content('export_document', { document: 'panelDocs', format: 'svg' });
     const sheets = panels.resource!.text!.split('<g transform="translate(').length - 1;
-    expect(pdf.numPages).toBe(reference.floorOrder.length + sheets);
+    // titulní strana, podlaží, rozvaděče, kabelová tabulka a soupis
+    expect(pdf.numPages).toBeGreaterThanOrEqual(1 + reference.floorOrder.length + sheets + 2);
+    const text = async (n: number) =>
+      (await (await pdf.getPage(n)).getTextContent()).items
+        .map((i) => ('str' in i ? i.str : ''))
+        .join(' ');
+    const cover = await text(1);
+    expect(cover).toContain('Dokumentace elektroinstalace');
+    expect(cover).toContain(reference.name);
+    // stránka v obsahu sedí na začátek části
+    const at = (title: string) => Number(cover.match(new RegExp(title + '\\s+(\\d+)'))![1]);
+    expect(at('štítky')).toBe(2 + reference.floorOrder.length);
+    expect(at('Kabelová tabulka')).toBe(2 + reference.floorOrder.length + sheets);
+    const cables = await text(at('Kabelová tabulka'));
+    expect(cables).toContain('ID kabelu');
+    expect(cables).toMatch(/T\d – S\d/);
+    const bom = await text(at('Soupis materiálu'));
+    expect(bom).toContain('CYKY');
+    expect(bom).not.toContain('Kč');
   });
 
   it('velký soubor rozdělí na části, které dají celek i po změně výkresu', async () => {

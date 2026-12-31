@@ -1,0 +1,42 @@
+.remedy {
+  margin: 8px 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+.remedy h4 {
+  margin: 0 0 4px;
+}
+.app .remedy .remedy-all {
+  display: flex;
+  flex-direction: row;
+  padding: 0;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+.remedy-table td {
+  vertical-align: top;
+}
+.app .remedy .remedy-all select {
+  width: auto;
+}
+.app .remedy .remedy-option {
+  font-weight: 400;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: start;
+  margin: 0;
+}
+.remedy-option > span {
+  display: grid;
+  gap: 2px;
+}
+.remedy-option:has(input:disabled) {
+  color: var(--ui-muted);
+}
+.remedy .buttons {
+  display: flex;
+  gap: 8px;
+}

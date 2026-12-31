@@ -3,6 +3,7 @@ import {
   type BulkField,
   type BulkValues,
   type ItemOf,
+  type RemedyKind,
   type RoutingOptions,
   type StripSwapScope,
   bulkSource,
@@ -13,24 +14,29 @@ import {
   planBulk,
   planDeviceSwap,
   planStripSwap,
+  proposeCableRemedy,
   proposePhaseBalance,
   proposeRoutes,
   manualSocketCircuits,
   autoRouteSettings,
   proposeWiring,
+  remedyAvailable,
+  remedyState,
   routeAll,
   setPanelDeviceModel,
   stripSwapScopes,
+  withoutSharedCorridors,
 } from '@ed/electrical';
 import { setRackDeviceModel } from '@ed/lowvoltage';
 import i18n from './i18n';
 import type { Proposal } from './mcpData';
-import { metres } from './editor/routing';
+import { metres, tableFor } from './editor/routing';
 import { refusalOf } from './refusal';
 import {
   bulkReason,
   bulkValueText,
   deviceCaption,
+  remedyLines,
   warningText,
   wiringChangeText,
 } from './proposalText';
@@ -95,6 +101,45 @@ export function phaseBalance(p: Project, itemOf: ItemOf): Proposal {
     ),
   );
   return draft(p, plan.commands, lines, true);
+}
+
+/** Stejná náprava jako v Dimenzování, jednou volbou pro všechny nebo vyjmenované obvody. */
+export function cableRemedy(
+  p: Project,
+  opts: RoutingOptions,
+  { kind, circuits: only }: { kind: RemedyKind; circuits?: string[] | undefined },
+): Proposal {
+  const ids = createUlidGenerator();
+  const today = remedyState(p, tableFor(p, opts).rows, opts);
+  if (!today.remedies.length) throw Error(t('remedy.none'));
+  for (const c of only ?? [])
+    if (!today.remedies.some((r) => r.circuit === c))
+      throw Error('Obvod ' + c + ' nemá kabel mimo meze.');
+  const wanted = today.remedies.filter((r) => !only || only.includes(r.circuit));
+  const refused = wanted
+    .filter((r) => !remedyAvailable(r, kind))
+    .map((r) => `${r.circuit}: ${t(`remedy.reason.${r[kind].reason!}`)}`);
+  if (refused.length === wanted.length) throw Error(refused.join('\n'));
+  let separated = null;
+  if (kind === 'split') {
+    const setting = withoutSharedCorridors(p, ids);
+    const routes = proposeRoutes(setting.project, { ...opts, ids, routesOnly: true });
+    separated = {
+      state: remedyState(routes.preview, tableFor(routes.preview, opts).rows, opts),
+      setting: setting.command,
+      commands: routes.commands,
+    };
+  }
+  const choices = new Map(wanted.map((r) => [r.key, kind]));
+  const plan = proposeCableRemedy(today, choices, { ...opts, ids }, separated);
+  const lines = [
+    t('remedy.result', { before: plan.before, after: plan.after.over }),
+    ...(plan.after.overLed ? [t('remedy.resultLed', { count: plan.after.overLed })] : []),
+    ...refused,
+    ...remedyLines(plan, t),
+    t('remedy.check'),
+  ];
+  return { ...draft(p, plan.commands, lines, true), manualCommands: plan.manualCommands };
 }
 
 export function routeNetwork(

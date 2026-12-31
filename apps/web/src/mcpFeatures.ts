@@ -54,6 +54,7 @@ export const COMPARABLE = [
   'preview_rack_size',
   'preview_circuits',
   'preview_phase_balance',
+  'preview_cable_remedy',
   'preview_route_network',
   'preview_strip_swap',
   'preview_replace_product',
@@ -94,7 +95,7 @@ export const features = {
   export_document: {
     mode: 'read',
     description:
-      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; podlaží, rozvaděče a racky v jednom souboru). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen). scale, paper a trade platí pro podlaží, trade lowVoltage nechá jen slaboproud. Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
     schema: z.strictObject({
       document: z
         .enum([
@@ -438,6 +439,15 @@ export const features = {
     description:
       'Navrhne vyvážení fází L1 až L3 podle soudobého příkonu a uvede zatížení a hlavní jistič před a po. Mění jen jednofázové obvody s fází z automatického návrhu. Ruční, zamčené a vícefázové zůstanou.',
     schema: z.strictObject({}),
+  },
+  preview_cable_remedy: {
+    mode: 'proposal',
+    description:
+      'Hromadná náprava kabelů, které podle cable_sizing překračují zatížitelnost nebo úbytek. kind: section = větší průřez z tabulky projektu, breaker = nejvyšší nižší jistič, který kabely i známý příkon snesou, split = nové trasy s oddělenými koridory, aby v trase vedlo méně kabelů. Volbu mezi nimi nech na uživateli. circuits omezí návrh na označení obvodů z cable_sizing. Uvede počet kabelů mimo meze před a po a důvod u obvodů, kde to nejde. Ruční a zamčené kabely, přístroje a trasy zůstanou. LED na malé napětí neřeší. Zkrat, vypínací podmínky a selektivitu neověřuje.',
+    schema: z.strictObject({
+      kind: z.enum(['section', 'breaker', 'split']),
+      circuits: z.array(z.string().min(1).max(200)).min(1).max(500).optional(),
+    }),
   },
   preview_circuits: {
     mode: 'proposal',

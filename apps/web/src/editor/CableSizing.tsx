@@ -22,6 +22,7 @@ import { ruleParam } from '@ed/rules';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CABLE_SIZING } from '../navigate';
+import { CableRemedyPanel } from './CableRemedy';
 import { useProjectStore } from '../store';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import { useCableTable, useRoutingOptions } from './routing';
@@ -141,6 +142,7 @@ export function CableSizing() {
         <h3>{t('sizing.title')}</h3>
       </header>
       <p className="hint">{t('sizing.intro')}</p>
+      <CableRemedyPanel report={report} cables={cables} />
       {report.rows.length === 0 ? (
         <p className="hint">{t('cables.none')}</p>
       ) : (

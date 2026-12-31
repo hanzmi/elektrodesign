@@ -5446,6 +5446,10 @@
         "title": "Soupis prvků",
         "text": "Prvky, krabice, přístroje a délky kabelů bez práce."
       },
+      "dossier": {
+        "title": "Dokumentace pro elektrikáře",
+        "text": "Jedno PDF: titulní strana, výkresy podlaží, rozvaděče, kabelová tabulka a soupis materiálu bez cen."
+      },
       "floor": {
         "title": "Výkres podlaží",
         "text": "PDF, SVG a DXF v měřítku. V náhledu jde stáhnout i všechna podlaží."
@@ -6818,5 +6822,84 @@
       "too-big": "Soubor je příliš velký.",
       "empty": "V souboru nejsou žádné řádky."
     }
+  },
+  "remedy": {
+    "propose": "Navrhnout nápravu",
+    "none": "Žádný síťový kabel nepřekračuje meze.",
+    "title": "Náprava přetížených kabelů",
+    "intro": "U každého obvodu porovnejte tři možnosti a vyberte jednu. Vybrané změny použijete naráz a vrátíte jedním krokem Zpět. Ruční a zamčené kabely, přístroje a trasy zůstanou beze změny.",
+    "circuit": "Obvod",
+    "now": "Dnes",
+    "breakerNow": "Jistič {{a}} A",
+    "cables_one": "{{count}} kabel mimo meze",
+    "cables_few": "{{count}} kabely mimo meze",
+    "cables_other": "{{count}} kabelů mimo meze",
+    "cableIz": "Iz {{iz}} A, ve svazku {{n}}",
+    "cableDrop": "úbytek {{pct}} % z {{max}} %",
+    "kept": "ruční nebo zamčený",
+    "kind": {
+      "section": "Větší průřez",
+      "breaker": "Menší jistič",
+      "split": "Rozdělit svazek"
+    },
+    "keep": "Nechat",
+    "choiceOf": "Náprava obvodu {{circuit}}",
+    "all": "Všechny obvody",
+    "allPick": "Vybrat naráz…",
+    "changed_one": "{{count}} kabel na {{types}}",
+    "changed_few": "{{count}} kabely na {{types}}",
+    "changed_other": "{{count}} kabelů na {{types}}",
+    "left": "Mimo meze zůstane: {{count}}.",
+    "toA": "{{from}} A na {{to}} A",
+    "loadUnknown": "Příkon neznáme, ověřte, že nižší jistič stačí.",
+    "max_one": "Nejvýš {{count}} kabel v trase.",
+    "max_few": "Nejvýš {{count}} kabely v trase.",
+    "max_other": "Nejvýš {{count}} kabelů v trase.",
+    "splitOk": "Nové trasy obvod vyřeší.",
+    "splitOver": "Nové trasy obvod nevyřeší.",
+    "splitBusy": "Počítám nové trasy…",
+    "splitHint": "Rozdělení přepočítá všechny automatické trasy a vypne společné koridory v Kabelových trasách. Rozestup souběžných tras výpočet nehlídá.",
+    "length": "Celková délka kabelů se změní o {{diff}} m.",
+    "lost": "Bez trasy zůstane kabelů: {{count}}. Dnes jich je {{before}}.",
+    "reason": {
+      "overloaded": "Příkon je vyšší než jistič. Rozdělte obvod nebo zvyšte jistič.",
+      "cableKept": "Kabely jsou ruční nebo zamčené.",
+      "noSection": "Tabulka nemá průřez, který by stačil.",
+      "noBreaker": "Obvod nemá jistič se známým proudem.",
+      "breakerKept": "Jistič je ruční, zamčený, z importu nebo s vybraným výrobkem.",
+      "noRating": "Nižší jistič nestačí na příkon, nebo nepomůže.",
+      "notBundled": "Kabel nevede ve svazku.",
+      "notEnough": "Kabel nevyhoví ani sám v trase."
+    },
+    "result": "Kabelů mimo meze: dnes {{before}}, po použití {{after}}.",
+    "resultLed": "Z toho LED na malé napětí: {{count}}. Řeší se u pásku.",
+    "changes_one": "{{count}} změna",
+    "changes_few": "{{count}} změny",
+    "changes_other": "{{count}} změn",
+    "sectionChange": "Kabel {{id}}: {{from}} na {{to}}",
+    "breakerChange": "Obvod {{circuit}}: jistič {{from}} A na {{to}} A",
+    "splitChange": "Nové trasy s oddělenými koridory",
+    "check": "Výsledek je pomůcka pro návrh. Zkrat, vypínací podmínky, selektivitu a velikost svorek ověřte zvlášť.",
+    "apply": "Použít vybrané",
+    "nothing": "Nejdřív vyberte nápravu aspoň u jednoho obvodu.",
+    "discard": "Zahodit návrh",
+    "undo": "Náprava přetížených kabelů"
+  },
+  "dossier": {
+    "title": "Dokumentace elektroinstalace",
+    "contents": "Obsah",
+    "facts": "Rozsah",
+    "open": "Co zbývá ověřit",
+    "floors": "Výkresy podlaží",
+    "panels": "Rozvaděče: schémata, čelní pohledy, tabulky obvodů a štítky",
+    "racks": "Racky: propojení portů a štítky",
+    "material": "Soupis materiálu",
+    "missing": "Bez délky (ks)",
+    "counts": "Podlaží: {{floors}}, rozvaděče: {{panels}}, kabely: {{cables}}",
+    "length": "Délka kabelů podle návrhu: {{m}} m",
+    "noRoute": "Kabely bez délky: {{count}}",
+    "noType": "Kabely bez typu: {{count}}",
+    "over": "Kabely mimo zatížitelnost nebo úbytek: {{count}}",
+    "scope": "Zkrat, vypínací podmínky a selektivitu jističů"
   }
 }

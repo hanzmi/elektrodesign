@@ -111,11 +111,13 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
   if (i.kind === 'text') {
     const font = i.bold ? fonts.b : fonts.r;
     const size = i.size * PT;
-    const w = font.widthOfTextAtSize(i.text, size);
+    // Noto Sans šipku nemá, čtečka by ukázala prázdný čtvereček
+    const text = i.text.replaceAll('→', '–');
+    const w = font.widthOfTextAtSize(text, size);
     const shift = i.anchor === 'start' ? 0 : i.anchor === 'middle' ? w / 2 : w;
     // svislý text (−90° v SVG) čte se zdola nahoru: v PDF otočení o +90°
     const [dx, dy] = i.angle ? [0, -shift] : [-shift, 0];
-    page.drawText(i.text, {
+    page.drawText(text, {
       x: X(i.x) + dx,
       y: Y(i.y) + dy,
       size,
