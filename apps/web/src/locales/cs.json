@@ -4731,7 +4731,9 @@
       "check": "Kontrola",
       "sizing": "Dimenzování",
       "routes": "Návrh tras"
-    }
+    },
+    "fromParts": "Kanalizace z dílů",
+    "fromPartsHint": "Ležatou kanalizaci pod domem složíte ze skutečných trubek a tvarovek v Základech, na úrovni Instalace."
   },
   "pipeSizing": {
     "none": "V projektu není potrubí vody, závlahy ani vzduchu.",
@@ -6779,6 +6781,22 @@
         "saveLead": "Změnit vývod ze zemniče",
         "removeLead": "Zrušit popis vývodu",
         "addLead": "Přidat vývod ze zemniče"
+      },
+      "pipework": {
+        "saveProfile": "Úprava profilu spoje",
+        "removeProfile": "Odebrání profilu spoje",
+        "saveProduct": "Úprava dílu potrubí",
+        "removeProduct": "Odebrání výrobku potrubí",
+        "saveRules": "Pravidla řezání potrubí",
+        "saveRun": "Úprava sestavy potrubí",
+        "removeRun": "Odebrání sestavy potrubí",
+        "layRun": "Rozložení trasy na díly",
+        "addParts": "Vložení dílů potrubí",
+        "setPart": "Úprava dílu v potrubí",
+        "removePart": "Odebrání dílu potrubí",
+        "markEnd": "Určení konce potrubí",
+        "insertPart": "Vložení tvarovky do trubky",
+        "savePassage": "Řešení prostupu potrubí"
       }
     }
   },
@@ -8434,7 +8452,8 @@
         "mesh": "Sítě",
         "layer": "Vrstvy pod deskou",
         "earthing": "Uzemnění",
-        "work": "Práce"
+        "work": "Práce",
+        "pipe": "Potrubí z dílů"
       },
       "material": "Materiál {{sum}}",
       "work": "práce {{sum}}",
@@ -8467,7 +8486,8 @@
         "meshPlan": "Síť nemá hotovou pokládku, množství je jen plocha.",
         "laying": "Kladečský plán má nezadaná pravidla nebo nevyřešená místa.",
         "rolls": "Vodič není rozdělený na role a tyče.",
-        "packs": "Chybí spotřeba na spoj, nebo je kus delší než balení."
+        "packs": "Chybí spotřeba na spoj, nebo je kus delší než balení.",
+        "pipes": "Nářez nebo těsnění má nevyřešený nález."
       },
       "fact": {
         "order": "{{name}}: {{net}} m³, rezerva {{pct}} %, potřeba {{needed}} m³, objednat {{m3}} m³",
@@ -8494,7 +8514,8 @@
         "mesh": "Síť",
         "layer": "Vrstvy pod deskou",
         "excavation": "Výkop",
-        "earthing": "Uzemnění"
+        "earthing": "Uzemnění",
+        "pipe": "Potrubí"
       }
     },
     "sheet": {
@@ -8626,7 +8647,11 @@
         "meshCut": "použitý díl",
         "meshRest": "zbytek tabule",
         "electrode": "zemnič a vývod",
-        "joint": "spoj"
+        "joint": "spoj",
+        "pipe": "osa potrubí",
+        "pipeJoint": "spoj",
+        "invert": "dno",
+        "crown": "vnitřní vrch"
       },
       "missed": "Některé popisky se nevešly, jsou vypsané na dalším listu.",
       "missedList": "Popisky, které se do výkresu nevešly",
@@ -8653,7 +8678,11 @@
         "earthing": "Zemnič: díly, spoje a vývody",
         "earthCuts": "Zemnič: dělení rolí a tyčí",
         "covering": "Zemnič: kontrola před zakrytím",
-        "views": "Tvárnice: pohledy na stěny"
+        "views": "Tvárnice: pohledy na stěny",
+        "pipes": "Potrubí {{mark}} {{name}}: půdorys a díly",
+        "pipeProfile": "Potrubí {{mark}} {{name}}: podélný profil",
+        "pipeBranch": "Profil větve z dílu {{mark}}",
+        "pipeCuts": "Potrubí {{mark}} {{name}}: nářez, nákup a kontrola"
       },
       "table": {
         "runs": "Úseky pasů",
@@ -8668,7 +8697,10 @@
         "joints": "Spoje",
         "leads": "Vývody",
         "rolls": "Role a tyče",
-        "covering": "Kontrola před zakrytím"
+        "covering": "Kontrola před zakrytím",
+        "pipes": "Díly v pořadí montáže",
+        "pipeCuts": "Nářez trubek",
+        "pipeBuy": "Nákup"
       },
       "col": {
         "mark": "Značka",
@@ -8718,11 +8750,18 @@
         "purpose": "Účel",
         "conductor": "Vodič",
         "lengthM": "Délka (m)",
-        "roll": "Kus",
+        "roll": "Pootočení",
         "item": "Označení",
         "restM": "Zbude (m)",
         "check": "Co zkontrolovat",
-        "note": "Poznámka"
+        "note": "Poznámka",
+        "product": "Výrobek",
+        "pipeLength": "Kus (mm)",
+        "trim": "Zkrátit (mm)",
+        "slope": "Spád (%)",
+        "invertFrom": "Dno začátek",
+        "invertTo": "Dno konec",
+        "after": "Za dílem"
       },
       "note": {
         "strips": "Kóta úseku je délka jeho osy. Souřadnice na okraji jsou stejné ve všech plánech.",
@@ -8742,14 +8781,20 @@
         "meshCuts": "Tabule jsou nakreslené naplocho, tmavá část je zbytek.",
         "earthing": "Díly se číslují podle dělení na role a tyče, spoje a vývody jako v aplikaci.",
         "earthCuts": "Délka dílu je včetně přesahu.",
-        "covering": "Zaškrtněte na stavbě, vyfoťte a zapište do stavebního deníku."
+        "covering": "Zaškrtněte na stavbě, vyfoťte a zapište do stavebního deníku.",
+        "pipes": "Číslo dílu je pořadí montáže. Délky a výšky vycházejí z rozměrů výrobků v katalogu projektu.",
+        "pipeProfile": "Délky jsou rozvinuté v ose, výšky jsou zvětšené {{k}}krát.",
+        "pipeCuts": "Řeže se jen hladký konec. Před řezem ověřte hloubku zasunutí na skutečném hrdle."
       },
       "check": {
         "joint": "Spoj {{mark}} ({{kind}}): {{clamp}}, ochrana: {{guard}}",
         "lead": "Vývod {{mark}} {{name}}: konec ve výšce {{z}}",
         "pieces": "Díly {{mark}}-1 až {{mark}}-{{n}} položené: {{name}}",
         "photo": "Fotografie zemniče a spojů před zakrytím",
-        "diary": "Zápis ve stavebním deníku, datum a podpis"
+        "diary": "Zápis ve stavebním deníku, datum a podpis",
+        "pipeJoints": "Všechny spoje zasunuté a utěsněné, dílů: {{n}}",
+        "passage": "Díl {{mark}} {{where}}",
+        "pipePhoto": "Fotografie potrubí a prostupů před zakrytím"
       },
       "fileName": "Základy – montážní listy",
       "stage": "etapa: {{v}}",
@@ -8772,8 +8817,11 @@
         "layers": "vrstvy pod deskou",
         "slab": "deska",
         "mesh": "síť",
-        "earthing": "zemnič"
-      }
+        "earthing": "zemnič",
+        "pipes": "potrubí z dílů"
+      },
+      "plainPiece": "bez hrdla",
+      "seal": "Těsnění {{name}}"
     },
     "trace": {
       "title": "Sledovaná trasa {{name}}",
@@ -9563,6 +9611,389 @@
         "itemOut": "Chránička nebo díl přesahuje délku vývodu.",
         "ground": "Zadejte úroveň terénu v Základech."
       }
+    }
+  },
+  "pipework": {
+    "title": {
+      "sewage": "Kanalizace z dílů",
+      "radon": "Odvětrání podloží"
+    },
+    "hint": {
+      "sewage": "Ležatá kanalizace složená ze skutečných trubek a tvarovek. Spoje, spád, řezy i nákup vycházejí z rozměrů výrobků, které zadáte v katalogu.",
+      "radon": "Sběrné potrubí, společná trubka a svislý vývod ze skutečných dílů. Se splaškovou kanalizací ani větráním domu se nespojuje."
+    },
+    "use": {
+      "sewage": "Kanalizace",
+      "radon": "Odvětrání podloží"
+    },
+    "family": {
+      "pipe": "Trubka",
+      "elbow": "Koleno",
+      "branch": "Odbočka",
+      "double": "Dvojitá odbočka",
+      "reducer": "Přechod",
+      "coupling": "Spojka",
+      "sleeve": "Přesuvka",
+      "access": "Čisticí kus",
+      "passage": "Průchodka",
+      "adapter": "Přechodka",
+      "cap": "Zátka",
+      "chamber": "Šachta",
+      "other": "Vlastní díl",
+      "drain": "Děrovaná trubka",
+      "suction": "Odsávací místo",
+      "fan": "Ventilátor",
+      "outlet": "Vyústění",
+      "seal": "Těsnění"
+    },
+    "group": {
+      "pipe": "Trubka",
+      "elbow": "Koleno",
+      "branch": "Odbočka",
+      "reducer": "Přechod",
+      "coupling": "Spojka",
+      "other": "Další"
+    },
+    "joint": {
+      "socket": "hrdlo",
+      "spigot": "hladký konec"
+    },
+    "role": {
+      "onward": "dál v ose",
+      "side": "odbočka",
+      "start": "začátek",
+      "end": "konec",
+      "through": "průběžný",
+      "wide": "širší",
+      "narrow": "užší"
+    },
+    "cancel": "Zrušit",
+    "profileMain": "Podélný profil",
+    "profileOf": "Profil větve z {{mark}}",
+    "profileEnd": "dno {{z}} · {{m}} m",
+    "parts": "Seznam dílů ({{n}})",
+    "findings": "Nálezy ({{n}})",
+    "noFindings": "Bez nálezů",
+    "catalog": {
+      "title": "Katalog dílů ({{n}})",
+      "hint": "Rozměry opište z technického listu výrobce. Aplikace žádné neodhaduje. Co chybí, zůstane nezadané a délka se bere jako orientační.",
+      "profiles": "Profily spojů",
+      "noDepth": "hloubka hrdla nezadaná",
+      "depthIs": "zasunutí {{mm}} mm",
+      "newProfile": "Nový profil spoje",
+      "profileExample": "KG 160",
+      "addProfile": "Přidat profil",
+      "removeProfile": "Odebrat profil",
+      "products": "Výrobky",
+      "incomplete": "chybí rozměry",
+      "newProduct": "Nový výrobek",
+      "addProduct": "Přidat výrobek",
+      "saveProduct": "Uložit výrobek",
+      "removeProduct": "Odebrat výrobek",
+      "needName": "Zadejte název výrobku.",
+      "blocked": "Změna by posunula zamčený díl {{mark}}. Odemkněte ho, nebo založte nový výrobek.",
+      "impact": "Změna se týká dílů: {{n}}. Největší posun {{mm}} mm, nových nálezů {{issues}}."
+    },
+    "profile": {
+      "name": "Název",
+      "dn": "Jmenovitý rozměr",
+      "source": "Zdroj rozměrů",
+      "odMm": "Vnější průměr (mm)",
+      "wallMm": "Stěna (mm)",
+      "socketOdMm": "Vnější průměr hrdla (mm)",
+      "depthMm": "Hloubka hrdla (mm)",
+      "gapMm": "Montážní vůle (mm)"
+    },
+    "product": {
+      "name": "Název",
+      "family": "Druh dílu",
+      "lengthMm": "Délka (mm)",
+      "angleDeg": "Úhel (°)",
+      "z0Mm": "Od středu k prvnímu konci (mm)",
+      "z1Mm": "Od středu k druhému konci (mm)",
+      "z2Mm": "Od středu k odbočce (mm)",
+      "offsetMm": "Odsazení osy (mm)",
+      "lengthKind": "Co délka znamená",
+      "total": "celý kus s hrdlem",
+      "laid": "stavební délka bez zasunutí",
+      "seal": "Těsnění",
+      "seals": {
+        "included": "součást výrobku",
+        "separate": "kupuje se zvlášť",
+        "none": "bez těsnění"
+      },
+      "end": "Konec {{n}} ({{what}})",
+      "profile": "Profil spoje",
+      "depth": "Hloubka hrdla (mm)",
+      "byProfile": "podle profilu",
+      "at": {
+        "x": "X dopředu (mm)",
+        "y": "Y doprava (mm)",
+        "z": "Z nahoru (mm)",
+        "azimuthDeg": "Směr, 90 = doprava (°)",
+        "riseDeg": "Stoupání (°)"
+      },
+      "cut": "Hladký konec se smí zkracovat",
+      "addEnd": "Přidat konec",
+      "removeEnd": "Odebrat poslední konec",
+      "documents": "Výrobce, zdroj a použití",
+      "maker": "Výrobce",
+      "code": "Kód výrobku",
+      "material": "Materiál",
+      "area": "Oblast použití",
+      "stiffness": "Tuhost",
+      "source": "Zdroj rozměrů",
+      "version": "Vydání nebo datum podkladu",
+      "packSize": "Kusů v balení"
+    },
+    "build": {
+      "title": "Skládat dál",
+      "from": "Od kterého konce",
+      "openEnd": "zatím neurčeno",
+      "closed": "Všechny konce jsou určené. Dál jde skládat po výběru konce.",
+      "start": "Začátek",
+      "anyEnd": "typ spoje nezadaný",
+      "invert": "dno {{z}} mm",
+      "axis": "osa {{z}} mm",
+      "newInvert": "nové dno {{z}} mm",
+      "newAxis": "nová osa {{z}} mm",
+      "family": "Druh dílu",
+      "noProducts": "V katalogu žádný takový díl není. Přidejte ho níže v Katalogu dílů.",
+      "misfit": "Na tento konec nejde nasadit",
+      "laidIs": "stavebně {{mm}} mm",
+      "lengthIs": "délka {{mm}} mm",
+      "count": "Počet kusů (ks)",
+      "trim": "Zkrátit o (mm)",
+      "gain": "trasa delší o {{mm}} mm",
+      "slope": "spád {{pct}} %",
+      "add": "Vložit",
+      "cannot": "Díl v tomto nastavení vložit nejde.",
+      "locked": "Sestava je zamčená."
+    },
+    "turn": {
+      "title": "Natočení",
+      "left": "vlevo",
+      "right": "vpravo",
+      "up": "nahoru",
+      "down": "dolů",
+      "rise": "Stoupání výstupu (%)",
+      "level": "bez určení",
+      "roll": "Pootočení (°)",
+      "ahead": "vpřed",
+      "back": "vzad"
+    },
+    "fill": {
+      "title": "Doplnit k cíli",
+      "target": "Kam větev vede",
+      "gap": "Do cíle chybí {{along}} mm v ose, {{side}} mm stranou, {{up}} mm výškově.",
+      "propose": "Navrhnout díly",
+      "goal": {
+        "joints": "Nejméně spojů",
+        "price": "Nejlevnější",
+        "rests": "Nejméně nového materiálu"
+      },
+      "joints": "spojů {{n}}",
+      "cuts": "řezů {{n}}",
+      "bought": "nakoupit {{m}} m",
+      "rest": "zbude {{mm}} mm",
+      "noPrice": "některé ceny chybí",
+      "price": "{{czk}} Kč",
+      "show": "Ukázat",
+      "use": "Vložit díly",
+      "reason": {
+        "noPipe": "V katalogu není trubka s tímto spojem, délkou a hloubkou hrdla.",
+        "offset": "Cíl leží stranou nebo v jiné výšce a žádné koleno z katalogu ho nedosáhne.",
+        "short": "Místo je kratší než nejkratší povolený kus.",
+        "cut": "Tuhle délku bez zkrácení trubky složit nejde.",
+        "target": "Cíl nejde najít, vyberte ho znovu.",
+        "angle": "V katalogu není koleno s úhlem tohoto lomu.",
+        "branch": "Trasa se tu větví. Dál pokračujte odbočkou ručně."
+      }
+    },
+    "target": {
+      "none": "nevybráno",
+      "place": "zadané místo",
+      "node": "{{name}}: konec {{x}}, {{y}}",
+      "x": "X (mm)",
+      "y": "Y (mm)",
+      "zMm": "Výška osy nad podlahou (mm)",
+      "pick": "Ukázat v nákresu",
+      "picking": "Klepněte do nákresu"
+    },
+    "state": {
+      "title": "Co bude s tímto koncem",
+      "what": "Konec",
+      "target": "Kam vede",
+      "outlet": "odtok",
+      "inlet": "přívod od spotřebiče",
+      "closed": "zaslepeno",
+      "reserve": "rezerva"
+    },
+    "part": {
+      "length": "kus {{mm}} mm",
+      "insertion": "zasunutí {{mm}} mm",
+      "fall": "rozdíl výšky {{mm}} mm",
+      "end": "Konec {{n}}",
+      "locked": "Zamčeno",
+      "auto": "z návrhu",
+      "product": "Výrobek",
+      "plain": "Délka kusu bez hrdla (mm)",
+      "plainIs": "kus bez hrdla {{mm}} mm",
+      "trimIs": "zkrátit o {{mm}} mm",
+      "note": "Poznámka",
+      "removeJoin": "Odebrat a spojit",
+      "removeAll": "Odebrat i vše za ním"
+    },
+    "insert": {
+      "title": "Vložit tvarovku do trubky",
+      "what": "Tvarovka",
+      "pick": "vyberte",
+      "at": "Od začátku trubky ke středu (mm)",
+      "rest": "Za tvarovkou",
+      "restNew": "nová trubka",
+      "restOffcut": "odříznutý zbytek a {{name}}",
+      "missing": "Vyberte tvarovku a zadejte vzdálenost.",
+      "use": "Vložit do trubky"
+    },
+    "issue": {
+      "open": "konec nemá určené pokračování",
+      "dims": "výrobek nemá všechny rozměry, poloha je orientační",
+      "depth": "neznámá hloubka hrdla, délku nejde přesně nařezat",
+      "startEnd": "začátek nemá uvedený typ spoje",
+      "joint": "dvě hrdla nebo dva hladké konce k sobě nepatří",
+      "profile": "konce mají různý profil spoje",
+      "use": "výrobek není pro tento účel určený",
+      "backfall": "protispád nebo nulový spád ({{value}})",
+      "lowSlope": "spád {{value}} % je menší než zadaných {{limit}} %",
+      "narrower": "potrubí se po toku zužuje z {{limit}} na {{value}} mm",
+      "against": "odbočka ústí proti toku",
+      "noOutlet": "není určený odtok",
+      "target": "konec nedosahuje k cíli",
+      "targetGone": "cíl v projektu už není",
+      "targetProfile": "cíl čeká jiný spoj",
+      "trim": "řez není možný"
+    },
+    "next": {
+      "open": "Pokračujte dalším dílem, nebo konec zaslepte či označte jako rezervu.",
+      "dims": "Doplňte rozměry v Katalogu dílů.",
+      "depth": "Doplňte hloubku hrdla v profilu spoje.",
+      "startEnd": "Doplňte ho v nastavení sestavy.",
+      "joint": "Vložte spojku, nebo díl otočte.",
+      "profile": "Vložte přechodku.",
+      "use": "Vyměňte výrobek, nebo mu účel povolte v katalogu.",
+      "backfall": "Upravte stoupání začátku nebo natočení tvarovky.",
+      "lowSlope": "Upravte stoupání začátku nebo cíl.",
+      "narrower": "Zkontrolujte pořadí přechodu.",
+      "against": "Otočte odbočku podle směru toku.",
+      "noOutlet": "U volného konce zvolte odtok.",
+      "target": "Doplňte délku nebo změňte cíl.",
+      "targetGone": "Vyberte jiný cíl.",
+      "targetProfile": "Vložte přechodku.",
+      "trim": "Zkraťte jinou trubku."
+    },
+    "clash": {
+      "strip": "prochází pasem {{name}}",
+      "slab": "prochází deskou",
+      "pipe": "střet s dílem {{name}}",
+      "route": "střet s trasou {{name}}",
+      "height": "výška {{z}} mm",
+      "overlap": "překrytí {{mm}} mm",
+      "steel": "v místě je výztuž",
+      "opening": "otvor v desce je zakreslený",
+      "noOpening": "otvor v desce chybí",
+      "done": "hotovo: {{solution}}",
+      "planned": "řešení: {{solution}}",
+      "unsolved": "chybí řešení prostupu"
+    },
+    "passage": {
+      "title": "Řešení prostupu",
+      "solution": "Pouzdro, utěsnění a výztuž podle projektu",
+      "missing": "Napište řešení podle projektu.",
+      "save": "Uložit řešení",
+      "clear": "Zrušit",
+      "done": "Provedeno na stavbě"
+    },
+    "bill": {
+      "title": "Nářez a nákup (řezaných trubek {{n}})",
+      "lengths": "Osa {{axis}} m, položené trubky {{fitted}} m, nakoupené {{bought}} m.",
+      "count": "Kusů",
+      "product": "Výrobek",
+      "where": "Díly",
+      "packs": "({{n}} balení po {{size}})",
+      "waste": "odpad {{mm}} mm",
+      "left": "zbude {{mm}} mm",
+      "issue": {
+        "over": "z jedné trubky se bere víc, než má",
+        "noSource": "kus bez hrdla nemá určeno, z čeho se uřízne",
+        "shortPiece": "kus je kratší než zadané minimum",
+        "inexact": "délku kvůli neznámé hloubce hrdla nejde nařezat přesně",
+        "seal": "u výrobku není uvedené těsnění",
+        "stockCount": "zbytek ze skladu je použitý víckrát, než kolik je kusů"
+      }
+    },
+    "rules": {
+      "kerfMm": "Ztráta řezem (mm)",
+      "minPieceMm": "Nejkratší kus v trase (mm)",
+      "minRestMm": "Nejkratší použitelný zbytek (mm)",
+      "reuse": "Návrh smí použít zbytky se spojkou"
+    },
+    "stock": {
+      "title": "Zbytky na skladě",
+      "row": "{{n}}× {{name}}, {{mm}} mm",
+      "product": "Z trubky",
+      "length": "Délka zbytku (mm)",
+      "missing": "Vyberte trubku a zadejte délku.",
+      "add": "Přidat zbytek",
+      "remove": "Odebrat"
+    },
+    "run": {
+      "default": {
+        "sewage": "Kanalizace {{n}}",
+        "radon": "Odvětrání {{n}}"
+      },
+      "count": "dílů {{n}}",
+      "issues": "nálezů {{n}}",
+      "settings": "Začátek a nastavení {{mark}}",
+      "name": "Název",
+      "azimuth": "Směr, 0 = doprava, 90 = dolů (°)",
+      "direction": "Sklon začátku",
+      "directions": {
+        "slope": "ve spádu",
+        "up": "svisle nahoru",
+        "down": "svisle dolů"
+      },
+      "rise": "Stoupání od začátku (%)",
+      "from": "Skládá se od",
+      "froms": {
+        "sewage": {
+          "outlet": "přípojky proti toku",
+          "inlet": "spotřebiče po toku"
+        },
+        "radon": {
+          "outlet": "vyústění",
+          "inlet": "sběrného místa"
+        }
+      },
+      "startEnd": "Co na začátku čeká",
+      "minSlope": "Nejmenší spád (%)",
+      "pick": "Ukázat začátek v nákresu",
+      "lock": "Zamknout sestavu",
+      "unlock": "Odemknout sestavu",
+      "remove": "Odebrat sestavu",
+      "replaces": "Ve výkazu nahrazuje úseky nakreslené trasy: {{n}}.",
+      "keepRoute": "Počítat dál podle trasy"
+    },
+    "new": {
+      "title": "Nová sestava",
+      "empty": "Začít prázdnou sestavu"
+    },
+    "split": {
+      "title": "Rozložit nakreslenou trasu",
+      "from": "Začátek trasy",
+      "end": "{{name}}: konec {{x}}, {{y}}, výška {{z}}",
+      "stop": "Dál to nejde: {{why}}{{angle}}",
+      "nothing": "Nejde vložit ani první díl.",
+      "use": "Vložit sestavu"
     }
   }
 }

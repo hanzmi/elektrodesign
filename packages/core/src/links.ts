@@ -238,6 +238,8 @@ export function removeRouteCascade(d: D, routeId: Id): void {
     if (e.routeId === routeId) {
       ends.push(e.a, e.b);
       delete d.routeEdges[e.id];
+      for (const r of d.pipework?.runs ?? [])
+        if (r.replaces.includes(e.id)) r.replaces = r.replaces.filter((x) => x !== e.id);
     }
   removeLooseRouteNodes(d, ends);
   for (const c of Object.values(d.cables)) {
@@ -267,6 +269,8 @@ export function removeRouteEdgeCascade(d: D, edgeId: Id): void {
   if (!edge) return;
   const { routeId, a, b } = edge;
   delete d.routeEdges[edgeId];
+  for (const r of d.pipework?.runs ?? [])
+    if (r.replaces.includes(edgeId)) r.replaces = r.replaces.filter((x) => x !== edgeId);
   removeLooseRouteNodes(d, [a, b]);
   if (!Object.values(d.routeEdges).some((e) => e.routeId === routeId))
     removeRouteCascade(d, routeId);

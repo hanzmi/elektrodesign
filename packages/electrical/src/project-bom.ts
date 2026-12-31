@@ -18,6 +18,7 @@ import {
   type Id,
   type FormBlockType,
   type MeshSheet,
+  type PipeFamily,
   type PriceInfo,
   type Project,
   type RackDeviceKind,
@@ -36,6 +37,8 @@ import {
   foundationOrders,
   foundationTakeoff,
   supplyOf,
+  pipeBill,
+  type PipePrices,
   pvLayout,
   roofTakeoff,
   stairTakeoff,
@@ -133,6 +136,8 @@ export type BomSpec =
   /** Střecha; `size` je tloušťka vrstvy, průřez dřeva nebo rozměr okna v mm. */
   | { group: 'roof'; kind: RoofPart; name: string; size: number[] }
   | { group: 'stairs'; kind: StairPart; name: string }
+  /** Skutečné trubky a tvarovky ze sestav potrubí, těsnění kupovaná zvlášť. */
+  | { group: 'pipePart'; family: PipeFamily | 'seal'; name: string; code: string; maker: string }
   /** Svorky a protikorozní ochrana spojů uzemnění, díly vývodů. */
   | {
       group: 'earthJoint';
@@ -177,8 +182,9 @@ export type StairPart = (typeof STAIR_PARTS)[number];
 
 /** Část základů, ke které zdroj patří; vede na správnou úroveň pracovní plochy. */
 export interface FoundationPart {
-  kind: 'strip' | 'blocks' | 'rebar' | 'slab' | 'mesh' | 'layer' | 'excavation' | 'earthing';
-  /** Pas, úsek bednění, položka výztuže, vrstva sítě; ostatní části ID nemají. */
+  kind:
+    'strip' | 'blocks' | 'rebar' | 'slab' | 'mesh' | 'layer' | 'excavation' | 'earthing' | 'pipe';
+  /** Pas, úsek bednění, položka výztuže, vrstva sítě, díl potrubí; ostatní části ID nemají. */
   id: Id | null;
   stage: number | null;
   /** Jeden úsek pasu; u uzemnění je `id` uzel spoje nebo vývod. */
@@ -544,6 +550,7 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     for (const source of l.sources) add(row, source);
   };
   for (const l of earthingLines(p)) copy(l);
+  for (const l of pipePartLines(p)) copy(l);
 
   // ------------------------------------------------------------------ zdivo
   const { quantities, issues } = masonryQuantities(p);
@@ -722,6 +729,39 @@ export function earthingLines(p: Project): BomLine[] {
 
 function addPurchase(row: BomLine, net: number, qty: number, basis: BomPurchase['basis']) {
   row.buy = { net: (row.buy?.net ?? 0) + net, qty: (row.buy?.qty ?? 0) + qty, basis };
+}
+
+export const pipePartKey = (productId: Id) => `pipePart:${productId}`;
+/** Díly sestav potrubí po kusech; kusy z vlastních řezů a ze skladu se nekupují. */
+export function pipePartLines(p: Project): BomLine[] {
+  const { rows, seals } = pipeBill(p);
+  const { lines, add } = constructionLines('services');
+  const floors = new Map(
+    p.pipework?.runs.flatMap((r) => r.parts.map((x) => [x.id, r.floorId] as const)),
+  );
+  const source = (x: { partId: Id; mark: string }) => ({
+    id: x.partId,
+    at: { kind: 'floor' as const, id: floors.get(x.partId)! },
+    roomId: null,
+    qty: 1,
+    label: x.mark,
+    part: { kind: 'pipe' as const, id: x.partId, stage: null },
+  });
+  for (const { product, count, parts, packs } of rows) {
+    const { name, code, maker, family } = product;
+    const key = pipePartKey(product.id);
+    for (const x of parts)
+      add(key, { group: 'pipePart', family, name, code, maker }, 'ks', source(x));
+    // počet vyšel z nářezu, obecný prořez se nepřidává
+    addPurchase(lines.get(key)!, count, packs ? packs.count * packs.size : count, 'plan');
+  }
+  for (const { profileId, name, count, parts } of seals) {
+    const key = `pipePart:seal/${profileId}`;
+    for (const x of parts)
+      add(key, { group: 'pipePart', family: 'seal', name, code: '', maker: '' }, 'ks', source(x));
+    addPurchase(lines.get(key)!, count, count, 'plan');
+  }
+  return [...lines.values()].map((row) => withSources(row, row.sources));
 }
 
 /** Řádky stavebních prací sčítané podle klíče a zdroje. */
@@ -1244,6 +1284,16 @@ export function linePrice(p: Prices, row: BomLine): LinePrice {
     cents: price === null ? null : Math.round(row.qty * Math.round(price * 100)),
   };
 }
+
+/** Ceny dílů potrubí pro návrh doplnění; null = cena chybí. */
+export const pipePrices =
+  (p: Prices): PipePrices =>
+  ({ id, family, name, code, maker }) =>
+    linePrice(p, {
+      ...{ key: pipePartKey(id), trade: 'services', unit: 'ks', qty: 1, missing: 0 },
+      ...{ priceCzk: null, sources: [] },
+      spec: { group: 'pipePart', family, name, code, maker },
+    }).price;
 
 /** Cena starší než půl roku se ukazuje jako zastaralá. */
 export const PRICE_MAX_DAYS = 180;

@@ -2050,6 +2050,78 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(project().energy).toBeUndefined();
   });
 
+  it('kanalizace z dílů: katalog, sestava, návrh k cíli, výkaz, zámek a vrácení bez okna', async () => {
+    const floorId = project().floorOrder[0]!;
+    const view = (v: string, pipes?: object) =>
+      call('service_check', { view: v, ...(pipes && { pipes }) }) as Promise<{
+        items: Record<string, unknown>[];
+      }>;
+    await edit([
+      command('pipework.saveProfile', { name: 'Zkušební 110', odMm: 110, wallMm: 3, depthMm: 60 }),
+    ]);
+    session.approve(pending!);
+    const profileId = project().pipework!.profiles[0]!.id;
+    await edit([
+      command('pipework.saveProduct', {
+        ...{ name: 'Trubka 1000', family: 'pipe', seal: 'included' },
+        dims: { lengthMm: 1000, lengthKind: 'total' },
+        ends: [
+          { joint: 'spigot', profileId, cut: true },
+          { joint: 'socket', profileId },
+        ],
+      }),
+      command('pipework.saveRun', {
+        ...{ name: 'Svod', floorId, startEnd: { joint: 'socket', profileId } },
+        start: { x: -40000, y: 0, zMm: -900, azimuthDeg: 0, risePct: 2, vertical: null },
+      }),
+    ]);
+    session.approve(pending!);
+    const [run] = (await view('pipeRuns')).items;
+    const runId = run!['id'];
+    // z 2,5 m se poslední trubka zkrátí
+    const target = { kind: 'place', floorId, x: -37500, y: 0, zMm: -850 };
+    const fill = (await view('pipeRuns', { runId, on: null, fill: { target } })) as unknown as {
+      plans: { joints: number; cuts: number; command: { type: string; payload: object } }[];
+    };
+    expect(fill.plans[0]).toMatchObject({ joints: 3, cuts: 1 });
+    const { command: add } = fill.plans[0]!;
+    await edit([command(add.type, add.payload)]);
+    session.approve(pending!);
+    const parts = (await view('pipeParts')).items;
+    expect(parts.map((x) => [x['mark'], x['slopePct']])).toEqual([
+      ['K1.1', 2],
+      ['K1.2', 2],
+      ['K1.3', 2],
+    ]);
+    expect((await view('pipeFindings')).items).toMatchObject([
+      { kind: 'issue', code: 'open', mark: 'K1.3' },
+    ]);
+    const cuts = (await view('pipeCuts')) as unknown as { buy: object[] };
+    expect(cuts.buy).toMatchObject([
+      { name: 'Trubka 1000', count: 3, marks: ['K1.1', 'K1.2', 'K1.3'] },
+    ]);
+    const bill = (await call('bill_of_materials', {})) as {
+      items: { name: string; qty: number }[];
+    };
+    expect(JSON.stringify(bill)).toContain('Trubka 1000');
+
+    // zámek: MCP zamčený díl neodemkne ani neposune
+    const partId = parts[2]!['id'];
+    await edit([command('pipework.setPart', { id: partId, locked: true })]);
+    session.approve(pending!);
+    await expect(
+      edit([command('pipework.setPart', { id: partId, locked: false })]),
+    ).rejects.toThrow('odemykání je jen v aplikaci');
+    await expect(
+      edit([command('pipework.setPart', { id: parts[0]!['id'], trimMm: 10 })]),
+    ).rejects.toThrow('K1.3');
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    const before = project();
+    store().undo();
+    store().redo();
+    expect(project().pipework).toEqual(before.pipework);
+  });
+
   it('zemnič podle pasů a spoje: cesta z kontroly, provedení, výjimka a nákup bez okna', async () => {
     const floorId = project().floorOrder[0]!;
     const corner = [

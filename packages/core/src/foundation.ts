@@ -457,6 +457,9 @@ export const removeFoundationStrip = defineCommand<{ id: Id }>(
     if (!f?.strips.some((s) => s.id === payload.id))
       throw new CommandError('Základový pas neexistuje.');
     f.strips = f.strips.filter((s) => s.id !== payload.id);
+    const work = draft.pipework;
+    if (work?.passages.some((x) => x.stripId === payload.id))
+      work.passages = work.passages.filter((x) => x.stripId !== payload.id);
     if (isEmpty(f)) delete draft.foundation;
   },
   z.strictObject({ id }),

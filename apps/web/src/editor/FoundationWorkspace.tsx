@@ -9,6 +9,8 @@ import {
   foundationRebar,
   foundationTakeoff,
   foundationTrace,
+  pipeAssemblies,
+  pipeClashes,
   type FoundationLevel,
 } from '@ed/geometry';
 import {
@@ -38,6 +40,9 @@ import { type MeshView, NO_MESH_VIEW } from './FoundationMeshMap';
 import { TracePanel } from './FoundationTrace';
 import { FoundationMap, type MapTool } from './FoundationMap';
 import type { SlabTool } from './FoundationSlab';
+import { Pipework } from './Pipework';
+import type { PipeDrawing } from './PipeworkMap';
+import { NO_PIPE_VIEW, type PipePick, type PipeView, currentPipes } from './pipeView';
 import { BuildingSection } from './BuildingSection';
 import type { EarthCutDrawing } from './EarthingCutMap';
 import { EarthingPanel } from './EarthingPanel';
@@ -247,6 +252,7 @@ export function FoundationWorkspace() {
     setAxes((v) => (v?.stripId === null && v.axes.length ? { ...v, active: false } : null));
     setSlabTool(null);
     setLeadPick(null);
+    setPipePick(null);
   }, []);
   const [compact, setCompact] = useState(false);
   const [opacity, setOpacity] = useState(28);
@@ -273,6 +279,8 @@ export function FoundationWorkspace() {
   const [joint, setJoint] = useState<Id | null>(null);
   const [lead, setLead] = useState<Id | null>(null);
   const [leadPick, setLeadPick] = useState<{ done: (at: Point) => void } | null>(null);
+  const [pipeView, setPipeView] = useState<PipeView>(NO_PIPE_VIEW);
+  const [pipePick, setPipePick] = useState<{ key: string; done: (at: Point) => void } | null>(null);
   const [earthCut, setEarthCut] = useState<EarthCutDrawing | null>(null);
   const inspector = useRef<HTMLDivElement>(null);
   /** Kolikrát se přešlo na hledanou část. */
@@ -298,6 +306,7 @@ export function FoundationWorkspace() {
       slab: 'slab',
       mesh: 'slab',
       layer: 'layers',
+      pipe: 'services',
     };
     setCut(false);
     setSite(false);
@@ -312,6 +321,11 @@ export function FoundationWorkspace() {
     if (x.kind === 'blocks') setBlockView({ ...NO_BLOCK_VIEW, ids: x.id ? [x.id] : [] });
     if (x.kind === 'rebar') setBars(x.id);
     if (x.kind === 'mesh') setMesh({ ...NO_MESH_VIEW, layerId: x.id });
+    if (x.kind === 'pipe') {
+      const { pipework } = useProjectStore.getState().project;
+      const run = pipework?.runs.find((r) => r.parts.some((v) => v.id === x.id));
+      setPipeView({ ...NO_PIPE_VIEW, runId: run?.id ?? null, partId: x.id });
+    }
     if (x.kind === 'earthing') {
       const { earthwork } = useProjectStore.getState().project;
       const out = earthwork?.leads.some((v) => v.id === x.id);
@@ -336,7 +350,7 @@ export function FoundationWorkspace() {
   // hledaný řádek bývá v dlouhém seznamu pod okrajem panelu
   useEffect(() => {
     if (!reveal) return undefined;
-    const row = ['strip-run', 'earth-joint', 'earth-lead']
+    const row = ['strip-run', 'earth-joint', 'earth-lead', 'pipe-part']
       .map((k) => `[data-testid="${k}"][aria-pressed="true"]`)
       .join();
     // sbalený seznam se rozbalí až po vykreslení výběru
@@ -383,6 +397,7 @@ export function FoundationWorkspace() {
   const choose = (l: FoundationLevel) => {
     setCut(false);
     setSlabTool(null);
+    setPipePick(null);
     if (l === overlay) setOverlay(level.id);
     setActive(l.id);
     setPanel('edit');
@@ -403,9 +418,11 @@ export function FoundationWorkspace() {
           ? 'mesh'
           : level.kind === 'slab'
             ? 'slab'
-            : level.kind === 'layers'
-              ? 'layers'
-              : 'strips';
+            : level.kind === 'services'
+              ? 'pipes'
+              : level.kind === 'layers'
+                ? 'layers'
+                : 'strips';
   const hits = new Set(
     trace
       ? trace.steps.flatMap((x) => x.levels)
@@ -432,6 +449,31 @@ export function FoundationWorkspace() {
       : null;
   const editingWalls = part === 'strips' && draft !== null;
   const drawingAxes = part === 'strips' && !!axes?.active;
+  const piping = part === 'services' && !disabled.includes('water');
+  const pipeNow = piping ? currentPipes(p, 'sewage', pipeView) : null;
+  const pipes: PipeDrawing | null = pipeNow && {
+    list: pipeAssemblies(p).map((a) => ({
+      a,
+      placement: p.floors[a.run.floorId]!.placement,
+      faint: a.run.use !== 'sewage',
+    })),
+    runId: pipeNow.a?.run.id ?? null,
+    partId: pipeView.partId,
+    on: pipeNow.on,
+    ghost: pipeNow.preview && 'added' in pipeNow.preview ? pipeNow.preview.added : [],
+    clashes: pipeClashes(p).filter((x) => x.runId === pipeNow.a?.run.id),
+    spot: pipeView.spot,
+    onPart: (runId, partId) => setPipeView({ ...NO_PIPE_VIEW, runId, partId }),
+    onEnd: (runId, on) => setPipeView({ ...pipeView, runId, on, partId: null, draft: null }),
+  };
+  const picking: PipePick = {
+    active: pipePick?.key ?? null,
+    start: (key, done) => {
+      setCut(false);
+      setPipePick({ key, done });
+    },
+    stop: () => setPipePick(null),
+  };
   const placement = p.floors[level.floorId]!.placement;
   const addAxis = (a: Point, b: Point) => {
     if (!axes) return;
@@ -462,7 +504,15 @@ export function FoundationWorkspace() {
               setLeadPick(null);
             },
           }
-        : null;
+        : piping && pipePick
+          ? {
+              kind: 'point',
+              onDone: (v) => {
+                pipePick.done(worldToLocal(v, placement));
+                setPipePick(null);
+              },
+            }
+          : null;
   const floorHit = probe?.floors.find((f) => f.floorId === level.floorId);
   const hitNames =
     probe &&
@@ -682,6 +732,7 @@ export function FoundationWorkspace() {
                 }
                 trace={trace && { trace, chosen: traced }}
                 earth={earth}
+                pipes={pipes}
                 joints={earth ? earthMarks : null}
                 cut={earth ? earthCut : null}
                 opacity={opacity / 100}
@@ -911,6 +962,15 @@ export function FoundationWorkspace() {
                 Nastavení podlaží
               </button>
             </>
+          )}
+          {piping && (
+            <Pipework
+              use="sewage"
+              floorId={level.floorId}
+              view={pipeView}
+              setView={setPipeView}
+              pick={picking}
+            />
           )}
           {part === 'services' && (
             <>

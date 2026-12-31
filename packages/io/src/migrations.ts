@@ -635,6 +635,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 77,
     };
   },
+  // 77 → 78: potrubí složené z dílů; starší projekt ho nemá
+  77: (raw) => ({ ...raw, schemaVersion: 78 }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

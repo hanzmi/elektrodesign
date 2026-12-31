@@ -165,6 +165,16 @@ export function serviceReport(p: Project): ServiceReport {
     }),
   );
   type Port = (typeof ports)[number];
+  /** Zařízení napojená přímo na sestavu z dílů. */
+  const assembled = new Set(
+    p.pipework?.runs.flatMap((r) =>
+      r.use !== 'sewage'
+        ? []
+        : [r.startTarget, ...r.parts.flatMap((x) => x.marks.map((m) => m.target))].flatMap((t) =>
+            t?.kind === 'unit' ? [t.id] : [],
+          ),
+    ),
+  );
   const flows = new Map<Port, Draw | null>();
   const designOf = (d: Draw) =>
     p.serviceSettings?.waterDemand === 'root'
@@ -201,7 +211,8 @@ export function serviceReport(p: Project): ServiceReport {
     };
     for (const x of own) {
       // cirkulace je u ohřívače volitelná
-      if (!x.nodeId && medium !== 'circulation')
+      const joined = medium === 'sewage' && assembled.has(x.unit.id);
+      if (!x.nodeId && medium !== 'circulation' && !joined)
         out.issues.push({ code: 'portOpen', medium, ...at(x.unit) });
       if (x.spec.role === 'leaf') {
         flows.set(x, demand(x));
@@ -467,17 +478,21 @@ export function serviceQuantities(p: Project, report = serviceReport(p)): Servic
       { item: 'pipe', medium, kind: 'pipe', sizes: [size ?? null], angle: null },
       { id, at: { kind, id }, qty: mm / 1000 },
     );
-  for (const e of report.edges)
+  // co nahradila sestava z dílů, je ve výkazu po kusech; na hranici zůstává odhad
+  const detailed = new Set(p.pipework?.runs.flatMap((r) => r.replaces));
+  const atNode = (n: Id) => Object.values(p.routeEdges).filter((e) => e.a === n || e.b === n);
+  const covered = (n: Id) => detailed.size > 0 && atNode(n).every((e) => detailed.has(e.id));
+  for (const e of report.edges.filter((x) => !detailed.has(x.edgeId)))
     pipe(e.medium, p.routes[e.routeId]!.diameterMm, e.lengthMm, 'routeEdge', e.edgeId);
   for (const x of report.ports) {
-    if (!x.nodeId || x.stubMm < 1) continue;
+    if (!x.nodeId || x.stubMm < 1 || (x.medium === 'sewage' && covered(x.nodeId))) continue;
     const edge = report.edges.find((e) => {
       const { a, b } = p.routeEdges[e.edgeId]!;
       return e.medium === x.medium && (a === x.nodeId || b === x.nodeId);
     });
     if (edge) pipe(x.medium, p.routes[edge.routeId]!.diameterMm, x.stubMm, 'unit', x.unitId);
   }
-  for (const f of report.fittings)
+  for (const f of report.fittings.filter((x) => !covered(x.nodeId)))
     add(
       { item: 'fitting', medium: f.medium, kind: f.kind, sizes: f.sizes, angle: f.angle },
       { id: f.nodeId, at: { kind: 'routeEdge', id: f.edgeId }, qty: 1 },

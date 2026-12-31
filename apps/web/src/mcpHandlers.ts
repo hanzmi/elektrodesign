@@ -19,6 +19,7 @@ import {
 import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as alarm from './mcpAlarm';
+import { pipeProposal, pipeView } from './mcpPipework';
 import { handoverRows } from './knxHandover';
 import { etsFile, participantRows } from './knxParticipants';
 import { simulation } from './mcpKnxSim';
@@ -989,7 +990,9 @@ const handlers: Handlers = {
         : {}),
     };
   },
-  service_check(p, _item, { view, offset, limit }) {
+  service_check(p, _item, { view, pipes, offset, limit }) {
+    if (pipes?.preview || pipes?.fill || pipes?.split) return pipeProposal(p, pipes);
+    if (view.startsWith('pipe')) return pipeView(p, view, pipes?.runId, { offset, limit });
     const report = serviceReport(p);
     if (view === 'balance') return airBalance(p);
     if (view === 'sizing') {
@@ -1007,7 +1010,7 @@ const handlers: Handlers = {
         ? irrigationZones(p, report)
         : view === 'quantities'
           ? serviceQuantities(p, report).map(({ sources: _sources, ...q }) => q)
-          : report[view];
+          : report[view as 'issues' | 'edges' | 'ports'];
     return { ...page(rows, { offset, limit }), issues: report.issues.length };
   },
   ifc_check(p, _item, { content, ids, all }) {

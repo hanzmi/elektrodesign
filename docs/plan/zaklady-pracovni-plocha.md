@@ -329,7 +329,34 @@ ani telefonu to vyzkoušené není. Přejímka kanalizace, radonu a dvojitých s
 
 ## Část 9: kanalizace KG, radon a dvojité svorky (#299 až #305)
 
-Zatím jen zapsané, nezačaté.
+### 9a Kanalizace ze skutečných dílů (#299 až #301)
+
+- Profil hrdla, díl katalogu i sestava jsou data projektu (`packages/core/src/pipework.ts`). Aplikace
+  žádné rozměry výrobce nepředvyplňuje. Díl bez zadané hloubky zasunutí se kreslí jen přibližně a
+  přesný nářez pro něj není.
+- Délka trubky je celková, nebo stavební. Kus 1000 mm se zasunutím 60 mm posune trasu o 940 mm.
+- Díl navazuje na volný konec předchozího. Dvě hrdla ani dva hladké konce se nespojí. Otočení a
+  výměna dílu zachovají navazující větev, dokud konec existuje.
+- Otočení 0° míří v půdorysu doprava po směru od začátku sestavy. Koleno 90° na potrubí ve spádu se
+  nakloní o tento spád.
+- Střety se počítají v prostoru proti pasům, prutům, síti a jiným trasám. Prostup pasem potřebuje
+  zapsané řešení, samotné zapsání nic neposuzuje.
+- Návrh k cíli zkouší jen díly z katalogu. Pořadí je nejméně spojů, pak řezů, pak odpadu. Nejlevnější
+  varianta se ukáže jen s úplnými cenami. Zamčený díl se neposune.
+- Sestava může nahradit úseky odhadnuté trasy. Ty pak ve výkazu nejsou a v půdorysu jsou označené.
+- Nákup ve výkazu, na listech i v MCP vychází z téhož nářezu. Těsnění dodané s dílem se nekupuje
+  podruhé.
+- Z Voda a odpady → Kontrola rozvodů i ze Stavba → Základy → Instalace se otevře stejná sestava.
+- MCP: `service_check` s pohledy `pipeRuns`, `pipeParts`, `pipeFindings`, `pipeCuts` a `pipeCatalog`.
+  Zápis jde jen příkazy `pipework.*` ke schválení, odemčení zůstává v aplikaci.
+
+Limity: značky K1.3 se po vložení dílu doprostřed přečíslují. Tvar odbočky je z os a průměrů, ne ze
+3D modelu výrobce. Hydraulika ani normový spád se neposuzují, porovnává se jen spád zadaný
+v pravidlech projektu. Fixture `fixtures/pipework` je umělá, na skutečné stavbě to vyzkoušené není.
+
+### 9b Radon a 9c dvojité svorky (#302 až #305)
+
+Zatím nezačaté.
 
 ## Otázky pro uživatele
 
@@ -337,3 +364,5 @@ Zatím jen zapsané, nezačaté.
   aplikace na to upozorní.
 - Bednicí plochy se počítají až po označení líců. Vyhovuje to, nebo mají být dlouhé strany zapnuté?
 - Smí se tabule po délce i po šířce řezat bez omezení, nebo má mít nejmenší dořez výchozí hodnotu?
+- Od kterého výrobce KG budete kupovat? S jeho technickým listem jde vyplnit profily hrdel a díly.
+- Jaký nejmenší a největší spád ležaté kanalizace má projekt hlídat? Bez zadání se nekontroluje.

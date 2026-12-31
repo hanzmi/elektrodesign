@@ -6,6 +6,7 @@ import {
   foundationOrders,
   foundationRebar,
   foundationTakeoff,
+  pipeBill,
   supplyOf,
 } from '@ed/geometry';
 import { earthMaterialKey } from '@ed/core';
@@ -18,6 +19,8 @@ import {
   barName,
   blockName,
   earthingLines,
+  pipePartLines,
+  pipePartKey,
   foundationLines,
   sheetName,
 } from './project-bom';
@@ -26,7 +29,8 @@ import {
  * Co řádku chybí do objednávky: price = cena, mix = označení betonu, volume = objem části betonáže,
  * order = nález v objednávce betonu, estimate = výztuž jen odhadem kg/m, rebar = nález u prutů,
  * weight = hmotnost na metr, meshPlan = síť bez hotové pokládky, laying = nález v kladečském plánu,
- * rolls = vodič bez rozdělení na role a tyče, packs = spotřeba nebo balení u spojů.
+ * rolls = vodič bez rozdělení na role a tyče, packs = spotřeba nebo balení u spojů, pipes = nález
+ * v nářezu nebo těsnění potrubí.
  */
 export type ReportGap =
   | 'price'
@@ -39,7 +43,8 @@ export type ReportGap =
   | 'meshPlan'
   | 'laying'
   | 'rolls'
-  | 'packs';
+  | 'packs'
+  | 'pipes';
 /** Jiný pohled na totéž množství; do ceny nevstupuje. */
 export interface ReportFact {
   key:
@@ -80,16 +85,18 @@ export interface FoundationReport {
 
 /** Jediný výkaz základů i uzemnění: čisté množství, nákup podle plánů a co ještě chybí. */
 export function foundationReport(p: Project): FoundationReport {
-  const rows = [...foundationLines(p), ...earthingLines(p)].map((line): ReportRow => {
-    const cost = lineCost(p, line);
-    const { gaps, facts } = describe(p, line);
-    return {
-      line,
-      cost,
-      facts,
-      gaps: [...gaps, ...(cost.price === null ? (['price'] as const) : [])],
-    };
-  });
+  const rows = [...foundationLines(p), ...earthingLines(p), ...pipePartLines(p)].map(
+    (line): ReportRow => {
+      const cost = lineCost(p, line);
+      const { gaps, facts } = describe(p, line);
+      return {
+        line,
+        cost,
+        facts,
+        gaps: [...gaps, ...(cost.price === null ? (['price'] as const) : [])],
+      };
+    },
+  );
   const sum = (work: boolean) =>
     rows.reduce((n, x) => n + (x.cost.work === work ? (x.cost.costCents ?? 0) : 0), 0);
   const stages = rows.flatMap((x) => x.line.sources.flatMap((s) => s.part?.stage ?? []));
@@ -148,6 +155,26 @@ function describe(p: Project, line: BomLine): Pick<ReportRow, 'gaps' | 'facts'> 
           key: 'packs',
           values: { n: packs.count, size: packs.size, rest: packs.rest, unit },
         });
+  }
+  if (spec.group === 'pipePart') {
+    const own = new Set(line.sources.map((s) => s.id));
+    const { issues, cuts, rows } = pipeBill(p);
+    if (issues.some((x) => own.has(x.partId))) gaps.push('pipes');
+    const packs = rows.find((x) => pipePartKey(x.product.id) === line.key)?.packs;
+    if (packs)
+      facts.push({
+        key: 'packs',
+        values: {
+          n: packs.count,
+          size: packs.size,
+          rest: packs.count * packs.size - line.qty,
+          unit: 'ks',
+        },
+      });
+    const rest = cuts
+      .filter((x) => x.source === 'new' && pipePartKey(x.product.id) === line.key)
+      .reduce((s, x) => s + Math.max(0, x.leftMm ?? 0), 0);
+    if (rest > 0.5) facts.push({ key: 'rest', values: { m: rest / 1000 } });
   }
   if (spec.group !== 'foundation' || !f) return { gaps, facts };
   const { name } = spec;

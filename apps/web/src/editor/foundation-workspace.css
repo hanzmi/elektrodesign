@@ -573,3 +573,20 @@
 .base-fields [data-testid='base-trace'] {
   margin-bottom: 20px;
 }
+.base-fields .pipe-profile {
+  margin: 8px 0;
+}
+.base-fields .pipe-profile figcaption {
+  font-size: 12px;
+  color: var(--ui-muted, #51606e);
+}
+.base-fields .pipe-profile svg {
+  display: block;
+  width: 100%;
+}
+.base-fields .pipe-profile polygon {
+  cursor: pointer;
+}
+.base-fields [data-testid='pipework'] [aria-disabled='true'] {
+  opacity: 0.55;
+}
