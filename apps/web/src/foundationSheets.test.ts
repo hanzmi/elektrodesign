@@ -6,11 +6,14 @@ import {
   execute,
   saveBlockType,
   saveMeshLayer,
+  setFoundation,
 } from '@ed/core';
 import {
   type AssemblyPart,
   type DrawingItem,
   assemblyParts,
+  assemblyStamp,
+  assemblyView,
   foundationMarks,
   layoutSheets,
   textWidth,
@@ -18,10 +21,11 @@ import {
 import { blockLayout, foundationTakeoff, proposeLayer } from '@ed/geometry';
 import { sheetsToPdf } from '@ed/io/vector';
 import { readFileSync } from 'node:fs';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildHouseA } from '../../../fixtures/foundation/house-a';
 import { type AssemblyExport, foundationAssembly } from './export/foundation-sheets';
 import i18n from './i18n';
+import { checkState, setOnSiteCheck } from './onSiteChecks';
 
 const { t } = i18n;
 let p: Project;
@@ -203,6 +207,45 @@ describe('montážní listy základů', () => {
     for (const n of names) expect(seen).toContain(n);
     expect([...seen].some((v) => v.startsWith('navazuje list'))).toBe(true);
     sheets.forEach(readable);
+  });
+  it('plán na obrazovce má stejné popisky jako list a otisk změní jen dotčená část', () => {
+    const parts = (q: Project) =>
+      new Map(assemblyParts(q, base, (k, v) => t(k, v ?? {})).map((x) => [x.id, x]));
+    const own = parts(p);
+    const row = own.get('blocks-row-1')!;
+    const view = assemblyView(row.drawing!, 75);
+    const labels = view.items.flatMap((x) => (x.kind === 'text' ? [x.text] : []));
+    const sheet = make(p, { groups: ['blocks'] }).sheets.find((s) => s.partId === row.id)!;
+    for (const v of labels) expect(words(sheet)).toContain(v);
+    expect(view.hidden).toBe(0);
+    expect(assemblyView(row.drawing!, 400).hidden).toBeGreaterThan(50);
+    const { x0, y0 } = row.drawing!.extent;
+    expect(view.toPaper({ x: x0 + 750, y: y0 }).x - view.toPaper({ x: x0, y: y0 }).x).toBeCloseTo(
+      10,
+    );
+
+    const thick = parts(
+      run(p, setFoundation({ slab: { ...p.foundation!.slab!, concrete: 'C30/37' } })),
+    );
+    const changed = [...own].filter(
+      ([id, x]) => assemblyStamp(x) !== assemblyStamp(thick.get(id)!),
+    );
+    expect(changed.map(([id]) => id)).toEqual(['slab']);
+  });
+  it('osobní kontrola zůstane mimo projekt a po změně části přestane platit', () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => kept.set(k, v),
+    });
+    setOnSiteCheck(p.id, 'slab@', 'a');
+    const checks = JSON.parse(localStorage.getItem(`ed.onsite.checks.${p.id}`)!);
+    expect(checkState(checks, 'slab@', 'a')).toBe('done');
+    expect(checkState(checks, 'slab@', 'b')).toBe('changed');
+    expect(checkState(checks, 'mesh@', 'a')).toBe('none');
+    setOnSiteCheck(p.id, 'slab@', null);
+    expect(localStorage.getItem(`ed.onsite.checks.${p.id}`)).toBe('{}');
+    vi.unstubAllGlobals();
   });
   it('všechny texty mají překlad a PDF má tolik stran co listů', async () => {
     const { title, sheets } = make(p);

@@ -18,7 +18,7 @@ import {
   PanelLeftContractRegular,
   PanelLeftExpandRegular,
 } from '@fluentui/react-icons';
-import { type FoundationPart, earthLeads } from '@ed/electrical';
+import { type FoundationPart, type SheetGroup, earthLeads } from '@ed/electrical';
 import { earthingNetwork } from '@ed/services';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,6 +27,7 @@ import { useModules } from '../professions';
 import { useProjectStore } from '../store';
 import { toNumber } from '../ui/number';
 import { localToWorld, worldToLocal } from './view';
+import { FoundationBrowse } from './FoundationBrowse';
 import { FoundationBlocks, toggleBlock } from './FoundationBlocks';
 import { type BlockDrawing, type BlockView, NO_BLOCK_VIEW } from './FoundationBlocksMap';
 import { courseLevels } from './FoundationLaying';
@@ -243,6 +244,8 @@ export function FoundationWorkspace() {
   const [opacity, setOpacity] = useState(28);
   const [overlayId, setOverlay] = useState<string | null>(totals.floorId);
   const [cut, setCut] = useState(false);
+  /** Místo zadávání montážní plány krok za krokem. */
+  const [site, setSite] = useState(false);
   const [axis, setAxis] = useState<'x' | 'y'>('x');
   const model = useMemo(() => (cut ? placedBuildingModel(p) : null), [cut, p]);
   const [pin, setPin] = useState<Point | null>(null);
@@ -281,6 +284,7 @@ export function FoundationWorkspace() {
       layer: 'layers',
     };
     setCut(false);
+    setSite(false);
     setSlabTool(null);
     setDraft(null);
     setAxes(null);
@@ -325,6 +329,20 @@ export function FoundationWorkspace() {
     if (level.floorId !== store.floorId) store.setFloor(level.floorId);
     if (pin) store.requestFocus([worldToLocal(pin, p.floors[level.floorId]!.placement)]);
   };
+  /** Část montážních plánů podle toho, co je právě otevřené. */
+  const siteGroup: SheetGroup = earth
+    ? 'earthing'
+    : part === 'blocks'
+      ? 'blocks'
+      : part === 'rebar'
+        ? 'bars'
+        : part === 'mesh'
+          ? 'mesh'
+          : level.kind === 'slab'
+            ? 'slab'
+            : level.kind === 'layers'
+              ? 'layers'
+              : 'strips';
   const pipeZ =
     plan.lowerFaceMm !== null && toNumber(pipeDepth) > 0
       ? plan.lowerFaceMm - toNumber(pipeDepth)
@@ -476,150 +494,156 @@ export function FoundationWorkspace() {
         />
       )}
       <div className="base-drawing">
-        <div className="base-top">
-          <div>
-            <h2>{earth ? 'Uzemnění' : level.name}</h2>
-            <span data-testid="base-summary">{summary}</span>
-          </div>
-          {overlay && (
-            <div className="base-overlay-tools">
-              <input
-                type="range"
-                min={10}
-                max={90}
-                step={1}
-                value={opacity}
-                aria-label="Viditelnost podkladu"
-                title={opacity + ' %'}
-                onChange={(e) => setOpacity(e.target.valueAsNumber)}
-              />
-              <button
-                className="base-chip"
-                onClick={() => setOverlay(null)}
-                title="Skrýt podklad"
-                aria-label={'Skrýt podklad ' + overlay.name}
-              >
-                <EyeRegular />
-                {overlay.name}
-                <DismissRegular />
-              </button>
+        {site ? (
+          <FoundationBrowse key={siteGroup} group={siteGroup} />
+        ) : (
+          <>
+            <div className="base-top">
+              <div>
+                <h2>{earth ? 'Uzemnění' : level.name}</h2>
+                <span data-testid="base-summary">{summary}</span>
+              </div>
+              {overlay && (
+                <div className="base-overlay-tools">
+                  <input
+                    type="range"
+                    min={10}
+                    max={90}
+                    step={1}
+                    value={opacity}
+                    aria-label="Viditelnost podkladu"
+                    title={opacity + ' %'}
+                    onChange={(e) => setOpacity(e.target.valueAsNumber)}
+                  />
+                  <button
+                    className="base-chip"
+                    onClick={() => setOverlay(null)}
+                    title="Skrýt podklad"
+                    aria-label={'Skrýt podklad ' + overlay.name}
+                  >
+                    <EyeRegular />
+                    {overlay.name}
+                    <DismissRegular />
+                  </button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        <div className="base-stage">
-          <FoundationMap
-            plan={plan}
-            level={level}
-            overlay={overlay}
-            pin={pin}
-            onPin={(v) => {
-              setPin(v);
-              setCut(false);
-            }}
-            selected={selected}
-            onSelect={(id, runId) => {
-              if (id) {
-                setSelected(id);
-                setRun(runId);
-                setPanel('edit');
-              }
-            }}
-            run={part === 'strips' ? run : null}
-            axes={
-              part === 'strips'
-                ? (axes?.axes ?? []).map((x) => ({
-                    a: localToWorld(x.a, placement),
-                    b: localToWorld(x.b, placement),
-                  }))
-                : []
-            }
-            tool={mapTool}
-            feature={feature}
-            side={part === 'slab' ? side : null}
-            onFeature={(id) => {
-              setFeature(id);
-              if (id) setPanel('edit');
-            }}
-            onStop={stopDrawing}
-            mesh={
-              meshLayer
-                ? {
-                    layer: meshLayer,
-                    others: mesh.both ? meshes.filter((x) => x !== meshLayer) : [],
-                    pieces: mesh.preview ?? meshLayer.layer.pieces,
-                    piece: mesh.piece,
-                    sheet: mesh.sheet,
-                    mark: mesh.mark,
-                    placement,
-                    onPiece: (piece) =>
-                      setMesh({
-                        ...mesh,
-                        mark: null,
-                        sheet: null,
-                        piece: mesh.preview ? null : piece,
-                      }),
-                  }
-                : null
-            }
-            blocks={blocks}
-            rebar={
-              part === 'rebar'
-                ? {
-                    items: foundationRebar(p).items,
-                    floors: p.floors,
-                    floorId: level.floorId,
-                    selected: bars,
-                    onPick: setBars,
-                  }
-                : null
-            }
-            earth={earth}
-            joints={earth ? earthMarks : null}
-            cut={earth ? earthCut : null}
-            opacity={opacity / 100}
-            draft={editingWalls ? draft : null}
-            toggleWall={(id) =>
-              setDraft((ids) =>
-                !ids ? null : ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id],
-              )
-            }
-          />
-          {pin && model && model.solids.length > 0 && (
-            <div className="base-section">
-              <BuildingSection
-                project={p}
-                model={model}
-                cables={[]}
-                items={[]}
-                focus={null}
-                pin={{
-                  at: pin,
-                  axis,
-                  setAxis,
-                  onPick: (s) => {
-                    if (s.kind === 'footing') {
-                      const piece = plan.pieces.find(
-                        (x) => x.runId === s.sourceId && x.z0 === s.z0 && x.z1 === s.z1,
-                      );
-                      setActive('strips');
-                      setSelected(piece?.stripId ?? null);
-                      setRun(piece?.runId ?? null);
-                    } else if (s.kind === 'baseSlab') setActive('slab');
-                    else if (s.kind === 'baseLayer') setActive('layers');
-                    else if (s.kind === 'formBlock') {
-                      setActive('strips');
-                      setBlockView({ ...NO_BLOCK_VIEW, ids: [s.sourceId] });
-                      setPanel('blocks');
-                      return;
-                    } else setActive(s.floorId);
-                    setPanel('edit');
-                  },
+            <div className="base-stage">
+              <FoundationMap
+                plan={plan}
+                level={level}
+                overlay={overlay}
+                pin={pin}
+                onPin={(v) => {
+                  setPin(v);
+                  setCut(false);
                 }}
+                selected={selected}
+                onSelect={(id, runId) => {
+                  if (id) {
+                    setSelected(id);
+                    setRun(runId);
+                    setPanel('edit');
+                  }
+                }}
+                run={part === 'strips' ? run : null}
+                axes={
+                  part === 'strips'
+                    ? (axes?.axes ?? []).map((x) => ({
+                        a: localToWorld(x.a, placement),
+                        b: localToWorld(x.b, placement),
+                      }))
+                    : []
+                }
+                tool={mapTool}
+                feature={feature}
+                side={part === 'slab' ? side : null}
+                onFeature={(id) => {
+                  setFeature(id);
+                  if (id) setPanel('edit');
+                }}
+                onStop={stopDrawing}
+                mesh={
+                  meshLayer
+                    ? {
+                        layer: meshLayer,
+                        others: mesh.both ? meshes.filter((x) => x !== meshLayer) : [],
+                        pieces: mesh.preview ?? meshLayer.layer.pieces,
+                        piece: mesh.piece,
+                        sheet: mesh.sheet,
+                        mark: mesh.mark,
+                        placement,
+                        onPiece: (piece) =>
+                          setMesh({
+                            ...mesh,
+                            mark: null,
+                            sheet: null,
+                            piece: mesh.preview ? null : piece,
+                          }),
+                      }
+                    : null
+                }
+                blocks={blocks}
+                rebar={
+                  part === 'rebar'
+                    ? {
+                        items: foundationRebar(p).items,
+                        floors: p.floors,
+                        floorId: level.floorId,
+                        selected: bars,
+                        onPick: setBars,
+                      }
+                    : null
+                }
+                earth={earth}
+                joints={earth ? earthMarks : null}
+                cut={earth ? earthCut : null}
+                opacity={opacity / 100}
+                draft={editingWalls ? draft : null}
+                toggleWall={(id) =>
+                  setDraft((ids) =>
+                    !ids ? null : ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id],
+                  )
+                }
               />
+              {pin && model && model.solids.length > 0 && (
+                <div className="base-section">
+                  <BuildingSection
+                    project={p}
+                    model={model}
+                    cables={[]}
+                    items={[]}
+                    focus={null}
+                    pin={{
+                      at: pin,
+                      axis,
+                      setAxis,
+                      onPick: (s) => {
+                        if (s.kind === 'footing') {
+                          const piece = plan.pieces.find(
+                            (x) => x.runId === s.sourceId && x.z0 === s.z0 && x.z1 === s.z1,
+                          );
+                          setActive('strips');
+                          setSelected(piece?.stripId ?? null);
+                          setRun(piece?.runId ?? null);
+                        } else if (s.kind === 'baseSlab') setActive('slab');
+                        else if (s.kind === 'baseLayer') setActive('layers');
+                        else if (s.kind === 'formBlock') {
+                          setActive('strips');
+                          setBlockView({ ...NO_BLOCK_VIEW, ids: [s.sourceId] });
+                          setPanel('blocks');
+                          return;
+                        } else setActive(s.floorId);
+                        setPanel('edit');
+                      },
+                    }}
+                  />
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        {pin && (
+          </>
+        )}
+        {pin && !site && (
           <div className="base-probe" data-testid="base-probe" role="status">
             <b>
               X {fmt(pin.x, 0)} · Y {fmt(pin.y, 0)} mm
@@ -636,6 +660,11 @@ export function FoundationWorkspace() {
           </div>
         )}
         <div className="base-bottom">
+          {p.foundation && !onlyEarth && (
+            <button data-testid="base-onsite" aria-pressed={site} onClick={() => setSite(!site)}>
+              {t(site ? 'onsite.base.back' : 'onsite.title')}
+            </button>
+          )}
           {!base.walls.length && !onlyEarth ? (
             <button
               onClick={() => {

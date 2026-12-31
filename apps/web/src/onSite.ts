@@ -17,9 +17,11 @@ const load = () => {
 export const useOnSite = create<{
   on: boolean;
   trade: FloorTrade;
+  /** Místo podlaží plány základů krok za krokem. */
+  foundation: boolean;
   /** Přiblížení výkresu, aby po návratu ze Řízení zůstalo. */
   view: { floorId: Id; at: View } | null;
-}>(() => ({ on: load(), trade: 'electrical', view: null }));
+}>(() => ({ on: load(), trade: 'electrical', foundation: false, view: null }));
 
 export function setOnSite(on: boolean) {
   if (on) {

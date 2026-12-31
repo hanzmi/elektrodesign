@@ -9,6 +9,7 @@ export * from './foundation-report';
 export * from './assembly/groups';
 export * from './assembly/parts';
 export * from './assembly/sheets';
+export * from './assembly/view';
 export { textWidth } from './assembly/canvas';
 export * from './cost';
 export * from './site-cost';

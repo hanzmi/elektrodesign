@@ -75,8 +75,14 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Zobrazení na stavbě',
-    files: ['editor/OnSite.tsx', 'onSite.ts'],
-    tools: ['find_objects', 'render_plan'],
+    files: [
+      'editor/OnSite.tsx',
+      'editor/FoundationBrowse.tsx',
+      'editor/usePanZoom.ts',
+      'onSite.ts',
+      'onSiteChecks.ts',
+    ],
+    tools: ['find_objects', 'render_plan', 'export_document'],
   },
   {
     name: 'Místní nabídka, mazání a historie',
