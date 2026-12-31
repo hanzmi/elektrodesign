@@ -30,6 +30,7 @@ import type { BlockView } from './FoundationBlocksMap';
 import { FoundationLaying, LayingFields } from './FoundationLaying';
 import { Disclosure } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+import { useFoundationMarks } from './foundationMarks';
 
 const fmt = (n: number, digits = 0) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 export const toggleBlock = (list: readonly Id[], id: Id) =>
@@ -54,8 +55,9 @@ export function FoundationBlocks({
   const { walls, issues } = foundationBlocks(p);
   const chosen = walls.filter((x) => selected.includes(x.wall.id));
   const strips = new Map(p.foundation?.strips.map((s) => [s.id, s.name]));
+  const marks = useFoundationMarks();
   const nameOf = (x: BlockWallResult) =>
-    `${x.wall.place.kind === 'strip' ? (strips.get(x.wall.place.stripId) ?? '?') : t('foundation.blocks.own')} · ${fmt(x.lengthMm / 1000, 3)} m`;
+    `${marks.wall(x.wall.id)} · ${x.wall.place.kind === 'strip' ? (strips.get(x.wall.place.stripId) ?? '?') : t('foundation.blocks.own')} · ${fmt(x.lengthMm / 1000, 3)} m`;
   const issueText = (x: BlockIssue) =>
     t(`foundation.blocks.issue.${x.code}`, {
       mm: fmt(Math.abs(x.mm ?? 0)),

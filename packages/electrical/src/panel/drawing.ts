@@ -41,6 +41,8 @@ export type DrawingStroke =
   | 'route'
   | 'hidden'
   | 'mask'
+  | 'shade'
+  | 'shadeDark'
   | PipeStroke;
 
 export interface DrawingLine {

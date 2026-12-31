@@ -27,6 +27,7 @@ import { toNumber } from '../ui/number';
 import { Disclosure } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './foundation.css';
+import { useFoundationMarks } from './foundationMarks';
 
 const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 const NO_CLAMP = { name: '', code: '', count: 1, packSize: null };
@@ -43,6 +44,7 @@ export function EarthingJoints({
 }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
+  const marks = useFoundationMarks();
   const net = earthingNetwork(p);
   const lengthM = net.edges.reduce((s, e) => s + (e.medium === 'electrode' ? e.lengthM : 0), 0);
   const open = net.joints.filter((x) => x.issues.length).length;
@@ -116,7 +118,7 @@ export function EarthingJoints({
           >
             {!net.joints.length && <p>{t('earthwork.noJoints')}</p>}
             <ul className="foundation-runs">
-              {net.joints.map((x, i) => (
+              {net.joints.map((x) => (
                 <li key={x.nodeId}>
                   <button
                     type="button"
@@ -125,7 +127,7 @@ export function EarthingJoints({
                     onClick={() => onJoint(x.nodeId === joint ? null : x.nodeId)}
                   >
                     <b>
-                      {i + 1}. {t(`earthwork.kind.${x.kind}`)}
+                      {marks.joint(x.nodeId)} · {t(`earthwork.kind.${x.kind}`)}
                     </b>
                     <small>
                       {[

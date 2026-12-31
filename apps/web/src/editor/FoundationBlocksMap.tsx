@@ -2,6 +2,7 @@ import type { FloorPlacement, Id, Point } from '@ed/core';
 import type { FoundationPlan, LaidBlock } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { localToWorld } from './view';
+import { useFoundationMarks } from './foundationMarks';
 
 /** Stav panelu bednění, který potřebuje i nákres. */
 export interface BlockView {
@@ -62,6 +63,7 @@ export function BlockShapes({
   px: number;
 }) {
   const label = usePieceLabel();
+  const marks = useFoundationMarks();
   const laid = value && value.view.z !== null ? value : null;
   const only = value?.view.only && new Set(value.view.only);
   const world = (v: Point) => localToWorld(v, value!.placement);
@@ -84,7 +86,7 @@ export function BlockShapes({
               {...(!value && { strokeDasharray: `${px * 5} ${px * 3}` })}
             >
               <title>
-                {w.name} · {w.rows}×
+                {marks.wall(w.id)} · {w.name} · {w.rows}×
               </title>
             </polygon>
           );

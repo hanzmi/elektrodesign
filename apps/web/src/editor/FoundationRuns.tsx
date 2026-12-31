@@ -16,6 +16,7 @@ import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
 import { NumberField, OptionalNumberField } from './fields';
+import { useFoundationMarks } from './foundationMarks';
 
 const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 const FACES = ['left', 'right', 'start', 'end'] as const;
@@ -92,6 +93,7 @@ export function FoundationRuns({
   const { t } = useTranslation();
   const walls = useProjectStore((s) => s.project.walls);
   const { runs, strip } = takeoff;
+  const marks = useFoundationMarks();
   const run = currentRun(runs, selected);
   const own = runs.filter(
     (r) =>
@@ -121,6 +123,7 @@ export function FoundationRuns({
               onClick={() => onSelect(r === run ? null : r.id)}
             >
               <b>
+                {marks.run(strip.id, r.id)} ·{' '}
                 {r.wallId ? t(`wallType.${walls[r.wallId]!.type}`) : t('foundation.runs.free')} ·{' '}
                 {fmt(r.axisM)} m
               </b>

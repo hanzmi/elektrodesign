@@ -70,6 +70,10 @@ const RULES: Record<
   walls: { formats: ['pdf', 'svg'], allows: ['roomId', 'wallId', 'side'] },
   complete: { formats: ['pdf', 'svg'], allows: ['scale', 'paper'] },
   foundationOrder: { formats: ['xlsx'], allows: ['stage', 'prices'] },
+  foundationSheets: {
+    formats: ['pdf', 'svg'],
+    allows: ['stage', 'paper', 'landscape', 'foundationPart'],
+  },
 };
 
 async function content(
@@ -80,9 +84,11 @@ async function content(
 ): Promise<Content> {
   const { document, format, floorId, panelId, roomId, wallId, side } = input;
   const byCode = { get: (code: string) => opts.itemOf(code) ?? undefined };
+  if (input.paper === 'A4' && document !== 'foundationSheets')
+    throw Error('Formát A4 mají jen montážní listy základů.');
   const preferred = {
     scale: input.scale ?? 50,
-    format: input.paper ?? 'A3',
+    format: input.paper === 'A2' ? 'A2' : 'A3',
     trade: input.trade,
   } as const;
   const floors = async (): Promise<FloorDrawing[]> => {
@@ -190,6 +196,13 @@ async function content(
         bytes: foundationWorkbook(p, { stage, prices }, t),
       };
     }
+    case 'foundationSheets': {
+      const { foundationAssembly } = await import('./export/foundation-sheets');
+      const { stage = null, landscape = false, foundationPart, paper = 'A4' } = input;
+      if (paper === 'A2') throw Error('Montážní listy mají formát A4 nebo A3.');
+      const groups = foundationPart ? [foundationPart] : null;
+      return foundationAssembly(p, { stage, landscape, paper, groups }, t);
+    }
     default:
       throw Error('Zadej document, nebo documentId a part.');
   }
@@ -219,6 +232,8 @@ async function create(
         'trade',
         'stage',
         'prices',
+        'landscape',
+        'foundationPart',
       ] as const
     )
       .filter((k) => input[k] !== undefined)

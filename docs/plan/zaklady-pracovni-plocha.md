@@ -270,6 +270,13 @@ metr nepřepočítává.
 - Beton pasů a výplně se ve zdrojích dělí po etapách úseků a řad, ne podle etapy celého pasu.
 - Zemnič a holý vývod ze stejných rolí mají nákup rozdělený podle délky, součet dá koupené role.
 - Díl sítě přes okraj plochy je nález, takže po zmenšení desky stará pokládka přestane být hotová.
+- Montážní listy skládá `packages/electrical/src/assembly`: `parts.ts` převádí hotové plány na části
+  (výkres, tabulky, poznámky), `sheets.ts` je dělí na papír a `canvas.ts` hlídá, aby se popisky
+  nepřekrývaly. Co se do výkresu nevejde, je vypsané pod ním nebo na dalším listu.
+- Listy nic nepočítají. Neplatná pokládka sítě se nekreslí, list má jen důvod a slovo Rozpracováno.
+- Pořadí listů je pořadí prací: zemnič, pasy, výztuž, tvárnice, vrstvy, síť, deska.
+- Vrstvy, síť, deska a zemnič etapu nemají, proto jsou jen ve výběru všech etap nebo částí bez etapy.
+- Kontrola před zakrytím je papírový seznam. Do stavebního deníku se sama nezapisuje.
 
 ## Otázky pro uživatele
 
