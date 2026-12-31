@@ -28,7 +28,7 @@ const TAB: Partial<Record<Mention['kind'], SiteTab>> = {
   contract: 'contracts',
   task: 'stages',
   inspection: 'inspections',
-  defect: 'inspections',
+  defect: 'defects',
 };
 /** Kolik záznamů kontaktu se vypíše najednou. */
 const SHOWN = 8;

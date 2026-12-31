@@ -99,6 +99,8 @@ export function mentions(p: Project): Mention[] {
     add('inspection', i.id, i.responsible, i.name, i.date);
     for (const d of i.defects) add('defect', i.id, d.responsible, d.text, i.date, !d.fixedOn);
   }
+  for (const x of p.defects ?? [])
+    add('defect', x.id, x.responsible, x.name, x.foundOn, !x.fixedOn);
   for (const x of p.site?.parties ?? []) add('party', x.id, x.name, x.role);
   for (const e of p.diary ?? []) {
     // jeden zápis se u firmy ukáže jednou, i když z ní bylo víc lidí

@@ -17,3 +17,10 @@ Každá část má vlastní pull request a je použitelná sama.
 - Adresář je soukromý údaj, MCP ho čte a mění jen se zvláštním souhlasem.
 
 Mimo rozsah: načtení firmy z ARES, výměna s adresářem telefonu, adresář společný pro víc projektů.
+
+## 2. Vady a nedodělky
+
+- Vada má popis, místo (podlaží, místnost, stěna, bod), druh práce, kdo ji opraví, termín, smlouvu a vlastní fotky.
+- Stavy: k opravě, opraveno, převzato. Převzetí je samostatný krok, opravu jde vrátit.
+- Vady z kontrol před zakrytím zůstávají u kontroly, protože na nich závisí souhlas. Seznam je jen ukazuje.
+- Soupis PDF z právě zobrazených vad.

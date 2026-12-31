@@ -16,6 +16,7 @@ export const PRIVATE_FIELDS = [
   'tenders',
   'contracts',
   'contacts',
+  'defects',
 ] as const;
 export const isPrivateField = (key: string) => (PRIVATE_FIELDS as readonly string[]).includes(key);
 export const privateChanged = (a: Project, b: Project) =>

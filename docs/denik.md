@@ -61,6 +61,17 @@ Model a pravidla jsou v `packages/core/src/site.ts`. MCP kartu, deník i faktury
 
 Model je v `packages/core/src/inspections.ts`, určení místa v `packages/geometry/src/site-place.ts`.
 
+## Vady a nedodělky
+
+Část **Vady** v Řízení, nebo **Fotky, kontroly a vady** u vybrané stěny či místnosti.
+
+- U vady zapíšete, co je potřeba opravit, místo ve výkresu, kdo to opraví a do kdy. Fotky přidáte rovnou k ní, denní zápis není potřeba.
+- **Opraveno** a **Převzít opravu** jsou dva kroky. Oprava, která nevyhovuje, se vrátí k opravě.
+- Seznam ukazuje i vady z kontrol před zakrytím. Ty se mění v Kontrolách.
+- Vadu jde přiřadit ke smlouvě. Smlouvu, ke které vady patří, nejde smazat.
+- **Soupis PDF** obsahuje právě zobrazené vady s fotkami, třeba jen vady jednoho řemeslníka podle hledání.
+- Termín opravy připomene Přehled a neopravené vady jsou vidět i u kontaktu.
+
 ## Materiál a skutečné náklady
 
 - Činnost a materiál v zápisu jde vybrat z rozpočtu. U připojené faktury tlačítko **převezme její položky do dodávek**. Množství faktura v projektu nemá, doplní ho uživatel a uloží až s celým zápisem.

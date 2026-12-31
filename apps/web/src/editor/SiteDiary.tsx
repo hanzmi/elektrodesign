@@ -4,6 +4,7 @@ import {
   type Id,
   type Invoice,
   type SitePlace,
+  defectsAt,
   deleteDiaryEntry,
   diaryHours,
   diaryMissing,
@@ -41,6 +42,7 @@ import {
 } from '../navigate';
 import { Contacts } from './Contacts';
 import { Contracts } from './Contracts';
+import { Defects } from './Defects';
 import { Tenders } from './Tenders';
 import { EntryLinks } from './EntryLinks';
 
@@ -79,7 +81,9 @@ export function SiteDiary({
         onClick={() => (place ? setOpen(true) : openSite())}
       >
         {found
-          ? t('site.records', { n: found.photos.length + found.inspections.length })
+          ? t('site.records', {
+              n: found.photos.length + found.inspections.length + defectsAt(project, place).length,
+            })
           : (label ?? t('area.site'))}
       </button>
       {open && <DiaryWindow place={place} onClose={() => setOpen(false)} />}
@@ -478,6 +482,7 @@ function Diary({
           {tab === 'labels' && <SiteLabels />}
           {tab === 'stages' && <SiteStages newTask={newTask} onDirty={setDirty} />}
           {tab === 'inspections' && <Inspections place={place} />}
+          {tab === 'defects' && <Defects place={place} onDirty={setDirty} onOpen={setTab} />}
           {tab === 'entries' && (
             <>
               <div className="diary-bar">

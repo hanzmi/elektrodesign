@@ -762,6 +762,7 @@ const projectFields = {
   tenders: false,
   contracts: false,
   contacts: false,
+  defects: false,
   invoices: false,
   materialPricesCzk: true,
   priceInfo: true,
@@ -852,6 +853,7 @@ function changes(before: Project, after: Project, undoing = false) {
     'tenders',
     'contracts',
     'contacts',
+    'defects',
   ] as const)
     if (before[key] !== after[key])
       diff.push({

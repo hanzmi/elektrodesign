@@ -5379,7 +5379,7 @@
     "log": "Historie změn ({{n}})",
     "gone": "smazané",
     "wall": "stěna",
-    "records": "Fotky a kontroly ({{n}})",
+    "records": "Fotky, kontroly a vady ({{n}})",
     "only": "Jen záznamy k místu: {{place}}.",
     "showAll": "Zobrazit vše",
     "docUntil": "Platnost nebo záruka do"
@@ -5406,7 +5406,7 @@
       "other": "Jiný"
     },
     "floor": "Podlaží",
-    "pick": "Klepněte do půdorysu, kde fotka vznikla. Stěna a místnost se doplní.",
+    "pick": "Klepněte do půdorysu na místo. Stěna a místnost se doplní.",
     "plan": "Půdorys pro výběr místa",
     "noPlan": "Podlaží nemá nakreslené stěny.",
     "takenOn": "Pořízeno (jinak den zápisu)",
@@ -5513,7 +5513,7 @@
     "addTask": "+ Úkol",
     "stage": "Aktuální etapa",
     "next": "Co se blíží",
-    "nothing": "Žádný úkol, kontrola, nabídka, platba ani končící záruka s termínem.",
+    "nothing": "Žádný úkol, kontrola, vada, nabídka, platba ani končící záruka s termínem.",
     "kind": {
       "task": "Úkol",
       "inspection": "Kontrola",
@@ -5521,7 +5521,8 @@
       "tender": "Nabídky mají dorazit",
       "bid": "Končí platnost nabídky",
       "payment": "Splatnost platby",
-      "contract": "Termín dokončení"
+      "contract": "Termín dokončení",
+      "defect": "Oprava vady"
     },
     "late": "po termínu",
     "open": "Otevřít",
@@ -6320,7 +6321,8 @@
         "manage": "realizace řízení projektu přehled stavby harmonogram časová osa milníky úkoly podúkoly",
         "tenders": "poptávky dodavatelé cenové nabídky cena výběr",
         "contracts": "dohoda objednávka platební kalendář vícepráce méněpráce záloha pozastávka splatnost platby",
-        "contacts": "adresář firmy lidé řemeslníci telefon e-mail IČO dodavatel"
+        "contacts": "adresář firmy lidé řemeslníci telefon e-mail IČO dodavatel",
+        "defects": "nedodělky závady oprava reklamace převzetí soupis"
       },
       "help": {
         "findings": "nálezy chyby upozornění",
@@ -6658,6 +6660,10 @@
       "contact": {
         "save": "Uložit kontakt",
         "remove": "Smazat kontakt"
+      },
+      "defect": {
+        "save": "Uložit vadu",
+        "remove": "Smazat vadu"
       }
     }
   },
@@ -6783,6 +6789,7 @@
       "entries": "Deník",
       "photos": "Fotografie",
       "inspections": "Kontroly",
+      "defects": "Vady",
       "labels": "Štítky"
     }
   },
@@ -7039,6 +7046,48 @@
       "party": "Účastník stavby",
       "diary": "Deník"
     }
+  },
+  "defect": {
+    "title": "Vady a nedodělky",
+    "add": "+ Vada",
+    "new": "Nová vada",
+    "edit": "Upravit vadu",
+    "save": "Uložit vadu",
+    "removeAsk": "Smazat vadu {{name}} i s fotkami?",
+    "none": "Zatím žádná vada. Zapište, co je potřeba opravit, kde to je, kdo to opraví a do kdy.",
+    "search": "Hledat vadu",
+    "searchHint": "název, místo, kdo opraví",
+    "filter": "Stav vad",
+    "filters": {
+      "open": "K opravě",
+      "fixed": "K převzetí",
+      "accepted": "Vyřešené",
+      "all": "Všechny"
+    },
+    "state": {
+      "open": "k opravě",
+      "fixed": "opraveno, čeká na převzetí",
+      "accepted": "vyřešeno"
+    },
+    "name": "Co je potřeba opravit",
+    "trade": "Druh práce",
+    "contract": "Smlouva",
+    "responsible": "Opraví",
+    "foundOn": "Zjištěno",
+    "due": "Opravit do",
+    "fixedOn": "Opraveno",
+    "acceptedOn": "Oprava převzata",
+    "note": "Podrobnosti",
+    "fixToday": "Opraveno dnes",
+    "accept": "Převzít opravu",
+    "reopen": "Vrátit k opravě",
+    "inInspection": "Otevřít v Kontrolách",
+    "late": "Oprava je po termínu.",
+    "counts": "k opravě {{open}}, k převzetí {{toAccept}}",
+    "lateCount": "po termínu {{n}}",
+    "pdf": "Soupis PDF ({{n}})",
+    "pdfError": "Soupis se nepodařilo vytvořit.",
+    "report": "Soupis vad a nedodělků"
   },
   "siteMoney": {
     "stages": "Peníze po etapách",

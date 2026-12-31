@@ -485,8 +485,10 @@ export const migrations: Readonly<Record<number, Migration>> = {
   55: (raw) => ({ ...raw, schemaVersion: 56 }),
   // radiátory a zdroj tepla
   56: (raw) => ({ ...raw, schemaVersion: 57 }),
-  // 57 → 58: adresář kontaktů, starší projekt ho nemá
+  // adresář kontaktů, starší projekt ho nemá
   57: (raw) => ({ ...raw, schemaVersion: 58 }),
+  // vady a nedodělky, starší projekt je nemá
+  58: (raw) => ({ ...raw, schemaVersion: 59 }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

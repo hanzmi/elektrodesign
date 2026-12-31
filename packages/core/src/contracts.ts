@@ -156,6 +156,8 @@ export const removeContract = defineCommand<{ id: Id }>(
   (draft, { id: contractId }) => {
     if (find(draft, contractId).payments.some(settled))
       throw new CommandError('Smlouva má fakturované nebo zaplacené platby, smazat ji nejde.');
+    if (draft.defects?.some((x) => x.contractId === contractId))
+      throw new CommandError('Ke smlouvě patří vady, nejdřív je od ní odpojte.');
     draft.contracts = draft.contracts!.filter((c) => c.id !== contractId);
   },
   z.strictObject({ id }),

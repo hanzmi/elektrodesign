@@ -1,4 +1,11 @@
-import { contractOverview, currentStage, stageSummaries, tenderOverview, upcoming } from '@ed/core';
+import {
+  contractOverview,
+  defectOverview,
+  currentStage,
+  stageSummaries,
+  tenderOverview,
+  upcoming,
+} from '@ed/core';
 import { siteSpending } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
 import { type SiteTab, openArea } from '../navigate';
@@ -15,6 +22,7 @@ const WHERE = {
   bid: 'tenders',
   payment: 'contracts',
   contract: 'contracts',
+  defect: 'defects',
 } as const;
 
 /** Úvod řízení stavby: kde stavba je, co se blíží a rychlé přidání. */
@@ -34,6 +42,7 @@ export function SiteOverview({
   const spent = siteSpending(p);
   const bids = tenderOverview(p);
   const contracts = contractOverview(p);
+  const defects = defectOverview(p, today());
   const next = upcoming(p, today());
   return (
     <>
@@ -86,6 +95,17 @@ export function SiteOverview({
               {contracts.pending > 0 &&
                 ` · ${t('contract.pendingCount', { n: contracts.pending })}`}
               {contracts.unknown > 0 && ` · ${t('contract.unknown', { n: contracts.unknown })}`}
+            </dd>
+          </div>
+        )}
+        {defects.total > 0 && (
+          <div>
+            <dt>{t('defect.title')}</dt>
+            <dd data-testid="overview-defects">
+              <button className="linklike" onClick={() => onOpen('defects')}>
+                {t('defect.counts', { ...defects })}
+              </button>
+              {defects.late > 0 && ` · ${t('defect.lateCount', { n: defects.late })}`}
             </dd>
           </div>
         )}
