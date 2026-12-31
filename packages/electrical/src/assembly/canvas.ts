@@ -128,6 +128,8 @@ export interface Canvas {
   /** Kolik prvků výkresu na listu je a které popisky se nevešly. */
   drawn: () => number;
   missed: () => string[];
+  /** Kolik nepovinných popisků (čísel celých tvárnic) zůstalo kvůli místu skrytých. */
+  skipped: () => number;
   /** Místa obsazená texty a kótami. */
   taken: () => readonly Rect[];
 }
@@ -172,6 +174,7 @@ export function createCanvas(area: Rect, scale: number, center: Point): Canvas {
   const solids: Rect[] = [];
   const segs: Seg[] = [];
   const missed: string[] = [];
+  let skipped = 0;
   let count = 0;
   const [ox, oy] = [(area.x0 + area.x1) / 2, (area.y0 + area.y1) / 2];
   const P = (q: Point): XY => [ox + (q.x - center.x) / scale, oy + (q.y - center.y) / scale];
@@ -227,11 +230,11 @@ export function createCanvas(area: Rect, scale: number, center: Point): Canvas {
         const r = box(q, text, size, bold, turned);
         if (within(r, own) && free(r)) return write(r, text, size, bold, turned ? -90 : 0, false);
       }
-      if (optional) return;
+      if (optional) return void skipped++;
     }
     const first = box(q, text, size, bold);
     if (!inside && free(first)) return write(first, text, size, bold, 0);
-    if (optional) return;
+    if (optional) return void skipped++;
     for (const over of [false, true])
       for (const ring of RINGS)
         for (const [dx, dy] of DIRS) {
@@ -346,6 +349,7 @@ export function createCanvas(area: Rect, scale: number, center: Point): Canvas {
     items: () => [...shapes, ...texts],
     drawn: () => count,
     missed: () => missed,
+    skipped: () => skipped,
     taken: () => taken,
   };
 }

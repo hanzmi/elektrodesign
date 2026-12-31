@@ -184,3 +184,55 @@ line.onsite-mark {
 [data-onsite='true'] :is(button, select, label, input) {
   touch-action: manipulation;
 }
+/* plány základů krok za krokem */
+.onsite-step {
+  display: flex;
+  gap: 8px;
+  padding: 0 10px 6px;
+}
+.onsite-step select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  font-weight: 600;
+}
+.onsite-warn,
+.onsite-hint {
+  margin: 0;
+  padding: 4px 10px;
+}
+.onsite-hint {
+  color: var(--ui-muted);
+}
+.onsite-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 10px;
+}
+.onsite-list .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.onsite-steps {
+  display: flex;
+  gap: 8px;
+  padding: 8px 10px 4px;
+  border-top: 1px solid var(--ui-line);
+}
+.onsite-steps .ui-btn.ui-btn.ui-btn,
+.onsite-step .ui-btn.ui-btn.ui-btn {
+  min-height: 48px;
+}
+.onsite-steps .ui-btn.ui-btn.ui-btn {
+  flex: 1;
+  justify-content: center;
+  padding-inline: 6px;
+}
+:is(.onsite-steps, .onsite-step) .ui-btn.ui-btn.ui-btn[aria-pressed='true'] {
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-soft);
+}
+.onsite-zoom-base {
+  top: 122px;
+}

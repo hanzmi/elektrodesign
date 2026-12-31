@@ -277,6 +277,9 @@ metr nepřepočítává.
 - Pořadí listů je pořadí prací: zemnič, pasy, výztuž, tvárnice, vrstvy, síť, deska.
 - Vrstvy, síť, deska a zemnič etapu nemají, proto jsou jen ve výběru všech etap nebo částí bez etapy.
 - Kontrola před zakrytím je papírový seznam. Do stavebního deníku se sama nezapisuje.
+- Prohlížení na stavbě (`FoundationBrowse`) kreslí tytéž části jako PDF, jen vcelku a podle přiblížení.
+  Osobní kontrola je v zařízení (`ed.onsite.checks.<projekt>`), ne v projektu, sdílení ani historii.
+  Drží otisk části, takže změna jiné části ji nezruší.
 
 ## Otázky pro uživatele
 

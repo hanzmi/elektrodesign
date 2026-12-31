@@ -127,3 +127,70 @@ test('režim na stavbě: dva prsty přiblíží výkres kolem svého středu', a
   await expect(page.getByTestId('onsite-sheet')).toHaveCount(0);
   await context.close();
 });
+
+test('základy na stavbě: řada po řadě jednou rukou, osobní kontrola a stejné plány v základech', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: SIZES.telefon,
+    hasTouch: true,
+    isMobile: true,
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  const shot = async (name: string) => {
+    if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-${name}.png` });
+  };
+  await page.goto('/');
+  await expect(page.getByTestId('floors')).toBeVisible();
+  await page.getByTestId('open-input').setInputFiles('../../fixtures/foundation/house-a.edc');
+  await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
+  await page.getByTestId('onsite-enter').click();
+  await page.getByTestId('onsite-content').selectOption('foundation');
+  const part = page.getByTestId('onsite-base-part');
+  const title = () => part.locator('option:checked').textContent();
+  const view = page.getByTestId('onsite-base-view');
+  await expect(view.locator('svg text').first()).toBeAttached();
+  await expect.poll(title).toContain('Zemnič: díly');
+  await expect(page.getByTestId('onsite-base-prev')).toBeDisabled();
+
+  await part.selectOption({
+    label: await part.locator('option', { hasText: 'řada 1 z 2' }).innerText(),
+  });
+  await expect(view).toContainText('B1');
+  expect((await view.boundingBox())!.height).toBeGreaterThan(SIZES.telefon.height * 0.45);
+  await shot('base-row');
+  await page.getByTestId('onsite-base-check').click();
+  await expect(page.getByTestId('onsite-base-check')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(title).toMatch(/^✓/);
+  await page.getByTestId('onsite-base-next').click();
+  await expect.poll(title).toContain('řada 2 z 2');
+  await expect(page.getByTestId('onsite-base-check')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('onsite-base-list').click();
+  await expect(page.locator('.onsite-list')).toContainText('Tvárnice 25');
+  await shot('base-list');
+  await page.getByTestId('onsite-base-list').click();
+  const problems = await controlProblems(page);
+  const { low } = await lowContrast(page);
+  expect({ ...problems, low }).toMatchObject({ name: [], target: [], covered: [], low: [] });
+
+  // značka přežije načtení, projekt se nezměnil
+  await expect(page.getByTestId('save-state')).toHaveText('Uloženo v prohlížeči');
+  await page.reload();
+  await page.getByTestId('onsite-content').selectOption('foundation');
+  await expect(part.locator('option', { hasText: 'řada 1 z 2' })).toHaveText(/^✓/);
+
+  // stejné plány v pracovní ploše Základy
+  await page.getByTestId('onsite-leave').click();
+  await page.setViewportSize(SIZES.notebook);
+  await page.getByRole('button', { name: 'Stavba', exact: true }).click();
+  await page.getByRole('button', { name: 'Základy', exact: true }).click();
+  await page.getByTestId('base-onsite').click();
+  await expect.poll(title).toContain('Pasy: půdorys');
+  await page.getByTestId('base-blocks').click();
+  await expect.poll(title).toContain('✓');
+  await shot('base-desktop');
+  await page.getByTestId('base-onsite').click();
+  await expect(page.locator('.base-map')).toBeVisible();
+  await context.close();
+});

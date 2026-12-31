@@ -8943,7 +8943,23 @@
       "defects": "Vady",
       "entries": "Deník"
     },
-    "start": "Zapnout"
+    "start": "Zapnout",
+    "base": {
+      "title": "Základy",
+      "part": "Část základů",
+      "allStages": "Všechny etapy",
+      "list": "Seznam",
+      "prev": "Předchozí",
+      "next": "Další",
+      "check": "Zkontrolovat",
+      "checked": "Zkontrolováno",
+      "checkHint": "Značka kontroly je jen vaše a zůstává v tomto zařízení. Návrh nemění.",
+      "changed": "Od vaší kontroly se tato část změnila.",
+      "fit": "Celý plán",
+      "canvas": "{{title}}. Šipky posouvají, plus a minus mění přiblížení.",
+      "missed": "Přibližte výkres, skrytých popisků: {{n}}.",
+      "back": "Zpět na zadání"
+    }
   },
   "pv": {
     "tab": {

@@ -1,5 +1,11 @@
 import type { Id, Point } from '@ed/core';
-import { FLOOR_TRADES, type FloorDrawing, floorHasTrade, nearestMark } from '@ed/electrical';
+import {
+  FLOOR_TRADES,
+  type FloorDrawing,
+  type FloorTrade,
+  floorHasTrade,
+  nearestMark,
+} from '@ed/electrical';
 import { placeAt, resolveDevice, resolveFloorRooms, roomFinder } from '@ed/geometry';
 import { VECTOR_FONT, VECTOR_STROKES } from '@ed/io';
 import {
@@ -13,7 +19,7 @@ import {
   ZoomInRegular,
   ZoomOutRegular,
 } from '@fluentui/react-icons';
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSiteTabs } from '../access';
 import { useCatalog } from '../catalog';
@@ -25,9 +31,11 @@ import { type Selection, useProjectStore } from '../store';
 import { Action, IconAction } from '../ui/controls';
 import { formatNumber } from '../ui/number';
 import { shortLabels, useCircuitLabels } from './circuit-labels';
+import { FoundationBrowse } from './FoundationBrowse';
 import { SiteDiary } from './SiteDiary';
 import { roomName } from './SelectionCard';
-import { type View, fitView, toWorld, zoomAt } from './view';
+import { ZOOM_STEP, drawingScale, useBoxSize, usePanZoom } from './usePanZoom';
+import { type View, fitView, toWorld } from './view';
 import './onsite.css';
 
 /** Horní lišta: hledání a cesta zpět do celé aplikace. */
@@ -95,13 +103,8 @@ export function OnSiteNav() {
   );
 }
 
-/** Měřítka kreslení: při přiblížení se výkres překreslí, aby značky a písmo zůstaly čitelné. */
-const SCALES = [12.5, 18, 25, 35, 50, 70, 100, 140, 200, 280, 400];
-/** Cílová velikost milimetru papíru na obrazovce, px. */
-const PAPER_PX = 5;
 /** Klepnutí prstem se smí od značky lišit o tolik px. */
 const FINGER_PX = 26;
-const STEP = 1.5;
 
 const DrawingItems = memo(function DrawingItems({ drawing }: { drawing: FloorDrawing }) {
   return (
@@ -143,8 +146,51 @@ const DrawingItems = memo(function DrawingItems({ drawing }: { drawing: FloorDra
   );
 });
 
-/** Výkres podlaží jen ke čtení: posun prstem, přiblížení dvěma, klepnutí ukáže údaje. */
+/** Co výkres ukazuje: profese podlaží, nebo plány základů. */
+function Content({ value, has }: { value: FloorTrade | 'foundation'; has: readonly FloorTrade[] }) {
+  const { t } = useTranslation();
+  const base = useProjectStore((s) => !!s.project.foundation);
+  return (
+    <select
+      aria-label={t('onsite.content')}
+      data-testid="onsite-content"
+      value={value}
+      onChange={(e) => {
+        const v = e.target.value as typeof value;
+        useOnSite.setState(
+          v === 'foundation' ? { foundation: true } : { foundation: false, trade: v },
+        );
+      }}
+    >
+      {has.map((x) => (
+        <option key={x} value={x}>
+          {t(`floorDrawing.trade.${x}`)}
+        </option>
+      ))}
+      {base && <option value="foundation">{t('onsite.base.title')}</option>}
+    </select>
+  );
+}
+
 export function OnSitePlan() {
+  const base = useProjectStore((s) => !!s.project.foundation);
+  const { foundation } = useOnSite();
+  const focus = useProjectStore((s) => s.focusRequest);
+  const floorId = useProjectStore((s) => s.floorId);
+  const project = useProjectStore((s) => s.project);
+  // hledaný prvek je na podlaží
+  const seen = useRef(focus?.n);
+  useEffect(() => {
+    if (focus && focus.n !== seen.current) useOnSite.setState({ foundation: false });
+    seen.current = focus?.n;
+  }, [focus]);
+  if (!foundation || !base) return <OnSiteFloor />;
+  const has = FLOOR_TRADES.filter((x) => floorId && floorHasTrade(project, floorId, x));
+  return <FoundationBrowse tools={<Content value="foundation" has={has} />} />;
+}
+
+/** Výkres podlaží jen ke čtení: posun prstem, přiblížení dvěma, klepnutí ukáže údaje. */
+function OnSiteFloor() {
   const { t } = useTranslation();
   const { project, floorId, selection, select, setFloor } = useProjectStore();
   const focus = useProjectStore((s) => s.focusRequest);
@@ -152,15 +198,7 @@ export function OnSitePlan() {
   const labels = useCircuitLabels();
   const { trade, view: kept } = useOnSite();
   const box = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 0, height: 0 });
-  useEffect(() => {
-    const el = box.current!;
-    const watch = new ResizeObserver(() =>
-      setSize({ width: el.clientWidth, height: el.clientHeight }),
-    );
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
+  const size = useBoxSize(box);
 
   const fitted = useMemo(() => {
     if (!floorId) return null;
@@ -179,9 +217,10 @@ export function OnSitePlan() {
     follow.current.on = false;
     useOnSite.setState({ view: at && floorId ? { floorId, at } : null });
   };
-  const zoom = (factor: number, at = { x: size.width / 2, y: size.height / 2 }) =>
-    view && setView(zoomAt(view, at, factor));
-  const pan = (x: number, y: number) => view && setView({ ...view, x: view.x + x, y: view.y + y });
+  const { zoom, handlers } = usePanZoom(box, size, view, setView, {
+    onTap: tap,
+    onEscape: () => select(null),
+  });
 
   // nalezený prvek nebo štítek s QR kódem: na střed a zblízka
   /** Hledaný objekt drží střed, i když údaje pod výkresem plochu zmenší; posun ho pustí. */
@@ -200,14 +239,7 @@ export function OnSitePlan() {
       });
   }, [focus, size]);
 
-  const scale = view
-    ? SCALES.reduce((a, b) =>
-        Math.abs(Math.log((view.scale * b) / PAPER_PX)) <
-        Math.abs(Math.log((view.scale * a) / PAPER_PX))
-          ? b
-          : a,
-      )
-    : 100;
+  const scale = view ? drawingScale(view) : 100;
   const has = FLOOR_TRADES.filter((x) => floorId && floorHasTrade(project, floorId, x));
   const content = has.includes(trade) ? trade : 'electrical';
   const drawing = useMemo(
@@ -247,24 +279,6 @@ export function OnSitePlan() {
     );
   }
 
-  const touch = useRef({ points: new Map<number, Point>(), moved: 0 });
-  const latest = useRef({ zoom, pan });
-  latest.current = { zoom, pan };
-  const local = (e: { clientX: number; clientY: number }) => {
-    const r = box.current!.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
-  useEffect(() => {
-    const el = box.current!;
-    // React připojuje kolečko pasivně, stránka by se posouvala s výkresem
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      latest.current.zoom(Math.exp(-(e.deltaMode ? e.deltaY * 40 : e.deltaY) / 500), local(e));
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, []);
-
   const mark = drawing?.marks.find((m) => m.id === selection?.id);
   const room =
     selection?.kind === 'room' && floorId
@@ -272,15 +286,6 @@ export function OnSitePlan() {
       : null;
   const wall = selection?.kind === 'wall' ? project.walls[selection.id] : undefined;
   const ends = wall && [project.wallNodes[wall.startNode]!, project.wallNodes[wall.endNode]!];
-  const keys: Record<string, () => void> = {
-    ArrowLeft: () => pan(60, 0),
-    ArrowRight: () => pan(-60, 0),
-    ArrowUp: () => pan(0, 60),
-    ArrowDown: () => pan(0, -60),
-    '+': () => zoom(STEP),
-    '-': () => zoom(1 / STEP),
-    Escape: () => select(null),
-  };
   return (
     <section className="onsite-plan" aria-label={t('onsite.plan')}>
       <div className="onsite-tools">
@@ -298,17 +303,7 @@ export function OnSitePlan() {
             </Action>
           ))}
         </div>
-        <select
-          aria-label={t('onsite.content')}
-          value={content}
-          onChange={(e) => useOnSite.setState({ trade: e.target.value as typeof trade })}
-        >
-          {has.map((x) => (
-            <option key={x} value={x}>
-              {t(`floorDrawing.trade.${x}`)}
-            </option>
-          ))}
-        </select>
+        <Content value={content} has={has} />
       </div>
       <div
         ref={box}
@@ -318,44 +313,7 @@ export function OnSitePlan() {
         aria-label={t('onsite.canvas')}
         data-testid="onsite-view"
         {...(view && { 'data-scale': view.scale, 'data-ox': view.x, 'data-oy': view.y })}
-        onKeyDown={(e) => {
-          const step = keys[e.key];
-          if (!step || e.target !== e.currentTarget) return;
-          e.preventDefault();
-          step();
-        }}
-        onPointerDown={(e) => {
-          if (e.button) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          const s = touch.current;
-          if (!s.points.size) s.moved = 0;
-          s.points.set(e.pointerId, local(e));
-        }}
-        onPointerMove={(e) => {
-          const s = touch.current;
-          const old = s.points.get(e.pointerId);
-          if (!old) return;
-          const now = local(e);
-          const other = [...s.points].find(([id]) => id !== e.pointerId)?.[1];
-          if (!other) {
-            s.points.set(e.pointerId, now);
-            s.moved += Math.hypot(now.x - old.x, now.y - old.y);
-            if (s.moved > 8) pan(now.x - old.x, now.y - old.y);
-            return;
-          }
-          // druhý prst drží místo, kolem kterého se přibližuje
-          s.moved = Infinity;
-          const gap = (p: Point) => Math.hypot(p.x - other.x, p.y - other.y);
-          if (gap(old) < 10 || gap(now) < 10) return;
-          s.points.set(e.pointerId, now);
-          zoom(gap(now) / gap(old), other);
-        }}
-        onPointerUp={(e) => {
-          const s = touch.current;
-          if (!s.points.delete(e.pointerId) || s.points.size || s.moved > 8) return;
-          tap(local(e));
-        }}
-        onPointerCancel={(e) => touch.current.points.delete(e.pointerId)}
+        {...handlers}
       >
         {view && paper && drawing ? (
           <svg width={size.width} height={size.height} aria-hidden>
@@ -397,12 +355,12 @@ export function OnSitePlan() {
         <IconAction
           label={t('siteMap.zoomIn')}
           icon={<ZoomInRegular />}
-          onClick={() => zoom(STEP)}
+          onClick={() => zoom(ZOOM_STEP)}
         />
         <IconAction
           label={t('siteMap.zoomOut')}
           icon={<ZoomOutRegular />}
-          onClick={() => zoom(1 / STEP)}
+          onClick={() => zoom(1 / ZOOM_STEP)}
         />
         <IconAction
           label={t('onsite.fit')}

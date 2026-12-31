@@ -183,6 +183,7 @@ export const actions: Action[] = [
       'App.tsx': ['onsite-enter'],
       'HomePage.tsx': ['home-onsite'],
       'editor/OnSite.tsx': ['*'],
+      'editor/FoundationBrowse.tsx': ['*'],
     },
     'on-site',
     'Zobrazení na stavbě',
