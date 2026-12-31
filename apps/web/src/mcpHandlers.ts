@@ -117,6 +117,7 @@ import {
   foundationLevels,
   foundationPlan,
   foundationProbe,
+  foundationTrace,
   faceTilt,
   pvSurfaces,
   roofSites,
@@ -1101,9 +1102,9 @@ const handlers: Handlers = {
       year: energyYear(p),
     };
   },
-  foundation_check(p, _item, { probe, installations, layMesh, blockPieces }) {
+  foundation_check(p, _item, { probe, trace, installations, layMesh, blockPieces }) {
     const t = foundationTakeoff(p);
-    const plan = probe || installations ? foundationPlan(p) : null;
+    const plan = probe || trace || installations ? foundationPlan(p) : null;
     return {
       foundation: p.foundation ?? null,
       lowestFloorId: t.floorId,
@@ -1116,6 +1117,10 @@ const handlers: Handlers = {
       ...(probe &&
         plan && {
           probe: foundationProbe(plan, { x: probe.x, y: probe.y }, probe.toleranceMm),
+        }),
+      ...(trace &&
+        plan && {
+          trace: foundationTrace(p, plan, trace as Id, probe && { x: probe.x, y: probe.y }),
         }),
       strips: t.strips.map(({ strip, walls: _walls, ...x }) => ({ id: strip.id, ...x })),
       slab: t.slab,

@@ -11,6 +11,7 @@ import { type EarthCutDrawing, EarthCutShapes } from './EarthingCutMap';
 import { type BlockDrawing, BlockShapes } from './FoundationBlocksMap';
 import { type RebarDrawing, RebarShapes } from './FoundationRebarMap';
 import { type MeshDrawing, MeshShapes } from './FoundationMeshMap';
+import { type TraceDrawing, TraceShapes } from './FoundationTrace';
 import { currentRun } from './FoundationRuns';
 import { fitView, toWorld, zoomAt, type View } from './view';
 
@@ -243,6 +244,7 @@ export function FoundationMap({
   cut,
   blocks,
   rebar,
+  trace,
 }: {
   plan: FoundationPlan;
   level: FoundationLevel;
@@ -270,6 +272,8 @@ export function FoundationMap({
   blocks: BlockDrawing | null;
   /** Pruty v pasech a bednění. */
   rebar: RebarDrawing | null;
+  /** Sledovaná trasa přes všechny úrovně. */
+  trace: TraceDrawing | null;
   /** Pokládka sítě přes desku. */
   mesh: MeshDrawing | null;
   earth: boolean;
@@ -590,6 +594,7 @@ export function FoundationMap({
               <Drawing plan={plan} level={overlay} px={px} selected={null} />
             </g>
           )}
+          {trace && <TraceShapes value={trace} level={level} px={px} />}
           {draft !== null &&
             plan.floors
               .find((f) => f.floorId === level.floorId)

@@ -8,6 +8,7 @@ import {
   foundationProbe,
   foundationRebar,
   foundationTakeoff,
+  foundationTrace,
   type FoundationLevel,
 } from '@ed/geometry';
 import {
@@ -34,6 +35,7 @@ import { courseLevels } from './FoundationLaying';
 import { FoundationMesh } from './FoundationMesh';
 import { FoundationRebar } from './FoundationRebar';
 import { type MeshView, NO_MESH_VIEW } from './FoundationMeshMap';
+import { TracePanel } from './FoundationTrace';
 import { FoundationMap, type MapTool } from './FoundationMap';
 import type { SlabTool } from './FoundationSlab';
 import { BuildingSection } from './BuildingSection';
@@ -72,6 +74,7 @@ function Navigator({
   onOverlay,
   compact,
   onCompact,
+  hits,
 }: {
   levels: FoundationLevel[];
   current: FoundationLevel;
@@ -80,9 +83,12 @@ function Navigator({
   onOverlay: (l: FoundationLevel) => void;
   compact: boolean;
   onCompact: () => void;
+  /** Úrovně, na kterých je pod připnutým místem prvek nebo kterými vede sledovaná trasa. */
+  hits: ReadonlySet<string>;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
+  const { t } = useTranslation();
   const index = levels.indexOf(current);
   const change = (l: FoundationLevel | undefined) => {
     if (l) onChoose(l);
@@ -178,7 +184,9 @@ function Navigator({
                 data-testid={'level-' + l.id}
                 data-order={i}
                 aria-pressed={l === current}
-                title={l.name}
+                data-hit={hits.has(l.id)}
+                aria-description={hits.has(l.id) ? t('foundation.trace.hit') : undefined}
+                title={hits.has(l.id) ? `${l.name} · ${t('foundation.trace.hit')}` : l.name}
                 aria-label={l.name}
                 onClick={() => change(l)}
               >
@@ -249,6 +257,12 @@ export function FoundationWorkspace() {
   const [axis, setAxis] = useState<'x' | 'y'>('x');
   const model = useMemo(() => (cut ? placedBuildingModel(p) : null), [cut, p]);
   const [pin, setPin] = useState<Point | null>(null);
+  const [following, setFollowing] = useState<{ edgeId: Id; at: Point | null } | null>(null);
+  const [traced, setTraced] = useState<Id | null>(null);
+  const trace = useMemo(
+    () => following && foundationTrace(p, plan, following.edgeId, following.at),
+    [following, p, plan],
+  );
   const [selected, setSelected] = useState<Id | null>(null);
   const [panel, setPanel] = useState<'edit' | 'mesh' | 'blocks' | 'rebar' | 'bill' | 'earth'>(
     mainView === 'earthing' ? 'earth' : 'edit',
@@ -331,6 +345,34 @@ export function FoundationWorkspace() {
     );
     return () => cancelAnimationFrame(frame);
   }, [reveal]);
+  /** Značka zůstane tam, kde sledování začalo. */
+  const follow = useCallback(
+    (edgeId: Id, at: Point | null) => {
+      const start = foundationTrace(p, plan, edgeId, at);
+      if (!start) return;
+      setFollowing({ edgeId, at });
+      setTraced(edgeId);
+      setPin(start.origin);
+      setCut(false);
+      setSite(false);
+      setActive((id) => {
+        const { levels } = start.steps[0]!;
+        return levels.includes(id) ? id : (levels[0] ?? id);
+      });
+      setPanel('edit');
+    },
+    [p, plan],
+  );
+  const wanted = useNavStore((s) => s.foundationTrace);
+  useEffect(() => {
+    if (!wanted) return;
+    follow(wanted, null);
+    useNavStore.setState({ foundationTrace: null });
+  }, [wanted, follow]);
+  const stopTrace = () => {
+    setFollowing(null);
+    setTraced(null);
+  };
   const close = () => store.setMainView('plan');
   if (!level)
     return (
@@ -364,6 +406,26 @@ export function FoundationWorkspace() {
             : level.kind === 'layers'
               ? 'layers'
               : 'strips';
+  const hits = new Set(
+    trace
+      ? trace.steps.flatMap((x) => x.levels)
+      : probe
+        ? plan.levels.flatMap((l) => {
+            const f = probe.floors.find((x) => x.floorId === l.floorId);
+            const hit =
+              l.kind === 'floor'
+                ? !!(f?.wallIds.length || f?.rooms.length)
+                : l.kind === 'services'
+                  ? probe.routes.some((r) => plan.routes.find((x) => x.id === r.edgeId)?.below)
+                  : l.kind === 'strips'
+                    ? probe.strips.length > 0
+                    : probe.insideOutline && l.elevationMm !== null;
+            return hit ? [l.id] : [];
+          })
+        : [],
+  );
+  /** Trasy pod značkou, každá jednou. */
+  const underPin = [...new Map(probe?.routes.map((r) => [r.routeId, r.edgeId]))];
   const pipeZ =
     plan.lowerFaceMm !== null && toNumber(pipeDepth) > 0
       ? plan.lowerFaceMm - toNumber(pipeDepth)
@@ -511,6 +573,7 @@ export function FoundationWorkspace() {
           current={level}
           overlay={overlay}
           onChoose={choose}
+          hits={hits}
           onOverlay={(l) => setOverlay(overlay === l ? null : l.id)}
         />
       )}
@@ -558,6 +621,7 @@ export function FoundationWorkspace() {
                 onPin={(v) => {
                   setPin(v);
                   setCut(false);
+                  stopTrace();
                 }}
                 selected={selected}
                 onSelect={(id, runId) => {
@@ -616,6 +680,7 @@ export function FoundationWorkspace() {
                       }
                     : null
                 }
+                trace={trace && { trace, chosen: traced }}
                 earth={earth}
                 joints={earth ? earthMarks : null}
                 cut={earth ? earthCut : null}
@@ -673,6 +738,12 @@ export function FoundationWorkspace() {
               ? [...new Set(hitNames)].join(' · ')
               : 'Bez stěny, pasu či trasy v místě'}
             <small>Půdorysný průmět · osy tras do 25 mm</small>
+            {!trace &&
+              underPin.map(([routeId, edgeId]) => (
+                <button key={routeId} data-testid="base-follow" onClick={() => follow(edgeId, pin)}>
+                  {t('foundation.trace.follow', { name: p.routes[routeId]?.label })}
+                </button>
+              ))}
             {!onlyEarth && plan.floors.some((f) => f.walls.length) && (
               <button data-testid="base-cut" aria-pressed={cut} onClick={() => setCut(!cut)}>
                 {cut ? 'Zpět na plán' : 'Řez místem'}
@@ -784,6 +855,25 @@ export function FoundationWorkspace() {
           {commandError && (
             <p role="alert">{t('editor.commandRejected', { message: commandError })}</p>
           )}
+          {trace && (
+            <TracePanel
+              trace={trace}
+              levels={plan.levels}
+              level={level}
+              chosen={traced}
+              onChoose={(x, id) => {
+                setTraced(x.edgeId);
+                setCut(false);
+                setActive(id);
+              }}
+              onSlab={() => {
+                setCut(false);
+                setActive('slab');
+                setPanel('edit');
+              }}
+              onStop={stopTrace}
+            />
+          )}
           {earth && (
             <EarthingPanel
               onDraw={drawing}
@@ -869,21 +959,25 @@ export function FoundationWorkspace() {
                 </div>
               )}
               {lines.map((r) => (
-                <button
-                  key={r.id}
-                  className="base-line"
-                  onClick={() => {
-                    const a = p.routeNodes[p.routeEdges[r.id]!.a]!;
-                    close();
-                    store.setFloor(a.floorId);
-                    store.setTool('select');
-                    store.updateSettings({ showRoutes: true });
-                    store.select({ kind: 'routeEdge', id: r.id });
-                    store.requestFocus([{ x: a.x, y: a.y }]);
-                  }}
-                >
-                  {r.label} · {fmt(r.a.zMm)} → {fmt(r.b.zMm)} mm
-                </button>
+                <div key={r.id} className="base-pipe">
+                  <button
+                    className="base-line"
+                    onClick={() => {
+                      const a = p.routeNodes[p.routeEdges[r.id]!.a]!;
+                      close();
+                      store.setFloor(a.floorId);
+                      store.setTool('select');
+                      store.updateSettings({ showRoutes: true });
+                      store.select({ kind: 'routeEdge', id: r.id });
+                      store.requestFocus([{ x: a.x, y: a.y }]);
+                    }}
+                  >
+                    {r.label} · {fmt(r.a.zMm)} → {fmt(r.b.zMm)} mm
+                  </button>
+                  <button data-testid="base-line-follow" onClick={() => follow(r.id, null)}>
+                    {t('foundation.trace.short')}
+                  </button>
+                </div>
               ))}
             </>
           )}

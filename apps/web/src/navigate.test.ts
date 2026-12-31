@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
-import type { Id, Project } from '@ed/core';
-import { roomFinder } from '@ed/geometry';
+import { type Command, type Id, type Project, createSeededIdGenerator, execute } from '@ed/core';
+import { addRoutePath, roomFinder } from '@ed/geometry';
+import { emptyPorts, saveUnit } from '@ed/services';
 import { loadEdc } from '@ed/io';
 import { beforeEach, expect, it } from 'vitest';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
@@ -133,4 +134,39 @@ it('hledání otevře obvod v jeho rozvaděči; odchod jinam cestu zpět zruší
   expect(useNavStore.getState().backTo).toBeNull();
   expect(openFound({ kind: 'circuit', id: 'x' as Id }, itemOf)).toBe(false);
   expect(store().mainView).toBe('cables');
+});
+
+it('od zařízení s odpadem i od potrubí vede odkaz na sledování trasy v základech', () => {
+  const ids = createSeededIdGenerator(3);
+  const floorId = p.floorOrder[0]!;
+  const step = (q: Project, c: Command) => execute(q, c, { ids, actor: 'user' }).state;
+  const known = new Set(Object.keys(p.routeEdges));
+  let q = step(
+    p,
+    addRoutePath({
+      floorId,
+      points: [
+        { x: -9000, y: -9000, zMm: 0 },
+        { x: -9000, y: -9000, zMm: -600 },
+      ],
+      laying: 'floorConduit',
+      zMm: 0,
+      pipe: { discipline: 'waste' },
+    }),
+  );
+  const edgeId = Object.keys(q.routeEdges).find((x) => !known.has(x)) as Id;
+  q = step(
+    q,
+    saveUnit({ floorId, x: -9000, y: -9000, kind: 'wc', name: 'WC', ports: emptyPorts('wc') }),
+  );
+  const unit = Object.values(q.units).find((u) => u.name === 'WC')!;
+  const link = { kind: 'trace', edgeId } as const;
+  expect(relatedOf(q, { kind: 'unit', id: unit.id }, itemOf)).toEqual([link]);
+  expect(relatedOf(q, { kind: 'routeEdge', id: edgeId }, itemOf)).toEqual([link]);
+  store().replace(q);
+  openRelated(link);
+  expect(store().mainView).toBe('foundation');
+  expect(useNavStore.getState().foundationTrace).toBe(edgeId);
+  expect(store().project).toBe(q);
+  useNavStore.setState({ foundationTrace: null });
 });

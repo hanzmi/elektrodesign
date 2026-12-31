@@ -59,4 +59,5 @@ export * from './foundation-mesh';
 export * from './foundation-mesh-plan';
 export * from './foundation-orders';
 export * from './foundation-plan';
+export * from './foundation-trace';
 export * from './foundation-slab';

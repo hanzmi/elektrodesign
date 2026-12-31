@@ -2508,6 +2508,12 @@ it('základy bez GUI – společný řez, průběh zemniče a vrácení návrhu'
       a: expect.objectContaining({ zMm: project().floors[floorId]!.elevationMm - 800 }),
     }),
   );
+  const [edge] = result.probe.routes;
+  expect((await call('foundation_check', { ...query, trace: edge.edgeId })).trace).toMatchObject({
+    origin: { x: query.probe.x, y: query.probe.y },
+    steps: [{ edgeId: edge.edgeId, link: 'start', fallPct: 0, levels: ['services'] }],
+    near: [],
+  });
   const cut = await call('space_check', {
     section: {
       projectCoordinates: true,

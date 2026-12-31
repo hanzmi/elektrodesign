@@ -78,6 +78,22 @@ zachová. Starší soubor dostane prázdné úseky a dá stejný výkaz.
 Převzetí posledního tvaru po smazání stěny (před smazáním jde úsek odpojit od stěny), pracovní
 rozšíření výkopu a místní kóty terénu, odečet prostupů a kapes (část 4), průvodce „Upřesnit skladbu“.
 
+## Část 3: sledování trasy přes úrovně (#294, #295)
+
+Řez domem, prosvícení jedné úrovně a připnuté místo jsou z PR 307. Doplněno:
+
+- Sledovat jde z vybraného potrubí nebo zařízení v půdorysu, ze seznamu Instalací a od připnutého
+  místa. `foundationTrace` jde po společných uzlech. Konec jiné trasy stejného druhu přesně ve stejném
+  místě přidá také, ale označí, že navazuje jen polohou. Studená a teplá voda se tak nespojí.
+- Každý úsek má výšku osy, délku, pokles ve směru sledování, odskok od začátku a úrovně, kterými vede.
+  Trasa má dál jedno ID a jednu délku, výkaz se nemění.
+- Chybějící otvor v desce a průchod potrubí tělesem pasu se ohlásí. Otvor zakládá až uživatel.
+- Tečka v řezu domem ukáže úrovně, kde je pod značkou prvek nebo kudy vede sledovaná trasa.
+- Sledování je jen stav pohledu, do projektu ani do kroků zpět nic nezapíše.
+
+Limity: výška je vždy osa, dno trubky se neuvádí. Zarovnání podlaží se bere tak, jak je nastavené.
+Otvory ve stropech nad přízemím model nemá, hlídá se jen základová deska.
+
 ## Část 4a: obrys desky, otvory a zesílení
 
 ### Data (verze 68)

@@ -618,6 +618,7 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/FoundationPanel.tsx',
       'editor/FoundationWorkspace.tsx',
+      'editor/FoundationTrace.tsx',
       'editor/FoundationMap.tsx',
       'editor/FoundationRuns.tsx',
       'editor/FoundationSlab.tsx',
