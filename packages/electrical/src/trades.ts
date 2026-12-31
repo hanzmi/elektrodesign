@@ -94,6 +94,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   stairs: 'construction',
   energy: 'electrical',
   earthing: 'electrical',
+  earthwork: 'electrical',
 };
 
 export function changedTrades(before: Project, after: Project, itemOf: ItemOf): TradeChange[] {

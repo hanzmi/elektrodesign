@@ -15,6 +15,7 @@ import {
   PanelLeftContractRegular,
   PanelLeftExpandRegular,
 } from '@fluentui/react-icons';
+import { earthingNetwork } from '@ed/services';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavStore } from '../navigate';
@@ -240,6 +241,7 @@ export function FoundationWorkspace() {
     mainView === 'earthing' ? 'earth' : 'edit',
   );
   const [mesh, setMesh] = useState<MeshView>(NO_MESH_VIEW);
+  const [joint, setJoint] = useState<Id | null>(null);
   const inspector = useRef<HTMLDivElement>(null);
   const level = plan.levels.find((l) => l.id === active) ?? plan.levels.at(-1);
   const overlay = plan.levels.find((l) => l.id === overlayId && l !== level);
@@ -315,6 +317,27 @@ export function FoundationWorkspace() {
     ].filter(Boolean);
   const meshes = part === 'mesh' ? foundationMeshes(p) : [];
   const meshLayer = meshes.find((x) => x.layer.id === mesh.layerId) ?? meshes[0];
+  const network = earth ? earthingNetwork(p) : null;
+  const earthMarks = network && {
+    list: [
+      ...network.joints.map((x) => ({
+        nodeId: x.nodeId,
+        at: localToWorld(x.at, p.floors[x.at.floorId]!.placement),
+        ready: !x.issues.length,
+        title: t(`earthwork.kind.${x.kind}`),
+      })),
+      ...network.bends
+        .filter((x) => x.nodeId === joint)
+        .map((x) => ({
+          nodeId: x.nodeId,
+          at: localToWorld(x.at, p.floors[x.at.floorId]!.placement),
+          ready: true,
+          title: '',
+        })),
+    ],
+    selected: joint,
+    onPick: setJoint,
+  };
   const lines = plan.routes.filter((r) => r.below && r.discipline !== 'earthing');
   const amount = level.kind === 'strips' ? totals.strips.reduce((a, s) => a + s.lengthM, 0) : 0;
   const concrete = totals.strips.some((s) => s.concreteM3 === null)
@@ -445,6 +468,7 @@ export function FoundationWorkspace() {
                 : null
             }
             earth={earth}
+            joints={earth ? earthMarks : null}
             opacity={opacity / 100}
             draft={editingWalls ? draft : null}
             toggleWall={(id) =>
@@ -572,7 +596,7 @@ export function FoundationWorkspace() {
           {commandError && (
             <p role="alert">{t('editor.commandRejected', { message: commandError })}</p>
           )}
-          {earth && <EarthingPanel onDraw={drawing} />}
+          {earth && <EarthingPanel onDraw={drawing} joint={joint} onJoint={setJoint} />}
           {part === 'floor' && (
             <>
               <h4>{level.name}</h4>

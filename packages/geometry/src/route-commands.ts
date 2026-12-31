@@ -24,9 +24,10 @@ import {
   removeRouteEdgeCascade,
   removeRouteNodeCascade,
 } from '@ed/core';
-import type { Draft } from 'immer';
+import { type Draft, current } from 'immer';
 import { z } from 'zod';
 import { floorWalls } from './plan';
+import { segmentIntersection } from './segment';
 import { type Vec2, distance, dot, normalize, sub } from './vec2';
 
 /** Příkazy kabelových tras a stoupaček (M4 C1, C2). */
@@ -90,11 +91,13 @@ export function wallAlong(
 }
 
 /** Bod lomené čáry trasy: nový bod, nebo existující uzel. */
-export type RoutePoint = Vec2 | { nodeId: Id };
+export type RoutePoint = (Vec2 & { /** Vlastní výška bodu. */ zMm?: number }) | { nodeId: Id };
 
 export interface AddRoutePathPayload {
   floorId: Id;
   points: RoutePoint[];
+  /** Spojí poslední bod s prvním. */
+  closed?: boolean;
   laying: Exclude<RouteLaying, 'riser'>;
   /** Výška nových uzlů nad podlahou, mm. */
   zMm: number;
@@ -200,8 +203,9 @@ export const addRoutePath = defineCommand<AddRoutePathPayload>('route.addPath', 
         throw new CommandError(`Uzel ${pt.nodeId} není na podlaží.`);
       return pt.nodeId;
     }
-    return addNode(d, ctx, p.floorId, pt, p.zMm, p.origin);
+    return addNode(d, ctx, p.floorId, pt, pt.zMm ?? p.zMm, p.origin);
   });
+  if (p.closed && nodes.length > 2) nodes.push(nodes[0]!);
   for (let i = 0; i + 1 < nodes.length; i++) {
     const [a, b] = [nodes[i]!, nodes[i + 1]!];
     if (a === b) continue;
@@ -363,6 +367,46 @@ export const splitRouteEdge = defineCommand<{ edgeId: Id; x: number; y: number }
       maxCables: e.maxCables,
     };
   },
+);
+
+/**
+ * Spojí dvě vedení uzemnění, která se kříží: obě rozdělí v místě křížení jedním společným uzlem.
+ * Vedení v různých výškách zůstanou oddělená.
+ */
+export const joinRouteCrossing = defineCommand<{ edgeIds: Id[] }>(
+  'route.joinCrossing',
+  (d, { edgeIds }, ctx) => {
+    const [e, f] = edgeIds.map((x) => edgeOf(d, x));
+    if (!e || !f || e === f) throw new CommandError('Vyberte dvě vedení, která se kříží.');
+    if ([e, f].some((x) => routeOf(d, x.routeId).discipline !== 'earthing'))
+      throw new CommandError('Spojit v křížení jde jen vodiče uzemnění.');
+    const [a, b, c, g] = [e.a, e.b, f.a, f.b].map((x) => nodeOf(d, x)) as Draft<RouteNode>[];
+    const hit = segmentIntersection(a!, b!, c!, g!)?.point;
+    if (!hit || a!.floorId !== c!.floorId) throw new CommandError('Vedení se nekříží.');
+    const at = (v: Draft<RouteNode>, w: Draft<RouteNode>) =>
+      v.zMm + ((w.zMm - v.zMm) * distance(v, hit)) / distance(v, w);
+    const zMm = at(a!, b!);
+    if (Math.abs(zMm - at(c!, g!)) > 1)
+      throw new CommandError('Vedení jsou v místě křížení v různých výškách.');
+    // odbočka končící na průběžném vedení nedostane druhý uzel
+    const end = [a, b, c, g].find((v) => distance(v!, hit) <= 1 && Math.abs(v!.zMm - zMm) <= 1);
+    const mid = end?.id ?? addNode(d, ctx, a!.floorId, hit, zMm);
+    for (const x of [e, f]) {
+      if (x.a === mid || x.b === mid) continue;
+      // druhý konec téhož místa se přepojí na společný uzel
+      const near = (['a', 'b'] as const).find((k) => distance(nodeOf(d, x[k]), hit) <= 1);
+      touch(x, ctx);
+      if (near) {
+        x[near] = mid;
+        continue;
+      }
+      const id = ctx.ids.next();
+      d.routeEdges[id] = { ...current(x), id, origin: originFor(ctx), locked: false, a: mid };
+      x.b = mid;
+    }
+    cleanUp(d, ctx);
+  },
+  z.strictObject({ edgeIds: z.array(id).length(2) }),
 );
 
 export const removeRouteEdge = defineCommand<{ id: Id }>('route.removeEdge', (d, p, ctx) => {

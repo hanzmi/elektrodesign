@@ -21,6 +21,11 @@ const routeColor = (type: string) =>
         ? '#1672c5'
         : '#7855ad';
 
+export interface EarthMarks {
+  list: { nodeId: Id; at: Point; ready: boolean; title: string }[];
+  selected: Id | null;
+  onPick: (nodeId: Id | null) => void;
+}
 export type MapTool =
   | { kind: 'axis'; onDone: (a: Point, b: Point) => void }
   | { kind: 'point'; onDone: (at: Point) => void }
@@ -227,6 +232,7 @@ export function FoundationMap({
   onFeature,
   onStop,
   mesh,
+  joints,
 }: {
   plan: FoundationPlan;
   level: FoundationLevel;
@@ -246,6 +252,8 @@ export function FoundationMap({
   side: number | null;
   onFeature: (id: Id | null) => void;
   onStop: () => void;
+  /** Spoje uzemnění. */
+  joints: EarthMarks | null;
   /** Pokládka sítě přes desku. */
   mesh: MeshDrawing | null;
   earth: boolean;
@@ -286,6 +294,7 @@ export function FoundationMap({
     run: Id | null;
     feature: Id | null;
     piece: number | null;
+    joint: Id | null;
     wall: Id | null;
     moved: boolean;
   } | null>(null);
@@ -360,6 +369,7 @@ export function FoundationMap({
             view,
             strip: strip ?? null,
             feature: ((e.target as SVGElement).dataset['featureId'] as Id | undefined) ?? null,
+            joint: ((e.target as SVGElement).dataset['nodeId'] as Id | undefined) ?? null,
             piece: (([v]) => (v ? Number(v) : null))([(e.target as SVGElement).dataset['piece']]),
             run: ((e.target as SVGElement).dataset['runId'] as Id | undefined) ?? null,
             moved: false,
@@ -407,6 +417,7 @@ export function FoundationMap({
           } else if (draft !== null) {
             if (d.wall) toggleWall(d.wall);
           } else if (mesh) mesh.onPiece(d.piece);
+          else if (joints) joints.onPick(d.joint);
           else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
           else if (level.kind === 'slab') onFeature(d.feature);
         }}
@@ -433,6 +444,23 @@ export function FoundationMap({
             feature={feature}
             earth={earth}
           />
+          {joints?.list.map((x) => (
+            <rect
+              key={x.nodeId}
+              data-node-id={x.nodeId}
+              data-testid="earth-joint-mark"
+              transform={`translate(${x.at.x} ${x.at.y}) scale(${px}) rotate(45)`}
+              x={-7}
+              y={-7}
+              width={14}
+              height={14}
+              fill={joints.selected === x.nodeId ? '#c65302' : x.ready ? '#00867a' : '#fff'}
+              stroke={x.ready ? '#00594f' : '#c65302'}
+              strokeWidth={2.5}
+            >
+              <title>{x.title}</title>
+            </rect>
+          ))}
           {mesh && <MeshShapes value={mesh} px={px} />}
           {level.kind === 'slab' && side !== null && plan.sides[side] && (
             <line

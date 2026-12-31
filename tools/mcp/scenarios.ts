@@ -685,9 +685,9 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Uzemnění, hromosvod a pospojování',
-    files: ['editor/EarthingPanel.tsx'],
+    files: ['editor/EarthingPanel.tsx', 'editor/EarthingJoints.tsx'],
     tools: ['earthing_check', 'space_check', 'bill_of_materials'],
-    commands: ['project.setEarthing'],
+    commands: ['project.setEarthing', 'earthing.'],
     ribbon: ['earthing.open'],
   },
   {

@@ -47,6 +47,7 @@ import {
   type BomPanelDeviceRow,
   type BomSource,
 } from './bom';
+import { earthingPurchase } from './earthing-purchase';
 import { stripParts } from './led-run';
 import { deviceInfos } from './proposal';
 import { isLowVoltageCable } from './routing/route';
@@ -119,6 +120,8 @@ export type BomSpec =
   /** Střecha; `size` je tloušťka vrstvy, průřez dřeva nebo rozměr okna v mm. */
   | { group: 'roof'; kind: RoofPart; name: string; size: number[] }
   | { group: 'stairs'; kind: StairPart; name: string }
+  /** Svorky a protikorozní ochrana spojů uzemnění. */
+  | { group: 'earthJoint'; kind: 'clamp' | 'protection'; name: string; code: string }
   /** Fotovoltaické panely rozložené na střeše. */
   | { group: 'pv'; name: string; wp: number }
   | {
@@ -497,6 +500,29 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
       q.item === 'pipe' ? 'm' : 'ks',
     );
     for (const s of sources) add(row, { ...s, roomId: null, missing: 0 });
+  }
+
+  for (const x of earthingPurchase(p).lines) {
+    if (x.qty === null) continue;
+    const { kind, name, code } = x;
+    // gramy se kupují po balení, ve výkazu jsou v kg
+    const scale = x.unit === 'g' ? 0.001 : 1;
+    const row = line(
+      'earthJoint:' + JSON.stringify([kind, name, code, x.unit]),
+      { group: 'earthJoint', kind, name, code },
+      'electrical',
+      x.unit === 'g' ? 'kg' : x.unit,
+    );
+    for (const id of x.nodeIds) {
+      const edge = Object.values(p.routeEdges).find((e) => e.a === id || e.b === id)!;
+      add(row, {
+        id,
+        at: { kind: 'routeEdge', id: edge.id },
+        roomId: null,
+        qty: (x.qty * scale) / x.nodeIds.length,
+        missing: 0,
+      });
+    }
   }
 
   // ------------------------------------------------------------------ zdivo

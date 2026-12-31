@@ -1,4 +1,5 @@
 import {
+  isBomKey,
   type Command,
   type Project,
   addFloor,
@@ -47,6 +48,8 @@ it('střecha dá do výkazu jen zadané: skladbu bez oken, dřevo v m³ a pojmen
     }),
   );
   const lines = roofLines(p);
+  // cena, prořez i nabídka se ukládají podle klíče řádku
+  expect(lines.filter((l) => !isBomKey(l.key))).toEqual([]);
   const qty = Object.fromEntries(lines.map((l) => [l.key, l.qty]));
   expect(qty).toEqual({
     'roof:["timber","Pozednice",200,100]': 0.4,
@@ -79,6 +82,7 @@ it('schody dají do výkazu beton a jen pojmenované povrchy, ke každému prác
     }),
   );
   const slope = Math.hypot(0.3, 0.15);
+  expect(stairLines(p).every((l) => isBomKey(l.key))).toBe(true);
   const qty = Object.fromEntries(stairLines(p).map((l) => [l.key, l.qty]));
   const concrete = expect.closeTo(10 * (0.0225 + slope * 0.1), 2);
   const railing = expect.closeTo(10 * slope, 2);

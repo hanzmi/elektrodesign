@@ -20,6 +20,7 @@ export const BOM_GROUPS = [
   'pipe',
   'fitting',
   'unit',
+  'earthJoint',
   'insulation',
   'layer',
   'foundation',

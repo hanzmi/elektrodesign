@@ -532,3 +532,65 @@ test('síť: přesah v okách, návrh pokládky, nářez, ruční posun a výkaz
   await expect(base.getByTestId('mesh-bill-note')).toBeVisible();
   await expect(base.getByTestId('foundation-materials')).toContainText('m²');
 });
+
+test('zemnič podle pasů: obvod, spoje, provedení a nákup', async ({ page }) => {
+  test.setTimeout(90_000);
+  await newProject(page);
+  await startWalls(page);
+  await page.getByRole('button', { name: 'Obvodová', exact: true }).click();
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [6000, 0],
+      [6000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  const commit = async (id: string, value: string) => {
+    await base.getByTestId(id).fill(value);
+    await base.getByTestId(id).press('Enter');
+  };
+  await base.getByTestId('strip-new-name').fill('Obvodový pas');
+  await base.getByTestId('strip-new-widthMm').fill('500');
+  await base.getByTestId('strip-new-heightMm').fill('800');
+  await base.getByTestId('strip-new-pick').selectOption('both');
+  await base.getByTestId('strip-add').click();
+  await base.getByTestId('base-earth').click();
+
+  // bez výšky a vodiče nejde nic přidat
+  await expect(base.getByTestId('earth-strip-add')).toBeDisabled();
+  await base.getByTestId('earth-strip-aboveMm').fill('100');
+  await base.getByTestId('earth-strip-material').fill('FeZn 30 × 4');
+  await base.getByTestId('earth-strip-add').click();
+  await expect(base.getByTestId('earthwork-summary')).toContainText('uzavřený · spojů 0');
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-earth-loop.png' });
+
+  // spoj vznikne až rozdělením vodiče a bez provedení je nevyřešený
+  await base.getByTestId('earth-bends').click();
+  await base.getByTestId('earth-split').first().click();
+  await expect(base.getByTestId('earthwork-summary')).toContainText('spojů 1, nevyřešených 1');
+  await base.getByTestId('earth-joint-mark').click();
+  await expect(base.getByTestId('earth-joint-issues')).toContainText('Vyberte provedení');
+  await base.getByTestId('earth-details').click();
+  await base.getByTestId('earth-detail-name').fill('Podélný spoj');
+  await base.getByTestId('earth-detail-add').click();
+  await base.getByTestId('earth-detail').locator('summary').click();
+  await commit('earth-clamp', 'SR 02');
+  await commit('earth-clamp-count', '2');
+  await base.getByTestId('earth-protection').selectOption('product');
+  await commit('earth-protection-name', 'Páska');
+  await commit('earth-perJoint', '0,8');
+  await commit('earth-packSize', '2');
+  await commit('earth-materials', 'FeZn 30 × 4');
+  for (const k of ['concrete', 'soil', 'air']) await base.getByTestId(`earth-env-${k}`).check();
+  await expect(base.getByTestId('earthwork-buy')).toContainText('2 ks');
+  await expect(base.getByTestId('earthwork-buy')).toContainText('1 × 2 m, zbude 1,2');
+  if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-earth-joint.png' });
+});

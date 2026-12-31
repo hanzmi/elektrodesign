@@ -1,6 +1,7 @@
 import type { EarthingSettings, Project, UnitKind } from '@ed/core';
-import { CommandError, defineCommand, effectiveRouteNodes } from '@ed/core';
+import { CommandError, defineCommand } from '@ed/core';
 import { z } from 'zod';
+import { earthingNetwork } from './earthing-network';
 import type { ServiceQuantity } from './network';
 
 const EARTHING_UNITS: readonly UnitKind[] = ['airRod', 'earthRod', 'testJoint'];
@@ -35,7 +36,6 @@ export const setEarthing = defineCommand<{ earthing: EarthingSettings | null }>(
 
 /** Vodiče podle účelu a materiálu v metrech, jímače, zemnicí tyče a zkušební svorky v kusech. */
 export function earthingQuantities(p: Project): ServiceQuantity[] {
-  const nodes = effectiveRouteNodes(p);
   const rows = new Map<string, ServiceQuantity>();
   const add = (
     row: Omit<ServiceQuantity, 'key' | 'qty' | 'sources'>,
@@ -48,27 +48,19 @@ export function earthingQuantities(p: Project): ServiceQuantity[] {
     old.sources.push(source);
     rows.set(id, old);
   };
-  for (const e of Object.values(p.routeEdges)) {
-    const route = p.routes[e.routeId];
-    const [a, b] = [nodes[e.a], nodes[e.b]];
-    if (route?.discipline !== 'earthing' || !route.medium || !a || !b) continue;
-    const z = (n: typeof a) => (p.floors[n.floorId]?.elevationMm ?? 0) + n.zMm;
-    add(
-      {
-        item: 'pipe',
-        medium: route.medium,
-        kind: 'conductor',
-        sizes: [],
-        angle: null,
-        material: route.material ?? null,
-      },
-      {
-        id: e.id,
-        at: { kind: 'routeEdge', id: e.id },
-        qty: Math.hypot(a.x - b.x, a.y - b.y, z(a) - z(b)) / 1000,
-      },
-    );
-  }
+  for (const e of earthingNetwork(p).edges)
+    if (e.medium)
+      add(
+        {
+          item: 'pipe',
+          medium: e.medium,
+          kind: 'conductor',
+          sizes: [],
+          angle: null,
+          material: e.material,
+        },
+        { id: e.id, at: { kind: 'routeEdge', id: e.id }, qty: e.lengthM },
+      );
   for (const u of Object.values(p.units))
     if (isEarthingUnit(u.kind))
       add(
