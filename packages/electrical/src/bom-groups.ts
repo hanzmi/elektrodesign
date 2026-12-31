@@ -25,6 +25,7 @@ export const BOM_GROUPS = [
   'foundation',
   'stairs',
   'roof',
+  'pv',
   'finish',
   'drywall',
   'work',

@@ -1,5 +1,6 @@
 import type { EnergyDay, EnergyLoad, EnergySettings, Project, PvField } from '@ed/core';
-import { CommandError, defineCommand } from '@ed/core';
+import { CommandError, defineCommand, energySettingsSchema } from '@ed/core';
+import { type PvLayout, type PvLayoutIssue, pvLayout } from '@ed/geometry';
 import { z } from 'zod';
 
 /** Krok simulace, h. Čas je místní sluneční: poledne je při průchodu Slunce poledníkem. */
@@ -271,81 +272,32 @@ export function simulateDay(set: EnergySettings, day: EnergyDay): EnergyDayResul
 const order = (l: EnergyLoad) =>
   l.kind === 'profile' ? 0 : l.control === 'direct' ? 1 : l.kind === 'ev' ? 3 : 2;
 
-export const energyReport = (p: Project): EnergyDayResult[] =>
-  (p.energy?.days ?? []).map((day) => simulateDay(p.energy!, day));
+/**
+ * Zadání s výkonem, sklonem a azimutem spočítanými ze střechy. Pole, které na střeše nejde
+ * umístit, se do výroby nepočítá.
+ */
+export function resolveEnergy(p: Project): {
+  set: EnergySettings;
+  fields: { field: PvField; layout: PvLayout | null; issues: PvLayoutIssue[] }[];
+} {
+  const set = p.energy ?? {};
+  const fields = (set.pv ?? []).map((field) => ({ field, ...pvLayout(p, field) }));
+  if (!set.pv) return { set, fields };
+  const pv = fields.flatMap(({ field, layout }): PvField[] =>
+    !field.mount
+      ? [field]
+      : layout?.count && layout.azimuthDeg !== null
+        ? [{ ...field, kwp: layout.kwp, tiltDeg: layout.tiltDeg, azimuthDeg: layout.azimuthDeg }]
+        : [],
+  );
+  return { set: { ...set, pv }, fields };
+}
 
-const hour = z.number().min(0).max(24);
-const kw = z.number().nonnegative().max(1000);
-const key = z.string().min(1);
-const controlled = {
-  id: key,
-  name: z.string(),
-  backup: z.boolean(),
-  kwh: z.number().nonnegative().max(1000),
-  minKw: kw,
-  maxKw: kw.positive(),
-  from: hour,
-  to: hour,
-  control: z.enum(['direct', 'surplus']),
-};
-export const energySettingsSchema = z.strictObject({
-  latitude: z.number().min(-66).max(66).optional(),
-  source: z.string().optional(),
-  pv: z
-    .array(
-      z.strictObject({
-        id: key,
-        name: z.string(),
-        kwp: z.number().positive().max(1000),
-        tiltDeg: z.number().min(0).max(90),
-        azimuthDeg: z.number().min(-180).max(180),
-        lossPct: z.number().min(0).max(100),
-      }),
-    )
-    .optional(),
-  inverter: z.strictObject({ acKw: kw.positive(), backupKw: kw.optional() }).optional(),
-  battery: z
-    .strictObject({
-      usableKwh: z.number().positive().max(10000),
-      chargeKw: kw,
-      dischargeKw: kw,
-      roundTripPct: z.number().positive().max(100),
-      reservePct: z.number().min(0).max(100),
-    })
-    .optional(),
-  importKw: kw.positive().optional(),
-  exportKw: kw.optional(),
-  loads: z
-    .array(
-      z.discriminatedUnion('kind', [
-        z.strictObject({
-          kind: z.literal('profile'),
-          id: key,
-          name: z.string(),
-          backup: z.boolean(),
-          hourlyKw: z.array(kw).length(24),
-        }),
-        z.strictObject({ kind: z.literal('appliance'), ...controlled }),
-        z.strictObject({ kind: z.literal('ev'), ...controlled }),
-      ]),
-    )
-    .optional(),
-  days: z
-    .array(
-      z.strictObject({
-        id: key,
-        name: z.string(),
-        month: z.int().min(1).max(12),
-        day: z.int().min(1).max(31),
-        skyPct: z.number().min(0).max(100),
-        pvKw: z.array(kw).length(24).optional(),
-        startSocPct: z.number().min(0).max(100).optional(),
-        outage: z.strictObject({ from: hour, to: hour }).optional(),
-      }),
-    )
-    .max(12)
-    .optional(),
-});
+export function energyReport(p: Project): EnergyDayResult[] {
+  if (!p.energy?.days) return [];
+  const { set } = resolveEnergy(p);
+  return p.energy.days.map((day) => simulateDay(set, day));
+}
 
 /** Energetický model stavby; nahradí předchozí zadání. */
 export const setEnergy = defineCommand<{ energy: EnergySettings | null }>(
@@ -357,7 +309,13 @@ export const setEnergy = defineCommand<{ energy: EnergySettings | null }>(
     }
     if (!energySettingsSchema.safeParse(energy).success)
       throw new CommandError('Zkontrolujte hodnoty energetického modelu.');
-    for (const list of [energy.pv, energy.loads, energy.days])
+    for (const list of [
+      energy.pv,
+      energy.loads,
+      energy.days,
+      energy.strings,
+      energy.inverter?.trackers,
+    ])
       if (new Set(list?.map((x) => x.id)).size !== (list?.length ?? 0))
         throw new CommandError('Položky energetického modelu mají stejné ID.');
     if (energy.loads?.some((l) => l.kind !== 'profile' && l.minKw > l.maxKw))

@@ -547,7 +547,7 @@ Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osv
 - `limit`: integer
 - `roomId`: string
 - `entityId`: string
-- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / pipe / fitting / unit / insulation / layer / foundation / stairs / roof / finish / drywall / work
+- `group`: device / frame / box / panel / accessory / sleeve / ledPart / cable / rack / patchCord / rackLink / transceiver / drive / masonry / lintel / ring / masonryAux / pipe / fitting / unit / insulation / layer / foundation / stairs / roof / pv / finish / drywall / work
 - `sources`: boolean
 
 ### cost_report
@@ -909,7 +909,7 @@ Rozdíl stavby v souboru IFC (IFC4, IFC2x3) proti projektu. content = text soubo
 
 Odkaz: čtení.
 
-Fotovoltaika, baterie a řízení spotřeby. Bez dayId vrátí zadání a souhrn každého dne: výroba, spotřeba, odběr, přetok, nevyužitá výroba, ztráty baterie, nejvyšší odběr, podíl vlastní spotřeby, energie wallboxu a neobsloužená záloha při výpadku. S dayId přidá průběh po 15 minutách. Zadání zapisuje příkaz project.setEnergy přes edit_project; nahradí celé předchozí zadání, proto vyjděte z pole energy. Čas je sluneční, výroba z polohy Slunce a jasné oblohy, nebo 24 vlastních hodnot pvKw u dne.
+Fotovoltaika, baterie a řízení spotřeby. Bez dayId vrátí zadání a souhrn každého dne: výroba, spotřeba, odběr, přetok, nevyužitá výroba, ztráty baterie, nejvyšší odběr, podíl vlastní spotřeby, energie wallboxu a neobsloužená záloha při výpadku. S dayId přidá průběh po 15 minutách. Zadání zapisuje příkaz project.setEnergy přes edit_project; nahradí celé předchozí zadání, proto vyjděte z pole energy. Čas je sluneční, výroba z polohy Slunce a jasné oblohy, nebo 24 vlastních hodnot pvKw u dne. roof = pole panelů s mount rozložená na ploše střechy (počet, kWp, sklon, azimut 0 = jih; without vynechá panely podle klíče plocha:řada:sloupec), surfaces = plochy, na které jde panely dát. wiring = napětí stringů při cellMinC a cellMaxC, povolený počet v sérii, proudy vstupů MPPT a počet panelů ve stringech proti střeše. year = bilance roku po měsících, úspora a prostá návratnost z year.pvKwh, buyKc, sellKc a investKc. Údaje panelu, střídače, teploty, výrobu ani ceny neodhaduj, patří z katalogového listu, PVGIS a od uživatele.
 
 - `dayId`: string
 

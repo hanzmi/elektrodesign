@@ -652,7 +652,7 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Fotovoltaika, baterie a řízení spotřeby',
-    files: ['editor/EnergyDialog.tsx'],
+    files: ['editor/EnergyDialog.tsx', 'editor/PvSections.tsx', 'editor/HourlyField.tsx'],
     tools: ['energy_check'],
     commands: ['project.setEnergy'],
     ribbon: ['energy.open'],

@@ -235,7 +235,8 @@
       "stairs": "Schody",
       "roof": "Střecha",
       "finish": "Povrchy",
-      "drywall": "Sádrokartonové příčky"
+      "drywall": "Sádrokartonové příčky",
+      "pv": "Fotovoltaika"
     },
     "costCents": "Náklad",
     "saleCents": "Prodej",
@@ -5020,7 +5021,7 @@
     "azimuthDeg": "Azimut (0 jih, 90 západ)",
     "lossPct": "Ztráty soustavy (%)",
     "addPv": "Přidat pole panelů",
-    "pvHint": "Výroba vychází z polohy Slunce a jasné oblohy, bez zastínění. Hodinovou výrobu z PVGIS nebo ze střídače jde zadat u dne.",
+    "pvHint": "Výroba vychází z polohy Slunce a jasné oblohy, bez zastínění. Hodinovou výrobu z PVGIS nebo ze střídače jde zadat u dne, měsíční v záložce Rok a návratnost.",
     "battery": "Baterie",
     "addBattery": "Přidat baterii",
     "usableKwh": "Využitelná kapacita (kWh)",
@@ -5040,7 +5041,7 @@
       "ev": "Přidat wallbox"
     },
     "hourly": "24 hodinových hodnot (kW)",
-    "hourlyError": "Zadejte 24 nezáporných čísel, teď jich je {{n}}.",
+    "hourlyError": "Zadejte {{total}} nezáporných čísel, teď jich je {{n}}.",
     "kwh": "Energie za den (kWh)",
     "minKw": "Nejmenší výkon (kW)",
     "maxKw": "Největší výkon (kW)",
@@ -5083,7 +5084,7 @@
       "unservedKwh": "Neobsloužená záloha"
     },
     "delivered": "dodáno {{kwh}} kWh, chybí {{missing}} kWh",
-    "scope": "Kroky po 15 minutách ve slunečním čase. Fáze, zastínění, teplotu panelů, stárnutí baterie ani ceny energie výpočet neřeší.",
+    "scope": "Kroky po 15 minutách ve slunečním čase. Rozdělení na fáze, zastínění, teplotu panelů ani stárnutí baterie výpočet neřeší.",
     "issue": {
       "noLatitude": "Chybí zeměpisná šířka",
       "noPv": "Nejsou zadané panely",
@@ -7794,5 +7795,136 @@
       "entries": "Deník"
     },
     "start": "Zapnout"
+  },
+  "pv": {
+    "tab": {
+      "day": "Panely a dny",
+      "strings": "Stringy",
+      "year": "Rok a návratnost"
+    },
+    "addPanel": "Zadat typ panelu",
+    "panelName": "Typ panelu",
+    "panel": {
+      "wp": "Výkon panelu (Wp)",
+      "widthMm": "Šířka (mm)",
+      "heightMm": "Výška (mm)",
+      "vocV": "Napětí naprázdno Voc (V)",
+      "vmpV": "Pracovní napětí Vmp (V)",
+      "iscA": "Zkratový proud Isc (A)",
+      "impA": "Pracovní proud Imp (A)",
+      "vocPct": "Teplotní součinitel Voc (%/°C)",
+      "pmaxPct": "Teplotní součinitel Pmax (%/°C)",
+      "iscPct": "Teplotní součinitel Isc (%/°C)",
+      "maxSystemV": "Nejvyšší systémové napětí (V)"
+    },
+    "topAzimuthDeg": "Horní okraj výkresu míří na (0 sever, 90 východ) (°)",
+    "addMounted": "Rozložit panely na střechu",
+    "needRoof": "Nejdřív zadejte šikmou střechu ve Stavbě",
+    "falls": {
+      "left": "klesá doleva",
+      "right": "klesá doprava",
+      "top": "klesá nahoru",
+      "bottom": "klesá dolů"
+    },
+    "surface": "Plocha střechy",
+    "noSurface": "Vyberte plochu",
+    "orientation": "Orientace panelů",
+    "portrait": "Na výšku",
+    "landscape": "Na šířku",
+    "marginMm": "Odstup od okrajů (mm)",
+    "gapMm": "Mezera mezi panely (mm)",
+    "placed": "Panelů: {{count}} · {{kwp}} kWp · sklon {{tilt}}° · azimut {{azimuth}}",
+    "preview": "Rozložení panelů na střeše",
+    "slot": "Panel, řada {{row}}, sloupec {{column}}",
+    "previewHint": "Kliknutím panel vynecháte, třeba kvůli oknu nebo komínu. Plocha je v půdorysu, natočená jako výkres.",
+    "all": "Vrátit všechny panely",
+    "issue": {
+      "noPanel": "Zadejte výkon a rozměry panelu.",
+      "noFace": "Vybraná plocha střechy už neexistuje. Vyberte jinou.",
+      "noAzimuth": "Zadejte, kam míří horní okraj výkresu. Bez toho se výroba tohoto pole nepočítá.",
+      "noRoom": "Na plochu se nevejde žádný panel."
+    },
+    "sheet": "Údaje panelu z katalogového listu",
+    "needPanel": "Typ panelu zadejte v záložce Panely a dny.",
+    "cellMinC": "Nejnižší teplota článků (°C)",
+    "cellMaxC": "Nejvyšší teplota článků (°C)",
+    "sheetHint": "Napětí a proudy opište při STC (25 °C), součinitele i se znaménkem. Teploty určí projektant podle místa a montáže.",
+    "inverter": "Vstupy střídače",
+    "needInverter": "Výkon střídače zadejte v záložce Panely a dny.",
+    "maxDcV": "Nejvyšší napětí DC (V)",
+    "tracker": {
+      "minV": "MPPT od (V)",
+      "maxV": "MPPT do (V)",
+      "maxA": "Největší pracovní proud (A)",
+      "maxIscA": "Největší zkratový proud (A)"
+    },
+    "addTracker": "Přidat vstup MPPT",
+    "currents": "Proud při nejvyšší teplotě: pracovní {{imp}} A, zkratový {{isc}} A",
+    "trackerIssue": {
+      "overCurrent": "Pracovní proud je větší, než vstup zpracuje.",
+      "overIsc": "Zkratový proud překračuje mez vstupu.",
+      "mixed": "Na jednom vstupu jsou stringy s různým počtem panelů nebo z různých ploch.",
+      "missingCurrent": "Proud nejde zkontrolovat, chybí údaje panelu, teplota nebo mez vstupu."
+    },
+    "strings": "Stringy",
+    "field": "Pole panelů",
+    "input": "Vstup střídače",
+    "unset": "Nevybráno",
+    "count": "Panelů v sérii",
+    "parallel": "Stringů vedle sebe",
+    "volts": "Naprázdno v mrazu {{voc}} V, pracovní napětí {{min}} až {{max}} V.",
+    "allowed": "Vyhoví {{min}} až {{max}} panelů v sérii.",
+    "allowedNone": "Tomuto vstupu nevyhoví žádný počet panelů.",
+    "stringIssue": {
+      "missingPanel": "Chybí napětí nebo součinitele panelu.",
+      "missingInverter": "Chybí meze napětí střídače.",
+      "missingTemperature": "Chybí nejnižší nebo nejvyšší teplota článků.",
+      "noField": "Vyberte pole panelů.",
+      "noTracker": "Vyberte vstup střídače.",
+      "overMaxDc": "Napětí v mrazu překračuje mez střídače, hrozí jeho poškození. Uberte panely.",
+      "overPanelSystem": "Napětí v mrazu překračuje systémové napětí panelu. Uberte panely.",
+      "aboveMppt": "Pracovní napětí v mrazu je nad rozsahem MPPT. Uberte panely.",
+      "belowMppt": "Pracovní napětí v horku je pod rozsahem MPPT. Přidejte panely."
+    },
+    "addString": "Přidat string",
+    "wired": "{{name}}: na střeše je {{placed}} panelů, ve stringech {{wired}}.",
+    "wiringHint": "Kontrola porovnává napětí a proudy s údaji, které jste zadali. Pojistky, přepěťovou ochranu, odpojení a průřezy DC kabelů neřeší.",
+    "year": "Výroba a spotřeba po měsících",
+    "pvKwh": "Výroba, 12 měsíců (kWh)",
+    "loadPct": "Spotřeba proti zadanému dni, 12 měsíců (%)",
+    "yearHint": "Výrobu opište z PVGIS pro celou elektrárnu, od ledna do prosince. Spotřeba vychází ze záložky Panely a dny, bez procent je celý rok stejná.",
+    "prices": "Ceny",
+    "buyKc": "Cena odběru, jedna nebo 24 hodnot (Kč/kWh)",
+    "sellKc": "Výkupní cena (Kč/kWh)",
+    "investKc": "Pořízení po odečtení dotace (Kč)",
+    "yearlyKc": "Roční náklady (Kč)",
+    "missing": "Do výpočtu chybí: {{list}}.",
+    "yearIssue": {
+      "noYield": "výroba po měsících",
+      "noShape": "panely a zeměpisná šířka",
+      "noLoads": "spotřeba",
+      "noPrices": "ceny odběru a výkupu",
+      "noInvest": "cena pořízení"
+    },
+    "total": {
+      "saving": "Úspora za rok",
+      "payback": "Návratnost",
+      "selfUse": "Výroba spotřebovaná doma",
+      "selfSufficiency": "Spotřeba krytá bez sítě"
+    },
+    "years": "{{n}} let",
+    "month": "Měsíc",
+    "sum": "Rok",
+    "column": {
+      "pv": "Výroba (kWh)",
+      "load": "Spotřeba (kWh)",
+      "import": "Odběr (kWh)",
+      "export": "Přetok (kWh)",
+      "unused": "Nevyužito (kWh)",
+      "cost": "Platba (Kč)",
+      "without": "Bez elektrárny (Kč)"
+    },
+    "yearScope": "Každý měsíc zastupuje jeden průměrný den. Střídání jasných a zamračených dní vlastní spotřebu ve skutečnosti sníží. Ceny zůstávají po celou dobu stejné, stárnutí ani stálé platby výpočet nezahrnuje.",
+    "bom": "Fotovoltaický panel"
   }
 }

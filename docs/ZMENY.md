@@ -48,6 +48,8 @@
 
 **Na stavbě.** Telefon má vlastní zobrazení: výkres jen ke čtení přes celou obrazovku, posun jedním prstem a přiblížení dvěma. Klepnutím na prvek, místnost nebo stěnu uvidíte údaje, třeba výšku nad podlahou a obvod, a odtud rovnou nahlásíte vadu s vyplněným místem. Dole přepínáte Přehled, Úkoly, Vady a Deník. Zapnete ho v horní liště na úzké obrazovce nebo v Domů → Nastavení. Projekt se tím nemění a volba platí jen pro dané zařízení.
 
+**Fotovoltaika na střeše, stringy a návratnost.** Elektro → Energie a FVE umí rozložit panely na plochu střechy ze Stavby. Počet, výkon, sklon a azimut spočítá z modelu, panely ukáže ve 3D a přidá do rozpočtu. Kliknutím do náhledu panel vynecháte. Záložka Stringy zkontroluje napětí v mrazu a v horku a proudy proti střídači a řekne, kolik panelů v sérii vyhoví. Záložka Rok a návratnost spočítá z měsíční výroby (PVGIS) a vašich cen odběr, přetok, úsporu a návratnost. Údaje výrobků, teploty i ceny zadáváte vy. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.
