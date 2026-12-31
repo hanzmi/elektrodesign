@@ -1449,28 +1449,10 @@
   "led": {
     "title": "LED pásek",
     "colors": {
-      "2": [
-        "teplá bílá",
-        "studená bílá"
-      ],
-      "3": [
-        "červená",
-        "zelená",
-        "modrá"
-      ],
-      "4": [
-        "červená",
-        "zelená",
-        "modrá",
-        "bílá"
-      ],
-      "5": [
-        "červená",
-        "zelená",
-        "modrá",
-        "teplá bílá",
-        "studená bílá"
-      ]
+      "2": ["teplá bílá", "studená bílá"],
+      "3": ["červená", "zelená", "modrá"],
+      "4": ["červená", "zelená", "modrá", "bílá"],
+      "5": ["červená", "zelená", "modrá", "teplá bílá", "studená bílá"]
     },
     "wattsPerM": "Spotřeba (W/m)",
     "colorWatts": "{{color}} – spotřeba (W/m)",
