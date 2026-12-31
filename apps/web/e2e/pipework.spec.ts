@@ -44,6 +44,14 @@ test('kanalizace od prázdného katalogu: profil, trubka, náhled, vložení a k
   await commit('pipe-start-zMm', '-900');
   await commit('pipe-start-rise', '2');
   await view.getByTestId('pipe-start-end').selectOption({ label: 'Zkušební 110 · hrdlo' });
+  const search = view.getByTestId('pipe-search');
+  await search.fill('Trubka 2000');
+  await expect(view.getByTestId('pipe-card')).toHaveCount(0);
+  await search.fill('zkusebni 110');
+  await view.getByLabel('Jen připojitelné').check();
+  await expect(view.getByTestId('pipe-card')).toHaveCount(1);
+  await view.getByRole('button', { name: 'Zrušit filtry' }).click();
+  await expect(search).toHaveValue('');
   await view.getByTestId('pipe-card').click();
   await commit('pipe-count', '3');
   // 3 × 940 mm mezi čely spojů

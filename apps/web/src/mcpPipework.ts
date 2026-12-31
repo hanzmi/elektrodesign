@@ -4,6 +4,7 @@ import {
   type PipePartInput,
   type PlacedPipe,
   pipeAssemblies,
+  pipeChoices,
   pipeBill,
   pipeClashes,
   pipeLocalEnds,
@@ -52,9 +53,10 @@ const partRow = (x: PlacedPipe) => ({
 export function pipeView(
   p: Project,
   view: string,
-  runId: string | undefined,
+  query: Query | undefined,
   { offset, limit }: { offset: number; limit: number },
 ) {
+  const runId = query?.runId;
   const all = pipeAssemblies(p);
   if (runId && !all.some((a) => a.run.id === runId)) throw new Error('Sestava neexistuje.');
   const own = all.filter((a) => !runId || a.run.id === runId);
@@ -63,12 +65,16 @@ export function pipeView(
     items: rows.slice(offset, offset + limit),
   });
   if (view === 'pipeCatalog') {
-    const { profiles = [], products = [], stock = [], cut = null } = p.pipework ?? {};
+    const { profiles = [], stock = [], cut = null } = p.pipework ?? {};
     return {
       profiles,
       stock,
       cut,
-      ...page(products.map((x) => ({ ...x, missing: pipeLocalEnds(x).gaps }))),
+      ...page(
+        pipeChoices(p, runId ? own[0] : undefined, query?.on ?? null, query?.catalog).map(
+          ({ product: x, own, reason }) => ({ ...x, own, reason, missing: pipeLocalEnds(x).gaps }),
+        ),
+      ),
     };
   }
   if (view === 'pipeParts') return page(own.flatMap((a) => a.parts.map(partRow)));

@@ -733,3 +733,66 @@ export function previewPipeParts(
     throw e;
   }
 }
+
+/** Výběr výrobků v editoru i v MCP. Shoda DN slouží jen k hledání, spoj určuje profil a protikus. */
+export function pipeChoices(
+  p: Project,
+  a: PipeAssembly | undefined,
+  on: { partId: string; end: number } | null,
+  filter: {
+    search?: string | undefined;
+    maker?: string | undefined;
+    profileId?: string | undefined;
+    compatibleOnly?: boolean | undefined;
+  } = {},
+) {
+  const work = p.pipework;
+  const tip = on && a?.ends.find((e) => e.partId === on.partId && e.end === on.end);
+  if (on && !tip) throw new Error('Zvolený konec v sestavě neexistuje nebo je obsazený.');
+  if (filter.compatibleOnly && !a) throw new Error('Pro kontrolu spojení zadejte runId sestavy.');
+  const mate =
+    a && (tip || !a.parts.length)
+      ? pipeMateAt(a, tip ?? null, p.floors[a.run.floorId]!.elevationMm)
+      : null;
+  const profiles = new Map(work?.profiles.map((x) => [x.id, x]));
+  const norm = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/(\d),(?=\d)/g, '$1.')
+      .replace(/\bdn\s+(?=\d)/g, 'dn');
+  const words = norm(filter.search ?? '')
+    .split(/\s+/)
+    .filter(Boolean);
+  return (work?.products ?? []).flatMap((product) => {
+    if (a && !product.uses.includes(a.run.use)) return [];
+    if (filter.maker && product.maker !== filter.maker) return [];
+    if (filter.profileId && !product.ends.some((e) => e.profileId === filter.profileId)) return [];
+    const labels = product.ends.map((e) => profiles.get(e.profileId));
+    const terms = norm(
+      [
+        product.name,
+        product.maker,
+        product.code,
+        product.material,
+        product.dims.angleDeg,
+        product.dims.lengthMm,
+        ...labels.flatMap((x) => [x?.name, x?.dn, x?.dn && 'DN' + x.dn, x?.odMm]),
+      ].join(' '),
+    );
+    if (!words.every((w) => terms.includes(w))) return [];
+    const own = a && mate ? pipeOwnEnd(product, mate.spec, a.run.from) : null;
+    const reason = !a
+      ? null
+      : !mate
+        ? 'selectEnd'
+        : own !== null
+          ? null
+          : product.ends.some((e) => e.profileId === mate.spec?.profileId)
+            ? 'joint'
+            : 'profile';
+    if (filter.compatibleOnly && reason) return [];
+    return [{ product, own, reason, profiles: labels.map((x) => x?.name ?? '?') }];
+  });
+}

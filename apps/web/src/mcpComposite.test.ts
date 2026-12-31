@@ -2078,6 +2078,16 @@ describe('propojení přístrojů ve dvou racích', () => {
     session.approve(pending!);
     const [run] = (await view('pipeRuns')).items;
     const runId = run!['id'];
+    const matches = await view('pipeCatalog', {
+      runId,
+      on: null,
+      catalog: { search: 'zkusebni 1000', profileId, compatibleOnly: true },
+    });
+    expect(matches.items).toMatchObject([{ name: 'Trubka 1000', own: 0, reason: null }]);
+    expect((await view('pipeCatalog', { catalog: { maker: 'jiný' } })).items).toHaveLength(0);
+    await expect(view('pipeCatalog', { catalog: { compatibleOnly: true } })).rejects.toThrow(
+      'runId',
+    );
     // z 2,5 m se poslední trubka zkrátí
     const target = { kind: 'place', floorId, x: -37500, y: 0, zMm: -850 };
     const fill = (await view('pipeRuns', { runId, on: null, fill: { target } })) as unknown as {
