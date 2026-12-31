@@ -56,6 +56,9 @@ export const UNIT_PORTS: Record<UnitKind, readonly PortSpec[]> = {
   dripLine: [leaf('irrigation')],
   // okruhy podlahového vytápění počítá floorHeating
   manifold: [],
+  // radiátory a zdroj počítají radiatorReport a heatSource, topné potrubí médium nemá
+  radiator: [],
+  heatSource: [],
   // jímač, zemnicí tyč a zkušební svorka se napojí na nejbližší vodič, viz earthingReport
   airRod: [],
   earthRod: [],
@@ -67,6 +70,8 @@ export type UnitTrade = 'water' | 'waste' | 'heating' | 'ventilation' | 'earthin
 export function unitTrade(kind: UnitKind): UnitTrade {
   switch (kind) {
     case 'manifold':
+    case 'radiator':
+    case 'heatSource':
       return 'heating';
     case 'ahu':
     case 'supplyVent':
@@ -87,7 +92,7 @@ export function unitTrade(kind: UnitKind): UnitTrade {
 }
 /** Začátky sítí; ve výkresu čtvercem, ostatní zařízení kruhem. */
 export const isSourceUnit = (kind: UnitKind) =>
-  kind === 'manifold' || UNIT_PORTS[kind].some((x) => x.role === 'root');
+  kind === 'manifold' || kind === 'heatSource' || UNIT_PORTS[kind].some((x) => x.role === 'root');
 
 export const portSpec = (kind: UnitKind, medium: PipeMedium) =>
   UNIT_PORTS[kind].find((x) => x.medium === medium);
@@ -99,6 +104,8 @@ const id = z.string().refine((v): v is Id => isId(v), 'Neplatné ID');
 type UnitData = Pick<ServiceUnit, 'floorId' | 'x' | 'y' | 'kind' | 'name'> & {
   ports?: ServicePort[] | undefined;
   controlDeviceId?: Id | null | undefined;
+  /** Typ radiátoru; null ho odebere. */
+  radiator?: string | null | undefined;
   /** Zámek mění jen uživatel; zamčené zařízení jde jen odemknout. */
   locked?: boolean | undefined;
 };
@@ -130,6 +137,10 @@ export const saveUnit = defineCommand<UnitData & { id?: Id | undefined }>(
     const control = p.controlDeviceId === undefined ? old?.controlDeviceId : p.controlDeviceId;
     if (control && (!d.devices[control] || p.kind !== 'irrigationValve'))
       throw new CommandError('Řízení jde připojit jen k ventilu a existujícímu prvku.');
+    const radiator =
+      p.radiator === undefined && old?.kind === p.kind ? old.radiator : p.radiator?.trim();
+    if (radiator && p.kind !== 'radiator')
+      throw new CommandError('Typ radiátoru jde zadat jen u radiátoru.');
     const key = p.id ?? ctx.ids.next();
     d.units[key] = {
       id: key,
@@ -140,6 +151,7 @@ export const saveUnit = defineCommand<UnitData & { id?: Id | undefined }>(
       name: p.name.trim(),
       ports: media.map((m) => ({ ...ports.find((x) => x.medium === m)! })),
       ...(control ? { controlDeviceId: control } : {}),
+      ...(radiator ? { radiator } : {}),
       origin: ctx.actor === 'automation' ? 'auto' : 'manual',
       locked: p.locked ?? false,
     };
@@ -161,6 +173,7 @@ export const saveUnit = defineCommand<UnitData & { id?: Id | undefined }>(
       )
       .optional(),
     controlDeviceId: id.nullable().optional(),
+    radiator: z.string().min(1).max(100).nullable().optional(),
     locked: z.boolean().optional(),
   }),
 );

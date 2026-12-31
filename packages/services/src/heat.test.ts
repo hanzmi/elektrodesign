@@ -10,9 +10,13 @@ import {
 } from '@ed/core';
 import { addOpening, addRoom, addWalls } from '@ed/geometry';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { floorHeating, pipeDropKpa, proposeFloorHeating, waterDensity } from './floor-heating';
+import { floorHeating, pipeDropKpa, proposeFloorHeating } from './floor-heating';
 import { heatLoss, setHeat, setRoomHeat } from './heat-loss';
+import { heatSource, sourceCapacity } from './heat-source';
+import { serviceQuantities } from './network';
+import { proposeRadiators, radiatorOutput, radiatorReport } from './radiators';
 import { saveUnit } from './units';
+import { waterDensity } from './water';
 
 let p: Project;
 let ids: ReturnType<typeof createSeededIdGenerator>;
@@ -275,5 +279,178 @@ describe('podlahové vytápění', () => {
     expect(proposeFloorHeating(p).map((x) => x.id)).toEqual([right]);
     p = { ...p, rooms: { ...p.rooms, [right]: { ...p.rooms[right]!, locked: true } } };
     expect(proposeFloorHeating(p)).toEqual([]);
+  });
+});
+
+describe('radiátory', () => {
+  const rated = { ratedSupplyC: 75, ratedReturnC: 65, ratedRoomC: 20 };
+  const types = [
+    { name: '22/600/1000', watts: 1600, exponent: 1.3 },
+    { name: '11/600/600', watts: 600, exponent: 1.3 },
+    { name: '21/600/800', watts: 1100, exponent: 1.3 },
+  ];
+  const set = (c: object = {}) =>
+    run(
+      setHeat({
+        heat: { ...p.heat, radiators: { supplyC: 55, returnC: 45, ...rated, types, ...c } },
+      }),
+    );
+  const radiator = (x: number, type?: string) => {
+    const known = new Set(Object.keys(p.units));
+    run(saveUnit({ floorId, x, y: 300, kind: 'radiator', name: '', radiator: type }));
+    return Object.keys(p.units).find((k) => !known.has(k)) as Id;
+  };
+  const at = (id: Id) => radiatorReport(p).rows.find((r) => r.unitId === id)!;
+
+  it('přepočet výkonu: aritmetický a při velkém ochlazení logaritmický rozdíl', () => {
+    const type = { watts: 1000, exponent: 1.3 };
+    expect(radiatorOutput(type, { ...rated, supplyC: 75, returnC: 65 }, 20)).toBeCloseTo(1000, 9);
+    // 30 K proti 50 K
+    expect(radiatorOutput(type, { ...rated, supplyC: 55, returnC: 45 }, 20)).toBeCloseTo(514.8, 1);
+    // 45/35/20: podíl 0,6 → 19,576 K proti 49,833 K
+    expect(radiatorOutput(type, { ...rated, supplyC: 45, returnC: 35 }, 20)).toBeCloseTo(296.8, 1);
+    expect(radiatorOutput(type, { ...rated, supplyC: 30, returnC: 20 }, 20)).toBe(0);
+    expect(radiatorOutput(type, { supplyC: 55, returnC: 45 }, 20)).toBeNull();
+  });
+
+  it('pokrytí ztráty místnosti a průtok radiátorem', () => {
+    set();
+    const id = radiator(1000, '22/600/1000');
+    const { rows, rooms } = radiatorReport(p);
+    const need = of(left).totalW!;
+    const out = 1600 * 0.6 ** 1.3;
+    expect(rows).toMatchObject([{ unitId: id, roomId: left, issue: null }]);
+    expect(rows[0]!.outputW).toBeCloseTo(out, 6);
+    expect(rows[0]!.loadW).toBeCloseTo(need, 6);
+    expect(rows[0]!.flowLMin).toBeCloseTo((need / 41860 / waterDensity(50)) * 60000, 6);
+    expect(rooms.find((r) => r.roomId === left)!.spareW).toBeCloseTo(out - need, 6);
+    expect(serviceQuantities(p)).toMatchObject([{ kind: 'radiator', material: '22/600/1000' }]);
+  });
+
+  it('chybějící typ, teploty a místnost se pojmenují', () => {
+    set({ ratedRoomC: undefined });
+    expect(at(radiator(1000)).issue).toBe('noType');
+    expect(at(radiator(1000, 'neznámý')).issue).toBe('noType');
+    expect(at(radiator(1000, '11/600/600')).issue).toBe('noInput');
+    expect(at(radiator(20000, '11/600/600')).issue).toBe('noRoom');
+    expect(radiatorReport(p).rooms.find((r) => r.roomId === left)!.spareW).toBeNull();
+  });
+
+  it('návrh vybere nejmenší dostačující typ a zadané ani zamčené nemění', () => {
+    set();
+    // ztráta 583,7 W: jeden radiátor potřebuje 21/600/800 × 0,515 = 566 W nestačí → 22
+    const a = radiator(1000);
+    expect(proposeRadiators(p)).toEqual([{ id: a, radiator: '22/600/1000' }]);
+    // na dva připadne po 291,9 W, 600 × 0,515 = 308,9 W
+    const b = radiator(3000);
+    expect(proposeRadiators(p).map((x) => x.radiator)).toEqual(['11/600/600', '11/600/600']);
+    const { x, y, kind, name } = p.units[b]!;
+    run(saveUnit({ id: b, floorId, x, y, kind, name, radiator: '11/600/600' }));
+    // běžná úprava typ nezruší
+    run(saveUnit({ id: b, floorId, x: x + 10, y, kind, name }));
+    expect(p.units[b]!.radiator).toBe('11/600/600');
+    expect(proposeRadiators(p)).toEqual([{ id: a, radiator: '11/600/600' }]);
+    p = { ...p, units: { ...p.units, [a]: { ...p.units[a]!, locked: true } } };
+    expect(proposeRadiators(p)).toEqual([]);
+  });
+
+  it('podlahu do místnosti s radiátorem návrh nepřidá', () => {
+    run(saveUnit({ floorId, x: 100, y: 2000, kind: 'manifold', name: 'R1' }));
+    expect(proposeFloorHeating(p).map((x) => x.id)).toEqual([left, right]);
+    radiator(1000);
+    expect(proposeFloorHeating(p).map((x) => x.id)).toEqual([right]);
+  });
+
+  it('podlaha s radiátorem jede nejvýš na svůj výkon', () => {
+    set();
+    run(saveUnit({ floorId, x: 100, y: 2000, kind: 'manifold', name: 'R1' }));
+    const manifoldId = Object.keys(p.units)[0] as Id;
+    const floor = { manifoldId, spacingMm: 200, areaM2: 10, leadM: 5 };
+    run(setRoomHeat({ id: left, heat: { tempC: 20, airM3h: 30, floor } }));
+    const watts = () =>
+      floorHeating(p)
+        .loops.filter((l) => l.roomId === left)
+        .reduce((s, l) => s + l.watts, 0);
+    const need = of(left).totalW!;
+    expect(watts()).toBeCloseTo(need, 6);
+    expect(floorHeating(p).rooms[0]!.issues).toEqual(['lowOutput']);
+    const id = radiator(1000, '11/600/600');
+    // podlaha dá 10 m² × 42 W, zbytek radiátor
+    expect(watts()).toBeCloseTo(420, 6);
+    expect(floorHeating(p).rooms[0]!.issues).toEqual([]);
+    expect(at(id).loadW).toBeCloseTo(need - 420, 6);
+  });
+});
+
+describe('zdroj tepla', () => {
+  const set = (source: object) => run(setHeat({ heat: { ...p.heat, source } }));
+  const points = [
+    { outdoorC: 7, kw: 1.2 },
+    { outdoorC: -15, kw: 0.6 },
+  ];
+  const load = () => heatLoss(p).rooms.reduce((s, r) => s + r.totalW!, 0) / 1000;
+
+  it('výkon mezi body, stálý výkon kotle a nic mimo rozsah', () => {
+    expect(sourceCapacity(points, -4)).toBeCloseTo(0.9, 9);
+    expect(sourceCapacity(points, -16)).toBeNull();
+    expect(sourceCapacity([{ outdoorC: 0, kw: 5 }], -30)).toBe(5);
+    expect(sourceCapacity([], 0)).toBeNull();
+  });
+
+  it('bivalence leží na průsečíku výkonu a potřeby', () => {
+    set({ points, backupKw: 1 });
+    const r = heatSource(p);
+    // obě místnosti mají stejný objem, střední teplota je 22 °C
+    expect(r.indoorC).toBeCloseTo(22, 9);
+    expect(r.loadKw).toBeCloseTo(load(), 9);
+    expect(r.capacityKw).toBeCloseTo(0.6 + (3 * 0.6) / 22, 9);
+    expect(r.shortKw).toBeCloseTo(load() - r.capacityKw!, 9);
+    expect(r.shortKw!).toBeGreaterThan(0);
+    expect(r.backupOk).toBe(true);
+    const t = r.bivalenceC!;
+    expect(sourceCapacity(points, t)).toBeCloseTo((load() * (22 - t)) / 34, 9);
+    set({ points: [{ outdoorC: 0, kw: 5 }], backupKw: 1 });
+    expect(heatSource(p)).toMatchObject({ shortKw: 0, backupOk: null, bivalenceC: null });
+    set({ points: [points[0], { outdoorC: 0, kw: 1 }] });
+    expect(heatSource(p)).toMatchObject({ capacityKw: null, shortKw: null });
+    expect(heatSource(p).missing).toContain('range');
+  });
+
+  it('roční potřeba, spotřeba zdroje, zásobník a akumulace', () => {
+    set({
+      points: [{ outdoorC: 0, kw: 5 }],
+      seasonDays: 220,
+      seasonMeanC: 4,
+      correction: 0.9,
+      seasonFactor: 4,
+      waterLitres: 200,
+      hotC: 55,
+      coldC: 10,
+      tankL: 300,
+      bufferL: 100,
+      bufferK: 5,
+    });
+    const r = heatSource(p);
+    expect(r.missing).toEqual([]);
+    const heating = (24 * 220 * load() * 18 * 0.9) / 34;
+    // 200 l × 4186 × 45 K = 10,465 kWh za den
+    expect(r.heatingKwh).toBeCloseTo(heating, 6);
+    expect(r.waterKwh).toBeCloseTo(10.465 * 365, 6);
+    expect(r.inputKwh).toBeCloseTo((heating + 10.465 * 365) / 4, 6);
+    expect(r.tankHours).toBeCloseTo(15.6975 / 5, 6);
+    expect(r.bufferHours).toBeCloseTo(0.581389 / load(), 4);
+  });
+
+  it('bez podkladů nic nevymyslí a neplatné zadání odmítne', () => {
+    expect(heatSource(p)).toMatchObject({
+      capacityKw: null,
+      heatingKwh: null,
+      inputKwh: null,
+      missing: ['points', 'season', 'water', 'factor'],
+    });
+    expect(() => set({ points: [points[0], points[0]] })).toThrow('jediný výkon');
+    expect(() => set({ hotC: 10, coldC: 10 })).toThrow('teplejší');
+    run(setRoomHeat({ id: left, heat: null }));
+    expect(heatSource(p)).toMatchObject({ loadKw: null });
   });
 });

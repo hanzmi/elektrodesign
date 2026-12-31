@@ -605,12 +605,22 @@ export const scenarios: Scenario[] = [
     },
   },
   {
-    name: 'Tepelné ztráty a podlahové vytápění',
-    files: ['editor/HeatDialog.tsx', 'editor/HeatAssembly.tsx'],
+    name: 'Tepelné ztráty a vytápění',
+    files: [
+      'editor/HeatDialog.tsx',
+      'editor/HeatAssembly.tsx',
+      'editor/RadiatorPanel.tsx',
+      'editor/HeatSourcePanel.tsx',
+      'editor/EditTable.tsx',
+      'editor/heatText.ts',
+    ],
     tools: ['heat_check', 'bill_of_materials'],
     commands: ['project.setHeat', 'heat.setRoom'],
     ribbon: ['heat.title'],
-    automation: { proposeFloorHeating: { mcp: ['heat_check'] } },
+    automation: {
+      proposeFloorHeating: { mcp: ['heat_check'] },
+      proposeRadiators: { mcp: ['heat_check'] },
+    },
   },
   {
     name: 'Fotovoltaika, baterie a řízení spotřeby',

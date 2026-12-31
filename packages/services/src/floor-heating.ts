@@ -2,13 +2,8 @@ import type { Id, Project, RoomHeat } from '@ed/core';
 import { interiorPoint, resolveFloorRooms } from '@ed/geometry';
 import { type RoomLoss, heatLoss } from './heat-loss';
 import type { ServiceQuantity } from './network';
-
-/** Dynamická viskozita vody, Pa·s (Vogelova rovnice, 0–370 °C, chyba do 2,5 %). */
-export const waterViscosity = (t: number) => 2.414e-5 * 10 ** (247.8 / (t + 273.15 - 140));
-/** Hustota vody, kg/m³ (Kellova aproximace). */
-export const waterDensity = (t: number) =>
-  1000 * (1 - ((t + 288.9414) / (508929.2 * (t + 68.12963))) * (t - 3.9863) ** 2);
-export const WATER_J_KGK = 4186;
+import { radiatorReport } from './radiators';
+import { WATER_J_KGK, waterDensity, waterViscosity } from './water';
 
 /** Ztráta třením v hladké trubce, kPa: laminárně 64/Re, turbulentně Blasius. */
 export function pipeDropKpa(lengthM: number, boreMm: number, lMin: number, t: number): number {
@@ -81,14 +76,21 @@ function defaultLead(p: Project, roomId: Id, manifoldId: Id): number {
 export function floorHeating(p: Project, losses = heatLoss(p).rooms): FloorHeating {
   const set = p.heat?.floor ?? {};
   const out: FloorHeating = { rooms: [], loops: [], manifolds: [] };
+  const radiators = new Map(radiatorReport(p, losses).rooms.map((r) => [r.roomId, r.radiatorW]));
   for (const loss of losses) {
     const f = p.rooms[loss.roomId]?.heat?.floor;
     if (!f || !p.units[f.manifoldId]) continue;
     const areaM2 = f.areaM2 ?? loss.areaM2;
     const leadM = f.leadM ?? defaultLead(p, loss.roomId, f.manifoldId);
-    const watts = loss.totalW === null ? null : Math.max(0, loss.totalW);
-    const needWm2 = watts === null ? null : watts / areaM2;
+    const total = loss.totalW === null ? null : Math.max(0, loss.totalW);
     const outputWm2 = set.output?.find((x) => x.spacingMm === f.spacingMm)?.wPerM2 ?? null;
+    // co podlaha nedá, převezmou radiátory v místnosti, nejvýš do svého výkonu
+    const radiatorW = radiators.get(loss.roomId) ?? 0;
+    const watts =
+      total === null || outputWm2 === null
+        ? total
+        : Math.max(total - radiatorW, Math.min(total, outputWm2 * areaM2));
+    const needWm2 = watts === null ? null : watts / areaM2;
     const row: RoomFloorHeat = {
       roomId: loss.roomId,
       manifoldId: f.manifoldId,
@@ -170,7 +172,7 @@ export function floorPipe(p: Project): ServiceQuantity[] {
 
 /**
  * Návrh roztečí a rozdělovačů: nejřidší rozteč z tabulky výrobce, která ztrátu pokryje, a nejbližší
- * rozdělovač, přednostně na stejném podlaží. Místnosti s vlastním zadáním a zamčené nemění.
+ * rozdělovač, přednostně na stejném podlaží. Místnosti s vlastním zadáním, s radiátorem a zamčené nemění.
  */
 export function proposeFloorHeating(
   p: Project,
@@ -179,9 +181,13 @@ export function proposeFloorHeating(
   const manifolds = Object.values(p.units).filter((u) => u.kind === 'manifold');
   const table = [...(p.heat?.floor?.output ?? [])].sort((a, b) => b.spacingMm - a.spacingMm);
   if (!manifolds.length || !table.length) return [];
-  return heatLoss(p).rooms.flatMap((loss: RoomLoss) => {
+  const losses = heatLoss(p).rooms;
+  // kde uživatel nakreslil radiátor, podlahu návrh nepřidává
+  const radiators = new Set(radiatorReport(p, losses).rows.map((r) => r.roomId));
+  return losses.flatMap((loss: RoomLoss) => {
     const room = p.rooms[loss.roomId]!;
     if (roomIds && !roomIds.includes(room.id)) return [];
+    if (radiators.has(room.id)) return [];
     if (room.locked || room.heat?.floor || loss.totalW === null || loss.totalW <= 0) return [];
     const need = loss.totalW / loss.areaM2;
     // když nestačí žádná rozteč, navrhne se nejhustší a kontrola ohlásí nedostatek

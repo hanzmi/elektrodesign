@@ -1,4 +1,4 @@
-# Tepelné ztráty a podlahové vytápění
+# Tepelné ztráty, vytápění a zdroj tepla
 
 Okno **Tepelné ztráty** je na záložce Půdorys. Hodnoty zadává uživatel a u konstrukcí k nim píše zdroj. Chybějící vstup aplikace ohlásí a ztrátu nechá prázdnou, nic nedoplňuje.
 
@@ -21,17 +21,35 @@ U konstrukce buď zadáte se zdrojem, nebo ho okno spočítá ze skladby (sloupe
 
 ## Podlahové vytápění
 
-- Rozdělovač vložte nástrojem Zařízení TZB. **Návrh** vybere nejřidší rozteč z tabulky výrobce, která ztrátu pokryje, a nejbližší rozdělovač. Místnosti se zadáním a zamčené nemění.
+- Rozdělovač vložte nástrojem Zařízení TZB. **Návrh** vybere nejřidší rozteč z tabulky výrobce, která ztrátu pokryje, a nejbližší rozdělovač. Místnosti se zadáním, s radiátorem a zamčené nemění.
 - Délka trubky je plocha dělená roztečí plus přívod. Okruhů je tolik, aby žádný nepřekročil zadanou největší délku; mají stejnou délku.
 - Přívod se odhadne pravoúhle od rozdělovače ke středu místnosti tam i zpět, jde přepsat přes MCP (`leadM`).
 - Průtok vychází ze ztráty místnosti a rozdílu teplot vody. Tlaková ztráta je tření v hladké trubce (64/Re, Blasius) s vlastnostmi vody při střední teplotě.
 - **Přiškrtit** ukazuje, kolik má ventil okruhu přidat, aby měly všechny okruhy rozdělovače stejnou ztrátu.
+
+## Radiátory
+
+- Záložka **Radiátory** v okně Tepelné ztráty. Zadejte teploty soustavy, jmenovité teploty a typy z katalogu výrobce s výkonem a teplotním exponentem. Aplikace žádný typ nenabízí.
+- Radiátor vložte nástrojem Zařízení TZB. Patří do místnosti, ve které leží, typ jde zvolit v okně i ve vlastnostech.
+- **Výkon** = jmenovitý výkon × (rozdíl teplot / jmenovitý rozdíl)^exponent. Rozdíl je aritmetický, při podílu (zpátečka − místnost) / (přívod − místnost) pod 0,7 logaritmický.
+- **Pokrytí ztráty:** nejdřív podlaha do svého výkonu, zbytek radiátory podle výkonu. Podle toho vychází i průtok a okruhy podlahy.
+- **Navrhnout typy** vybere radiátorům bez typu nejmenší typ, který pokryje jejich díl ztráty, jinak největší. Zadané a zamčené nemění.
+
+## Zdroj tepla
+
+- **Výkon** zadejte podle venkovní teploty z podkladů tepelného čerpadla, u kotle stačí jeden bod. Mimo zadané body se neodhaduje.
+- **Bivalence** je venkovní teplota, pod kterou zdroj sám nestačí. Potřeba klesá přímkou od ztráty domu při návrhové teplotě k nule při střední vnitřní teplotě.
+- **Teplo na vytápění za rok** = 24 × ztráta × počet dnů × (vnitřní − střední venkovní) / (vnitřní − návrhová venkovní) × opravný součinitel. Bez zadání je součinitel 1.
+- **Teplá voda** = denní litry × 4186 J/kgK × ohřátí × 365 dnů. **Spotřeba zdroje** je součet děleno roční topný faktor nebo účinnost.
+- **Zásobník a nádrž:** doba ohřevu výkonem zdroje a doba, po kterou nádrž pokryje ztrátu, obojí při návrhové venkovní teplotě.
 
 ## Co výpočet neobsahuje
 
 - Zátop, vnitřní a solární zisky, tepelnou setrvačnost a teplo do podlahy pod trubkou.
 - Kondenzaci ve skladbě, větrané mezery, kotvy a požadavky ČSN 73 0540-2.
 - Místní ztráty v obloucích, rozdělovači a ventilech.
+- Potrubí k radiátorům, oběhové čerpadlo, expanzní nádobu, odmrazování a hluk venkovní jednotky.
+- Příkon na teplou vodu v potřebném výkonu zdroje a cenu energie.
 - Rozdělení teploty zeminy podle ČSN EN ISO 13370 a teplotu povrchu podlahy.
 
 Výsledek slouží pro návrh a porovnání variant. Nenahrazuje výpočet podle ČSN EN 12831 ani návrh výrobce systému.

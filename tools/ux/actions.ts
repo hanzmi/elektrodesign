@@ -965,15 +965,18 @@ export const actions: Action[] = [
   a(
     'heat.check',
     'Spočítat tepelné ztráty a navrhnout podlahové vytápění',
-    'Vytápění → Tepelné ztráty a podlahové vytápění',
+    'Vytápění → Tepelné ztráty a vytápění',
     '',
     {
       'Ribbon.tsx': ['heat.title'],
       'editor/HeatDialog.tsx': ['*'],
       'editor/HeatAssembly.tsx': ['*'],
+      'editor/RadiatorPanel.tsx': ['*'],
+      'editor/HeatSourcePanel.tsx': ['*'],
+      'editor/EditTable.tsx': ['*'],
     },
     'heat',
-    'Tepelné ztráty a podlahové vytápění',
+    'Tepelné ztráty a vytápění',
   ),
   a(
     'earthing.check',

@@ -211,7 +211,11 @@ export function planPipes(
     const at = toPaper(u);
     out.legend.units.add(u.kind);
     out.items.push(...unitShape(u.kind, at, tr(`services.short.${u.kind}`)));
-    const lines = [...(u.name ? [u.name] : []), ...flowLines(u, tr)];
+    const lines = [
+      ...(u.name ? [u.name] : []),
+      ...(u.radiator ? [u.radiator] : []),
+      ...flowLines(u, tr),
+    ];
     if (lines.length) out.labels.push({ layer: unitTrade(u.kind), around: at, r: UNIT_R, lines });
   }
   // nejdřív značky, ty popisek ztratit nesmějí; pak úseky od nejdelšího

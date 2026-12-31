@@ -448,7 +448,8 @@ export function serviceQuantities(p: Project, report = serviceReport(p)): Servic
     row: Omit<ServiceQuantity, 'key' | 'qty' | 'sources'>,
     source: ServiceQuantity['sources'][number],
   ) => {
-    const key = JSON.stringify([row.medium, row.kind, row.sizes, row.angle]);
+    const parts = [row.medium, row.kind, row.sizes, row.angle];
+    const key = JSON.stringify(row.material ? [...parts, row.material] : parts);
     const id = `${row.item}:${key}`;
     const old = rows.get(id) ?? { ...row, key, qty: 0, sources: [] };
     old.qty += source.qty;
@@ -483,7 +484,14 @@ export function serviceQuantities(p: Project, report = serviceReport(p)): Servic
     );
   for (const u of unitsOf(p).filter((x) => !isEarthingUnit(x.kind)))
     add(
-      { item: 'unit', medium: null, kind: u.kind, sizes: [], angle: null },
+      {
+        item: 'unit',
+        medium: null,
+        kind: u.kind,
+        sizes: [],
+        angle: null,
+        ...(u.radiator ? { material: u.radiator } : {}),
+      },
       { id: u.id, at: { kind: 'unit', id: u.id }, qty: 1 },
     );
   return [...rows.values()];

@@ -68,3 +68,11 @@ Text ČSN 75 5455 ani ČSN EN 806-3 jsme neměli. Postup je z veřejných druhot
 - **Tření:** Darcy–Weisbach a Colebrook–White. Test porovnává čtyři rozměry plastových trubek s [tabulkou ČVUT](https://users.fs.cvut.cz/~vavrirom/ZTI/NEW/007_SV_2.pdf) při 0,5 l/s, odchylka do 12 %. V tabulce jsou řádky podle rychlostí zřejmě posunuté o jeden rozměr, porovnáváme proto podle vnitřního průměru, kterému odpovídá uvedená rychlost.
 - **Přechodové proudění** (Re 2300–4000) bere vyšší z laminárního a turbulentního součinitele, to je naše volba.
 - **Rychlosti, drsnosti, násobky, tlaky a řady trubek** aplikace neobsahuje, zadává je uživatel se zdrojem.
+
+## Radiátory a roční potřeba tepla
+
+Text ČSN EN 442, DIN 4703 ani ČSN EN ISO 52016-1 jsme neměli. Postup je z veřejných druhotných zdrojů, dohledaných 31. 12. 2026.
+
+- **Přepočet výkonu radiátoru** Q = Qn · (Δt / Δtn)^n, logaritmický rozdíl při podílu teplot pod 0,7: [Bašta, ČVUT](https://portal.cvut.cz/wp-content/uploads/2017/04/PP2008-05-Basta.pdf). Podle [TZB-info](https://www.tzb-info.cz/tabulky-a-vypocty/42-prepocet-tepelnych-vykonu-otopnych-teles) pracuje ČSN EN 442 jen s aritmetickým rozdílem, logaritmický dává při velkém ochlazení nižší výkon.
+- **Roční teplo na vytápění** denostupňovou metodou: [ČVUT, Potřeba tepla](https://tzb.fsv.cvut.cz/vyucujici/91/6_vytapeni_ohrev_tv/6a_pripravatv_potreba_tepla). Tamní součinitel ε (nesoučasnost, regulace, rozvod) zadává uživatel jako opravný součinitel. Teplou vodu počítáme celý rok stejně, letní snížení ne.
+- **Výkony, exponenty, topné faktory a délku sezony** aplikace neobsahuje.
