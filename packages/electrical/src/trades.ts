@@ -53,6 +53,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   siteStages: false,
   tenders: false,
   contracts: false,
+  contacts: false,
   invoices: false,
   name: null,
   materialPricesCzk: null,

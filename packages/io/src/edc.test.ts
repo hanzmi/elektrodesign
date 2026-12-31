@@ -14,6 +14,7 @@ import {
   saveBid,
   saveContract,
   saveTender,
+  emptyContact,
 } from '@ed/core';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
@@ -600,4 +601,13 @@ it('zachová strategii tras, její váhy i samostatnou nákupní rezervu a načt
   expect(saved.routingWeights).toEqual(project.routingWeights);
   expect(saved.cableReserves).toEqual(project.cableReserves);
   expect(loadEdc(saveEdc(withFloor)).project.cableReserves).toEqual(withFloor.cableReserves);
+});
+
+it('adresář kontaktů přežije uložení a neplatný neprojde', () => {
+  const { withFloor } = newProject();
+  const contact = { ...emptyContact(), id: withFloor.floorOrder[0]!, name: 'Tesař Novák' };
+  const p = { ...withFloor, contacts: [contact] };
+  expect(loadEdc(saveEdc(p, { savedAt })).project).toEqual(p);
+  expect(() => parseProject({ ...p, contacts: [{ ...contact, name: '' }] })).toThrow();
+  expect(() => parseProject({ ...p, contacts: [contact, contact] })).toThrow();
 });

@@ -69,6 +69,7 @@ it('běžná slova najdou správnou funkci', () => {
     ['nabídka', 'site.tenders'],
     ['smlouva', 'site.contracts'],
     ['vícepráce', 'site.contracts'],
+    ['adresář', 'site.contacts'],
     ['kamera', 'plan.device'],
     ['wifi', 'network.rack'],
     ['proudový chránič', 'panels.panel'],

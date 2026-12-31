@@ -54,6 +54,7 @@ import {
   inspectionSchema,
   siteCostsSchema,
   tenderSchema,
+  contactSchema,
   contractSchema,
   stageSchema,
   siteSchema,
@@ -1217,6 +1218,10 @@ export const projectSchema = z
     siteStages: z.array(stageSchema).optional(),
     tenders: z
       .array(tenderSchema)
+      .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
+      .optional(),
+    contacts: z
+      .array(contactSchema)
       .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)
       .optional(),
     contracts: z

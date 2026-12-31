@@ -14,6 +14,7 @@ import { type CSSProperties, type KeyboardEvent, useEffect, useRef, useState } f
 import { useTranslation } from 'react-i18next';
 import { ids } from '../store';
 import { Action } from '../ui/controls';
+import { NameField } from './Contacts';
 import { today } from './DiaryForm';
 import { Check, Choice, Num, Text } from './diaryRows';
 import { shortDay } from './siteText';
@@ -321,7 +322,7 @@ function TaskForm({
           value={v.text}
           onChange={(text) => set({ text })}
         />
-        <Text
+        <NameField
           label={t('task.who')}
           maxLength={200}
           value={v.who ?? ''}

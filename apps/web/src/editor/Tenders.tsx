@@ -1,4 +1,5 @@
 import {
+  contactOf,
   type Bid,
   type BidInput,
   type Id,
@@ -21,6 +22,7 @@ import { FINISH_SCOPES, type FinishScope, finishScopeText } from '../finishText'
 import { useProjectStore } from '../store';
 import { Action, Switcher } from '../ui/controls';
 import { FilterBar, matches } from '../ui/filter';
+import { NameField, contactLine } from './Contacts';
 import { attempt } from './attempt';
 import { today } from './DiaryForm';
 import { Choice, Num, Text } from './diaryRows';
@@ -426,6 +428,7 @@ function BidForm({
   onDone,
 }: FormProps & { tender: Tender; bid: Bid | null }) {
   const { t } = useTranslation();
+  const p = useProjectStore((x) => x.project);
   const company = useProjectStore((s) => isCompany(s.project));
   const { v, set, dirty, error, setError } = useForm<BidInput>(
     bid ? inputOf(bid) : blankBid(company),
@@ -445,11 +448,13 @@ function BidForm({
     >
       <h3>{t(bid ? 'bid.edit' : 'bid.new', { name: tender.name })}</h3>
       <div className="diary-line">
-        <Text
+        <NameField
           label={t('bid.supplier')}
           required
           value={v.supplier}
-          onChange={(supplier) => set({ supplier })}
+          onChange={(supplier) =>
+            set({ supplier, contact: v.contact || contactLine(contactOf(p, supplier)) })
+          }
         />
         <Choice
           label={t('bid.stateLabel')}

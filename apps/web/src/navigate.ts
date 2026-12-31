@@ -270,6 +270,7 @@ export const SITE_TABS = [
   'overview',
   'tenders',
   'contracts',
+  'contacts',
   'stages',
   'budget',
   'costs',
