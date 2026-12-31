@@ -10,6 +10,7 @@ import {
   type GroupAddress,
   type Id,
   type Project,
+  canAutomationModify,
   gaAreaOf,
   gaFunctionOf,
   gaRoleOf,
@@ -309,4 +310,38 @@ export function knxIndex(p: Project, itemOf: ItemOf): KnxIndex {
       };
     },
   };
+}
+
+/** Má vazba co ovládat? Kanál musí na aktoru být a něco na něm musí viset. */
+export function controlTargetExists(
+  p: Project,
+  t: ControlTarget,
+  index: Pick<KnxIndex, 'channelUsed'>,
+): boolean {
+  if (t.kind === 'device') return !!p.devices[t.deviceId];
+  if (t.kind === 'function') return !!p.knxFunctions[t.functionId];
+  const pd = p.panelDevices[t.panelDeviceId];
+  return (
+    pd?.kind === 'knxActuator' &&
+    (pd.channels === null || t.channel <= pd.channels) &&
+    index.channelUsed(pd.id, t.channel)
+  );
+}
+
+/**
+ * Vazby na kanál, na kterém nic není, které smí odebrat automatika: navržené, nezamčené a bez
+ * přiřazené klávesy. Zůstávají po přepojení prvku na jiný kanál.
+ */
+export function idleControlLinks(
+  p: Project,
+  itemOf: ItemOf,
+  index: Pick<KnxIndex, 'channelUsed'> = knxIndex(p, itemOf),
+): ControlLink[] {
+  return Object.values(p.controlLinks).filter(
+    (l) =>
+      l.target.kind === 'channel' &&
+      !l.binding &&
+      canAutomationModify(l) &&
+      !controlTargetExists(p, l.target, index),
+  );
 }

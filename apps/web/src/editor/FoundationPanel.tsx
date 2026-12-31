@@ -14,6 +14,7 @@ import {
   type StripTakeoff,
   distance,
   floorWalls,
+  foundationGaps,
   foundationTakeoff,
   lowestFloorId,
 } from '@ed/geometry';
@@ -85,8 +86,17 @@ export function FoundationPanel({
     t(`foundation.issue.${x.code}`, {
       name: x.stripId ? names.get(x.stripId) : '',
       n: x.wallIds?.length ?? 0,
+      volume: fmt(x.volumeM3 ?? 0, 3),
+      other: x.otherId ? names.get(x.otherId) : t('foundation.slab').toLocaleLowerCase('cs'),
       floor: floorId ? p.floors[floorId]!.name : '',
     });
+  // údaje téhož pasu na jednom řádku
+  const gaps = new Map<Id | null, string[]>();
+  for (const g of foundationGaps(p)) {
+    if (g.part !== part) continue;
+    const key = g.stripId ?? null;
+    gaps.set(key, [...(gaps.get(key) ?? []), t(`foundation.gapField.${g.field}`)]);
+  }
   const slab = f?.slab ?? null;
   const setSlab = (c: Partial<NonNullable<Foundation['slab']>>) =>
     slab && dispatch(setFoundation({ slab: { ...slab, ...c } }));
@@ -101,6 +111,19 @@ export function FoundationPanel({
               <li key={i}>{issueText(x)}</li>
             ))}
           </ul>
+        )}
+        {gaps.size > 0 && (
+          <div data-testid="foundation-gaps">
+            <b>{t('foundation.gaps')}</b>
+            <ul>
+              {[...gaps].map(([id, fields]) => (
+                <li key={id}>
+                  {id && `${names.get(id)}: `}
+                  {fields.join(', ')}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
       <div hidden={part !== 'strips'}>

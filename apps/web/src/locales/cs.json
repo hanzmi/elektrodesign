@@ -2208,7 +2208,7 @@
     "gaInvalid": "Skupinová adresa {{address}} ({{name}}) je mimo rozsah 0–31/0–7/0–255 nebo vyhrazená 0/0/0.",
     "gaDuplicate": "Skupinová adresa {{address}} je dvakrát: {{other}} a {{name}}.",
     "gaUnlinked": "Funkci s adresou {{address}} ({{name}}) neovládá žádná klávesa ani čidlo.",
-    "linkNoTarget": "{{label}}, klávesa {{key}}: ovládaný cíl {{target}} neexistuje nebo na něm nic není.",
+    "linkNoTarget": "Cíl {{target}} neexistuje nebo na něm nic není. Vede na něj vazba z ovladače (klávesy): {{controls}}.",
     "cctSplitKeys": "{{strip}} ({{label}}) má teplou a studenou bílou na samostatných klávesách ({{keys}}).",
     "fnScopeMissing": "{{name}}: místnost nebo podlaží funkce už neexistuje.",
     "fnNoMembers": "{{name}}: povel nemá na co působit.",
@@ -3564,6 +3564,7 @@
       "led": "LED, malé napětí"
     },
     "gap": {
+      "upstream": "údaje předřazeného kabelu",
       "circuit": "připojení k vývodu",
       "feed": "vývod přívodu rozvaděče",
       "length": "délka kabelu",
@@ -7591,6 +7592,14 @@
       "layer": "Vrstva",
       "groundMm": "Úroveň výkopu nad ±0 (mm)"
     },
+    "gaps": "Výkazu ještě chybí",
+    "gapField": {
+      "concrete": "označení betonu",
+      "rebarKgPerM": "výztuž",
+      "concreteM3": "beton na tvarovku",
+      "groundMm": "úroveň výkopu",
+      "mesh": "typ sítě"
+    },
     "underSlab": "pod deskou",
     "unset": "nezadáno",
     "noSlab": "bez desky",
@@ -7617,7 +7626,8 @@
       "noWalls": "{{name}}: pas nemá žádnou stěnu. Vyberte je v části Stěny pasu.",
       "duplicate": "{{name}}: {{n}} stěn má jiný pas se stejnou horní hranou, počítá se jen první z nich.",
       "uncovered": "Obvodové a nosné stěny bez pasu: {{n}}.",
-      "blockHeight": "{{name}}: výška pasu není násobkem výšky tvarovky, řady se zaokrouhlují nahoru."
+      "blockHeight": "{{name}}: výška pasu není násobkem výšky tvarovky, řady se zaokrouhlují nahoru.",
+      "overlap": "{{name}}: {{volume}} m³ zabírá stejné místo jako {{other}} z jiného materiálu. Upravte výšku nebo šířku."
     },
     "kind": {
       "concrete": "Beton základů",

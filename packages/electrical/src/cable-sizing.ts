@@ -55,6 +55,8 @@ export function cableSizingSettings(p: Project): CableSizingSettings {
 
 export type SizingGap =
   | 'circuit'
+  /** Údaje chybí u kabelů blíž k rozvaděči (`drop.upstream`), ne u tohoto. */
+  | 'upstream'
   | 'feed'
   | 'length'
   | 'height'
@@ -109,6 +111,8 @@ export interface CableSizingRow {
     totalPct: number | null;
     maxPct: number | null;
     missing: SizingGap[];
+    /** Předřazené kabely, u kterých údaje chybí. */
+    upstream: string[];
   };
   load: {
     /** U LED jen Ib ≤ Iz, jištění na malém napětí hodnotí kontroly pojistek. */
@@ -439,6 +443,7 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
         // úsek, na kterém visí i osvětlení, má jeho přísnější mez
         maxPct: d.lighting ? maxLighting : maxOther,
         missing: uniq(dropGaps),
+        upstream: [],
       },
       load: {
         ...iz.hit,
@@ -511,6 +516,7 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
         totalPct: total,
         maxPct: max,
         missing: dropGaps,
+        upstream: [],
       },
       load: {
         ...iz.hit,
@@ -528,22 +534,33 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
     circuit: number;
     feeder: number;
     known: boolean;
-    missing: SizingGap[];
+    /** Chybí jasná cesta k hlavnímu rozvaděči. */
+    path: SizingGap[];
+    /** Kabely s chybějícími údaji od rozvaděče až sem. */
+    gaps: string[];
   }
   const roots = Object.values(p.panels).filter(
     (x) => !panelFeeder(p, x.deviceId) && !connectionOfDevice(p, x.deviceId),
   );
   const memo = new Map<Id, Sum>();
   const visiting = new Set<Id>();
-  const gap = (g: SizingGap): Sum => ({ circuit: 0, feeder: 0, known: false, missing: [g] });
+  const gap = (g: SizingGap): Sum => ({
+    circuit: 0,
+    feeder: 0,
+    known: false,
+    path: [g],
+    gaps: [],
+  });
   const toPanel = (panelId: Id | undefined): Sum => {
     const panel = panelId ? p.panels[panelId] : undefined;
     if (!panel) return gap('circuit');
     // víc rozvaděčů bez přívodu: není jisté, který je hlavní
     if (roots.includes(panel))
-      return roots.length > 1 ? gap('feed') : { circuit: 0, feeder: 0, known: true, missing: [] };
+      return roots.length > 1
+        ? gap('feed')
+        : { circuit: 0, feeder: 0, known: true, path: [], gaps: [] };
     const s = sumAt(panel.deviceId);
-    return { circuit: 0, feeder: s.circuit + s.feeder, known: s.known, missing: s.missing };
+    return { ...s, circuit: 0, feeder: s.circuit + s.feeder };
   };
   const sumAt = (id: Id): Sum => {
     const done = memo.get(id);
@@ -564,10 +581,13 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
       circuit: above.circuit + (pct ?? 0),
       feeder: above.feeder,
       known: above.known && pct !== null,
-      missing: uniq([
-        ...above.missing,
-        ...(bridge ? [] : row ? row.drop.missing : (['length'] as const)),
-      ]),
+      path: above.path,
+      gaps: [
+        ...above.gaps,
+        ...(bridge || (row && !row.drop.missing.length)
+          ? []
+          : [row?.id ?? p.devices[id]?.label ?? id]),
+      ],
     };
     visiting.delete(id);
     memo.set(id, s);
@@ -580,7 +600,13 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
     if (!s) return r;
     const total = s.circuit + s.feeder;
     const { maxPct } = r.drop;
-    const missing = maxPct === null ? uniq<SizingGap>([...s.missing, 'limit']) : s.missing;
+    const upstream = s.gaps.filter((id) => id !== r.id);
+    const missing = uniq<SizingGap>([
+      ...s.path,
+      ...r.drop.missing,
+      ...(upstream.length ? (['upstream'] as const) : []),
+      ...(maxPct === null ? (['limit'] as const) : []),
+    ]);
     return {
       ...r,
       drop: {
@@ -591,6 +617,7 @@ export function cableSizing(p: Project, opts: CableSizingOptions): CableSizingRe
         status:
           maxPct !== null && total > maxPct + EPS ? 'over' : missing.length ? 'unknown' : 'ok',
         missing,
+        upstream,
       },
     };
   });

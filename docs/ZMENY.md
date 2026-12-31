@@ -54,6 +54,15 @@
 
 **Na stavbě může pracovat víc lidí.** Domů → Moje stavby → Sdílení stavby. Každému pošlete vlastní odkaz nebo QR kód a určíte, co smí s výkresem, se záznamy ze stavby a s penězi: nevidí, jen čte, nebo upravuje. Kdo peníze nevidí, nedostane ceny, smlouvy, faktury ani rozpočet etap. Práva jde kdykoli změnit a člověka odebrat. Stejně si stavbu otevřete i ve svém telefonu. Vaše změny se odesílají samy, cizí aplikace ohlásí a načtete je tlačítkem. Pracuje-li víc lidí zároveň, změny se spojí. Stavba se šifruje už v prohlížeči a klíč je jen v odkazu, takže ji server neumí přečíst. Kopie na serveru zmizí po ukončení sdílení nebo po půl roce bez použití. Dokud sdílení nezapnete, z prohlížeče nic neodchází.
 
+**Základy se počítají přesně i v místě styku.** Kde se pasy kříží nebo výškově překrývají, počítá se beton i výkop jednou. Výkaz takových základů proto vyjde jinak než dřív. Různé betony nebo pas zasahující do desky ve stejném místě aplikace ohlásí i s objemem. V Zadání pasů a desky je seznam údajů, které výkazu ještě chybí.
+
+**Méně zbytečných nálezů po přepojení a jasnější dimenzování.**
+
+- Když návrh zapojí odpojený prvek na jiný kanál, vazby KNX tlačítek místnosti jdou za ním. Navržené vazby na kanály, na kterých nic není, zmizí. Ruční a zamčené vazby a vazby s přiřazenou klávesou zůstanou.
+- Vazby na prázdný kanál jsou v Kontrolách jeden nález na kanál se seznamem ovladačů, ne řádek za každé tlačítko.
+- Upozornění na teplou a studenou bílou na různých klávesách se týká jen vazeb, které klávesu opravdu mají.
+- Dimenzování rozlišuje, zda údaj chybí u kabelu samotného, nebo u předřazeného kabelu, a vypíše u kterého.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

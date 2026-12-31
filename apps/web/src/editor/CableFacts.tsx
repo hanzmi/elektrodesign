@@ -1,6 +1,7 @@
 import type { CableRow } from '@ed/electrical';
 import { useTranslation } from 'react-i18next';
 import { metres, useCableDetail } from './routing';
+import { sizingGaps } from '../sizingText';
 import './cables.css';
 
 const num = (v: number, digits = 2) => v.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -52,7 +53,7 @@ export function CableFacts(props: { row: CableRow; rows: CableRow[] }) {
             ? t('sizing.atStrip')
             : t(`sizing.status.${sizing.drop.status}`),
           sizing.drop.missing.length > 0 &&
-            `${t('sizing.missing')} ${sizing.drop.missing.map((g) => t(`sizing.gap.${g}`)).join(', ')}`,
+            `${t('sizing.missing')} ${sizingGaps(t, sizing.drop.missing, sizing.drop.upstream)}`,
         ]
           .filter(Boolean)
           .join(' · '),
