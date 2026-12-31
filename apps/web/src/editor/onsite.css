@@ -164,11 +164,11 @@ line.onsite-mark {
   min-height: 44px;
 }
 /* na velké obrazovce nabídku drží Domů → Nastavení */
-.app .titlebar .onsite-enter {
+.app .titlebar .findings-toggle.onsite-enter {
   display: none;
 }
 @media (max-width: 899px) {
-  .app .titlebar .onsite-enter {
+  .app .titlebar .findings-toggle.onsite-enter {
     display: inline-flex;
   }
 }
