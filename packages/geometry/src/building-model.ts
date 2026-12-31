@@ -350,8 +350,8 @@ function foundationSolids(p: Project, solids: Solid[]) {
     solids.push({
       id: `${x.stripId}:${x.sourceId}`,
       kind: 'footing',
-      floorId: p.walls[x.wallId]!.floorId,
-      sourceId: x.wallId,
+      floorId: x.floorId,
+      sourceId: x.runId,
       name: names.get(x.stripId) ?? '',
       polygon: x.polygon,
       holes: [],

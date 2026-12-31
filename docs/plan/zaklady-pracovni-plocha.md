@@ -47,8 +47,38 @@ Schéma se nemění, starý soubor se otevře stejně. `foundation_check` navíc
 Beton křížících se nebo výškově překrytých pasů a štěrk, do kterého pas zasahuje jen částí výšky,
 vyjdou jinak než dřív: beton se nepočítá dvakrát a štěrku se neodečte celá tloušťka.
 
+## Část 2: úseky pasů, stupně, bednění a etapy
+
+### Data (verze 67)
+
+Typ pasu drží společné rozměry a seznam stěn, pod kterými je pas celý a bez odchylky. Všechno ostatní
+jsou úseky (`segments`): část stěny od–do, nebo vlastní osa na podlaží. Úsek má odsazení, přesah
+konců a hodnoty, kterými se liší od typu; prázdná hodnota platí podle typu. Změna typu tak odchylku
+zachová. Starší soubor dostane prázdné úseky a dá stejný výkaz.
+
+### Tvar
+
+- Odsazení posouvá tělo, uzel zůstává na ose. Rohy a T se proto dál napojují samy.
+- Konec s přesahem se od uzlu odpojí a sousední pas skončí u jeho líce.
+- Úseky jednoho typu se v rohu napojí i při různé výšce. Dva různé typy s jinou horní hranou se
+  počítají každý zvlášť jako dosud.
+- Dvojí pas na části stěny se počítá jednou a ohlásí se.
+- Rozdělení, spojení a posun stěny úseky přepočítá, stupeň zůstane na místě. Smazaná stěna se ohlásí.
+
+### Bednění a etapy
+
+- Bední se jen zaškrtnuté líce, ostatní jsou „do zeminy“. Líc se počítá po výškových pásmech a
+  odečte se, co se dotýká jiného pasu nebo desky. Pas z tvarovek bednění nemá.
+- Stupeň odkryje čelo obou úseků. Je-li zaškrtnutý začátek i konec, počítají se obě plochy.
+- Etapa je pořadí betonáže. Styk dvou etap se bední u té dřívější, společný objem se ohlásí.
+
+### Zbývá z #277, #279 a #280
+
+Převzetí posledního tvaru po smazání stěny (před smazáním jde úsek odpojit od stěny), pracovní
+rozšíření výkopu a místní kóty terénu, odečet prostupů a kapes (část 4), průvodce „Upřesnit skladbu“.
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a
   aplikace na to upozorní.
-- Mají se do výkazu dostat bednicí plochy pasů ve výchozím stavu, nebo až po označení líců?
+- Bednicí plochy se počítají až po označení líců. Vyhovuje to, nebo mají být dlouhé strany zapnuté?

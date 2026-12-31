@@ -460,6 +460,7 @@
     "workHours": "Odhad práce {{hours}} h · Bez pracnosti: {{missing}}.",
     "workRateNote": "Cena práce je pracnost v minutách na jednotku krát hodinová sazba. Vlastní cena za kus nebo metr má přednost.",
     "excavation": "Výkop základů",
+    "formwork": "Bednění základů",
     "concreting": "Betonáž základů",
     "blockwork": "Zdění ztraceného bednění",
     "carpentry": "Montáž krovu",
@@ -6703,7 +6704,13 @@
       "foundation": {
         "saveStrip": "Uložit základový pas",
         "removeStrip": "Smazat základový pas",
-        "set": "Změnit základovou desku a výkop"
+        "set": "Změnit základovou desku a výkop",
+        "saveSegment": "Změnit úsek základového pasu",
+        "splitSegment": "Rozdělit základový pas",
+        "joinSegments": "Spojit úseky základového pasu",
+        "removeSegment": "Odebrat úsek základového pasu",
+        "resetWall": "Vrátit pas pod stěnou podle typu",
+        "cleanStrip": "Odebrat z pasu smazané stěny"
       },
       "roof": {
         "save": "Uložit část střechy",
@@ -7566,7 +7573,7 @@
     "layers": "Vrstvy pod deskou shora dolů",
     "excavation": "Výkop",
     "materials": "Výkaz základů",
-    "noWalls": "Nejnižší podlaží zatím nemá žádné stěny. Pasy se zadávají pod stěny.",
+    "noWalls": "Nejnižší podlaží zatím nemá žádné stěny. Nakreslete je v půdorysu, nebo nakreslete samostatný pas.",
     "under": "Pod stěnami",
     "addStrip": "Přidat pas",
     "removeStrip": "Smazat pas",
@@ -7590,7 +7597,13 @@
       "mesh": "Síť",
       "meshLayers": "Počet vrstev sítě",
       "layer": "Vrstva",
-      "groundMm": "Úroveň výkopu nad ±0 (mm)"
+      "groundMm": "Úroveň výkopu nad ±0 (mm)",
+      "bottomMm": "Dolní hrana nad ±0 (mm)",
+      "offsetMm": "Odsazení od osy (mm)",
+      "startExtMm": "Přesah na začátku (mm)",
+      "endExtMm": "Přesah na konci (mm)",
+      "stage": "Etapa betonáže",
+      "lengthMm": "Délka osy (mm)"
     },
     "gaps": "Výkazu ještě chybí",
     "gapField": {
@@ -7618,16 +7631,20 @@
       "concrete": "beton {{v}} m³",
       "noFill": "beton výplně chybí, zadejte beton na kus",
       "blocks": "tvarovky {{n}} ks, řad {{rows}}",
-      "rebar": "výztuž {{v}} kg"
+      "rebar": "výztuž {{v}} kg",
+      "formwork": "bednění {{v}} m²"
     },
     "slabResult": "Plocha {{area}} m², beton {{concrete}} m³.",
     "issue": {
       "noOutline": "{{floor}} nemá uzavřený obrys stěn, deska a vrstvy se nepočítají.",
-      "noWalls": "{{name}}: pas nemá žádnou stěnu. Vyberte je v části Stěny pasu.",
-      "duplicate": "{{name}}: {{n}} stěn má jiný pas se stejnou horní hranou, počítá se jen první z nich.",
+      "noWalls": "{{name}}: pas nemá žádný úsek. Vyberte stěny v části Stěny pasu, nebo úsek nakreslete.",
+      "duplicate": "{{name}}: {{n}} stěn má na stejném místě jiný pas se stejnou horní hranou, počítá se jen první z nich.",
       "uncovered": "Obvodové a nosné stěny bez pasu: {{n}}.",
       "blockHeight": "{{name}}: výška pasu není násobkem výšky tvarovky, řady se zaokrouhlují nahoru.",
-      "overlap": "{{name}}: {{volume}} m³ zabírá stejné místo jako {{other}} z jiného materiálu. Upravte výšku nebo šířku."
+      "overlap": "{{name}}: {{volume}} m³ zabírá stejné místo jako {{other}} z jiného materiálu nebo etapy. Upravte výšku, šířku nebo konec úseku.",
+      "lostWall": "{{name}}: {{n}} stěn pasu už v půdorysu není.",
+      "zeroLength": "{{name}}: úsek po změně stěny leží mimo její délku a nepočítá se.",
+      "sharpJoint": "{{name}}: pasy se stýkají ve velmi ostrém úhlu a roh zůstal otevřený. Upravte přesah konce."
     },
     "kind": {
       "concrete": "Beton základů",
@@ -7636,7 +7653,51 @@
       "mesh": "Síť do desky",
       "layer": "Vrstva pod deskou"
     },
-    "note": "Horní hrana desky je spodek skladby podlahy nejnižšího podlaží. Přesahy sítí, ztratné a nakypření zeminy výměra neobsahuje, prořez jde zadat v rozpočtu. Úroveň výkopu je povrch po sejmutí ornice."
+    "note": "Horní hrana desky je spodek skladby podlahy nejnižšího podlaží. Přesahy sítí, ztratné a nakypření zeminy výměra neobsahuje, prořez jde zadat v rozpočtu. Úroveň výkopu je povrch po sejmutí ornice.",
+    "draw": {
+      "start": "Nakreslit pas",
+      "stop": "Ukončit kreslení",
+      "add": "Dokreslit úsek mimo stěny",
+      "first": "Klikněte na začátek osy pasu. Chytá se konců a os stěn i pasů.",
+      "next": "Klikněte na konec osy. Pokračovat můžete dalším úsekem, Esc kreslení ukončí.",
+      "count": "Nakreslené úseky: {{n}}. Uložíte tlačítkem Přidat pas.",
+      "undo": "Vzít zpět poslední úsek"
+    },
+    "topByType": "Horní hrana {{top}} mm je spodek desky, u pasu bez desky spodek podlahy.",
+    "formwork": {
+      "title": "Bednění",
+      "hint": "Zaškrtněte líce, které se bední. Nezaškrtnuté se betonují do zeminy.",
+      "left": "levá strana",
+      "right": "pravá strana",
+      "start": "začátek",
+      "end": "konec",
+      "own": "vlastní bednění úseku"
+    },
+    "runs": {
+      "title": "Úseky: {{n}}",
+      "own": "vlastní hodnoty",
+      "free": "samostatný pas",
+      "byType": "podle typu {{v}}",
+      "together": "společně",
+      "scope": "Změna platí jen pro tento úsek. Rozměry celého typu změníte nahoře u pasu.",
+      "scopeType": "Změna rozměrů pasu platí pro {{n}} úseků, {{own}} si nechá vlastní hodnoty.",
+      "axis": "Šipka ve výkresu ukazuje směr osy. Kladné odsazení je vpravo ve směru šipky.",
+      "splitAt": "Rozdělit ve vzdálenosti od začátku (mm)",
+      "split": "Rozdělit",
+      "join": "Spojit s navazujícím úsekem",
+      "reset": "Vrátit celou stěnu podle typu",
+      "detach": "Odpojit od stěny",
+      "remove": "Odebrat úsek",
+      "profile": "Podélný profil",
+      "step": "stupeň dna {{v}} mm"
+    },
+    "fix": {
+      "lostWall": "Odebrat chybějící",
+      "uncovered": "Nechat vědomě bez pasu",
+      "skipped": "Stěny vědomě bez pasu: {{n}}",
+      "unskip": "Znovu hlídat",
+      "show": "Ukázat úsek"
+    }
   },
   "roof": {
     "title": "Střecha",

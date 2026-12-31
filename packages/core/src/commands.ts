@@ -98,6 +98,8 @@ export const removeFloor = defineCommand<{ id: Id }>('floor.remove', (draft, { i
     if (a.floorId === id) delete draft.assemblies[a.id];
   for (const n of Object.values(draft.routeNodes))
     if (n.floorId === id) removeRouteNodeCascade(draft, n.id);
+  for (const s of draft.foundation?.strips ?? [])
+    s.segments = s.segments.filter((x) => x.axis?.floorId !== id);
   for (const pn of Object.values(draft.panels))
     if (pn.floorIds?.includes(id)) pn.floorIds = pn.floorIds.filter((f) => f !== id);
 });

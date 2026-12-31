@@ -9,6 +9,8 @@ export interface WallAxis {
   a: Vec2;
   b: Vec2;
   thicknessMm: number;
+  /** Posun těla od osy ve směru `perpLeft`; uzly zůstávají na ose. */
+  shiftMm?: number;
 }
 
 export function floorWalls(project: Project, floorId: Id): WallAxis[] {

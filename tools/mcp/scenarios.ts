@@ -613,6 +613,7 @@ export const scenarios: Scenario[] = [
       'editor/FoundationPanel.tsx',
       'editor/FoundationWorkspace.tsx',
       'editor/FoundationMap.tsx',
+      'editor/FoundationRuns.tsx',
     ],
     tools: [
       'foundation_check',
