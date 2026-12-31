@@ -5840,6 +5840,10 @@
       "onsite": {
         "title": "Na stavbě",
         "text": "Jednoduché zobrazení pro telefon: výkres jen ke čtení, úkoly, vady a deník. Platí jen pro toto zařízení."
+      },
+      "share": {
+        "title": "Další zařízení",
+        "text": "Stejná stavba v počítači i v telefonu. Přenáší se zašifrovaná, klíč je jen v odkazu."
       }
     },
     "part": {
@@ -8023,5 +8027,40 @@
     "years": "Spotřeba po letech, odečty přes Nový rok jsou rozdělené podle dní",
     "year": "Rok",
     "days": "Změřených dní"
+  },
+  "share": {
+    "start": "Propojit další zařízení",
+    "sync": "Přenést teď",
+    "load": "Načíst změny",
+    "show": "Ukázat odkaz",
+    "hide": "Skrýt odkaz",
+    "stop": "Ukončit sdílení",
+    "stopAsk": "Ukončit sdílení? Zašifrovaná kopie na serveru se smaže a zařízení se přestanou dorovnávat. Stavba v nich zůstane.",
+    "syncedAt": "Naposledy přeneseno {{at}}",
+    "link": "Odkaz ke sdílené stavbě",
+    "linkHint": "Načtěte kód telefonem nebo na druhém zařízení otevřete odkaz. Kdo ho má, může stavbu číst i měnit, včetně deníku a cen.",
+    "copy": "Zkopírovat odkaz",
+    "copied": "Zkopírováno",
+    "qr": "QR kód s odkazem ke stavbě",
+    "conflicts_one": "{{count}} údaj se změnil na obou zařízeních. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
+    "conflicts_few": "{{count}} údaje se změnily na obou zařízeních. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
+    "conflicts_other": "{{count}} údajů se změnilo na obou zařízeních. Zůstala verze z tohoto zařízení, předchozí stav je v Zálohách.",
+    "invited": "Odkaz vede ke sdílené stavbě. Dosavadní stavba zůstane v Moje stavby.",
+    "news": "Na druhém zařízení jsou nové změny.",
+    "open": "Otevřít stavbu",
+    "later": "Později",
+    "forget": "Zapomenout odkaz",
+    "problem": {
+      "offline": "Není spojení. Změny se odešlou později.",
+      "gone": "Sdílená stavba na serveru už není. Sdílení někdo ukončil, nebo ji půl roku nikdo neotevřel.",
+      "clash": "Změny z obou zařízení nejdou spojit. Otevřete v Zálohách verzi, se kterou chcete pokračovat, a sdílení založte znovu.",
+      "full": "Stavba je na přenos moc velká. Jedna příloha smí mít nejvýš 40 MB, celá stavba 500 MB.",
+      "damaged": "Data na serveru nejdou přečíst.",
+      "server": "Server teď neodpovídá správně. Zkuste to za chvíli.",
+      "version": "Druhé zařízení má novější verzi aplikace. Obnovte stránku.",
+      "local": "Přenos se nepovedl. Stavba v tomto zařízení zůstala beze změny."
+    },
+    "copies": "V tomto prohlížeči je víc kopií této stavby, třeba po obnovení zálohy. Změny se proto samy nepřenášejí.",
+    "copyAsk": "V Moje stavby je další kopie této stavby. Přenesením se podoba otevřené kopie pošle i do druhého zařízení. Přenést?"
   }
 }

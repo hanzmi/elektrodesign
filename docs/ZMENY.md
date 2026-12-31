@@ -52,6 +52,8 @@
 
 **Údržba hotového domu a měřiče.** Řízení → Údržba hlídá, co se má v domě pravidelně dělat: jak často, kdo to dělá a kdy to bylo naposledy. Další termín se počítá od posledního provedení a připomene se v Přehledu, termíny jde stáhnout i do kalendáře. Podle projektu nabídne, na co nezapomenout, interval zadáte vy. Část Měřiče drží odečty elektroměru, vodoměru a dalších a počítá spotřebu na den a po letech, i přes výměnu měřiče. Kniha domu PDF shrne předaná díla se zárukami a kontakty, údržbu a spotřebu. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Stejná stavba v počítači i v telefonu.** Domů → Moje stavby → Další zařízení vytvoří odkaz a QR kód. Druhé zařízení přes něj stavbu otevře a obě se pak dorovnávají, i když se v nich pracovalo zároveň. Stavba se šifruje už v prohlížeči a klíč je jen v odkazu, takže ji server neumí přečíst. Kdo odkaz má, může stavbu číst i měnit. Kopie na serveru zmizí po ukončení sdílení nebo po půl roce bez použití. Dokud sdílení nezapnete, z prohlížeče nic neodchází.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

@@ -129,3 +129,42 @@
   font-weight: 400;
   line-height: 1.45;
 }
+
+/* Přenos mezi zařízeními: tlačítka vedle popisu, zbytek pod ním na celou šířku */
+.home-actions:has(> .share-devices),
+.share-devices {
+  display: contents;
+}
+.share-devices > :not(.home-actions) {
+  flex-basis: 100%;
+}
+.share-link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.share-link > svg {
+  flex: none;
+  width: 180px;
+  height: 180px;
+}
+.share-link > div {
+  flex: 1 1 220px;
+  max-width: 460px;
+}
+.share-link input {
+  width: 100%;
+  margin-bottom: 8px;
+}
+.share-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-accent-soft);
+}
+.share-bar > span {
+  flex: 1 1 200px;
+}

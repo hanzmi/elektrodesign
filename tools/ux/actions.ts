@@ -217,6 +217,15 @@ export const actions: Action[] = [
     { key: 'Tab, Enter' },
   ),
   a(
+    'share.devices',
+    'Přenášet stavbu mezi počítačem a telefonem',
+    'Domů → Moje stavby → Další zařízení, na druhém zařízení odkaz → Otevřít stavbu',
+    '',
+    { 'ShareDevices.tsx': ['*'] },
+    'share',
+    'Přenos mezi zařízeními',
+  ),
+  a(
     'backup.open',
     'Otevřít zálohy',
     'Domů → Moje stavby → Zálohy',
