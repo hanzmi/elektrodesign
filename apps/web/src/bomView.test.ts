@@ -1,17 +1,27 @@
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
-import { setMaterialPrice, type Id, type Masonry, type Project } from '@ed/core';
+import {
+  setGroupWaste,
+  setMaterialPrice,
+  setRoomFinish,
+  updateCostItem,
+  type Id,
+  type Masonry,
+  type Project,
+} from '@ed/core';
 import {
   addPanelDevice,
   billOfMaterials,
   cableTable,
   entityBom,
   filterBom,
+  lineCost,
   linePrice,
   projectBom,
 } from '@ed/electrical';
 import {
   addOpening,
   addRoom,
+  finishQuantities,
   masonryCorners,
   masonryPlan,
   masonryView,
@@ -25,6 +35,7 @@ import { expect, it } from 'vitest';
 import { build } from '../../../fixtures/m4/house';
 import { bomWorkbook } from './bom-export';
 import { bomRow, budgetSheet, roomComparison, roomSheet } from './bomView';
+import { finishScopeText, finishSheets, packsOf } from './finishText';
 import i18n from './i18n';
 import { runFeature } from './mcpHandlers';
 
@@ -165,6 +176,7 @@ it('od řádku ke zdroji a od prvku výkresu k jeho řádkům', () => {
           opening: p.openings,
           routeEdge: p.routeEdges,
           unit: p.units,
+          room: p.rooms,
         }[at.kind][at.id],
         l.key,
       ).toBeTruthy();
@@ -271,4 +283,58 @@ it('katalogová cena platí pro DIN, kabel i tvárnici, vlastní má přednost',
     own: true,
     cents: 0,
   });
+});
+
+it('povrchy místností a sádrokarton: rozpočet, prořez, balení a text poptávky', () => {
+  const { s } = house();
+  expect(bomOf(s.p).lines.some((l) => l.spec.group === 'finish')).toBe(false);
+  s.run(
+    addRoom({
+      floorId: s.floorOf(0),
+      name: 'Dílna',
+      boundary: {
+        kind: 'manual',
+        polygon: [
+          { x: 100, y: 100 },
+          { x: 2100, y: 100 },
+          { x: 2100, y: 1100 },
+          { x: 100, y: 1100 },
+        ],
+      },
+    }),
+  );
+  const [a, b] = finishQuantities(s.p).rooms.map((r) => ({ id: r.roomId }));
+  s.run(
+    setRoomFinish({
+      ids: [a!.id, b!.id],
+      finish: { floor: 'Dlažba', wallBase: 'Omítka', ceilingBase: 'Omítka', wallPaint: 'Malba' },
+    }),
+  );
+  const { p } = s;
+  const { rooms } = finishQuantities(p);
+  const sum = (k: 'floorM2' | 'wallBaseM2') =>
+    rooms.filter((r) => [a!.id, b!.id].includes(r.roomId)).reduce((n, r) => n + r[k], 0);
+  const { lines } = bomOf(p);
+  const find = (key: string) => lines.find((l) => l.key === key)!;
+  const tiles = find('finish:["floor","Dlažba"]');
+  expect(tiles.qty).toBeCloseTo(sum('floorM2'), 2);
+  expect(tiles.sources.map((x) => x.roomId)).toEqual([a!.id, b!.id]);
+  // omítka stěn a stropu je jeden materiál, ale dvě práce
+  expect(find('finish:["base","Omítka"]').qty).toBeCloseTo(sum('floorM2') + sum('wallBaseM2'), 2);
+  expect(find('work:finish:wallBase').qty).toBeCloseTo(sum('wallBaseM2'), 2);
+  expect(find('work:finish:ceilingBase').qty).toBeCloseTo(sum('floorM2'), 2);
+  expect(roomComparison(p, lines, t).mismatched).toEqual([]);
+
+  s.run(setGroupWaste({ group: 'finish', pct: 10 }));
+  s.run(updateCostItem({ key: tiles.key, packQty: 1.5 }));
+  const cost = lineCost(s.p, tiles);
+  expect(cost.buyQty).toBeGreaterThanOrEqual(tiles.qty * 1.1);
+  expect(packsOf(cost)).toBe(Math.ceil((tiles.qty * 1.1) / 1.5 - 1e-6));
+
+  const text = finishScopeText(s.p, 'floor', t);
+  expect(text.split('\n')).toHaveLength(3);
+  expect(text).toContain('Dlažba');
+  expect(finishScopeText(s.p, 'floor', t, text.length - 1).split('\n')).toHaveLength(1);
+  expect(finishScopeText(s.p, 'tile', t)).toBe('');
+  expect(finishSheets(s.p, t).map((x) => x.rows.length)).toEqual([6, 1 + rooms.length]);
 });

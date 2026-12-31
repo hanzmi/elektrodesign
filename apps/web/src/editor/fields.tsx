@@ -1,5 +1,5 @@
 import { Field, Input, Select } from '@fluentui/react-components';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { type NumberFieldProps, QuantityField } from '../ui/number-field';
 
 /**
@@ -60,7 +60,11 @@ export function TextField(props: {
   value: string;
   onCommit: (v: string) => void;
   testId?: string;
+  placeholder?: string | undefined;
+  /** Nabídnuté hodnoty; napsat jde i jiná. */
+  suggestions?: readonly string[];
 }) {
+  const listId = useId();
   const draft = useDraft(props.value);
   const commit = () => {
     const v = draft.take();
@@ -73,6 +77,8 @@ export function TextField(props: {
         size="small"
         value={draft.v}
         {...testId(props.testId)}
+        {...(props.placeholder ? { placeholder: props.placeholder } : {})}
+        {...(props.suggestions ? { list: listId } : {})}
         onChange={(_, d) => draft.edit(d.value)}
         onBlur={commit}
         onKeyDown={(e) => {

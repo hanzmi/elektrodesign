@@ -17,7 +17,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 53;
+export const SCHEMA_VERSION = 54;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -282,7 +282,29 @@ export interface LightScene {
   levels: Record<Id, { levelPct: number; warmPct?: number; coolPct?: number }>;
 }
 
+/** Povrchy místnosti: podlaha, sokl, podklad a malba stěn, obklad, podklad a malba stropu. */
+export const FINISH_SLOTS = [
+  'floor',
+  'skirting',
+  'wallBase',
+  'tile',
+  'wallPaint',
+  'ceilingBase',
+  'ceilingPaint',
+] as const;
+export type FinishSlot = (typeof FINISH_SLOTS)[number];
+/** Skladba povrchů. Hodnota povrchu je název materiálu, chybějící se do výkazu nepočítá. */
+export interface RoomFinish extends Partial<Record<FinishSlot, string>> {
+  /** Výška obkladu od podlahy; chybí = celá stěna. */
+  tileHeightMm?: number;
+  /** Délka obkladu, když nejde kolem celé místnosti (kuchyňská linka, sprcha). */
+  tileLengthMm?: number;
+  /** Hloubka ostění otvorů v obvodových stěnách. */
+  revealMm?: number;
+}
+
 export interface Room extends EntityBase, Provenance {
+  finish?: RoomFinish;
   heat?: RoomHeat;
   lighting?: RoomLight;
   lightScenes?: LightScene[];

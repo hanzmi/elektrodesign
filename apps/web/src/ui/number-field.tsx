@@ -117,6 +117,8 @@ interface Extra {
   /** Popisek pro čtečku, když pole stojí v tabulce bez vlastního popisku. */
   ariaLabel?: string | undefined;
   testId?: string | undefined;
+  /** Co znamená prázdné pole. */
+  placeholder?: string | undefined;
   /** Proč hodnotu teď nejde měnit. Pole zůstane čitelné a jde z něj kopírovat. */
   locked?: string | undefined;
   /** Hodnota dopočítaná z jiných polí, nebo odhad bez doložení. */
@@ -161,7 +163,7 @@ export function QuantityField(p: NumberFieldProps) {
         inputMode="decimal"
         value={d.text}
         readOnly={!!p.locked}
-        placeholder={p.required ? '' : '—'}
+        placeholder={p.placeholder ?? (p.required ? '' : '—')}
         {...(unit ? { contentAfter: <span aria-hidden>{unit}</span> } : {})}
         {...(p.testId ? { 'data-testid': p.testId } : {})}
         onChange={(_, x) => d.edit(x.value)}

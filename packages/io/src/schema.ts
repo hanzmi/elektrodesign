@@ -26,6 +26,7 @@ import {
   knxFunctionIssue,
   photometryIssue,
   knxFunctionRole,
+  roomFinishSchema,
   IMPORT_STYLE_CLASSES,
   INSTALL_MODES,
   SOCKET_LOAD_TYPES,
@@ -384,6 +385,7 @@ export const energySettingsSchema = z.strictObject({
 });
 
 export const roomSchema = z.strictObject({
+  finish: roomFinishSchema.optional(),
   heat: roomHeatSchema.optional(),
   lighting: z
     .strictObject({

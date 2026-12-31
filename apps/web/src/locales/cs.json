@@ -225,7 +225,9 @@
       "lintel": "Překlady",
       "ring": "Věnce",
       "insulation": "Izolace",
-      "layer": "Vrstvy stěn"
+      "layer": "Vrstvy stěn",
+      "finish": "Povrchy",
+      "drywall": "Sádrokartonové příčky"
     },
     "costCents": "Náklad",
     "saleCents": "Prodej",
@@ -356,7 +358,7 @@
     "sdkHole": "Výřez pro krabici v SDK",
     "installBox": "Osazení instalační krabice",
     "penetration": "Prostup stěnou",
-    "jobsNote": "Odhad podle počtu přístrojů a míst pro krabice. Prostupy se počítají z vypočtených tras přes oba líce stěny. Shodný průchod se účtuje jednou u prvního kabelu.",
+    "jobsNote": "Montáž elektra je odhad podle počtu přístrojů a míst pro krabice. Prostupy se počítají z vypočtených tras přes oba líce stěny. Shodný průchod se účtuje jednou u prvního kabelu.",
     "vertical": "Drážkování zdiva – svislé",
     "horizontal": "Drážkování zdiva – vodorovné",
     "withWork": "Materiál a práce celkem",
@@ -5974,7 +5976,8 @@
         "heat": "podlahové topení teplo výkon",
         "energy": "fotovoltaika baterie spotřeba",
         "drawing": "výkresy podlaží export půdorys tisk",
-        "earthing": "hromosvod LPS zemnič svod jímač pospojování MET zemnění"
+        "earthing": "hromosvod LPS zemnič svod jímač pospojování MET zemnění",
+        "finishes": "omítka malba malování obklad dlažba podlaha sokl sádrokarton podhled strop povrchy výměry"
       },
       "wiring": {
         "topology": "schéma strom napájení",
@@ -6334,6 +6337,9 @@
       },
       "price": {
         "set": "Uložit ceny položek"
+      },
+      "finish": {
+        "set": "Změnit povrchy místností"
       }
     }
   },
@@ -6495,7 +6501,10 @@
     "unknown": "přijaté bez sazby DPH, v součtu chybí: {{n}}",
     "remove": "Smazat poptávku",
     "removeAsk": "Smazat poptávku {{name}} i se všemi nabídkami?",
-    "leave": "Zahodit rozepsané změny?"
+    "leave": "Zahodit rozepsané změny?",
+    "insert": "Vložit výměry dokončovacích prací",
+    "insertPick": "Vyberte druh prací",
+    "insertLong": "Text je delší než 4000 znaků. Zkraťte rozsah nebo vložte jen jeden druh prací."
   },
   "bid": {
     "add": "+ Dodavatel nebo nabídka",
@@ -6901,5 +6910,106 @@
     "noType": "Kabely bez typu: {{count}}",
     "over": "Kabely mimo zatížitelnost nebo úbytek: {{count}}",
     "scope": "Zkrat, vypínací podmínky a selektivitu jističů"
+  },
+  "finish": {
+    "title": "Dokončovací práce",
+    "group": "Povrchy",
+    "open": "Povrchy a výměry",
+    "rooms": "Místnosti",
+    "room": "Místnost",
+    "noRooms": "Ve stavbě zatím není žádná místnost.",
+    "floorM2": "Podlaha (m²)",
+    "wallM2": "Stěny (m²)",
+    "wallBaseM2": "Omítaná plocha (m²)",
+    "tileM2": "Obklad (m²)",
+    "wallPaintM2": "Stěny bez obkladu (m²)",
+    "skirtingM": "Sokl (m)",
+    "surfaces": "Zadané povrchy",
+    "unset": "nezadáno",
+    "wholeFloor": "Všechny místnosti: {{name}}",
+    "edit": "Povrchy vybraných místností ({{n}})",
+    "pick": "Zaškrtněte jednu nebo víc místností. Zadané povrchy se uloží do všech vybraných.",
+    "mixed": "různé",
+    "copy": "Převzít povrchy z místnosti",
+    "copyPick": "Vyberte místnost",
+    "clear": "Vymazat povrchy",
+    "part": {
+      "floor": "Podlaha",
+      "skirting": "Sokl",
+      "walls": "Stěny",
+      "ceiling": "Strop"
+    },
+    "field": {
+      "floor": "Podlahová krytina",
+      "skirting": "Sokl nebo lišta",
+      "wallBase": "Omítka stěn",
+      "wallPaint": "Malba stěn",
+      "tile": "Obklad",
+      "tileHeightMm": "Výška obkladu (mm)",
+      "tileLengthMm": "Délka obkladu (mm)",
+      "revealMm": "Hloubka ostění (mm)",
+      "ceilingBase": "Omítka nebo podhled stropu",
+      "ceilingPaint": "Malba stropu"
+    },
+    "empty": {
+      "tileHeightMm": "celá stěna",
+      "tileLengthMm": "kolem dokola",
+      "revealMm": "nepočítat"
+    },
+    "fieldNote": "Prázdné pole se do výkazu nepočítá. Omítka se počítá i pod obkladem, na sádrokartonových příčkách ne, malba jen mimo něj. Délku obkladu zadejte, když nejde kolem celé místnosti, například u kuchyňské linky nebo sprchy; otvory se pak neodečítají.",
+    "suggest": {
+      "floor": "Dlažba; Vinyl; Laminát; Dřevěná podlaha; Koberec",
+      "skirting": "Soklová lišta; Keramický sokl",
+      "base": "Sádrová omítka; Vápenocementová omítka; Sádrokartonový podhled",
+      "tile": "Keramický obklad",
+      "paint": "Bílá malba; Malba do vlhka"
+    },
+    "kind": {
+      "floor": "Podlaha",
+      "skirting": "Sokl",
+      "base": "Omítka a podhled",
+      "tile": "Obklad",
+      "paint": "Malba",
+      "drywall": "Sádrokartonová příčka"
+    },
+    "work": {
+      "floor": "Pokládka podlahy",
+      "skirting": "Montáž soklu",
+      "wallBase": "Omítání stěn",
+      "tile": "Obkládání stěn",
+      "wallPaint": "Malování stěn",
+      "ceilingBase": "Omítka nebo podhled stropu",
+      "ceilingPaint": "Malování stropu",
+      "drywall": "Montáž sádrokartonové příčky"
+    },
+    "scope": {
+      "all": "Všechny dokončovací práce",
+      "floor": "Podlahy",
+      "skirting": "Sokly",
+      "base": "Omítky a podhledy",
+      "tile": "Obklady",
+      "paint": "Malby",
+      "drywall": "Sádrokartonové příčky"
+    },
+    "issue": {
+      "noOutline": "nemá uzavřený obrys, výměry chybí",
+      "openEdge": "za částí obrysu není stěna, do ploch se nepočítá",
+      "plasterLayer": "stěna má omítku i ve vrstvách stěny, v rozpočtu může být dvakrát"
+    },
+    "budgetIssue": "Místnosti, u kterých je potřeba ověřit povrchy v okně Dokončovací práce: {{n}}",
+    "materials": "Materiál k nákupu",
+    "nothing": "Zatím nejsou zadané žádné povrchy ani sádrokartonové příčky.",
+    "groupWaste": "Prořez pro všechny povrchy (%)",
+    "qty": "Výměra",
+    "packs": "Počet balení",
+    "budget": "Otevřít rozpočet",
+    "tileUp": "do {{h}}",
+    "fullHeight": "celé výšky",
+    "tileLong": "v délce {{l}}",
+    "sheet": {
+      "materials": "Materiál",
+      "rooms": "Místnosti"
+    },
+    "note": "Plochy vycházejí ze světlých rozměrů a světlé výšky místností. Odečítají se všechny otvory, ceník prací může mít pravidlo jiné. Nepočítá se penetrace, lepidlo, spárovací hmota, profily, šikmé stropy ani plochy zakryté vybavením."
   }
 }

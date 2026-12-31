@@ -29,6 +29,10 @@ export function resolveFloorRooms(
   return { rooms, detected, outlines };
 }
 
+/** Obrys jedné místnosti; null = místnost nemá uzavřený obrys. */
+export const roomPolygon = (p: Project, floorId: Id, roomId: Id): Vec2[] | null =>
+  resolveFloorRooms(p, floorId).rooms.find((r) => r.id === roomId)?.polygon ?? null;
+
 /** Uzavřené plochy bez místnosti. Stejné pravidlo jako při vložení kliknutím. */
 export function roomCandidates(p: Project, floorId: Id) {
   const { rooms, detected } = resolveFloorRooms(p, floorId);

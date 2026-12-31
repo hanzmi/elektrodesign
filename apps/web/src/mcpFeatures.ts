@@ -326,7 +326,7 @@ export const features = {
   bill_of_materials: {
     mode: 'read',
     description:
-      'Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osvětlení, kabely, racky, patch kabely, zdivo, překlady, věnce, izolace a práce. Množství v ks, m, m², ceny v Kč. roomId omezí na místnost (none = společné položky), entityId na řádky jednoho prvku, rámečku, stěny nebo otvoru. sources=true přidá ID zdrojů každého řádku. comparison porovnává součet místností s celkem, issues jsou neúplné stěny.',
+      'Společný výkaz celé stavby: prvky, rámečky, krabice, rozvaděče, KNX, osvětlení, kabely, racky, patch kabely, zdivo, překlady, věnce, izolace, povrchy místností, sádrokartonové příčky a práce. Množství v ks, m, m², ceny v Kč. roomId omezí na místnost (none = společné položky), entityId na řádky jednoho prvku, rámečku, stěny nebo otvoru. sources=true přidá ID zdrojů každého řádku. comparison porovnává součet místností s celkem, issues jsou neúplné stěny.',
     schema: z.strictObject({
       offset: paging.offset,
       limit: z.int().min(1).max(500).default(100),
@@ -667,6 +667,17 @@ export const features = {
       view: z
         .enum(['issues', 'downs', 'panels', 'bonds', 'quantities', 'inputs'])
         .default('issues'),
+      offset: z.int().nonnegative().default(0),
+      limit: z.int().min(1).max(200).default(50),
+    }),
+  },
+  finish_check: {
+    mode: 'read',
+    description:
+      'Dokončovací práce po místnostech. view: rooms = zadané povrchy (finish) a výměry místnosti v m² a metrech bez otvorů, materials = materiál a sádrokartonové příčky s prořezem, balením a množstvím k nákupu, scope = text s výměrami do poptávky (kind omezí druh prací). issues: noOutline = místnost bez obrysu, openEdge = část obrysu bez stěny, plasterLayer = omítka i ve vrstvách stěny. Povrchy nastaví příkaz finish.set {ids, finish} více místnostem najednou, null pole smaže; tileHeightMm chybí = celá stěna, tileLengthMm chybí = kolem dokola, revealMm je hloubka ostění. Názvy materiálů zadává uživatel. Prořez a balení mění cost.setGroupWaste (finish) a cost.updateItem.',
+    schema: z.strictObject({
+      view: z.enum(['rooms', 'materials', 'scope']).default('rooms'),
+      kind: z.enum(['all', 'floor', 'skirting', 'base', 'tile', 'paint', 'drywall']).default('all'),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
     }),

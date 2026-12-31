@@ -34,6 +34,8 @@ export * from './masonry-order';
 export * from './masonry-run';
 export * from './masonry-view';
 export * from './masonry-quantities';
+export * from './room-walls';
+export * from './finishes';
 export * from './lintel-routing';
 export * from './wall-riser';
 export * from './light-layout';

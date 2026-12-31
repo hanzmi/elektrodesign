@@ -1,12 +1,12 @@
 import type { HeatSettings, Id, Opening, Project, RoomHeat } from '@ed/core';
 import { CommandError, defineCommand, isId } from '@ed/core';
 import {
-  type Vec2,
+  type RoomOutline,
   areaM2,
   floorWalls,
   pointInPolygon,
   resolveFloorRooms,
-  signedArea,
+  roomWallPieces,
 } from '@ed/geometry';
 import { z } from 'zod';
 
@@ -61,85 +61,6 @@ export const wallKey = (w: { type: string; thicknessMm: number }) =>
   `wall:${w.type}:${w.thicknessMm}`;
 export const openingKey = (o: Pick<Opening, 'kind'>) => `opening:${o.kind}`;
 
-type Resolved = { id: Id; polygon: Vec2[] };
-interface Piece {
-  wallId: Id;
-  /** Úsek podél osy stěny od počátečního uzlu, mm. */
-  from: number;
-  to: number;
-  toRoomId: Id | null;
-}
-
-/** Stěny kolem místnosti po úsecích se stejným prostorem za stěnou. */
-export function roomWallPieces(
-  walls: ReturnType<typeof floorWalls>,
-  room: Resolved,
-  rooms: readonly Resolved[],
-): { pieces: Piece[]; bareMm: number } {
-  const pieces: Piece[] = [];
-  let bareMm = 0;
-  const turn = signedArea(room.polygon) > 0 ? 1 : -1;
-  room.polygon.forEach((a, i) => {
-    const b = room.polygon[(i + 1) % room.polygon.length]!;
-    const len = Math.hypot(b.x - a.x, b.y - a.y);
-    if (len < 1) return;
-    const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-    // normála ven z místnosti
-    const n = { x: u.y * turn, y: -u.x * turn };
-    const covered: [number, number][] = [];
-    for (const w of walls) {
-      const wl = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y);
-      if (wl < 1) continue;
-      const d = { x: (w.b.x - w.a.x) / wl, y: (w.b.y - w.a.y) / wl };
-      if (Math.abs(d.x * u.y - d.y * u.x) > 0.01) continue;
-      const gap = (w.a.x - a.x) * n.x + (w.a.y - a.y) * n.y;
-      // obrys leží na líci stěny, u ručně kreslené místnosti nejvýš na její ose
-      if (gap < -5 || gap > w.thicknessMm / 2 + 20) continue;
-      const along = (q: Vec2) => (q.x - a.x) * u.x + (q.y - a.y) * u.y;
-      const [s0, s1] = [along(w.a), along(w.b)].sort((x, y) => x - y) as [number, number];
-      const [from, to] = [Math.max(0, s0), Math.min(len, s1)];
-      if (to - from < 1) continue;
-      covered.push([from, to]);
-      const beyond = gap + w.thicknessMm / 2 + 30;
-      const at = (s: number) => ({
-        x: a.x + u.x * s + n.x * beyond,
-        y: a.y + u.y * s + n.y * beyond,
-      });
-      const marks = rooms
-        .filter((r) => r.id !== room.id)
-        .flatMap((r) => r.polygon.map(along))
-        .filter((s) => s > from + 1 && s < to - 1);
-      const cuts = [from, ...marks.sort((x, y) => x - y), to];
-      cuts.slice(1).forEach((end, k) => {
-        const start = cuts[k]!;
-        if (end - start < 1) return;
-        const probe = at((start + end) / 2);
-        const other = rooms.find((r) => r.id !== room.id && pointInPolygon(probe, r.polygon));
-        const onWall = [start, end]
-          .map((s) => (a.x + u.x * s - w.a.x) * d.x + (a.y + u.y * s - w.a.y) * d.y)
-          .sort((x, y) => x - y) as [number, number];
-        const last = pieces.at(-1);
-        const toRoomId = other?.id ?? null;
-        if (
-          last?.wallId === w.id &&
-          last.toRoomId === toRoomId &&
-          (Math.abs(last.to - onWall[0]) < 1 || Math.abs(last.from - onWall[1]) < 1)
-        ) {
-          last.from = Math.min(last.from, onWall[0]);
-          last.to = Math.max(last.to, onWall[1]);
-        } else pieces.push({ wallId: w.id, from: onWall[0], to: onWall[1], toRoomId });
-      });
-    }
-    let end = 0;
-    for (const [from, to] of covered.sort((x, y) => x[0] - y[0])) {
-      bareMm += Math.max(0, from - end);
-      end = Math.max(end, to);
-    }
-    bareMm += Math.max(0, len - end);
-  });
-  return { pieces, bareMm };
-}
-
 export function heatLoss(p: Project): { rooms: RoomLoss[]; issues: HeatIssue[] } {
   const set = p.heat ?? {};
   const outdoorC = set.outdoorC ?? null;
@@ -153,7 +74,7 @@ export function heatLoss(p: Project): { rooms: RoomLoss[]; issues: HeatIssue[] }
   for (const floorId of order) {
     const walls = floorWalls(p, floorId);
     const found = resolveFloorRooms(p, floorId).rooms;
-    const rooms = found.flatMap((r): Resolved[] =>
+    const rooms = found.flatMap((r): RoomOutline[] =>
       r.polygon ? [{ id: r.id, polygon: r.polygon }] : [],
     );
     for (const r of found) if (!r.polygon) issues.push({ code: 'noOutline', roomId: r.id });

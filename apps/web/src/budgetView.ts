@@ -63,7 +63,12 @@ export function budgetView(
   const rows = visible.flatMap((g) => g.items);
   const subtotal = (items: typeof rows) => items.reduce((sum, r) => sum + (r.cents ?? 0), 0);
   const chases = labor.filter((r) => alongCable(r.key));
-  const hasMasonry = materials.some((r) => r.trade === 'construction');
+  const hasMasonry = materials.some(
+    (r) => r.trade === 'construction' && r.spec.group !== 'finish' && r.spec.group !== 'drywall',
+  );
+  const unfinished = new Set(
+    bom.finishIssues.flatMap((i) => (scope === 'all' || scope === i.roomId ? [i.roomId] : [])),
+  ).size;
   const includeWork = tab !== 'materials' && labor.length > 0;
   const unpriced = rows.filter((r) => r.price === null).length;
   const unmeasured = rows.reduce((s, r) => s + r.missing, 0);
@@ -82,6 +87,7 @@ export function budgetView(
         (text && ' · ' + text),
     ];
   });
+  if (unfinished) issueNotes.push(t('finish.budgetIssue', { n: unfinished }));
   return {
     tab,
     lines,

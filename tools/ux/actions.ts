@@ -946,6 +946,19 @@ export const actions: Action[] = [
     'Vzduchotechnika, voda, kanalizace a závlaha',
   ),
   a(
+    'finish.takeoff',
+    'Zadat povrchy místností a spočítat dokončovací práce',
+    'Stavba → Dokončovací práce, vybraná místnost → Povrchy a výměry',
+    '',
+    {
+      'Ribbon.tsx': ['finish.title'],
+      'editor/FinishDialog.tsx': ['*'],
+      'editor/Panels.tsx': ['room-finishes'],
+    },
+    'finishes',
+    'Dokončovací práce',
+  ),
+  a(
     'heat.check',
     'Spočítat tepelné ztráty a navrhnout podlahové vytápění',
     'Vytápění → Tepelné ztráty a podlahové vytápění',

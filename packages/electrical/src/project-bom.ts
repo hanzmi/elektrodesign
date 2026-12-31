@@ -8,7 +8,9 @@ import {
   type PanelAccessoryKind,
 } from '@ed/catalog';
 import {
+  FINISH_SLOTS,
   isCompany,
+  type FinishSlot,
   type Id,
   type PriceInfo,
   type Project,
@@ -17,6 +19,8 @@ import {
 } from '@ed/core';
 import {
   MASONRY_AUX_UNIT,
+  type FinishIssue,
+  finishQuantities,
   masonryQuantities,
   resolveDevice,
   type MasonryIssue,
@@ -46,6 +50,19 @@ export type BomTrade =
 
 /** Montážní díly LED pásku. */
 export type LedPart = 'profile' | 'diffuser' | 'cap' | 'joint' | 'connector';
+
+/** Druh dokončovacího materiálu. Omítka i malba se pro stěny a strop kupuje společně. */
+export const FINISH_KINDS = ['floor', 'skirting', 'base', 'tile', 'paint'] as const;
+export type FinishKind = (typeof FINISH_KINDS)[number];
+export const FINISH_KIND_OF: Record<FinishSlot, FinishKind> = {
+  floor: 'floor',
+  skirting: 'skirting',
+  wallBase: 'base',
+  tile: 'tile',
+  wallPaint: 'paint',
+  ceilingBase: 'base',
+  ceilingPaint: 'paint',
+};
 
 /** Co řádek výkazu popisuje. Název skládá uživatelské rozhraní. */
 export type BomSpec =
@@ -88,17 +105,29 @@ export type BomSpec =
   | { group: 'transceiver'; medium: RackLinkMedium; connector: string }
   | (Extract<MasonryMaterial, { group: 'masonry' }> & { cuts: number })
   | Exclude<MasonryMaterial, { group: 'masonry' }>
+  | { group: 'finish'; kind: FinishKind; name: string }
+  | { group: 'drywall'; thickness: number }
   | {
       group: 'work';
-      job: 'vertical' | 'horizontal' | 'mount' | 'hole' | 'sdkHole' | 'installBox' | 'penetration';
+      job:
+        | 'vertical'
+        | 'horizontal'
+        | 'mount'
+        | 'hole'
+        | 'sdkHole'
+        | 'installBox'
+        | 'penetration'
+        | 'finish'
+        | 'drywall';
       category?: CatalogCategory;
+      slot?: FinishSlot;
     };
 
 /** Podíl jedné entity na řádku. Součet přes všechny zdroje dává množství řádku. */
 export interface BomLineSource {
   id: Id;
   /** Místo ve výkresu, kde lze zdroj ukázat. */
-  at: { kind: 'device' | 'wall' | 'opening' | 'routeEdge' | 'unit'; id: Id };
+  at: { kind: 'device' | 'wall' | 'opening' | 'routeEdge' | 'unit' | 'room'; id: Id };
   /** Stěna, ve které je otvor s překladem. */
   wallId?: Id;
   /** null = společná položka (stěna mezi místnostmi) nebo prvek mimo místnost. */
@@ -126,6 +155,7 @@ export interface BomLine {
 export interface ProjectBom {
   lines: BomLine[];
   issues: MasonryIssue[];
+  finishIssues: FinishIssue[];
 }
 
 /** Množství se sčítá v tisícinách jednotky (u metrů po mm), aby se součet místností shodoval s celkem. */
@@ -481,7 +511,17 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
     });
   }
 
+  // ------------------------------------------------------------------ dokončovací práce
+  const finishes = finishLines(p);
+  const addFinishes = (work: boolean) => {
+    for (const l of finishes)
+      if ((l.spec.group === 'work') === work)
+        for (const source of l.sources) add(line(l.key, l.spec, l.trade, l.unit), source);
+  };
+  addFinishes(false);
+
   // ------------------------------------------------------------------ práce
+  addFinishes(true);
   type Job = Extract<BomSpec, { group: 'work' }>['job'];
   const work = (
     job: Job,
@@ -523,7 +563,82 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
   for (const cable of cables.rows)
     if (cable.penetrations) work('penetration', cable.deviceId, cable.penetrations);
 
-  return { lines: lines.map((row) => withSources(row, row.sources)), issues };
+  return {
+    lines: lines.map((row) => withSources(row, row.sources)),
+    issues,
+    finishIssues: finishQuantities(p).issues,
+  };
+}
+
+/**
+ * Povrchy místností a sádrokartonové příčky: materiál a k němu řádky práce. Stejné řádky jsou
+ * v celém výkazu, tady jdou spočítat bez kabelů.
+ */
+export function finishLines(p: Project): BomLine[] {
+  const { quantities, drywall } = finishQuantities(p);
+  const lines = new Map<string, BomLine>();
+  function add(
+    key: string,
+    spec: BomSpec,
+    unit: BomLine['unit'],
+    source: Omit<BomLineSource, 'missing'>,
+  ) {
+    let row = lines.get(key);
+    if (!row) {
+      row = {
+        key,
+        trade: 'construction',
+        unit,
+        qty: 0,
+        missing: 0,
+        priceCzk: null,
+        spec,
+        sources: [],
+      };
+      lines.set(key, row);
+    }
+    const same = row.sources.find((s) => s.id === source.id);
+    if (same) same.qty += source.qty;
+    else row.sources.push({ ...source, missing: 0 });
+  }
+  for (const { slot, name, roomId, qty } of quantities) {
+    const kind = FINISH_KIND_OF[slot];
+    const unit = slot === 'skirting' ? 'm' : 'm²';
+    const source = { id: roomId, at: { kind: 'room', id: roomId }, roomId, qty } as const;
+    add('finish:' + JSON.stringify([kind, name]), { group: 'finish', kind, name }, unit, source);
+    add('work:finish:' + slot, { group: 'work', job: 'finish', slot }, unit, source);
+  }
+  const built = new Set<Id>();
+  for (const { wallId, material, thickness, qty } of drywall) {
+    const source = {
+      id: wallId,
+      at: { kind: 'wall', id: wallId },
+      wallId,
+      roomId: null,
+      qty,
+    } as const;
+    if (material === null)
+      add('drywall:' + thickness, { group: 'drywall', thickness }, 'm²', source);
+    else
+      add(
+        'layer:' + JSON.stringify([material, thickness]),
+        { group: 'layer', material, thickness },
+        'm²',
+        source,
+      );
+    // stěna s víc vrstvami se staví jednou
+    if (!built.has(wallId)) add('work:drywall', { group: 'work', job: 'drywall' }, 'm²', source);
+    built.add(wallId);
+  }
+  const order = (l: BomLine) =>
+    l.spec.group === 'finish'
+      ? FINISH_KINDS.indexOf(l.spec.kind)
+      : l.spec.group === 'work'
+        ? 100 + (l.spec.slot ? FINISH_SLOTS.indexOf(l.spec.slot) : 50)
+        : 50;
+  return [...lines.values()]
+    .map((row) => withSources(row, row.sources))
+    .sort((a, b) => order(a) - order(b));
 }
 
 function withSources(row: BomLine, sources: BomLineSource[]): BomLine {
