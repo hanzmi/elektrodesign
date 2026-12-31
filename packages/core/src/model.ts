@@ -2,6 +2,7 @@ import type { Inspection } from './inspections';
 import type { Contact } from './contacts';
 import type { Contract } from './contracts';
 import type { Defect } from './defects';
+import type { EnergySettings } from './energy';
 import type { Foundation } from './foundation';
 import type { Roof } from './roof';
 import type { Stair } from './stairs';
@@ -22,7 +23,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 64;
+export const SCHEMA_VERSION = 65;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1000,71 +1001,6 @@ export interface RoomHeat {
         leadM?: number | undefined;
       }
     | undefined;
-}
-
-/** Pole panelů se stejným sklonem a azimutem. */
-export interface PvField {
-  id: string;
-  name: string;
-  kwp: number;
-  tiltDeg: number;
-  /** 0 = jih, 90 = západ, −90 = východ. */
-  azimuthDeg: number;
-  lossPct: number;
-}
-interface EnergyLoadBase {
-  id: string;
-  name: string;
-  /** Napájí se i při výpadku sítě. */
-  backup: boolean;
-}
-export type EnergyLoad =
-  | (EnergyLoadBase & { kind: 'profile'; hourlyKw: number[] })
-  | (EnergyLoadBase & {
-      kind: 'appliance' | 'ev';
-      /** Energie za den a výkon. */
-      kwh: number;
-      minKw: number;
-      maxKw: number;
-      /** Okno, kdy smí běžet, h; stejné hodnoty = celý den. */
-      from: number;
-      to: number;
-      control: 'direct' | 'surplus';
-    });
-export interface EnergyDay {
-  id: string;
-  name: string;
-  month: number;
-  day: number;
-  /** Podíl jasné oblohy; s vlastní výrobou se nepoužije. */
-  skyPct: number;
-  /** Vlastní hodinová výroba, kW. */
-  pvKw?: number[] | undefined;
-  startSocPct?: number | undefined;
-  outage?: { from: number; to: number } | undefined;
-}
-/** Fotovoltaika, baterie a spotřeba v čase. */
-export interface EnergySettings {
-  latitude?: number | undefined;
-  source?: string | undefined;
-  pv?: PvField[] | undefined;
-  inverter?: { acKw: number; backupKw?: number | undefined } | undefined;
-  battery?:
-    | {
-        usableKwh: number;
-        chargeKw: number;
-        dischargeKw: number;
-        /** Účinnost nabití a vybití dohromady. */
-        roundTripPct: number;
-        /** Část kapacity, kterou běžný provoz nechá pro výpadek. */
-        reservePct: number;
-      }
-    | undefined;
-  /** Dovolený odběr ze sítě a přetok, kW. */
-  importKw?: number | undefined;
-  exportKw?: number | undefined;
-  loads?: EnergyLoad[] | undefined;
-  days?: EnergyDay[] | undefined;
 }
 
 /**

@@ -1,17 +1,17 @@
 import type { EnergyDay, EnergyLoad, EnergySettings } from '@ed/core';
-import { type EnergyDayResult, simulateDay, setEnergy } from '@ed/services';
+import { type EnergyDayResult, energyReport, resolveEnergy, setEnergy } from '@ed/services';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ids, useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
-import { Action } from '../ui/controls';
-import { toNumber } from '../ui/number';
+import { Action, Switcher } from '../ui/controls';
+import { HourlyField } from './HourlyField';
+import { MountedField, PanelFields, WiringSection, YearSection, useSurfaces } from './PvSections';
 import { Window } from '../ui/window';
 
 const fmt = (n: number | null, digits = 1) =>
   n === null ? '—' : n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
-const num = toNumber;
 
 /** Fotovoltaika, baterie, řízená spotřeba a záloha v průběhu dne. */
 export function EnergyDialog({ onClose }: { onClose: () => void }) {
@@ -21,10 +21,10 @@ export function EnergyDialog({ onClose }: { onClose: () => void }) {
   const e: EnergySettings = p.energy ?? {};
   // jen na desetinu stupně: výpočtu slunce stačí a přesné místo zůstane v soukromé kartě stavby
   const siteLatitude = p.site?.place ? Math.round(p.site.place.lat * 10) / 10 : null;
-  const results = useMemo(
-    () => (p.energy?.days ?? []).map((d) => simulateDay(p.energy!, d)),
-    [p.energy],
-  );
+  const results = useMemo(() => energyReport(p), [p]);
+  const placed = useMemo(() => resolveEnergy(p).fields, [p]);
+  const surfaces = useSurfaces();
+  const [tab, setTab] = useState<'day' | 'strings' | 'year'>('day');
   const save = (c: { [K in keyof EnergySettings]?: EnergySettings[K] | null }) =>
     dispatch(
       setEnergy({
@@ -73,265 +73,343 @@ export function EnergyDialog({ onClose }: { onClose: () => void }) {
   const result = results.find((r) => r.id === day?.id);
   return (
     <Window className="services" label={t('energy.title')} kind="live" onClose={onClose}>
-      <h4>{t('energy.site')}</h4>
-      <div className="heat-fields">
-        <OptionalNumberField
-          label={t('energy.latitude')}
-          value={e.latitude ?? null}
-          testId="energy-latitude"
-          onCommit={(latitude) => save({ latitude })}
-        />
-        {siteLatitude !== null && siteLatitude !== e.latitude && (
-          <button type="button" onClick={() => save({ latitude: siteLatitude })}>
-            {t('energy.fromSite', { lat: siteLatitude.toLocaleString('cs-CZ') })}
-          </button>
-        )}
-        <OptionalNumberField
-          label={t('energy.importKw')}
-          value={e.importKw ?? null}
-          testId="energy-import"
-          onCommit={(importKw) => save({ importKw })}
-        />
-        <OptionalNumberField
-          label={t('energy.exportKw')}
-          value={e.exportKw ?? null}
-          testId="energy-export"
-          onCommit={(exportKw) => save({ exportKw })}
-        />
-        <OptionalNumberField
-          label={t('energy.acKw')}
-          value={e.inverter?.acKw ?? null}
-          testId="energy-inverter"
-          onCommit={(acKw) => save({ inverter: acKw === null ? null : { ...e.inverter, acKw } })}
-        />
-        {e.inverter && (
-          <NumberField
-            label={t('energy.backupKw')}
-            value={e.inverter.backupKw ?? 0}
-            testId="energy-backup"
-            onCommit={(backupKw) => save({ inverter: { ...e.inverter!, backupKw } })}
-          />
-        )}
-        <TextField
-          label={t('heat.source')}
-          value={e.source ?? ''}
-          onCommit={(source) => save({ source: source || null })}
-        />
-      </div>
-
-      <h4>{t('energy.pv')}</h4>
-      {e.pv?.map((f) => (
-        <div className="heat-fields energy-row" key={f.id}>
-          <TextField
-            label={t('services.name')}
-            value={f.name}
-            onCommit={(name) => change('pv', f.id, { name })}
-          />
-          {(['kwp', 'tiltDeg', 'azimuthDeg', 'lossPct'] as const).map((k) => (
-            <NumberField
-              key={k}
-              label={t(`energy.${k}`)}
-              value={f[k]}
-              testId={`energy-${k}`}
-              onCommit={(v) => change('pv', f.id, { [k]: v })}
+      <Switcher
+        kind="tabs"
+        label={t('energy.title')}
+        value={tab}
+        options={(['day', 'strings', 'year'] as const).map((v) => [v, t(`pv.tab.${v}`)] as const)}
+        testId="energy-tab-"
+        onChange={setTab}
+      />
+      {tab === 'strings' && <WiringSection energy={e} save={save} />}
+      {tab === 'year' && <YearSection energy={e} save={save} />}
+      {tab === 'day' && (
+        <>
+          <h4>{t('energy.site')}</h4>
+          <div className="heat-fields">
+            <OptionalNumberField
+              label={t('energy.latitude')}
+              value={e.latitude ?? null}
+              testId="energy-latitude"
+              onCommit={(latitude) => save({ latitude })}
             />
-          ))}
-          {remove('pv', f.id)}
-        </div>
-      ))}
-      <button
-        data-testid="energy-add-pv"
-        onClick={() =>
-          save({
-            pv: [
-              ...(e.pv ?? []),
-              { id: ids.next(), name: '', kwp: 1, tiltDeg: 35, azimuthDeg: 0, lossPct: 0 },
-            ],
-          })
-        }
-      >
-        {t('energy.addPv')}
-      </button>
-      <p className="hint">{t('energy.pvHint')}</p>
-
-      <h4>{t('energy.battery')}</h4>
-      {e.battery ? (
-        <div className="heat-fields">
-          {(['usableKwh', 'chargeKw', 'dischargeKw', 'roundTripPct', 'reservePct'] as const).map(
-            (k) => (
+            {siteLatitude !== null && siteLatitude !== e.latitude && (
+              <button type="button" onClick={() => save({ latitude: siteLatitude })}>
+                {t('energy.fromSite', { lat: siteLatitude.toLocaleString('cs-CZ') })}
+              </button>
+            )}
+            <OptionalNumberField
+              label={t('energy.importKw')}
+              value={e.importKw ?? null}
+              testId="energy-import"
+              onCommit={(importKw) => save({ importKw })}
+            />
+            <OptionalNumberField
+              label={t('energy.exportKw')}
+              value={e.exportKw ?? null}
+              testId="energy-export"
+              onCommit={(exportKw) => save({ exportKw })}
+            />
+            <OptionalNumberField
+              label={t('energy.acKw')}
+              value={e.inverter?.acKw ?? null}
+              testId="energy-inverter"
+              onCommit={(acKw) =>
+                save({ inverter: acKw === null ? null : { ...e.inverter, acKw } })
+              }
+            />
+            {e.inverter && (
               <NumberField
-                key={k}
-                label={t(`energy.${k}`)}
-                value={e.battery![k]}
-                testId={`energy-${k}`}
-                onCommit={(v) => save({ battery: { ...e.battery!, [k]: v } })}
+                label={t('energy.backupKw')}
+                value={e.inverter.backupKw ?? 0}
+                testId="energy-backup"
+                onCommit={(backupKw) => save({ inverter: { ...e.inverter!, backupKw } })}
               />
-            ),
-          )}
-          <Action kind="danger" onClick={() => save({ battery: null })}>
-            {t('action.delete')}
-          </Action>
-        </div>
-      ) : (
-        <button
-          data-testid="energy-add-battery"
-          onClick={() =>
-            save({
-              battery: {
-                usableKwh: 1,
-                chargeKw: 0,
-                dischargeKw: 0,
-                roundTripPct: 100,
-                reservePct: 0,
-              },
-            })
-          }
-        >
-          {t('energy.addBattery')}
-        </button>
-      )}
-
-      <h4>{t('energy.loads')}</h4>
-      {e.loads?.map((l) => (
-        <div className="heat-fields energy-row" key={l.id} data-testid={`energy-load-${l.kind}`}>
-          <TextField
-            label={t(`energy.kind.${l.kind}`)}
-            value={l.name}
-            onCommit={(name) => change('loads', l.id, { name })}
-          />
-          {l.kind === 'profile' ? (
-            <HourlyField
-              label={t('energy.hourly')}
-              values={l.hourlyKw}
-              testId="energy-hourly"
-              onCommit={(hourlyKw) => hourlyKw && change('loads', l.id, { hourlyKw })}
+            )}
+            <OptionalNumberField
+              label={t('pv.topAzimuthDeg')}
+              max={360}
+              value={e.topAzimuthDeg ?? null}
+              testId="pv-topAzimuthDeg"
+              onCommit={(topAzimuthDeg) => save({ topAzimuthDeg })}
             />
-          ) : (
-            <>
-              {(['kwh', 'minKw', 'maxKw', 'from', 'to'] as const).map((k) => (
+            <TextField
+              label={t('heat.source')}
+              value={e.source ?? ''}
+              onCommit={(source) => save({ source: source || null })}
+            />
+          </div>
+
+          <h4>{t('energy.pv')}</h4>
+          <PanelFields energy={e} save={save} />
+          {e.pv?.map((f, i) => (
+            <div className="heat-fields energy-row" key={f.id}>
+              <TextField
+                label={t('services.name')}
+                value={f.name}
+                onCommit={(name) => change('pv', f.id, { name })}
+              />
+              {(f.mount
+                ? (['lossPct'] as const)
+                : (['kwp', 'tiltDeg', 'azimuthDeg', 'lossPct'] as const)
+              ).map((k) => (
                 <NumberField
                   key={k}
                   label={t(`energy.${k}`)}
-                  value={l[k]}
+                  value={f[k]}
                   testId={`energy-${k}`}
-                  onCommit={(v) => change('loads', l.id, { [k]: v })}
+                  onCommit={(v) => change('pv', f.id, { [k]: v })}
                 />
               ))}
-              <SelectField
-                label={t('energy.control')}
-                value={l.control}
-                options={(['surplus', 'direct'] as const).map((c) => [c, t(`energy.mode.${c}`)])}
-                onChange={(c) => change('loads', l.id, { control: c as 'surplus' | 'direct' })}
-              />
-            </>
-          )}
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={l.backup}
-              onChange={(ev) => change('loads', l.id, { backup: ev.target.checked })}
-            />
-            {t('energy.backup')}
-          </label>
-          {remove('loads', l.id)}
-        </div>
-      ))}
-      <div className="energy-buttons">
-        {(['profile', 'appliance', 'ev'] as const).map((kind) => (
-          <button key={kind} data-testid={`energy-add-${kind}`} onClick={() => addLoad(kind)}>
-            {t(`energy.add.${kind}`)}
-          </button>
-        ))}
-      </div>
-
-      <h4>{t('energy.days')}</h4>
-      <div className="energy-buttons">
-        {e.days?.map((d) => (
-          <button
-            key={d.id}
-            aria-pressed={d.id === day?.id}
-            className={d.id === day?.id ? 'active' : ''}
-            onClick={() => setDayId(d.id)}
-          >
-            {d.name}
-          </button>
-        ))}
-        <button data-testid="energy-add-summer" onClick={() => addDay(t('energy.summer'), 6)}>
-          {t('energy.addSummer')}
-        </button>
-        <button data-testid="energy-add-winter" onClick={() => addDay(t('energy.winter'), 12)}>
-          {t('energy.addWinter')}
-        </button>
-      </div>
-      {day && (
-        <div className="heat-fields energy-row" data-testid="energy-day">
-          <TextField
-            label={t('services.name')}
-            value={day.name}
-            onCommit={(name) => change('days', day.id, { name })}
-          />
-          {(['month', 'day', 'skyPct'] as const).map((k) => (
-            <NumberField
-              key={k}
-              label={t(`energy.${k}`)}
-              value={day[k]}
-              testId={`energy-${k}`}
-              onCommit={(v) => change('days', day.id, { [k]: v })}
-            />
+              {remove('pv', f.id)}
+              {f.mount && (
+                <MountedField
+                  field={f}
+                  layout={placed[i]?.layout ?? null}
+                  issues={placed[i]?.issues ?? []}
+                  change={(c) => change('pv', f.id, c)}
+                />
+              )}
+            </div>
           ))}
-          <NumberField
-            label={t('energy.startSoc')}
-            value={day.startSocPct ?? 0}
-            testId="energy-startSoc"
-            onCommit={(startSocPct) => change('days', day.id, { startSocPct })}
-          />
-          <HourlyField
-            label={t('energy.pvOwn')}
-            values={day.pvKw ?? null}
-            testId="energy-pvOwn"
-            onCommit={(pvKw) => {
-              const rest = { ...day };
-              delete rest.pvKw;
+          <button
+            data-testid="energy-add-pv"
+            onClick={() =>
               save({
-                days: e.days!.map((d) =>
-                  d.id === day.id ? { ...rest, ...(pvKw ? { pvKw } : {}) } : d,
-                ),
+                pv: [
+                  ...(e.pv ?? []),
+                  { id: ids.next(), name: '', kwp: 1, tiltDeg: 35, azimuthDeg: 0, lossPct: 0 },
+                ],
+              })
+            }
+          >
+            {t('energy.addPv')}
+          </button>
+          <Action
+            data-testid="pv-add-mounted"
+            reason={surfaces.length ? undefined : t('pv.needRoof')}
+            onClick={() => {
+              const taken = new Set(
+                e.pv?.map((f) => f.mount && `${f.mount.roofId}:${f.mount.side}`),
+              );
+              const s = surfaces.find((x) => !taken.has(x.value)) ?? surfaces[0]!;
+              save({
+                pv: [
+                  ...(e.pv ?? []),
+                  {
+                    id: ids.next(),
+                    name: s.label,
+                    kwp: 1,
+                    tiltDeg: 0,
+                    azimuthDeg: 0,
+                    lossPct: 0,
+                    mount: {
+                      roofId: s.roofId,
+                      side: s.side,
+                      portrait: true,
+                      marginMm: 0,
+                      gapMm: 0,
+                      without: [],
+                    },
+                  },
+                ],
               });
             }}
-          />
-          <label className="check">
-            <input
-              type="checkbox"
-              data-testid="energy-outage"
-              checked={!!day.outage}
-              onChange={(ev) => {
-                const rest = { ...day };
-                delete rest.outage;
+          >
+            {t('pv.addMounted')}
+          </Action>
+          <p className="hint">{t('energy.pvHint')}</p>
+
+          <h4>{t('energy.battery')}</h4>
+          {e.battery ? (
+            <div className="heat-fields">
+              {(
+                ['usableKwh', 'chargeKw', 'dischargeKw', 'roundTripPct', 'reservePct'] as const
+              ).map((k) => (
+                <NumberField
+                  key={k}
+                  label={t(`energy.${k}`)}
+                  value={e.battery![k]}
+                  testId={`energy-${k}`}
+                  onCommit={(v) => save({ battery: { ...e.battery!, [k]: v } })}
+                />
+              ))}
+              <Action kind="danger" onClick={() => save({ battery: null })}>
+                {t('action.delete')}
+              </Action>
+            </div>
+          ) : (
+            <button
+              data-testid="energy-add-battery"
+              onClick={() =>
                 save({
-                  days: e.days!.map((d) =>
-                    d.id === day.id
-                      ? { ...rest, ...(ev.target.checked ? { outage: { from: 18, to: 22 } } : {}) }
-                      : d,
-                  ),
-                });
-              }}
-            />
-            {t('energy.outage')}
-          </label>
-          {day.outage &&
-            (['from', 'to'] as const).map((k) => (
-              <NumberField
-                key={k}
-                label={t(`energy.${k}`)}
-                value={day.outage![k]}
-                onCommit={(v) => change('days', day.id, { outage: { ...day.outage!, [k]: v } })}
+                  battery: {
+                    usableKwh: 1,
+                    chargeKw: 0,
+                    dischargeKw: 0,
+                    roundTripPct: 100,
+                    reservePct: 0,
+                  },
+                })
+              }
+            >
+              {t('energy.addBattery')}
+            </button>
+          )}
+
+          <h4>{t('energy.loads')}</h4>
+          {e.loads?.map((l) => (
+            <div
+              className="heat-fields energy-row"
+              key={l.id}
+              data-testid={`energy-load-${l.kind}`}
+            >
+              <TextField
+                label={t(`energy.kind.${l.kind}`)}
+                value={l.name}
+                onCommit={(name) => change('loads', l.id, { name })}
               />
+              {l.kind === 'profile' ? (
+                <HourlyField
+                  label={t('energy.hourly')}
+                  values={l.hourlyKw}
+                  testId="energy-hourly"
+                  onCommit={(hourlyKw) => hourlyKw && change('loads', l.id, { hourlyKw })}
+                />
+              ) : (
+                <>
+                  {(['kwh', 'minKw', 'maxKw', 'from', 'to'] as const).map((k) => (
+                    <NumberField
+                      key={k}
+                      label={t(`energy.${k}`)}
+                      value={l[k]}
+                      testId={`energy-${k}`}
+                      onCommit={(v) => change('loads', l.id, { [k]: v })}
+                    />
+                  ))}
+                  <SelectField
+                    label={t('energy.control')}
+                    value={l.control}
+                    options={(['surplus', 'direct'] as const).map((c) => [
+                      c,
+                      t(`energy.mode.${c}`),
+                    ])}
+                    onChange={(c) => change('loads', l.id, { control: c as 'surplus' | 'direct' })}
+                  />
+                </>
+              )}
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={l.backup}
+                  onChange={(ev) => change('loads', l.id, { backup: ev.target.checked })}
+                />
+                {t('energy.backup')}
+              </label>
+              {remove('loads', l.id)}
+            </div>
+          ))}
+          <div className="energy-buttons">
+            {(['profile', 'appliance', 'ev'] as const).map((kind) => (
+              <button key={kind} data-testid={`energy-add-${kind}`} onClick={() => addLoad(kind)}>
+                {t(`energy.add.${kind}`)}
+              </button>
             ))}
-          {remove('days', day.id)}
-        </div>
+          </div>
+
+          <h4>{t('energy.days')}</h4>
+          <div className="energy-buttons">
+            {e.days?.map((d) => (
+              <button
+                key={d.id}
+                aria-pressed={d.id === day?.id}
+                className={d.id === day?.id ? 'active' : ''}
+                onClick={() => setDayId(d.id)}
+              >
+                {d.name}
+              </button>
+            ))}
+            <button data-testid="energy-add-summer" onClick={() => addDay(t('energy.summer'), 6)}>
+              {t('energy.addSummer')}
+            </button>
+            <button data-testid="energy-add-winter" onClick={() => addDay(t('energy.winter'), 12)}>
+              {t('energy.addWinter')}
+            </button>
+          </div>
+          {day && (
+            <div className="heat-fields energy-row" data-testid="energy-day">
+              <TextField
+                label={t('services.name')}
+                value={day.name}
+                onCommit={(name) => change('days', day.id, { name })}
+              />
+              {(['month', 'day', 'skyPct'] as const).map((k) => (
+                <NumberField
+                  key={k}
+                  label={t(`energy.${k}`)}
+                  value={day[k]}
+                  testId={`energy-${k}`}
+                  onCommit={(v) => change('days', day.id, { [k]: v })}
+                />
+              ))}
+              <NumberField
+                label={t('energy.startSoc')}
+                value={day.startSocPct ?? 0}
+                testId="energy-startSoc"
+                onCommit={(startSocPct) => change('days', day.id, { startSocPct })}
+              />
+              <HourlyField
+                label={t('energy.pvOwn')}
+                values={day.pvKw ?? null}
+                testId="energy-pvOwn"
+                onCommit={(pvKw) => {
+                  const rest = { ...day };
+                  delete rest.pvKw;
+                  save({
+                    days: e.days!.map((d) =>
+                      d.id === day.id ? { ...rest, ...(pvKw ? { pvKw } : {}) } : d,
+                    ),
+                  });
+                }}
+              />
+              <label className="check">
+                <input
+                  type="checkbox"
+                  data-testid="energy-outage"
+                  checked={!!day.outage}
+                  onChange={(ev) => {
+                    const rest = { ...day };
+                    delete rest.outage;
+                    save({
+                      days: e.days!.map((d) =>
+                        d.id === day.id
+                          ? {
+                              ...rest,
+                              ...(ev.target.checked ? { outage: { from: 18, to: 22 } } : {}),
+                            }
+                          : d,
+                      ),
+                    });
+                  }}
+                />
+                {t('energy.outage')}
+              </label>
+              {day.outage &&
+                (['from', 'to'] as const).map((k) => (
+                  <NumberField
+                    key={k}
+                    label={t(`energy.${k}`)}
+                    value={day.outage![k]}
+                    onCommit={(v) => change('days', day.id, { outage: { ...day.outage!, [k]: v } })}
+                  />
+                ))}
+              {remove('days', day.id)}
+            </div>
+          )}
+          {result && <DayResult result={result} settings={e} />}
+          <p className="hint">{t('energy.scope')}</p>
+        </>
       )}
-      {result && <DayResult result={result} settings={e} />}
-      <p className="hint">{t('energy.scope')}</p>
     </Window>
   );
 }
@@ -432,42 +510,5 @@ function DayResult({ result: r, settings }: { result: EnergyDayResult; settings:
         </tbody>
       </table>
     </>
-  );
-}
-
-/** 24 hodnot v kW oddělených mezerou nebo středníkem. */
-function HourlyField(props: {
-  label: string;
-  values: number[] | null;
-  testId: string;
-  onCommit: (v: number[] | null) => void;
-}) {
-  const { t } = useTranslation();
-  const text = props.values?.map((v) => v.toLocaleString('cs-CZ')).join(' ') ?? '';
-  const [draft, setDraft] = useState<string | null>(null);
-  const parsed = (draft ?? text)
-    .split(/[\s;]+/)
-    .filter(Boolean)
-    .map(num);
-  const ok =
-    parsed.length === 0 ||
-    (parsed.length === 24 && parsed.every((v) => Number.isFinite(v) && v >= 0));
-  return (
-    <label className="energy-hourly">
-      {props.label}
-      <textarea
-        rows={2}
-        value={draft ?? text}
-        data-testid={props.testId}
-        aria-invalid={!ok}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={() => {
-          if (draft === null || !ok) return;
-          props.onCommit(parsed.length ? parsed : null);
-          setDraft(null);
-        }}
-      />
-      {!ok && <span className="error">{t('energy.hourlyError', { n: parsed.length })}</span>}
-    </label>
   );
 }

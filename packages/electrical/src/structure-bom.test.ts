@@ -9,8 +9,9 @@ import {
   saveStair,
 } from '@ed/core';
 import { addWalls, roofSites } from '@ed/geometry';
+import { setEnergy } from '@ed/services';
 import { expect, it } from 'vitest';
-import { roofLines, stairLines } from './project-bom';
+import { pvLines, roofLines, stairLines } from './project-bom';
 
 it('střecha dá do výkazu jen zadané: skladbu bez oken, dřevo v m³ a pojmenované hrany', () => {
   const ids = createSeededIdGenerator(1);
@@ -87,4 +88,46 @@ it('schody dají do výkazu beton a jen pojmenované povrchy, ke každému prác
     'work:stairs:concrete': concrete,
     'work:stairs:railing': railing,
   });
+});
+
+it('panely rozložené na střeše jsou v rozpočtu na kusy, pole zadané výkonem ne', () => {
+  const ids = createSeededIdGenerator(1);
+  let p: Project = createProject({ name: 'Dům' }, ids);
+  const run = (c: Command) => (p = execute(p, c, { ids, actor: 'user' }).state);
+  run(addFloor({ name: 'Přízemí', elevationMm: 0, clearHeightMm: 2600 }));
+  const floorId = p.floorOrder[0]!;
+  const outline = [
+    { x: 0, y: 0 },
+    { x: 10000, y: 0 },
+    { x: 10000, y: 8000 },
+    { x: 0, y: 8000 },
+  ];
+  run(saveRoof({ name: 'Hlavní', floorId, outline, kind: 'gable', pitchDeg: 45 }));
+  const roofId = p.roofs![0]!.id;
+  const field = { kwp: 1, tiltDeg: 35, azimuthDeg: 0, lossPct: 0 };
+  const mount = { roofId, portrait: true, marginMm: 0, gapMm: 0, without: ['0:0:0'] };
+  run(
+    setEnergy({
+      energy: {
+        panel: { name: 'Zkušební', wp: 400, widthMm: 1000, heightMm: 2000 },
+        pv: [
+          { ...field, id: 'rucne', name: 'Garáž' },
+          { ...field, id: 'a', name: 'Jih', mount: { ...mount, side: 0 } },
+          { ...field, id: 'b', name: 'Sever', mount: { ...mount, side: 2 } },
+        ],
+      },
+    }),
+  );
+  const [line, ...rest] = pvLines(p);
+  expect(rest).toEqual([]);
+  expect(line).toMatchObject({
+    key: 'pv:["Zkušební",400]',
+    qty: 38,
+    unit: 'ks',
+    trade: 'electrical',
+  });
+  expect(line!.sources.map((s) => [s.label, s.qty])).toEqual([
+    ['Jih', 19],
+    ['Sever', 19],
+  ]);
 });

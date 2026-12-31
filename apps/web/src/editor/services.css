@@ -150,3 +150,57 @@ dialog.services .heat-assembly .heat-fields .field {
 .pipe-sizing > .field {
   max-width: 320px;
 }
+
+/* Fotovoltaika: náhled střechy, kontrola stringů a rok */
+.pv-preview,
+.pv-check {
+  grid-column: 1 / -1;
+}
+.pv-preview > svg {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  max-height: 320px;
+}
+.pv-face {
+  fill: var(--ui-accent-soft);
+  stroke: var(--ui-line);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.pv-slot {
+  fill: transparent;
+  stroke: #1d3557;
+  stroke-dasharray: 4 3;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+.pv-slot.used {
+  fill: #2f5d8c;
+  stroke: #fff;
+  stroke-dasharray: none;
+}
+.pv-slot:hover,
+.pv-slot:focus-visible {
+  outline: none;
+  stroke: var(--ui-accent-strong);
+  stroke-width: 3px;
+}
+.pv-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 16px 0;
+}
+.pv-totals dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.pv-table {
+  overflow-x: auto;
+}
+.pv-table .total td {
+  font-weight: 700;
+}

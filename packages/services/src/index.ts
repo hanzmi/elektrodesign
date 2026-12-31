@@ -1,4 +1,6 @@
 export * from './energy';
+export * from './energy-year';
+export * from './pv-strings';
 export * from './floor-heating';
 export * from './heat-loss';
 export * from './network';

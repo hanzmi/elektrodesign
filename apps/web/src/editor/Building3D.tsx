@@ -29,6 +29,8 @@ import {
   elevationWiring,
   type RoofFace,
   planeZ,
+  type Vec2,
+  pvLayout,
   roofTakeoff,
 } from '@ed/geometry';
 import { useProjectStore } from '../store';
@@ -121,6 +123,23 @@ function roofGeometry(f: RoofFace, floorMm: number) {
   flat.setIndex(index);
   // bez sdílených vrcholů drží hrany ostré stínování
   const geometry = flat.toNonIndexed();
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const PV_COLOR = '#1d3557';
+const PV_LIFT_MM = 60;
+/** Panely těsně nad krytinou. */
+function panelGeometry(panels: { face: RoofFace; corners: Vec2[] }[], floorMm: number) {
+  const geometry = new BufferGeometry();
+  const points = panels.flatMap(({ face, corners }) => {
+    const q = corners.map((c) => [
+      c.x,
+      planeZ(face.plane, c) + face.thickMm + PV_LIFT_MM - floorMm,
+      c.y,
+    ]);
+    return [q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!].flat();
+  });
+  geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -393,6 +412,13 @@ function Floor({
       walls,
       solids,
       covering: covering.map((f) => ({ id: f.id, geometry: roofGeometry(f, el) })),
+      pv: (p.energy?.pv ?? []).flatMap((field) => {
+        const used = (pvLayout(p, field).layout?.slots ?? []).flatMap((s) => {
+          const face = s.used && covering.find((f) => f.id === s.faceId);
+          return face ? [{ face, corners: s.corners }] : [];
+        });
+        return used.length ? [{ id: field.id, geometry: panelGeometry(used, el) }] : [];
+      }),
       marks,
       surfaces,
       bottom,
@@ -527,6 +553,13 @@ function Floor({
                     opacity={flags.ghost ? 0.6 : 1}
                   />
                   <Edges color="#6d4633" />
+                </mesh>
+              ))}
+            {flags.covering &&
+              model.pv.map((f) => (
+                <mesh key={f.id} geometry={f.geometry} raycast={() => {}}>
+                  <meshStandardMaterial color={PV_COLOR} side={DoubleSide} />
+                  <Edges color="#c3d3e6" threshold={1} />
                 </mesh>
               ))}
             {model.marks.map((x) => (

@@ -23,6 +23,7 @@ import {
   type FinishIssue,
   finishQuantities,
   foundationTakeoff,
+  pvLayout,
   roofTakeoff,
   stairTakeoff,
   masonryQuantities,
@@ -116,6 +117,8 @@ export type BomSpec =
   /** Střecha; `size` je tloušťka vrstvy, průřez dřeva nebo rozměr okna v mm. */
   | { group: 'roof'; kind: RoofPart; name: string; size: number[] }
   | { group: 'stairs'; kind: StairPart; name: string }
+  /** Fotovoltaické panely rozložené na střeše. */
+  | { group: 'pv'; name: string; wp: number }
   | {
       group: 'work';
       job:
@@ -538,7 +541,13 @@ export function projectBom(p: Project, catalog: Catalog, cables: CableTable): Pr
   }
 
   // ------------------------------------------------------------------ základy, schody, střecha a dokončovací práce
-  const surfaces = [...foundationLines(p), ...stairLines(p), ...roofLines(p), ...finishLines(p)];
+  const surfaces = [
+    ...foundationLines(p),
+    ...stairLines(p),
+    ...roofLines(p),
+    ...pvLines(p),
+    ...finishLines(p),
+  ];
   const addFinishes = (work: boolean) => {
     for (const l of surfaces)
       if ((l.spec.group === 'work') === work)
@@ -699,6 +708,33 @@ export function foundationLines(p: Project): BomLine[] {
   return [...lines.values()]
     .map((row) => withSources(row, row.sources))
     .sort((a, b) => order(a) - order(b));
+}
+
+/** Panely rozložené na střeše; pole zadaná jen výkonem kusy nemají. */
+export function pvLines(p: Project): BomLine[] {
+  const panel = p.energy?.panel;
+  const { lines, add } = constructionLines();
+  for (const field of p.energy?.pv ?? []) {
+    const { layout } = pvLayout(p, field);
+    const roof = p.roofs?.find((r) => r.id === field.mount?.roofId);
+    if (!layout?.count || !roof || !panel?.wp) continue;
+    add(
+      'pv:' + JSON.stringify([panel.name, panel.wp]),
+      { group: 'pv', name: panel.name, wp: panel.wp },
+      'ks',
+      {
+        id: field.id as Id,
+        at: { kind: 'floor', id: roof.floorId },
+        label: field.name,
+        roomId: null,
+        qty: layout.count,
+      },
+    );
+  }
+  return [...lines.values()].map((row) => ({
+    ...withSources(row, row.sources),
+    trade: 'electrical' as const,
+  }));
 }
 
 /** Schodiště: beton a pojmenované povrchy, ke každému řádek práce. */

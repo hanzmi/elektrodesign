@@ -79,6 +79,9 @@ import { poeReport } from '@ed/lowvoltage';
 import {
   earthingQuantities,
   energyReport,
+  energyYear,
+  pvWiring,
+  resolveEnergy,
   floorHeating,
   heatLoss,
   proposeFloorHeating,
@@ -99,6 +102,8 @@ import {
   masonryPlan,
   finishQuantities,
   foundationTakeoff,
+  faceTilt,
+  pvSurfaces,
   roofSites,
   roofTakeoff,
   stairTakeoff,
@@ -1015,7 +1020,34 @@ const handlers: Handlers = {
       if (!day) throw new Error('Den energetického modelu neexistuje.');
       return { day };
     }
-    return { energy: p.energy ?? {}, days: days.map(({ steps: _steps, ...rest }) => rest) };
+    return {
+      energy: p.energy ?? {},
+      days: days.map(({ steps: _steps, ...rest }) => rest),
+      surfaces: pvSurfaces(p).map(({ roofId, side, faces }) => ({
+        roofId,
+        side,
+        name: faces[0]!.name,
+        tiltDeg: faceTilt(faces[0]!),
+      })),
+      roof: resolveEnergy(p).fields.flatMap(({ field, layout, issues }) =>
+        field.mount
+          ? [
+              {
+                fieldId: field.id,
+                issues,
+                ...(layout && {
+                  count: layout.count,
+                  kwp: layout.kwp,
+                  tiltDeg: layout.tiltDeg,
+                  azimuthDeg: layout.azimuthDeg,
+                }),
+              },
+            ]
+          : [],
+      ),
+      wiring: pvWiring(p),
+      year: energyYear(p),
+    };
   },
   foundation_check(p) {
     const t = foundationTakeoff(p);

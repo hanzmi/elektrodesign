@@ -30,6 +30,7 @@ export * from './wall-elevation';
 export * from './building-model';
 export * from './foundation';
 export * from './roof';
+export * from './pv-layout';
 export * from './stairs';
 export * from './masonry';
 export * from './web-map';

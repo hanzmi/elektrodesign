@@ -1052,11 +1052,16 @@ export const actions: Action[] = [
   ),
   a(
     'energy.check',
-    'Ověřit bilanci FVE, baterie, wallboxu a zálohy',
+    'Rozložit panely na střechu, zkontrolovat stringy, ověřit bilanci dne i roku a návratnost FVE',
     'Elektro → Energie a FVE',
     '',
-    { 'Ribbon.tsx': ['energy.open'], 'editor/EnergyDialog.tsx': ['*'] },
-    'energy',
+    {
+      'Ribbon.tsx': ['energy.open'],
+      'editor/EnergyDialog.tsx': ['*'],
+      'editor/PvSections.tsx': ['*'],
+      'editor/HourlyField.tsx': ['*'],
+    },
+    'energy pv',
     'Fotovoltaika, baterie a řízení spotřeby',
   ),
   a(
