@@ -137,6 +137,22 @@ zaokrouhlení štěrku na m³.
 Verze 70 přidává prázdné seznamy tabulí a vrstev. Zbývá: ruční detail u malých prostupů, potvrzený
 detail napojení různých sítí, oblasti s povolenými styky, tažení dílů myší a tisk nářezu (část 8).
 
+## Část 6a: síť zemniče a spoje
+
+- Zemnič podle pasů (#282) vede po ose nebo od vnějšího líce, v zadané výšce nad dolní hranou pasu.
+  Na stupni přibude svislý úsek. Výsledek je běžná trasa, kterou jde dál upravit.
+- Spoj vzniká jen tam, kde se vodiče opravdu potkají: podélný, T, kříž, přechod, tyč nebo více vodičů.
+  Vložený uzel ani ohyb spoj není, dokud v něm uživatel vodič nerozdělí. Křížení v půdorysu se samo
+  nespojí.
+- Provedení spoje (#283) drží svorku, přesah, ochranu a vodiče a prostředí, pro které platí. Každý druh
+  spoje má výchozí provedení, jednotlivý spoj může mít výjimku. Nic se nepředvyplňuje.
+- Prostředí (beton, zemina, vzduch) se bere ze základů a úrovně terénu. Bez terénu zůstane neurčené.
+- Páska na spoj je jeden nepřerušený kus, počet rolí je proto ze skutečného dělení, ne z délky.
+- Zkušební svorka je samostatný prvek a jako další spoj se nepočítá.
+
+Verze 71 nic nepřevádí, provedení spojů je nové nepovinné pole. Zbývá dělení pásoviny (#284) a vývody
+(#285).
+
 ## Otázky pro uživatele
 
 - Čím má být určen vlastník objemu, když se potkají dva různé betony? Zatím rozhoduje šířka a

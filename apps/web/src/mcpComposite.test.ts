@@ -1962,6 +1962,63 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(project().energy).toBeUndefined();
   });
 
+  it('zemnič podle pasů a spoje: cesta z kontroly, provedení, výjimka a nákup bez okna', async () => {
+    const floorId = project().floorOrder[0]!;
+    const corner = [
+      [0, 0],
+      [10000, 0],
+      [10000, 8000],
+      [0, 8000],
+    ].map(([x, y]) => ({ x: x! - 40000, y: y! - 40000 }));
+    await edit([
+      command('foundation.saveStrip', {
+        name: 'Zkušební pas',
+        widthMm: 500,
+        heightMm: 800,
+        topMm: -200,
+        axes: corner.map((a, i) => ({ floorId, a, b: corner[(i + 1) % 4] })),
+      }),
+    ]);
+    session.approve(pending!);
+    const { stripPaths } = (await call('earthing_check', {
+      strips: { from: 'axis', aboveMm: 100 },
+    })) as { stripPaths: { floorId: string; points: { zMm: number }[]; closed: boolean }[] };
+    expect(stripPaths).toHaveLength(1);
+    expect(stripPaths[0]!.closed).toBe(true);
+    const material = 'FeZn 30 × 4';
+    await edit([
+      command('route.addPath', {
+        ...stripPaths[0]!,
+        laying: 'floorConduit',
+        zMm: stripPaths[0]!.points[0]!.zMm,
+        pipe: { discipline: 'earthing', medium: 'electrode', material },
+      }),
+      command('earthing.saveDetail', {
+        name: 'Podélný',
+        kinds: ['splice'],
+        clamp: { name: 'SR 02', code: '', count: 2, packSize: null },
+        protection: { kind: 'none' },
+        materials: [material],
+        environments: ['concrete', 'soil', 'air'],
+        asDefault: true,
+      }),
+    ]);
+    session.approve(pending!);
+    type Net = { items: { nodeId: string }[]; closed: boolean };
+    const check = async (view: string) => (await call('earthing_check', { view })) as Net;
+    const bends = await check('bends');
+    expect(bends.closed).toBe(true);
+    expect(bends.items).toHaveLength(4);
+    expect((await check('joints')).items).toEqual([]);
+    await edit([command('earthing.setJoint', { nodeId: bends.items[0]!.nodeId, split: true })]);
+    session.approve(pending!);
+    expect((await check('joints')).items).toMatchObject([
+      { kind: 'splice', detail: { name: 'Podélný' }, own: false },
+    ]);
+    expect((await check('purchase')).items).toMatchObject([{ name: 'SR 02', qty: 2, joints: 1 }]);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+  });
+
   it('uzemnění: vodiče, tyč, přípojnice a podklady, schválení, výkaz, .edc, vrácení, zastarání a zámek', async () => {
     const floorId = project().floorOrder[0]!;
     const wire = (medium: string, zMm: number, points: object[]) =>
@@ -2004,7 +2061,7 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(codes).toContain('downsFew');
     expect(codes).not.toContain('rodOpen');
     expect(gaps).toEqual(['lpsSource', 'maxSpacingM', 'measuredOhm']);
-    expect(await check('inputs')).toEqual({ earthing: inputs });
+    expect(await check('inputs')).toEqual({ earthing: inputs, earthwork: null });
     const metres = (await check('quantities')).items.filter((x) => x['item'] === 'pipe');
     expect(metres.map((x) => [x['medium'], x['qty']])).toEqual(
       expect.arrayContaining([

@@ -683,11 +683,31 @@ export const features = {
   earthing_check: {
     mode: 'read',
     description:
-      'Uzemnění, hromosvod a ochranné pospojování. view: issues = nálezy s místem a gaps = chybějící podklady, downs = svody se spojením, zkušební svorkou a rozestupem po uzavřeném vedení, panels = hlavní rozvaděče a jejich SPD, bonds = vývody pospojování, quantities = vodiče v metrech a kusy, inputs = zadané podklady. Vodiče kreslí route.addPath s pipe {discipline: earthing, medium: electrode | airTermination | downConductor | bonding, material}, jímač, zemnicí tyč a zkušební svorku unit.save (airRod, earthRod, testJoint), hlavní přípojnici a vývody prvky GEN-MET a GEN-POSP. Připojí se k nejbližšímu uzlu vodiče do 300 mm. Podklady zapisuje project.setEarthing a nahradí celé předchozí zadání. Meze, třídu ochrany ani průřezy aplikace nenavrhuje, hodnoty zadejte jen s doloženým zdrojem. Prostupy vodičů vrátí space_check.',
+      'Uzemnění, hromosvod a ochranné pospojování. view: issues = nálezy s místem a gaps = chybějící podklady, downs = svody se spojením, zkušební svorkou a rozestupem po uzavřeném vedení, panels = hlavní rozvaděče a jejich SPD, bonds = vývody pospojování, quantities = vodiče v metrech a kusy, inputs = zadané podklady a provedení spojů (earthwork), joints = skutečné spoje s druhem, vodiči, prostředím, provedením a issues, crossings = křížení bez spojení (gapMm = svislá vzdálenost), openEnds = volné konce, bends = ohyby bez spoje, purchase = svorky a ochrana s baleními. Zemnič podle pasů: strips {from axis = po ose nebo face = od vnějšího líce, insetMm, aboveMm = nad dolní hranou pasu, runId = jen jeden úsek} vrátí stripPaths, jejichž body a closed předejte do route.addPath. Křížení ve stejné výšce spojí route.joinCrossing {edgeIds}. Provedení uloží earthing.saveDetail (svorka, přesah lapMm, ochrana s perJoint a packSize, vodiče, prostředí), výchozí pro druh earthing.setDefault, výjimku nebo rozdělení vodiče v ohybu earthing.setJoint {nodeId, detailId, split}. Svorky, přesahy a spotřebu ochrany nenavrhuj, dodá je uživatel z projektu nebo od výrobce. Vodiče kreslí route.addPath s pipe {discipline: earthing, medium: electrode | airTermination | downConductor | bonding, material}, jímač, zemnicí tyč a zkušební svorku unit.save (airRod, earthRod, testJoint), hlavní přípojnici a vývody prvky GEN-MET a GEN-POSP. Připojí se k nejbližšímu uzlu vodiče do 300 mm. Podklady zapisuje project.setEarthing a nahradí celé předchozí zadání. Meze, třídu ochrany ani průřezy aplikace nenavrhuje, hodnoty zadejte jen s doloženým zdrojem. Prostupy vodičů vrátí space_check.',
     schema: z.strictObject({
       view: z
-        .enum(['issues', 'downs', 'panels', 'bonds', 'quantities', 'inputs'])
+        .enum([
+          'issues',
+          'downs',
+          'panels',
+          'bonds',
+          'quantities',
+          'inputs',
+          'joints',
+          'crossings',
+          'openEnds',
+          'bends',
+          'purchase',
+        ])
         .default('issues'),
+      strips: z
+        .strictObject({
+          from: z.enum(['axis', 'face']),
+          insetMm: z.number().default(0),
+          aboveMm: z.number().default(0),
+          runId: z.string().max(80).optional(),
+        })
+        .optional(),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
     }),

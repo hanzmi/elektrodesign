@@ -6638,7 +6638,8 @@
         "setEdgeRoute": "Zařadit úsek k trase",
         "splitEdge": "Rozdělit úsek trasy",
         "updateEdge": "Upravit úsek trasy",
-        "applyPipes": "Použít navržené potrubí"
+        "applyPipes": "Použít navržené potrubí",
+        "joinCrossing": "Spojit křížení uzemnění"
       },
       "site": {
         "removeCost": "Smazat výdaj",
@@ -6735,6 +6736,12 @@
       "meter": {
         "save": "Uložit měřič",
         "remove": "Smazat měřič"
+      },
+      "earthing": {
+        "saveDetail": "Uložit provedení spoje uzemnění",
+        "removeDetail": "Smazat provedení spoje uzemnění",
+        "setDefault": "Změnit výchozí provedení spojů",
+        "setJoint": "Změnit spoj uzemnění"
       }
     }
   },
@@ -8473,5 +8480,106 @@
     },
     "copies": "V tomto prohlížeči je víc kopií této stavby, třeba po obnovení zálohy. Změny se proto samy nepřenášejí.",
     "copyAsk": "V Moje stavby je další kopie této stavby. Přenesením se podoba otevřené kopie pošle i ostatním. Přenést?"
+  },
+  "earthwork": {
+    "title": "Síť a spoje",
+    "length": "Zemnič {{v}} m",
+    "closed": "uzavřený",
+    "notClosed": "neuzavřený",
+    "joints": "spojů {{n}}, nevyřešených {{open}}",
+    "strips": {
+      "title": "Vést podle pasů",
+      "from": "Poloha",
+      "axis": "po ose pasu",
+      "face": "od vnějšího líce",
+      "inset": "Vzdálenost od líce (mm)",
+      "above": "Nad dolní hranou pasu (mm)",
+      "material": "Vodič",
+      "run": "Kudy",
+      "loop": "celý obvod",
+      "add": "Přidat zemnič",
+      "none": "Pasy netvoří uzavřený obvod. Vyberte jednotlivé úseky."
+    },
+    "openEnds": "Volné konce: {{n}}",
+    "crossings": "Křížení bez spojení: {{n}}",
+    "apart": "výškově oddělené o {{v}} mm",
+    "joinHere": "Spojit zde",
+    "show": "Ukázat",
+    "list": "Spoje: {{n}}",
+    "noJoints": "V síti zatím není žádný spoj. Ohyb stejného vodiče spoj není.",
+    "kind": {
+      "splice": "podélný spoj",
+      "tee": "odbočka T",
+      "cross": "kříž",
+      "transition": "přechod vodičů",
+      "rod": "tyč nebo jímač",
+      "multi": "víc vodičů"
+    },
+    "env": {
+      "concrete": "v betonu",
+      "soil": "v zemině",
+      "air": "nad terénem",
+      "null": "prostředí neurčeno"
+    },
+    "ready": "vyřešeno",
+    "detail": "Provedení",
+    "byDefault": "výchozí ({{name}})",
+    "unset": "nevybráno",
+    "ownNote": "Výjimka jen pro tento spoj.",
+    "split": "Rozdělit vodič v ohybu",
+    "bends": "Ohyby: {{n}}",
+    "unsplit": "Zrušit rozdělení",
+    "splitDone": "Vodič je tu rozdělený podélným spojem.",
+    "issue": {
+      "detail": "Vyberte provedení spoje.",
+      "kind": "Vybrané provedení není pro tento druh spoje.",
+      "material": "Výrobce provedení pro tento vodič neuvádí.",
+      "environment": "Výrobce provedení pro toto prostředí neuvádí.",
+      "unverified": "U provedení chybí vodiče nebo prostředí, pro které platí.",
+      "protection": "Rozhodněte o ochraně proti korozi.",
+      "amount": "Chybí spotřeba ochrany na spoj.",
+      "noMaterial": "Úsek nemá zadaný vodič."
+    },
+    "details": "Provedení spojů: {{n}}",
+    "detailsHint": "Svorku, přesah a ochranu zadejte podle projektu a výrobce. Aplikace je nenavrhuje.",
+    "addDetail": "Přidat provedení",
+    "removeDetail": "Smazat provedení",
+    "useFor": "Výchozí pro {{kind}}",
+    "useCount": "převezme {{n}}, výjimek {{own}}",
+    "field": {
+      "name": "Název",
+      "kinds": "Pro druhy spojů",
+      "clamp": "Svorka",
+      "clampCode": "Kód svorky",
+      "clampCount": "Svorek na spoj",
+      "clampPack": "Svorek v balení",
+      "lapMm": "Přesah vodičů (mm)",
+      "protection": "Ochrana proti korozi",
+      "product": "Výrobek ochrany",
+      "unit": "Jednotka",
+      "perJoint": "Spotřeba na spoj",
+      "packSize": "V balení nebo roli",
+      "materials": "Vodiče podle výrobce",
+      "environments": "Prostředí podle výrobce",
+      "source": "Zdroj údajů"
+    },
+    "materialsHint": "oddělte středníkem",
+    "noClamp": "beze svorky",
+    "protection": {
+      "unset": "neurčeno",
+      "none": "bez ochrany podle podkladu",
+      "product": "výrobek"
+    },
+    "buy": "Nákup na spoje",
+    "joint": "Spojů",
+    "qty": "Spotřeba",
+    "packs": "Balení",
+    "pack": "{{n}} × {{size}} {{unit}}, zbude {{rest}}",
+    "unknown": "spotřeba není zadaná",
+    "tooLong": "kus je delší než role",
+    "bom": {
+      "clamp": "Svorka uzemnění",
+      "protection": "Ochrana spoje"
+    }
   }
 }

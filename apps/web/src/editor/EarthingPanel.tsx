@@ -8,6 +8,7 @@ import { useCatalog } from '../catalog';
 import { catalogGroupOf } from '../catalog-groups';
 import { quantityName } from '../serviceText';
 import { useProjectStore } from '../store';
+import { EarthingJoints } from './EarthingJoints';
 import { OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
 
@@ -18,7 +19,16 @@ const NUMBERS = ['minDowns', 'maxSpacingM', 'maxOhm', 'measuredOhm'] as const;
 const TEXTS = ['lpsSource', 'limitsSource', 'measuredBy'] as const;
 
 /** Uzemnění, hromosvod a pospojování: podklady, spojitost, svody, SPD, prostupy a soupis. */
-export function EarthingPanel({ onDraw }: { onDraw: () => void }) {
+export function EarthingPanel({
+  onDraw,
+  joint = null,
+  onJoint,
+}: {
+  onDraw: () => void;
+  /** Spoj zvýrazněný v nákresu základů. */
+  joint?: Id | null;
+  onJoint?: (nodeId: Id | null) => void;
+}) {
   const { t } = useTranslation();
   const { byCode } = useCatalog();
   const store = useProjectStore();
@@ -124,6 +134,8 @@ export function EarthingPanel({ onDraw }: { onDraw: () => void }) {
           </button>
         ))}
       </div>
+
+      <EarthingJoints joint={joint} onJoint={onJoint} jump={jump} />
 
       <h4>{t('earthing.inputs')}</h4>
       <div className="heat-fields">

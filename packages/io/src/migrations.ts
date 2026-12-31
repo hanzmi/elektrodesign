@@ -547,6 +547,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 70,
     };
   },
+  // provedení spojů uzemnění je nepovinné, starší projekt ho nemá
+  70: (raw) => ({ ...raw, schemaVersion: 71 }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

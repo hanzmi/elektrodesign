@@ -787,6 +787,7 @@ const projectFields = {
   heat: true,
   energy: true,
   earthing: true,
+  earthwork: true,
   foundation: true,
   roofs: true,
   stairs: true,

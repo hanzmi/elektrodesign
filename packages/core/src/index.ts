@@ -9,6 +9,7 @@ export * from './commands';
 export * from './cost-commands';
 export * from './finish-commands';
 export * from './energy';
+export * from './earthwork';
 export * from './foundation';
 export * from './foundation-mesh';
 export * from './roof';

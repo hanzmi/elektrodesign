@@ -56,6 +56,10 @@ it('koeficienty rozlišují nulu a nezadáno', () => {
   });
   expect(run(setGroupWaste({ group: 'cable', pct: null })).costSettings!.wastePct).toEqual({});
   expect(() => run(setGroupWaste({ group: 'work', pct: 5 }))).toThrow('skupina');
+  for (const group of ['foundation', 'stairs', 'roof', 'pv', 'earthJoint'])
+    expect(run(setGroupWaste({ group, pct: 5 })).costSettings!.wastePct).toMatchObject({
+      [group]: 5,
+    });
   expect(() => editorCommand('cost.updateSettings', { reservePct: -1 })).toThrow();
   expect(() => run(updateCostItem({ key: 'work:hole', wastePct: 5 }))).toThrow('Práce');
 });

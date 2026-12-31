@@ -71,6 +71,10 @@
 
 **Síť do desky po tabulích.** V Základové desce je nová karta Síť. Zadáte tabuli podle výrobce, vrstvy, krytí a přesah v celých okách nebo v mm, zvlášť po délce a po šířce. Tlačítko Navrhnout pokládku rozmístí tabule s ohledem na otvory, řezání, otočení, zbytky ze skladu i zamčené díly a ukáže nářezový plán. Každý styk se kontroluje po celé délce, volitelně mezi skutečnými krajními dráty. Hotová pokládka jde do výkazu v kusech, jinak síť zůstává v m² bez přesahů. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Zemnič podle pasů a spoje.** V Základech pod Uzemněním vedete zemnič jedním tlačítkem po obvodu pasů, po ose nebo v zadané vzdálenosti od líce, ve výšce nad dolní hranou pasu i přes výškové stupně. Aplikace sama pozná podélné spoje, odbočky, kříže a přechody vodičů a ukáže je v nákresu. Křížení bez spojení a volné konce vypíše, křížení ve stejné výšce spojíte tlačítkem. Pro každý druh spoje zadáte provedení se svorkou a ochranou proti korozi, u jednotlivého spoje můžete zvolit výjimku. Svorky a páska se sečtou podle balení a jsou ve výkazu i v rozpočtu.
+
+**Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.

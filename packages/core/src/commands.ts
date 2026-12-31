@@ -118,7 +118,7 @@ export const setFloorFlags = defineCommand<{ id: Id; locked?: boolean; origin?: 
 
 /** Klíč řádku společného výkazu. */
 export const isBomKey = (key: string) =>
-  /^(device|frame|box|accessory|pipe|fitting|unit|cable|panel|work|rack|network|masonry|lintel|ring|insulation|layer|ledPart|masonryAux|finish|drywall):/.test(
+  /^(device|frame|box|accessory|pipe|fitting|unit|cable|panel|work|rack|network|masonry|lintel|ring|insulation|layer|ledPart|masonryAux|finish|drywall|foundation|stairs|roof|pv|earthJoint):/.test(
     key,
   );
 

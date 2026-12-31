@@ -77,6 +77,7 @@ import {
 } from '@ed/electrical';
 import { poeReport } from '@ed/lowvoltage';
 import {
+  earthingNetwork,
   earthingQuantities,
   energyReport,
   energyYear,
@@ -123,6 +124,7 @@ import {
   rowBalance,
 } from '@ed/geometry';
 import {
+  earthingPurchase,
   earthingReport,
   dcBalance,
   ledChannelLoads,
@@ -142,7 +144,13 @@ import {
   createUlidGenerator,
   isPrivateField,
 } from '@ed/core';
-import { diffBuilding, pickBuilding, resolveFloorRooms } from '@ed/geometry';
+import {
+  type StripPathOptions,
+  diffBuilding,
+  pickBuilding,
+  resolveFloorRooms,
+  stripPaths,
+} from '@ed/geometry';
 import { type ItemOf, knxFunctionReport, lightGaps, roomLight } from '@ed/electrical';
 import { type Comparable, type Feature, features } from './mcpFeatures';
 import {
@@ -1017,8 +1025,22 @@ const handlers: Handlers = {
       }),
     };
   },
-  earthing_check(p, item, { view, offset, limit }) {
-    if (view === 'inputs') return { earthing: p.earthing ?? {} };
+  earthing_check(p, item, { view, strips, offset, limit }) {
+    if (strips) return { stripPaths: stripPaths(p, strips as StripPathOptions) };
+    if (view === 'inputs') return { earthing: p.earthing ?? {}, earthwork: p.earthwork ?? null };
+    if (view === 'joints' || view === 'crossings' || view === 'openEnds' || view === 'bends') {
+      const net = earthingNetwork(p);
+      return {
+        ...page<object>(net[view], { offset, limit }),
+        closed: net.closed,
+        counts: earthingPurchase(p).counts,
+      };
+    }
+    if (view === 'purchase')
+      return page<object>(
+        earthingPurchase(p).lines.map(({ nodeIds: _nodeIds, ...x }) => x),
+        { offset, limit },
+      );
     const report = earthingReport(p, item);
     const rows: object[] =
       view === 'quantities'
