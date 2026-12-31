@@ -90,6 +90,12 @@ export const scenarios: Scenario[] = [
     tools: ['list_history', 'undo_proposal', 'preview_edit'],
   },
   {
+    name: 'Přenos mezi zařízeními',
+    files: ['ShareDevices.tsx'],
+    tools: [],
+    except: 'Odkaz obsahuje klíč ke stavbě. Zapíná ho a ukončuje jen uživatel.',
+  },
+  {
     name: 'Zálohy a obnova',
     files: ['BackupList.tsx'],
     tools: ['list_backups', 'compare_backup', 'preview_create_backup', 'preview_restore_backup'],

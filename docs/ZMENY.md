@@ -48,6 +48,8 @@
 
 **Na stavbě.** Telefon má vlastní zobrazení: výkres jen ke čtení přes celou obrazovku, posun jedním prstem a přiblížení dvěma. Klepnutím na prvek, místnost nebo stěnu uvidíte údaje, třeba výšku nad podlahou a obvod, a odtud rovnou nahlásíte vadu s vyplněným místem. Dole přepínáte Přehled, Úkoly, Vady a Deník. Zapnete ho v horní liště na úzké obrazovce nebo v Domů → Nastavení. Projekt se tím nemění a volba platí jen pro dané zařízení.
 
+**Stejná stavba v počítači i v telefonu.** Domů → Moje stavby → Další zařízení vytvoří odkaz a QR kód. Druhé zařízení přes něj stavbu otevře a obě se pak dorovnávají, i když se v nich pracovalo zároveň. Stavba se šifruje už v prohlížeči a klíč je jen v odkazu, takže ji server neumí přečíst. Kdo odkaz má, může stavbu číst i měnit. Kopie na serveru zmizí po ukončení sdílení nebo po půl roce bez použití. Dokud sdílení nezapnete, z prohlížeče nic neodchází.
+
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.
 
 **Stav zdrojů 12/24 V je u rozvaděče.** Z lišty Elektro zmizel. Najdete ho u rozvaděče, ve kterém zdroje jsou, v pravém panelu i pod čelním pohledem, a u samostatného zdroje v místnosti.
