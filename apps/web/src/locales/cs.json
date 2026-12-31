@@ -7136,9 +7136,14 @@
     "move_few": "{{name}} o {{count}} dny",
     "move_many": "{{name}} o {{count}} dne",
     "move_other": "{{name}} o {{count}} dní",
-    "shift": "Posunout navazující etapy",
-    "fixed": "Probíhající a hotové etapy se neposouvají, jejich data upravte ručně.",
-    "legend": "Klepnutím na pruh etapu nebo úkol upravíte, trojúhelníkem u názvu rozbalíte úkoly. Kosočtverec je milník, šipka mezi pruhy návaznost."
+    "shift": "Posunout navazující etapy a úkoly",
+    "fixed": "Probíhající a hotové etapy a úkoly se neposouvají, jejich data upravte ručně.",
+    "legend": "Klepnutím na pruh etapu nebo úkol upravíte, trojúhelníkem u názvu rozbalíte úkoly. Kosočtverec je milník, šipka mezi pruhy návaznost.",
+    "taskConflict": "Úkol {{name}} začíná dřív, než dovolí úkol {{before}}. Nejdřív může {{date}}.",
+    "extend_one": "konec etapy {{name}} o {{count}} den",
+    "extend_few": "konec etapy {{name}} o {{count}} dny",
+    "extend_many": "konec etapy {{name}} o {{count}} dne",
+    "extend_other": "konec etapy {{name}} o {{count}} dní"
   },
   "task": {
     "list": "Úkoly etapy {{name}}",
@@ -7182,7 +7187,12 @@
       "out": "Úkol už je na nejvyšší úrovni.",
       "up": "Úkol je na své úrovni první.",
       "down": "Úkol je na své úrovni poslední."
-    }
+    },
+    "after": "Navazuje na",
+    "addAfter": "+ Předchozí úkol",
+    "afterTask": "Začne po úkolu",
+    "pick": "Vyberte úkol",
+    "waits": "čeká na: {{names}}"
   },
   "priceImport": {
     "open": "Načíst ceník",
@@ -7461,5 +7471,31 @@
     "total": "Cena po schválených změnách",
     "signCustomer": "Za objednatele: datum, jméno a podpis",
     "signSupplier": "Za zhotovitele: datum, jméno a podpis"
+  },
+  "board": {
+    "view": "Zobrazení úkolů",
+    "views": {
+      "list": "Osa a seznam",
+      "board": "Nástěnka"
+    },
+    "title": "Nástěnka úkolů",
+    "columns": "Sloupce nástěnky",
+    "group": "Sloupce podle",
+    "groups": {
+      "state": "Podle postupu",
+      "stage": "Podle etapy",
+      "who": "Podle osoby",
+      "priority": "Podle priority"
+    },
+    "state": {
+      "todo": "Nezahájené",
+      "active": "Probíhají",
+      "done": "Hotové"
+    },
+    "nobody": "Bez osoby",
+    "move": "Přesunout úkol {{name}} do sloupce",
+    "empty": "Zatím žádný úkol. Přidáte ho v zobrazení Osa a seznam.",
+    "hint": "Kartu přetáhněte, nebo jí vyberte sloupec. Nadřazené úkoly karty nemají, jejich postup se počítá z podúkolů.",
+    "hintStage": "Kartu přetáhněte, nebo jí vyberte sloupec. Podúkol přesunutý do jiné etapy tam bude samostatným úkolem."
   }
 }

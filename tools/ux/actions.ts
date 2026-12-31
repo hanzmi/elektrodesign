@@ -2270,6 +2270,15 @@ export const actions: Action[] = [
     'diary',
     DIARY,
   ),
+  a(
+    'site.board',
+    'Přesouvat úkoly na nástěnce mezi sloupci podle postupu, etapy, osoby nebo priority',
+    'Řízení → Harmonogram → Nástěnka',
+    '',
+    { 'editor/TaskBoard.tsx': ['*'] },
+    'task-board',
+    DIARY,
+  ),
 
   // Výkresy a MCP
   a(

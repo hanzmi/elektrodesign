@@ -500,6 +500,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
     }),
     schemaVersion: 60,
   }),
+  // úkoly mohou navazovat na jiné úkoly
+  60: (raw) => ({ ...raw, schemaVersion: 61 }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

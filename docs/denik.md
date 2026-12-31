@@ -94,7 +94,9 @@ Výpočet je v `packages/electrical/src/site-cost.ts`, příkazy v `packages/cor
 - **Úkoly** jdou skládat do podúkolů v libovolné hloubce. Enter zapíše úkol a nabídne další. Úroveň a pořadí mění tlačítka v podrobnostech úkolu nebo Alt+Shift+šipka na jeho řádku.
 - **Nadřazený úkol** přebírá termíny a postup z podúkolů. Jeho splnění označí i všechny podúkoly.
 - **Časová osa** ukáže etapy s termínem, dnešek, milníky a návaznosti. Klepnutí na pruh otevře úpravu etapy.
-- **Navazuje na** určí, po které etapě a s jakým odstupem má etapa začít. Začíná-li dřív, osa to napíše. Termíny změní až tlačítko **Posunout navazující etapy**: posune jen plánované etapy, na později a i s jejich nesplněnými úkoly.
+- **Navazuje na** určí, po které etapě a s jakým odstupem má etapa začít. Začíná-li dřív, osa to napíše. Termíny změní až tlačítko **Posunout navazující etapy a úkoly**: posune jen plánované etapy, na později a i s jejich nesplněnými úkoly.
+- **Úkol může navazovat na jiný úkol**, i z jiné etapy. Nastaví se v podrobnostech úkolu. Dokud předchozí úkol není splněný, je u něj napsáno, na co čeká. Tlačítko posunu posune i nezahájené úkoly a protáhne konec etapy, pokud se do ní nevejdou. Předem vypíše, co se změní.
+- **Nástěnka** ukazuje úkoly všech etap jako karty ve sloupcích podle postupu, etapy, osoby nebo priority. Kartu přetáhnete, nebo jí vyberete sloupec. Přesun do Probíhají zapíše postup 50 %, pokud úkol žádný nemá.
 - Dny jsou kalendářní, víkendy a svátky se nepřeskakují.
 
 Model je v `packages/core/src/site-stages.ts`, výpočet termínů v `packages/core/src/site-schedule.ts`.

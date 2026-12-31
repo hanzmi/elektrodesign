@@ -33,3 +33,15 @@ Mimo rozsah: načtení firmy z ARES, výměna s adresářem telefonu, adresář 
 - Prošlá záruka se už nepřipomíná.
 
 Mimo rozsah: odeslání reklamace e-mailem, různé záruky pro části jedné smlouvy.
+
+## 4. Úkoly: návaznosti a nástěnka
+
+- Úkol má seznam předchozích úkolů s odstupem ve dnech, i z jiných etap. Návaznost nadřazeného úkolu platí pro celou větev.
+- Uložení odmítne kruh. Do pořadí patří i etapy a nadřazené úkoly, takže úkol nemůže navázat na vlastní nadřazený úkol ani jít proti návaznosti etap.
+- Posun hýbe jen nezahájenými úkoly, na později a se stejnou délkou. Konec etapy se protáhne, jen když se do ní posunutý úkol nevejde. Protažení pak posune i navazující etapy.
+- Nástěnka má jen koncové úkoly. Sloupce jsou podle postupu, etapy, osoby nebo priority a přesun karty změní jen tento údaj.
+- Přesun do Probíhají zapíše postup 50 % jako MS Planner.
+
+Výpočet je v `packages/core/src/site-schedule.ts` a `site-board.ts`, verze schématu 61.
+
+Mimo rozsah: jiné druhy návazností než konec–začátek, vlastní sloupce, úkoly mimo etapy.
