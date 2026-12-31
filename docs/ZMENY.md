@@ -99,6 +99,8 @@
 
 **Kanalizace ze skutečných dílů.** Základy → Instalace nově skládá ležatou kanalizaci z trubek, kolen, odboček a redukcí, které si zapíšete do katalogu projektu. Tlačítko + na volném konci ukáže náhled dílu i se zasunutím, novou výšku dna a zbývající vzdálenost. K zadanému cíli aplikace doplní díly a řezy, upozorní na střet s pasem, výztuží nebo jinou trasou a do výkazu dá skutečné kusy místo odhadu v metrech. Stejnou sestavu otevře i Voda a odpady → Kontrola rozvodů → Kanalizace z dílů.
 
+**Odvětrání podloží.** Základy → Instalace → Odvětrání podloží rozdělí štěrkovou vrstvu podle pasů na pole a u každého ukáže, jestli má cestu až k vyústění. Potrubí se skládá ze skutečných dílů stejně jako kanalizace, ale nikdy se s ní nespojí. Kontrola zvlášť říká, kolik polí je napojených, kterým prostupům chybí detail a co je doložené o účinnosti. Koncentraci radonu aplikace neposuzuje. Doklady se po změně provedení samy označí k prověření.
+
 **Ceny základů, střechy, schodů a fotovoltaiky.** U těchto položek výkazu jde nově zapsat vlastní cenu, prořez i nabídku. Dřív aplikace zápis odmítla.
 
 **Rozpočet je součástí Řízení.** Najdete ho v Řízení → Rozpočet, z horní lišty i z Aktivních modulů zmizel. Zapíná a vypíná se s Řízením. Výdaje, vlastní práce a zůstatek materiálu mají jedinou část Řízení → Výdaje, dříve byly na dvou místech. Tlačítko s cenou u místnosti a prvku otevírá dál okno nad výkresem. Nabídky k jednotlivým položkám se v režimu Firma jmenují Nabídky k položkám, aby se nepletly s nabídkami dodavatelů. Přepínač Svépomocí / Firma je v Domů → Nastavení → Kdo staví.

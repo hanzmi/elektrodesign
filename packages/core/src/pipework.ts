@@ -206,6 +206,9 @@ export const pipePassageSchema = z.strictObject({
   stripId: id.nullable(),
   /** Pouzdro, utěsnění a jejich zdroj podle projektu. */
   solution: text,
+  /** Systém utěsnění a návaznost na izolaci proti radonu nebo vodě podle projektu. */
+  seal: text,
+  barrier: text,
   done: z.boolean(),
 });
 export type PipePassage = z.infer<typeof pipePassageSchema>;

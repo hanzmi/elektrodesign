@@ -999,6 +999,15 @@ export const actions: Action[] = [
     'Potrubí ze skutečných dílů',
   ),
   a(
+    'radon.edit',
+    'Zkontrolovat odvětrání podloží: pole, cesty k vyústění, prostupy, ventilátor a doklady',
+    'Stavba → Základy → Instalace → Odvětrání podloží, nebo Větrání → Kontrola rozvodů → Odvětrání podloží',
+    '',
+    { 'editor/Radon.tsx': ['*'], 'editor/RadonRecords.tsx': ['*'] },
+    'radon',
+    'Potrubí ze skutečných dílů',
+  ),
+  a(
     'foundation.edit',
     'Přepínat vrstvy v řezu, ověřit místo ve výkresu a spočítat pasy, desku, podsyp a výkop',
     'Stavba → Základy',

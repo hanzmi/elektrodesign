@@ -1,4 +1,4 @@
-import type { Id } from '@ed/core';
+import type { Id, PipeUse } from '@ed/core';
 import {
   type ServiceIssue,
   airBalance,
@@ -28,7 +28,14 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
   const store = useProjectStore();
   const [tab, setTab] = useState<'check' | 'routes' | 'sizing'>('check');
   const p = store.project;
-  const hidden = useModules((s) => s.disabled.includes('plan') || s.disabled.includes('water'));
+  const disabled = useModules((s) => s.disabled);
+  const hidden = disabled.includes('plan') || disabled.includes('water');
+  const radonHidden = disabled.includes('plan') || disabled.includes('ventilation');
+  const toParts = (use: PipeUse) => {
+    onClose();
+    useNavStore.setState({ foundationPart: { kind: 'pipe', id: null, stage: null, use } });
+    store.setMainView('foundation');
+  };
   const { report, balance, zones, quantities } = useMemo(() => {
     const report = serviceReport(p);
     return {
@@ -86,15 +93,20 @@ export function ServicesDialog({ onClose }: { onClose: () => void }) {
             {t(`services.tab.${x}`)}
           </button>
         ))}
+        {!radonHidden && (
+          <button
+            data-testid="services-radon"
+            title={t('services.radonPartsHint')}
+            onClick={() => toParts('radon')}
+          >
+            {t('services.radonParts')}
+          </button>
+        )}
         {!hidden && (
           <button
             data-testid="services-parts"
             title={t('services.fromPartsHint')}
-            onClick={() => {
-              onClose();
-              useNavStore.setState({ foundationPart: { kind: 'pipe', id: null, stage: null } });
-              useProjectStore.getState().setMainView('foundation');
-            }}
+            onClick={() => toParts('sewage')}
           >
             {t('services.fromParts')}
           </button>

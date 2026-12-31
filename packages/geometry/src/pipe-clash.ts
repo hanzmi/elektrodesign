@@ -149,6 +149,20 @@ function compute(p: Project, all: PipeAssembly[]): PipeClash[] {
   const out: PipeClash[] = [];
   const nodes = effectiveRouteNodes(p);
   const items = all.flatMap((a) => a.parts.map((x) => ({ a, x, bodies: pipeBodies(x) })));
+  // sousedé ve spojích, i mezi sestavami navázanými cílem nebo začátkem
+  const next = new Map(items.map(({ x }) => [x.part.id, new Set<Id>()]));
+  const join = (one: Id, two: Id | null | undefined) => {
+    if (!two || !next.has(two)) return;
+    next.get(one)!.add(two);
+    next.get(two)!.add(one);
+  };
+  for (const { a, x } of items) {
+    for (const e of x.ends) {
+      join(x.part.id, e.mate?.partId);
+      if (e.mark?.target?.kind === 'end') join(x.part.id, e.mark.target.partId);
+    }
+    if (!x.part.on && a.run.startTarget?.kind === 'end') join(x.part.id, a.run.startTarget.partId);
+  }
   const passages = p.pipework!.passages;
   const steel = (stripId: Id) =>
     !!p.foundation?.strips.find((s) => s.id === stripId)?.rebarKgPerM ||
@@ -208,18 +222,10 @@ function compute(p: Project, all: PipeAssembly[]): PipeClash[] {
       }
     }
     for (const other of items.slice(i + 1)) {
-      const joined =
-        x.ends.some((e) => e.mate?.partId === other.x.part.id) ||
-        x.ends.some((e) => linked(e.mark?.target, other.x.part.id)) ||
-        other.x.ends.some((e) => linked(e.mark?.target, x.part.id)) ||
-        // začátek jedné sestavy na konci druhé
-        (linked(a.run.startTarget, other.x.part.id) && !x.part.on) ||
-        (linked(other.a.run.startTarget, x.part.id) && !other.x.part.on);
+      const joined = next.get(x.part.id)!;
       // díly na stejném spojovacím kusu se u hrdel dotýkají
-      const siblings = x.ends.some(
-        (e) => e.mate && other.x.ends.some((v) => v.mate?.partId === e.mate!.partId),
-      );
-      if (joined || siblings) continue;
+      if (joined.has(other.x.part.id) || [...next.get(other.x.part.id)!].some((v) => joined.has(v)))
+        continue;
       let worst: { overlap: number; at: V3 } | null = null;
       for (const b of bodies)
         for (const c of other.bodies) {
@@ -283,5 +289,3 @@ function compute(p: Project, all: PipeAssembly[]): PipeClash[] {
   }
   return out;
 }
-const linked = (target: { kind: string; partId?: Id } | null | undefined, partId: Id) =>
-  target?.kind === 'end' && target.partId === partId;

@@ -376,12 +376,14 @@ const passageInput = z.strictObject({
   stripId: id.nullable(),
   /** null potvrzení zruší. */
   solution: z.string().trim().min(1).max(500).nullable(),
+  seal: pipePassageSchema.shape.seal.optional(),
+  barrier: pipePassageSchema.shape.barrier.optional(),
   done: z.boolean().optional(),
 });
 /** Potvrdí, jak díl prochází pasem nebo deskou. Otvor, pouzdro ani výztuž tím nevznikne. */
 export const savePipePassage = defineCommand<z.infer<typeof passageInput>>(
   'pipework.savePassage',
-  (d, { solution, done = false, ...where }, ctx) => {
+  (d, { solution, seal, barrier, done, ...where }, ctx) => {
     partOf(d, where.partId);
     if ((where.kind === 'strip') !== (where.stripId !== null))
       throw new CommandError('U prostupu pasem vyberte pas.');
@@ -393,7 +395,15 @@ export const savePipePassage = defineCommand<z.infer<typeof passageInput>>(
     );
     const rest = work.passages.filter((x) => x !== old);
     work.passages = solution
-      ? [...rest, { id: old?.id ?? ctx.ids.next(), ...where, solution, done }]
+      ? [
+          ...rest,
+          {
+            ...{ id: old?.id ?? ctx.ids.next(), ...where, solution },
+            seal: seal ?? old?.seal ?? '',
+            barrier: barrier ?? old?.barrier ?? '',
+            done: done ?? false,
+          },
+        ]
       : rest;
   },
   passageInput,

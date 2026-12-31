@@ -19,7 +19,7 @@ import {
 import { productRows } from './productRows';
 import { checkNewProducts, deriveProducts } from './mcpProducts';
 import * as alarm from './mcpAlarm';
-import { pipeProposal, pipeView } from './mcpPipework';
+import { pipeProposal, pipeView, radonView } from './mcpPipework';
 import { handoverRows } from './knxHandover';
 import { etsFile, participantRows } from './knxParticipants';
 import { simulation } from './mcpKnxSim';
@@ -992,6 +992,7 @@ const handlers: Handlers = {
   },
   service_check(p, _item, { view, pipes, offset, limit }) {
     if (pipes?.preview || pipes?.fill || pipes?.split) return pipeProposal(p, pipes);
+    if (view === 'radon') return radonView(p, { offset, limit });
     if (view.startsWith('pipe')) return pipeView(p, view, pipes?.runId, { offset, limit });
     const report = serviceReport(p);
     if (view === 'balance') return airBalance(p);

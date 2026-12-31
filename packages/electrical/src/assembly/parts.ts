@@ -1,4 +1,4 @@
-import type { Id, Point, Project } from '@ed/core';
+import type { Id, PipePassage, Point, Project } from '@ed/core';
 import {
   type LaidBlock,
   applyPlacement,
@@ -19,6 +19,7 @@ import {
   pipeCentre,
   pipeClashes,
   pipeProfiles,
+  radonReport,
   supplyOf,
 } from '@ed/geometry';
 import { type EarthPoint, earthingNetwork } from '@ed/services';
@@ -30,6 +31,7 @@ import type { DrawingTranslate } from '../panel/drawing';
 import type { FoundationPart } from '../project-bom';
 import type { Canvas, Rect } from './canvas';
 import type { SheetGroup } from './groups';
+import { radonSteps } from './radon';
 import type { AssemblyPart, AssemblyTable } from './sheets';
 
 export interface AssemblyFilter {
@@ -42,7 +44,7 @@ export interface AssemblyStep extends AssemblyPart {
   group: SheetGroup;
 }
 
-type Step = Omit<AssemblyStep, 'group'>;
+export type Step = Omit<AssemblyStep, 'group'>;
 
 const KIND: Record<FoundationPart['kind'], SheetGroup | null> = {
   strip: 'strips',
@@ -69,7 +71,7 @@ const centerOf = (points: readonly Point[]): Point => {
   return { x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2 };
 };
 const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-const num = (v: number, digits = 0) =>
+export const num = (v: number, digits = 0) =>
   v.toLocaleString('cs-CZ', { maximumFractionDigits: digits }).replace('-', '−');
 const box = (x0: number, z0: number, x1: number, z1: number): Point[] => [
   { x: x0, y: -z0 },
@@ -82,7 +84,7 @@ const levelText = (z: number) => `${z > 0 ? '+' : z < 0 ? '−' : '±'}${num(Mat
 const inStage = (f: AssemblyFilter, stage: number | null) =>
   f.stage === null || (stage ?? 'none') === f.stage;
 
-interface Context {
+export interface Context {
   p: Project;
   f: AssemblyFilter;
   tr: DrawingTranslate;
@@ -1196,7 +1198,7 @@ function earthing({ p, f, t, tr, marks, open, ghost, plan }: Context): Step[] {
 function pipes({ p, f, t, tr, open, ghost, plan }: Context): Step[] {
   if (!inStage(f, null)) return [];
   const clashes = pipeClashes(p);
-  return pipeAssemblies(p).flatMap((a): Step[] => {
+  const runs = pipeAssemblies(p).flatMap((a): Step[] => {
     if (!a.parts.length) return [];
     const { run, mark } = a;
     const title = { mark, name: run.name };
@@ -1304,6 +1306,12 @@ function pipes({ p, f, t, tr, open, ghost, plan }: Context): Step[] {
               if (x.bore0 !== null && x.bore1 !== null)
                 c.line([pt(x.s0, top(x.z0, x.bore0)), pt(x.s1, top(x.z1, x.bore1))], 'wire');
             }
+            // úrovně podlaží, kterými stoupačka prochází
+            for (const v of run.use === 'radon' ? radonReport(p).levels : []) {
+              if (v.zMm < low || v.zMm > high) continue;
+              c.line([pt(0, v.zMm), pt(long, v.zMm)], 'hidden');
+              c.label(pt(0, v.zMm), `${v.name} ${levelText(v.zMm)}`);
+            }
             for (const x of line.pieces) c.dot(pt(x.s0, x.z0), 0.6, 'frame', true);
             for (const x of line.pieces)
               c.label(pt((x.s0 + x.s1) / 2, (x.z0 + x.z1) / 2 + (x.bore0 ?? 0) / 2), x.mark, {
@@ -1377,7 +1385,7 @@ function pipes({ p, f, t, tr, open, ghost, plan }: Context): Step[] {
               mark: x.mark,
               where: tr(`pipework.clash.${x.kind}`, { name: x.other }),
             }),
-            x.passage?.solution ?? '',
+            passageText(x.passage),
           ]),
         ['', t('check.pipePhoto'), ''],
         ['', t('check.diary'), ''],
@@ -1394,7 +1402,12 @@ function pipes({ p, f, t, tr, open, ghost, plan }: Context): Step[] {
       },
     ];
   });
+  return [...runs, ...radonSteps({ p, t, tr, ghost })];
 }
+/** Řešení, utěsnění a návaznost na izolaci z jednoho prostupu. */
+export const passageText = (x: PipePassage | null) =>
+  x ? [x.solution, x.seal, x.barrier].filter(Boolean).join(' · ') : '';
+
 const issueValues = (x: { value?: number; limit?: number }) => ({
   value: num(x.value ?? 0, 2),
   limit: num(x.limit ?? 0, 2),

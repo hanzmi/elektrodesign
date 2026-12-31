@@ -1,4 +1,4 @@
-import { type Id, type Point, saveFoundationStrip } from '@ed/core';
+import { type Id, PIPE_USES, type PipeUse, type Point, saveFoundationStrip } from '@ed/core';
 import {
   blockLayout,
   foundationBlocks,
@@ -11,6 +11,8 @@ import {
   foundationTrace,
   pipeAssemblies,
   pipeClashes,
+  radonBranch,
+  radonReport,
   type FoundationLevel,
 } from '@ed/geometry';
 import {
@@ -41,6 +43,7 @@ import { TracePanel } from './FoundationTrace';
 import { FoundationMap, type MapTool } from './FoundationMap';
 import type { SlabTool } from './FoundationSlab';
 import { Pipework } from './Pipework';
+import { Radon } from './Radon';
 import type { PipeDrawing } from './PipeworkMap';
 import { NO_PIPE_VIEW, type PipePick, type PipeView, currentPipes } from './pipeView';
 import { BuildingSection } from './BuildingSection';
@@ -279,6 +282,7 @@ export function FoundationWorkspace() {
   const [joint, setJoint] = useState<Id | null>(null);
   const [lead, setLead] = useState<Id | null>(null);
   const [leadPick, setLeadPick] = useState<{ done: (at: Point) => void } | null>(null);
+  const [pipeUse, setPipeUse] = useState<PipeUse>('sewage');
   const [pipeView, setPipeView] = useState<PipeView>(NO_PIPE_VIEW);
   const [pipePick, setPipePick] = useState<{ key: string; done: (at: Point) => void } | null>(null);
   const [earthCut, setEarthCut] = useState<EarthCutDrawing | null>(null);
@@ -324,6 +328,7 @@ export function FoundationWorkspace() {
     if (x.kind === 'pipe') {
       const { pipework } = useProjectStore.getState().project;
       const run = pipework?.runs.find((r) => r.parts.some((v) => v.id === x.id));
+      setPipeUse(run?.use ?? x.use ?? 'sewage');
       setPipeView({ ...NO_PIPE_VIEW, runId: run?.id ?? null, partId: x.id });
     }
     if (x.kind === 'earthing') {
@@ -449,21 +454,56 @@ export function FoundationWorkspace() {
       : null;
   const editingWalls = part === 'strips' && draft !== null;
   const drawingAxes = part === 'strips' && !!axes?.active;
-  const piping = part === 'services' && !disabled.includes('water');
-  const pipeNow = piping ? currentPipes(p, 'sewage', pipeView) : null;
+  const uses = PIPE_USES.filter((x) => x === 'radon' || !disabled.includes('water'));
+  const use = uses.includes(pipeUse) ? pipeUse : 'radon';
+  const piping = part === 'services';
+  const pipeNow = piping ? currentPipes(p, use, pipeView) : null;
+  const radon = piping && use === 'radon' ? radonReport(p) : null;
+  const branch =
+    radon && pipeView.partId && pipeNow?.a?.parts.some((x) => x.part.id === pipeView.partId)
+      ? radonBranch(p, pipeView.partId)
+      : null;
   const pipes: PipeDrawing | null = pipeNow && {
     list: pipeAssemblies(p).map((a) => ({
       a,
       placement: p.floors[a.run.floorId]!.placement,
-      faint: a.run.use !== 'sewage',
+      faint: a.run.use !== use,
     })),
     runId: pipeNow.a?.run.id ?? null,
     partId: pipeView.partId,
     on: pipeNow.on,
     ghost: pipeNow.preview && 'added' in pipeNow.preview ? pipeNow.preview.added : [],
     clashes: pipeClashes(p).filter((x) => x.runId === pipeNow.a?.run.id),
-    spot: pipeView.spot,
-    onPart: (runId, partId) => setPipeView({ ...NO_PIPE_VIEW, runId, partId }),
+    spot:
+      pipeView.spot &&
+      localToWorld(
+        { x: pipeView.spot.at[0], y: pipeView.spot.at[1] },
+        p.floors[pipeView.spot.floorId]!.placement,
+      ),
+    fields: (radon?.regions ?? []).map((x) => {
+      const place = p.floors[radon!.floorId!]!.placement;
+      const f = radon!.fields.find((v) => v.field.id === x.fieldId);
+      return {
+        ...{ key: String(x.index), state: f?.state ?? 'region' },
+        name: f?.field.name ?? t('radon.unnamed'),
+        polygons: x.traps.map((v) =>
+          [
+            { x: v.l0, y: v.v0 },
+            { x: v.r0, y: v.v0 },
+            { x: v.r1, y: v.v1 },
+            { x: v.l1, y: v.v1 },
+          ].map((k) => localToWorld(k, place)),
+        ),
+        // název u horního okraje, uprostřed bývá sběrná trubka
+        at: localToWorld({ x: x.at.x, y: Math.min(...x.traps.map((v) => v.v0)) }, place),
+        on: !!f && !!branch?.fields.includes(f.field.id),
+      };
+    }),
+    trail: new Set(branch?.parts),
+    onPart: (runId, partId) => {
+      setPipeUse(p.pipework!.runs.find((r) => r.id === runId)!.use);
+      setPipeView({ ...NO_PIPE_VIEW, runId, partId });
+    },
     onEnd: (runId, on) => setPipeView({ ...pipeView, runId, on, partId: null, draft: null }),
   };
   const picking: PipePick = {
@@ -963,9 +1003,44 @@ export function FoundationWorkspace() {
               </button>
             </>
           )}
+          {piping && uses.length > 1 && (
+            <div className="base-tabs" role="group" aria-label={t('pipework.uses')}>
+              {uses.map((x) => (
+                <button
+                  key={x}
+                  aria-pressed={x === use}
+                  data-testid={`pipe-use-${x}`}
+                  onClick={() => {
+                    setPipeUse(x);
+                    setPipeView(NO_PIPE_VIEW);
+                    setPipePick(null);
+                  }}
+                >
+                  {t(`pipework.use.${x}`)}
+                </button>
+              ))}
+            </div>
+          )}
+          {radon && (
+            <Radon
+              partId={pipeView.partId}
+              pick={picking}
+              jump={(x) => {
+                const run = p.pipework?.runs.find((r) => r.id === x.runId);
+                const spotFloor = run?.floorId ?? radon.floorId;
+                setPipeUse(run?.use ?? 'radon');
+                setPipeView({
+                  ...NO_PIPE_VIEW,
+                  ...{ runId: run?.id ?? pipeNow?.a?.run.id ?? null, partId: x.partId },
+                  spot: x.at && spotFloor ? { floorId: spotFloor, at: x.at } : null,
+                });
+              }}
+            />
+          )}
           {piping && (
             <Pipework
-              use="sewage"
+              key={use}
+              use={use}
               floorId={level.floorId}
               view={pipeView}
               setView={setPipeView}

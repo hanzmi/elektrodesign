@@ -502,7 +502,11 @@ function check(p: Project, a: PipeAssembly, all: PipeAssembly[], work: Pipework)
   if (run.from === 'outlet') for (const x of parts) x.downEnd = x.part.own;
   else if (root) {
     const mouth = parts.flatMap((x) =>
-      x.ends.filter((e) => !e.mate && e.mark?.state === 'outlet').map((e) => ({ x, e })),
+      x.ends
+        .filter((e) =>
+          x.product.family === 'outlet' ? true : !e.mate && e.mark?.state === 'outlet',
+        )
+        .map((e) => ({ x, e })),
     )[0];
     if (mouth) {
       for (const x of parts) x.downEnd = x.part.own;

@@ -27,7 +27,7 @@ export interface PipeView {
   draft: PipePartInput[] | null;
   /** Kam větev míří. */
   goal: PipeTarget | null;
-  spot: { runId: Id; at: V3 } | null;
+  spot: { floorId: Id; at: V3 } | null;
 }
 export const NO_PIPE_VIEW: PipeView = {
   ...{ runId: null, partId: null, on: null, draft: null, goal: null, spot: null },

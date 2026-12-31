@@ -35,6 +35,9 @@ const DIMS: Partial<Record<PipeFamily, Dim[]>> = {
   passage: ['lengthMm'],
   adapter: ['lengthMm'],
   fan: ['lengthMm'],
+  cap: ['lengthMm'],
+  suction: ['lengthMm'],
+  outlet: ['lengthMm'],
 };
 const RADON_ONLY: PipeFamily[] = ['drain', 'suction', 'fan', 'outlet'];
 const families = (use: PipeUse) =>

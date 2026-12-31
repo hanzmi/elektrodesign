@@ -87,7 +87,9 @@ export function PipeFindings({
               </b>
               <small>{clashFacts(x, t).join(' · ')}</small>
             </button>
-            {(x.kind === 'strip' || x.kind === 'slab') && <Passage x={x} />}
+            {a.run.use === 'sewage' && (x.kind === 'strip' || x.kind === 'slab') && (
+              <PassageForm x={x} />
+            )}
           </li>
         ))}
       </ul>
@@ -108,38 +110,58 @@ function clashFacts(x: PipeClash, t: TFunction) {
   ].filter((v): v is string => !!v);
 }
 
-/** Řešení prostupu píše uživatel podle projektu; aplikace otvor ani pouzdro sama nepřidá. */
-function Passage({ x }: { x: PipeClash }) {
+/**
+ * Řešení prostupu píše uživatel podle projektu; aplikace otvor ani pouzdro sama nepřidá.
+ * detailed = i utěsnění a návaznost na izolaci, u odvětrání podloží.
+ */
+export function PassageForm({ x, detailed = false }: { x: PipeClash; detailed?: boolean }) {
   const { t } = useTranslation();
   const { dispatch } = useProjectStore();
-  const [text, setText] = useState(x.passage?.solution ?? '');
+  const now = x.passage;
+  const [text, setText] = useState(now?.solution ?? '');
+  const [seal, setSeal] = useState(now?.seal ?? '');
+  const [barrier, setBarrier] = useState(now?.barrier ?? '');
   const where = {
     partId: x.partId,
     kind: x.kind as 'strip' | 'slab',
     stripId: x.kind === 'strip' ? x.stripId : null,
   };
+  const inputs = [
+    ['solution', t('pipework.passage.solution'), text, setText],
+    ...(detailed ? ([['seal', t('radon.passages.seal'), seal, setSeal]] as const) : []),
+    ...(detailed && x.kind === 'slab'
+      ? ([['barrier', t('radon.passages.barrier'), barrier, setBarrier]] as const)
+      : []),
+  ] as const;
   return (
     <Disclosure reveal={false} testId="pipe-passage" summary={t('pipework.passage.title')}>
-      <label>
-        {t('pipework.passage.solution')}
-        <input
-          value={text}
-          data-testid="pipe-passage-text"
-          onChange={(e) => setText(e.target.value)}
-        />
-      </label>
+      {inputs.map(([k, label, value, set]) => (
+        <label key={k}>
+          {label}
+          <input
+            value={value}
+            data-testid={k === 'solution' ? 'pipe-passage-text' : `pipe-passage-${k}`}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+      ))}
       <div className="foundation-picks">
         <Action
           small
           data-testid="pipe-passage-save"
           {...(!text.trim() && { reason: t('pipework.passage.missing') })}
           onClick={() =>
-            dispatch(savePipePassage({ ...where, solution: text.trim(), done: !!x.passage?.done }))
+            dispatch(
+              savePipePassage({
+                ...{ ...where, solution: text.trim(), done: !!now?.done },
+                ...(detailed && { seal: seal.trim(), barrier: barrier.trim() }),
+              }),
+            )
           }
         >
           {t('pipework.passage.save')}
         </Action>
-        {x.passage && (
+        {now && (
           <Action
             small
             kind="quiet"
@@ -149,18 +171,14 @@ function Passage({ x }: { x: PipeClash }) {
           </Action>
         )}
       </div>
-      {x.passage && (
+      {now && (
         <label className="foundation-check">
           <input
             type="checkbox"
-            checked={x.passage.done}
+            checked={now.done}
             onChange={(e) =>
               dispatch(
-                savePipePassage({
-                  ...where,
-                  solution: x.passage!.solution,
-                  done: e.target.checked,
-                }),
+                savePipePassage({ ...where, solution: now.solution, done: e.target.checked }),
               )
             }
           />
@@ -226,6 +244,11 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
           ))}
         </tbody>
       </table>
+      {bill.skipped.map((x) => (
+        <p key={x.partId} data-testid="pipe-skipped">
+          {t(`pipework.bill.skipped.${x.why}`, { mark: x.mark })}
+        </p>
+      ))}
       {bill.cuts.length > 0 && (
         <ol data-testid="pipe-cut-list">
           {bill.cuts.map((x) => (
