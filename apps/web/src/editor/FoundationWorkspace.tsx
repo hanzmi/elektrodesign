@@ -1,4 +1,4 @@
-import { type Id, PIPE_USES, type PipeUse, type Point, saveFoundationStrip } from '@ed/core';
+import { type Id, PIPE_USES, type PipeUse, type Point, saveFoundationStrip, saveMeshLayer } from '@ed/core';
 import {
   blockLayout,
   foundationBlocks,
@@ -14,6 +14,8 @@ import {
   radonBranch,
   radonReport,
   type FoundationLevel,
+  moveFoundationSide,
+  outlineGaps,
 } from '@ed/geometry';
 import {
   ChevronDownRegular,
@@ -243,6 +245,7 @@ export function FoundationWorkspace() {
   const { t } = useTranslation();
   const disabled = useModules((s) => s.disabled);
   const plan = useMemo(() => foundationPlan(p), [p]);
+  const localGaps = useMemo(() => outlineGaps(p), [p]);
   const totals = foundationTakeoff(p);
   const [pipeDepth, setPipeDepth] = useState('');
   const [active, setActive] = useState('strips');
@@ -517,6 +520,14 @@ export function FoundationWorkspace() {
     stop: () => setPipePick(null),
   };
   const placement = p.floors[level.floorId]!.placement;
+  const gaps = {
+    ends: localGaps.ends.map((v) => localToWorld(v, placement)),
+    gaps: localGaps.gaps.map((x) => ({
+      a: localToWorld(x.a, placement),
+      b: localToWorld(x.b, placement),
+      mm: x.mm,
+    })),
+  };
   const addAxis = (a: Point, b: Point) => {
     if (!axes) return;
     const axis = {
@@ -744,6 +755,12 @@ export function FoundationWorkspace() {
                   setFeature(id);
                   if (id) setPanel('edit');
                 }}
+                onSide={(i, byMm) => {
+                  setPanel('edit');
+                  setSide(byMm === undefined && i === side ? null : i);
+                  if (byMm !== undefined) store.dispatch(moveFoundationSide({ side: i, byMm }));
+                }}
+                gaps={gaps}
                 onStop={stopDrawing}
                 mesh={
                   meshLayer
@@ -762,6 +779,18 @@ export function FoundationWorkspace() {
                             sheet: null,
                             piece: mesh.preview ? null : piece,
                           }),
+                        // tažený díl se zamkne, aby ho další návrh nepřepsal
+                        ...(!mesh.preview && {
+                          onMove: (index, { u, v }) =>
+                            store.dispatch(
+                              saveMeshLayer({
+                                id: meshLayer.layer.id,
+                                pieces: meshLayer.layer.pieces.map((x, i) =>
+                                  i === index ? { ...x, u, v, locked: true } : x,
+                                ),
+                              }),
+                            ),
+                        }),
                       }
                     : null
                 }

@@ -6991,6 +6991,8 @@
         "cleanStrip": "Odebrat z pasu smazané stěny",
         "adoptLostWall": "Převzít tvar smazané stěny",
         "refineStrip": "Upřesnit skladbu pasu",
+        "moveSide": "Posunout stranu obrysu desky",
+        "closeOutline": "Uzavřít obrys desky",
         "saveFeature": "Změnit otvor nebo zesílení desky",
         "removeFeature": "Odebrat otvor nebo zesílení desky",
         "saveOrder": "Změnit objednávku betonu",
@@ -8073,7 +8075,11 @@
       "sideOverhang": "Přesah této strany (mm)",
       "moveBy": "Posunout stranu ven o (mm)",
       "move": "Posunout",
-      "remove": "Odebrat tuto část obrysu"
+      "remove": "Odebrat tuto část obrysu",
+      "diagonals": "Kontrolní úhlopříčky: {{list}}.",
+      "ends": "Půdorys není uzavřený, volných konců: {{n}}.",
+      "gaps": "Chybí spojnice {{list}}.",
+      "close": "Uzavřít obrys spojnicí"
     },
     "feature": {
       "title": "Otvory, kapsy a zesílení",
@@ -8112,7 +8118,8 @@
       "crossings": "Trasy procházející deskou: {{n}}",
       "crossingsHint": "Otvor vznikne až po převzetí a má průměr potrubí. Vůli kolem potrubí doplňte.",
       "noDiameter": "bez průměru",
-      "take": "Převzít jako otvor"
+      "take": "Převzít jako otvor",
+      "meshDetail": "Jak síť obejde prostup (detail)"
     },
     "layer": {
       "gross": "{{v}} m³ celkem",
@@ -8331,7 +8338,8 @@
         "cut": "Díl {{piece}} je řezaný, řezání není povolené.",
         "turn": "Díl {{piece}} je otočený, otočení není povolené.",
         "over": "Díl {{piece}} přečnívá přes okraj plochy o {{size}} mm. Zkraťte ho, nebo navrhněte pokládku znovu.",
-        "stock": "Tabule {{sheet}} je zbytek ze skladu, který už používá jiná vrstva, nebo jich na skladě tolik není. Navrhněte pokládku znovu."
+        "stock": "Tabule {{sheet}} je zbytek ze skladu, který už používá jiná vrstva, nebo jich na skladě tolik není. Navrhněte pokládku znovu.",
+        "area": "Styk vede {{size}} mm mimo povolené oblasti."
       },
       "nearNone": "žádných",
       "show": "Ukázat",
@@ -8352,7 +8360,19 @@
       "addPiece": "Přidat tabuli",
       "clear": "Zrušit pokládku",
       "billNote": "Některá vrstva sítě nemá hotovou pokládku. Ve výkazu je zatím v m² bez přesahů.",
-      "notches": "Díly k vyříznutí u otvorů a okrajů: {{list}}."
+      "notches": "Díly k vyříznutí u otvorů a okrajů: {{list}}.",
+      "jointArea": "Nakreslit oblast pro styky",
+      "jointAreas": "Styky jen v oblastech: {{n}}",
+      "clearJointAreas": "Povolit styky všude",
+      "details": "Detaily k potvrzení",
+      "joinOther": "Navazuje jiná síť {{layer}}, {{how}}. Přesah mezi nimi aplikace neurčí.",
+      "joinSame": "Navazuje vrstva {{layer}}, {{how}}.",
+      "joinOverlap": "společná plocha {{area}} m²",
+      "joinGap": "mezera {{mm}} mm",
+      "joinNote": "Detail napojení podle projektu",
+      "opening": "Sítí prochází {{name}}.",
+      "openingWires": "Kříží {{n}} drátů.",
+      "openingNote": "Dráty zůstávají, detail doplňte u otvoru."
     },
     "blocks": {
       "tab": "Bednění",
@@ -8538,7 +8558,9 @@
         "unlock": "Vrátit k návrhu",
         "lockRow": "Zamknout řadu",
         "unlockRow": "Uvolnit řadu",
-        "byRow": "Řady"
+        "byRow": "Řady",
+        "turn": "Otočit o 180°",
+        "turned": "Kus je otočený."
       },
       "rowStages": "Jiná etapa pro vybrané řady ({{n}})",
       "rowStage": {
@@ -8573,6 +8595,13 @@
         "noStage": "bez etapy",
         "pieces": "dílů {{n}}",
         "hint": "Kliknutím na řádek zvýrazníte započítané díly. Rezerva a zaokrouhlení se zadávají až v objednávce betonu."
+      },
+      "take": {
+        "title": "Převzít typ z jiné stavby",
+        "project": "Stavba",
+        "noProject": "V prohlížeči není jiná uložená stavba.",
+        "noType": "Tato stavba nemá žádný typ tvárnice.",
+        "take": "Převzít kopii"
       }
     },
     "rebar": {

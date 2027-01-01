@@ -11,7 +11,15 @@ import {
   saveFoundationFeature,
   setFoundation,
 } from '@ed/core';
-import { type FoundationPlan, distance, foundationTakeoff, moveOutlineSide } from '@ed/geometry';
+import {
+  type FoundationPlan,
+  closeFoundationOutline,
+  distance,
+  foundationTakeoff,
+  moveFoundationSide,
+  outlineDiagonals,
+  outlineGaps,
+} from '@ed/geometry';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
@@ -98,6 +106,17 @@ export function FoundationSlab({ view }: { view: SlabView }) {
         </Action>
       </div>
       {tool?.what === 'outline' && <p role="status">{t('foundation.outline.drawing')}</p>}
+      <Gaps />
+      {takeoff.polygons.length > 0 && (
+        <p data-testid="slab-diagonals">
+          {t('foundation.outline.diagonals', {
+            list: takeoff.polygons
+              .flatMap(outlineDiagonals)
+              .map((x) => `${fmt(x.mm / 1000, 3)} m`)
+              .join(', '),
+          })}
+        </p>
+      )}
       {takeoff.sides.length > 0 && <Sides view={view} own={own} slab={f.slab} />}
       <h4>{t('foundation.feature.title')}</h4>
       {f.features.map((x) => (
@@ -139,6 +158,31 @@ export function FoundationSlab({ view }: { view: SlabView }) {
         </details>
       )}
     </>
+  );
+}
+
+/** Neuzavřený půdorys: kolik konců je volných a nabídka spojení. */
+function Gaps() {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const { ends, gaps } = outlineGaps(p);
+  if (!ends.length) return null;
+  return (
+    <div data-testid="slab-gaps">
+      <p role="status">
+        {t('foundation.outline.ends', { n: ends.length })}
+        {gaps.length > 0 &&
+          ' ' +
+            t('foundation.outline.gaps', {
+              list: gaps.map((x) => `${fmt(x.mm / 1000, 3)} m`).join(', '),
+            })}
+      </p>
+      {gaps.length > 0 && (
+        <Action small data-testid="slab-close" onClick={() => dispatch(closeFoundationOutline({}))}>
+          {t('foundation.outline.close')}
+        </Action>
+      )}
+    </div>
   );
 }
 
@@ -201,14 +245,7 @@ function Sides({ view, own, slab }: { view: SlabView; own: Point[][]; slab: Foun
             className="foundation-split"
             onSubmit={(e) => {
               e.preventDefault();
-              const polygon = own[selected.polygon]!;
-              // pořadí strany uvnitř jejího mnohoúhelníku
-              const first = sides.findIndex((s) => s.polygon === selected.polygon);
-              const moved = mm && moveOutlineSide(polygon, view.side! - first, mm);
-              if (!moved) return;
-              const polygons = own.map((x, i) => (i === selected.polygon ? moved : x));
-              dispatch(setFoundation({ outline: { kind: 'own', polygons } }));
-              setBy('');
+              if (mm && dispatch(moveFoundationSide({ side: view.side!, byMm: mm }))) setBy('');
             }}
           >
             <label>
@@ -363,6 +400,7 @@ function Feature({
 }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
+  const hasMesh = useProjectStore((s) => !!s.project.foundation?.meshes.length);
   const { shape, id } = x;
   const save = (c: Partial<Omit<FoundationFeature, 'id'>>) =>
     dispatch(saveFoundationFeature({ id, ...c }));
@@ -374,7 +412,7 @@ function Feature({
       : [...SHAPE_FIELDS[shape.kind], 'x', 'y', ...(shape.kind === 'rect' ? ['rotationDeg'] : [])];
   const effects = [
     ...(hasLayers ? (['cutsLayers'] as const) : []),
-    ...(slab?.mesh ? (['cutsMesh'] as const) : []),
+    ...(slab?.mesh || hasMesh ? (['cutsMesh'] as const) : []),
   ];
   return (
     <fieldset data-testid="slab-feature" data-current={current}>
@@ -425,6 +463,14 @@ function Feature({
               onCommit={(v) => reshape({ [k]: v })}
             />
           ))}
+          {x.kind === 'opening' && x.cutsMesh === false && (
+            <TextField
+              label={t('foundation.feature.meshDetail')}
+              value={x.meshDetail ?? ''}
+              testId="feature-meshDetail"
+              onCommit={(v) => save({ meshDetail: v.trim() })}
+            />
+          )}
           {x.kind === 'opening' &&
             effects.map((k) => (
               <SelectField

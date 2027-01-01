@@ -146,6 +146,8 @@ const featureFields = {
   /** Vynechat v místě otvoru i vrstvy pod deskou a síť; null = zatím neurčeno. */
   cutsLayers: z.boolean().nullable(),
   cutsMesh: z.boolean().nullable(),
+  /** Ruční detail výztuže kolem prostupu, kterým síť prochází. */
+  meshDetail: z.string().trim().max(500).optional(),
 };
 export const foundationFeatureSchema = z
   .strictObject({ id, ...featureFields })
@@ -1014,6 +1016,13 @@ export const saveMeshLayer = defineCommand<z.infer<typeof meshInput>>(
     });
     if (!parsed.success) throw new CommandError('Zkontrolujte název, přesahy a krytí vrstvy sítě.');
     const next: MeshLayer = parsed.data;
+    // prázdný seznam zruší omezení
+    if (!next.jointAreas?.length) delete next.jointAreas;
+    if (!next.joins?.length) delete next.joins;
+    if (
+      next.joins?.some((x) => x.layerId === next.id || !f?.meshes.some((m) => m.id === x.layerId))
+    )
+      throw new CommandError('Sousední vrstva sítě neexistuje.');
     if (new Set(next.pieces.map((x) => x.id)).size < next.pieces.length)
       throw new CommandError('Díly sítě mají stejné ID.');
     if (next.sheetId && !f?.sheets.some((x) => x.id === next.sheetId))
@@ -1032,6 +1041,11 @@ export const removeMeshLayer = defineCommand<{ id: Id }>(
     if (!f?.meshes.some((x) => x.id === payload.id))
       throw new CommandError('Vrstva sítě neexistuje.');
     f.meshes = f.meshes.filter((x) => x.id !== payload.id);
+    for (const x of f.meshes) {
+      const joins = x.joins?.filter((j) => j.layerId !== payload.id);
+      if (joins?.length) x.joins = joins;
+      else delete x.joins;
+    }
     if (isEmpty(f)) delete draft.foundation;
   },
   z.strictObject({ id }),

@@ -114,6 +114,7 @@ import {
   blockLayout,
   foundationBlocks,
   foundationMeshes,
+  outlineGaps,
   foundationOrders,
   proposeLayer,
   foundationTakeoff,
@@ -1183,6 +1184,7 @@ const handlers: Handlers = {
         const supply = p.foundation?.layers[i]?.supply;
         return supply ? { ...l, delivery: supplyOf(l.volumeM3, supply) } : l;
       }),
+      outlineGaps: outlineGaps(p),
       pours: foundationOrders(p),
       meshes: foundationMeshes(p).map(({ layer, sheet, shapes: _s, keep: _k, check, ...x }) => ({
         id: layer.id,

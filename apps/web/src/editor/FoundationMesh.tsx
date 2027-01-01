@@ -533,6 +533,17 @@ function Layer({
               {t('foundation.mesh.extent')}
             </Action>
           )}
+          {!tool && (
+            <Action
+              small
+              data-testid="mesh-joint-area-add"
+              onClick={() =>
+                draw((points) => save({ jointAreas: [...(layer.jointAreas ?? []), points] }))
+              }
+            >
+              {t('foundation.mesh.jointArea')}
+            </Action>
+          )}
           {layer.extent && (
             <Action small onClick={() => save({ extent: null })}>
               {t('foundation.mesh.clearExtent')}
@@ -540,6 +551,14 @@ function Layer({
           )}
         </div>
         {tool && <p role="status">{t('foundation.mesh.drawing')}</p>}
+        {layer.jointAreas && (
+          <p>
+            {t('foundation.mesh.jointAreas', { n: layer.jointAreas.length })}{' '}
+            <Action small onClick={() => save({ jointAreas: [] })}>
+              {t('foundation.mesh.clearJointAreas')}
+            </Action>
+          </p>
+        )}
         {layer.exclusions.length > 0 && (
           <p>
             {t('foundation.mesh.exclusions', { n: layer.exclusions.length })}{' '}
@@ -563,6 +582,7 @@ function Layer({
           {t('foundation.mesh.both')}
         </label>
       )}
+      <Details value={x} />
       <Laying value={x} view={view} setView={setView} />
       {sheet && x.check && !view.preview && <Result value={x} view={view} setView={setView} />}
       <Action
@@ -576,6 +596,59 @@ function Layer({
         {t('foundation.mesh.remove')}
       </Action>
     </fieldset>
+  );
+}
+
+/** Napojení na sousední síť a prostupy, kterými síť prochází: detail zapisuje uživatel. */
+function Details({ value: x }: { value: MeshLayerResult }) {
+  const { t } = useTranslation();
+  const { project: p, dispatch } = useProjectStore();
+  const { layer, joins, openings } = x;
+  const marks = useFoundationMarks();
+  if (!joins.length && !openings.length) return null;
+  return (
+    <div data-testid="mesh-details">
+      <h5>{t('foundation.mesh.details')}</h5>
+      {joins.map((j) => (
+        <div key={j.layerId}>
+          <p {...(j.differs && !j.note && { role: 'alert' })}>
+            {t(j.differs ? 'foundation.mesh.joinOther' : 'foundation.mesh.joinSame', {
+              layer: marks.mesh(j.layerId),
+              how: t(j.overlapM2 > 0 ? 'foundation.mesh.joinOverlap' : 'foundation.mesh.joinGap', {
+                area: fmt(j.overlapM2),
+                mm: fmt(j.gapMm, 0),
+              }),
+            })}
+          </p>
+          <TextField
+            label={t('foundation.mesh.joinNote')}
+            value={j.note ?? ''}
+            testId="mesh-join-note"
+            onCommit={(v) => {
+              const note = v.trim();
+              // zápis může být u druhé vrstvy, mění se tam, kde je
+              const other = p.foundation!.meshes.find((m) => m.id === j.layerId)!;
+              const there = other.joins?.some((k) => k.layerId === layer.id);
+              const [at, to] = there ? [other, layer.id] : [layer, j.layerId];
+              const rest = (at.joins ?? []).filter((k) => k.layerId !== to);
+              dispatch(
+                saveMeshLayer({
+                  id: at.id,
+                  joins: note ? [...rest, { layerId: to, note }] : rest,
+                }),
+              );
+            }}
+          />
+        </div>
+      ))}
+      {openings.map((o) => (
+        <p key={o.id} data-testid="mesh-opening">
+          {t('foundation.mesh.opening', { name: o.name || t('foundation.feature.opening') })}
+          {o.wires !== null && ` ${t('foundation.mesh.openingWires', { n: o.wires })}`}{' '}
+          {o.note ?? t('foundation.mesh.openingNote')}
+        </p>
+      ))}
+    </div>
   );
 }
 
@@ -733,7 +806,7 @@ function Result({ value: x, view, setView }: Shown) {
     return t(`foundation.mesh.issue.${v.code}`, {
       piece,
       sheet: piece ? layer.pieces[piece - 1]?.sheet : '',
-      size: fmt('sizeMm' in v ? v.sizeMm : 0, 0),
+      size: fmt('sizeMm' in v ? v.sizeMm : 'mm' in v ? v.mm : 0, 0),
       area: fmt('areaM2' in v ? v.areaM2 : 0, 3),
       have: fmt('haveMm' in v ? v.haveMm : 0, 0),
       need: fmt('needMm' in v ? v.needMm : 0, 0),

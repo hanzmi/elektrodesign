@@ -117,11 +117,14 @@ kapsy, zesílení a zvýšené části s vlastním ID a tvarem (obdélník, kruh
 - Zesílení vytlačí vrstvy pod deskou. Otvor je vynechá, jen když to uživatel určí. Stejně tak síť.
 - Překřížený nebo přesahem zrušený obrys výpočet desky zastaví.
 
-### Zbývá z #281 a #291
+### Obrys v plánu (verze 83)
 
-Tažení hran myší, kóty diagonál, zobrazení volných konců u neuzavřeného půdorysu, vlastní obrys a
-odsazení pro jednotlivé vrstvy (část 4b). Ve 3D a v řezu není vidět otvor, který sahá do okraje desky
-nebo se dotýká jiného; výměry ho počítají.
+- Vybranou stranu jde táhnout myší po 10 mm. U převzatého obrysu se změní přesah u stěny, vlastní obrys
+  se posune. Totéž dělá `foundation.moveSide`.
+- Plán ukazuje délky stran a úhlopříčky, u jiného tvaru než čtyřúhelník jen nejdelší.
+- U neuzavřeného půdorysu jsou vidět volné konce a chybějící spojnice. „Uzavřít obrys spojnicí“ založí
+  vlastní obrys, stěny v půdorysu nemění.
+- Otvor přes okraj desky i dva překryté otvory jsou vidět ve 3D a v řezu stejně jako ve výměře.
 
 ## Část 4b: dovoz vrstev a objednávky betonu
 
@@ -158,8 +161,14 @@ garáž), místa s jinou tloušťkou a zaokrouhlení štěrku na m³.
   nalezenou variantu.
 - Zamčené a ručně upravené díly návrh nemění. Výpočet běží mimo hlavní vlákno a jde zrušit.
 
-Verze 70 přidává prázdné seznamy tabulí a vrstev. Zbývá: ruční detail u malých prostupů, potvrzený
-detail napojení různých sítí, oblasti s povolenými styky, tažení dílů myší a tisk nářezu (část 8).
+Verze 70 přidává prázdné seznamy tabulí a vrstev. Verze 83 přidává:
+
+- Oblasti s povolenými styky (`jointAreas`). Styk mimo ně se ohlásí i s délkou, návrh takovou variantu
+  neukáže jako hotovou, ale cíleně ji kolem oblastí neskládá.
+- Navazující vrstvy ve stejné poloze se najdou samy. U jiné tabule musí být zapsaný detail napojení,
+  jinak vrstva není hotová a ve výkazu zůstane v m².
+- Prostup, kterým síť prochází, ukáže počet zasažených drátů a ruční detail. Dráty se neodstraňují.
+- Vybraný díl jde táhnout myší. Přichytí se k požadovanému přesahu, k sousedovi nebo k okraji a zamkne se.
 
 ## Část 6a: síť zemniče a spoje
 
@@ -217,8 +226,9 @@ konstrukcí při návrhu cesty, tisk štítků (část 8).
 - Dřívější tvárnice místo pasu zůstávají a nic se na ně nepřevádí; souběh se ohlásí.
 - Místo bednění ve vrstvách pod deskou se odečte stejně jako místo pasu.
 
-Verze 74 přidává prázdné typy tvárnic a úseky bednění. Zbývá: cena se zadává až v rozpočtu, převzetí typu
-z jiného projektu, export do IFC, kreslení samostatné stěny na plánu (jde přes MCP), natočení kusu.
+Verze 74 přidává prázdné typy tvárnic a úseky bednění. Typ jde převzít jako kopii z jiné
+stavby uložené v prohlížeči. Zbývá: cena se zadává až v rozpočtu, export do IFC, kreslení samostatné stěny
+na plánu (jde přes MCP).
 
 ## Část 7b: kladečský plán (#287)
 
@@ -235,8 +245,8 @@ z jiného projektu, export do IFC, kreslení samostatné stěny na plánu (jde p
 - Pro porovnání proti zdivu: `masonryPlan` počítá stěny s překlady a děrovanými cihlami, převzaté je z něj
   jen sdílení dořezů (`shareCuts`).
 
-Verze 75 přidává pravidla kladení, napojení, otvory a ruční kusy. Zbývá: otočení nesymetrického kusu,
-nesouosé dutiny nad sebou (část 7d s pruty), převzetí prostupů z nakreslených tras, tažení kusu myší.
+Verze 75 přidává pravidla kladení, napojení, otvory a ruční kusy. Kus jde od verze 83
+otočit o 180°, dutiny pro pruty i výplň se počítají otočené. Zbývá: převzetí prostupů z nakreslených tras, tažení kusu myší.
 
 ## Část 7c: výplňový beton, palety a etapy (#288)
 

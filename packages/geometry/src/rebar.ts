@@ -769,7 +769,8 @@ function pieceCavities(t: FormBlockType, x: LaidBlock) {
   if (!piece?.cavities) return null;
   const from = x.end === 'right' ? piece.lengthMm - x.lengthMm : 0;
   return piece.cavities.flatMap((c) => {
-    const [a, b] = [Math.max(0, c.atMm - from), Math.min(x.lengthMm, c.atMm + c.lengthMm - from)];
+    const at = x.turned ? piece.lengthMm - c.atMm - c.lengthMm : c.atMm;
+    const [a, b] = [Math.max(0, at - from), Math.min(x.lengthMm, at + c.lengthMm - from)];
     return b - a > 1 ? [{ from: a, to: b }] : [];
   });
 }

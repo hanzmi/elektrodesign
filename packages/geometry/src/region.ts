@@ -1,3 +1,5 @@
+import { interiorPoint } from './interior';
+import { pointInPolygon, signedArea } from './polygon';
 import type { Vec2 } from './vec2';
 
 /** Pásy nižší než tohle (mm) vznikají jen zaokrouhlením souřadnic. */
@@ -195,4 +197,86 @@ export function regionParts(traps: readonly Trap[], box?: Box): RegionPart[] {
     parts.set(k, part);
   });
   return [...parts.values()];
+}
+
+export interface RegionFace {
+  polygon: Vec2[];
+  holes: Vec2[][];
+}
+/** Obrysy plochy, která vyhoví podmínce; obrys vede proti směru hodin, díry po směru. */
+export function regionFaces(
+  shapes: readonly (readonly Vec2[])[],
+  keep: (inside: readonly boolean[]) => boolean,
+): RegionFace[] {
+  const traps = regionTraps(shapes, keep);
+  const key = (v: Vec2) => `${Math.round(v.x * 100)},${Math.round(v.y * 100)}`;
+  const from = new Map<string, { a: Vec2; b: Vec2 }[]>();
+  const push = (a: Vec2, b: Vec2) => {
+    if (key(a) !== key(b)) from.set(key(a), [...(from.get(key(a)) ?? []), { a, b }]);
+  };
+  const levels = new Map<number, { up: [number, number][]; down: [number, number][] }>();
+  const level = (y: number) => {
+    const k = Math.round(y * 100);
+    const old = levels.get(k) ?? { up: [], down: [] };
+    levels.set(k, old);
+    return old;
+  };
+  for (const t of traps) {
+    push({ x: t.r0, y: t.v0 }, { x: t.r1, y: t.v1 });
+    push({ x: t.l1, y: t.v1 }, { x: t.l0, y: t.v0 });
+    level(t.v0).up.push([t.l0, t.r0]);
+    level(t.v1).down.push([t.l1, t.r1]);
+  }
+  // vodorovná hrana zůstane jen tam, kde je plocha z jedné strany
+  for (const [k, { up, down }] of levels) {
+    const y = k / 100;
+    const xs = [...new Set([...up, ...down].flat())].sort((a, b) => a - b);
+    xs.slice(1).forEach((x1, i) => {
+      const x0 = xs[i]!;
+      const mid = (x0 + x1) / 2;
+      const on = (list: [number, number][]) => list.some(([l, r]) => l < mid && r > mid);
+      const [above, below] = [on(up), on(down)];
+      if (above && !below) push({ x: x0, y }, { x: x1, y });
+      if (below && !above) push({ x: x1, y }, { x: x0, y });
+    });
+  }
+  const loops: Vec2[][] = [];
+  const angle = (e: { a: Vec2; b: Vec2 }) => Math.atan2(e.b.y - e.a.y, e.b.x - e.a.x);
+  for (const list of from.values())
+    while (list.length) {
+      const first = list.pop()!;
+      const loop = [first.a];
+      let edge = first;
+      while (key(edge.b) !== key(first.a)) {
+        loop.push(edge.b);
+        const next = from.get(key(edge.b));
+        if (!next?.length) break;
+        // ve společném vrcholu zahne co nejvíc doleva, ať se plochy neslijí
+        const back = angle({ a: edge.b, b: edge.a });
+        const turn = (e: { a: Vec2; b: Vec2 }) => {
+          const d = (back - angle(e)) % (2 * Math.PI);
+          return d <= 1e-9 ? d + 2 * Math.PI : d;
+        };
+        const best = next.reduce((a, b) => (turn(b) < turn(a) ? b : a));
+        next.splice(next.indexOf(best), 1);
+        edge = best;
+      }
+      const clean = loop.filter((v, i) => {
+        const [a, b] = [loop.at(i - 1)!, loop[(i + 1) % loop.length]!];
+        const cross = (v.x - a.x) * (b.y - v.y) - (v.y - a.y) * (b.x - v.x);
+        return Math.abs(cross) > 0.01 * Math.hypot(b.x - a.x, b.y - a.y);
+      });
+      if (clean.length >= 3) loops.push(clean);
+    }
+  const faces = loops
+    .filter((x) => signedArea(x) > 0)
+    .map((polygon): RegionFace => ({ polygon, holes: [] }));
+  for (const hole of loops.filter((x) => signedArea(x) < 0)) {
+    const at = interiorPoint(hole)!;
+    faces
+      .filter((f) => pointInPolygon(at, f.polygon))
+      .sort((a, b) => signedArea(a.polygon) - signedArea(b.polygon))[0]
+      ?.holes.push(hole);
+  }
+  return faces;
 }

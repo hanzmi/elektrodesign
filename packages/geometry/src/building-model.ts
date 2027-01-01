@@ -9,7 +9,9 @@ import { openingWallSpan } from './opening';
 import { wallOutlines } from './outline';
 import { floorWalls } from './plan';
 import { pointInPolygon } from './polygon';
+import { type RegionFace, regionFaces } from './region';
 import { roomFloors } from './resolve';
+import { projectOnSegment } from './segment';
 import { stairTakeoff } from './stairs';
 import { type Vec2, distance, lerp } from './vec2';
 
@@ -327,6 +329,25 @@ function stairSolids(p: Project, solids: Solid[]) {
   }
 }
 
+/** Plocha po vyříznutí otvorů; otvor přes okraj nebo dva překryté změní obrys. */
+function plateFaces(polygon: Vec2[], cuts: readonly { polygon: Vec2[] }[]): RegionFace[] {
+  const near = (p: Vec2, of: readonly Vec2[]) =>
+    of.some((q, i) => projectOnSegment(p, q, of[(i + 1) % of.length]!).distance < 1);
+  const simple = cuts.every(
+    ({ polygon: h }, i) =>
+      h.every((q) => pointInPolygon(q, polygon) && !near(q, polygon)) &&
+      cuts.every(
+        ({ polygon: o }, k) =>
+          k === i || !h.some((q) => pointInPolygon(q, o) || near(q, o) || near(o[0]!, h)),
+      ),
+  );
+  if (simple) return [{ polygon, holes: cuts.map((x) => x.polygon) }];
+  return regionFaces(
+    [polygon, ...cuts.map((x) => x.polygon)],
+    (inside) => !!inside[0] && !inside.includes(true, 1),
+  );
+}
+
 function foundationSolids(p: Project, solids: Solid[]) {
   const { floorId, slab, layers, pieces, blockWalls, polygons, features } = foundationTakeoff(p);
   if (!floorId) return;
@@ -335,15 +356,6 @@ function foundationSolids(p: Project, solids: Solid[]) {
     ...x,
     ...p.foundation!.features.find((y) => y.id === x.id)!,
   }));
-  /** Těleso umí jen otvor celý uvnitř, který se nedotýká jiného; výměry počítají všechny. */
-  const holesIn = (polygon: Vec2[], list: { polygon: Vec2[] }[]) =>
-    list.reduce<Vec2[][]>((holes, { polygon: h }) => {
-      const inside = h.every((q) => pointInPolygon(q, polygon));
-      const free = !holes.some(
-        (o) => o.some((q) => pointInPolygon(q, h)) || h.some((q) => pointInPolygon(q, o)),
-      );
-      return inside && free ? [...holes, h] : holes;
-    }, []);
   const plate = (
     part: Pick<Solid, 'kind' | 'name' | 'z0' | 'z1'>,
     key: string | number,
@@ -351,14 +363,15 @@ function foundationSolids(p: Project, solids: Solid[]) {
     outline = polygons,
   ) =>
     outline.forEach((polygon, k) =>
-      solids.push({
-        ...part,
-        id: `${floorId}:${part.kind}:${key}:${k}`,
-        floorId,
-        sourceId: floorId,
-        polygon,
-        holes: holesIn(polygon, cuts),
-      }),
+      plateFaces(polygon, cuts).forEach((face, n) =>
+        solids.push({
+          ...part,
+          id: `${floorId}:${part.kind}:${key}:${k}${n ? `.${n}` : ''}`,
+          floorId,
+          sourceId: floorId,
+          ...face,
+        }),
+      ),
     );
   if (slab) {
     // deska se dělí ve dnech kapes
