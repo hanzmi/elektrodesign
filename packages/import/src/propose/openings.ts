@@ -159,6 +159,24 @@ function pocketSide(lines: readonly LineMm[], g: GapGeom): 'start' | 'end' | nul
   return before ? 'start' : 'end';
 }
 
+/**
+ * Okno bez kódu: aspoň jedna čára rámu nebo skla uvnitř zdiva vede podél většiny mezery. Čáry
+ * v líci nestačí, tak se kreslí i překlad nad průchodem.
+ */
+function hasGlazing(lines: readonly LineMm[], g: GapGeom): boolean {
+  const w = g.to - g.from;
+  return lines.some((l) => {
+    if (Math.abs(offsetOf(l.a, g)) > g.t / 2 - 10 || Math.abs(offsetOf(l.b, g)) > g.t / 2 - 10)
+      return false;
+    const [from, to] = [alongOf(l.a, g), alongOf(l.b, g)].sort((a, b) => a - b) as [number, number];
+    return (
+      from >= g.from - ARC_SLACK_MM &&
+      to <= g.to + ARC_SLACK_MM &&
+      Math.min(to, g.to) - Math.max(from, g.from) >= 0.8 * w
+    );
+  });
+}
+
 /** Přiřazení kódů mezerám: globálně nejbližší dvojice, každá mezera a každý text nejvýš jednou. */
 function assignCodes(gaps: readonly GapGeom[], marks: readonly CodeMark[]): Map<number, string> {
   const pairs: { gi: number; mi: number; d: number }[] = [];
@@ -185,6 +203,8 @@ export function proposeOpenings(input: {
   codes: readonly CodeMark[];
   /** Úsečky ve stylu otvorů (pro posuvné dveře do pouzdra). */
   leafLines?: readonly LineMm[];
+  /** Mezera bez kódu s čarami skla je okno (DXF, kde vrstvu otvorů známe z názvu). */
+  windowsByLines?: boolean;
 }): OpeningsResult {
   const { nodes, walls } = input.walls;
   const gaps: GapGeom[] = input.walls.gaps
@@ -237,6 +257,9 @@ export function proposeOpenings(input: {
     } else if (arcs.length) {
       kind = arcs.length >= 2 ? 'frenchDoor' : 'door';
       confidence = 0.5;
+    } else if (input.windowsByLines && hasGlazing(input.leafLines ?? [], g)) {
+      kind = 'window';
+      confidence = 0.5;
     } else {
       kind = 'passage';
       confidence = 0.3;
@@ -259,7 +282,9 @@ export function proposeOpenings(input: {
       blindCode: blindCodes.get(gi) ?? null,
       confidence,
     });
-    if (!code) warnings.push({ kind: 'gapWithoutCode', wall: g.wall, offsetMm });
+    // DXF kódy prvků mívat nemusí; bez jediného kódu by se hlásil každý otvor
+    if (!code && (codes.length > 0 || !input.windowsByLines))
+      warnings.push({ kind: 'gapWithoutCode', wall: g.wall, offsetMm });
     if (kind === 'door' && arcs.length === 0) {
       warnings.push({ kind: 'doorWithoutSwing', code, wall: g.wall, offsetMm });
     }
@@ -317,5 +342,11 @@ export function proposeOpeningsFromPage(
   const codes: CodeMark[] = page.texts
     .filter((t) => CODE_RE.test(t.str.trim()))
     .map((t) => ({ str: t.str.trim(), at: mm(textCenterPt(t)) }));
-  return proposeOpenings({ walls, arcs, codes, leafLines });
+  return proposeOpenings({
+    walls,
+    arcs,
+    codes,
+    leafLines,
+    windowsByLines: page.generator === 'DXF',
+  });
 }

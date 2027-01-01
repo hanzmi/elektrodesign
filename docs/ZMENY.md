@@ -14,6 +14,8 @@
 
 **Smlouvy a platby.** V Řízení přibyla část Smlouvy. Smlouvu založíte z přijaté nabídky, doplníte platební kalendář se zálohami a pozastávkou a zapisujete vícepráce i méněpráce. Výdaje nově ukazují plán, zasmluvněno, fakturováno a zaplaceno po etapách a výhled plateb po měsících. Přehled připomene splatnost a termín dokončení. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Import půdorysu z DXF.** Domů → Importy → Půdorys nově bere i výkres DXF z CADu. Stěny, příčky, dveře a okna pozná podle názvů vrstev, rozměry převezme z jednotek souboru a místnosti pojmenuje podle textů ve výkresu. Před převzetím uvidíte náhled, třídy vrstev jde změnit a výkres zůstane jako podklad. Vypíše se, co se nenačetlo. DWG uložte v CADu jako DXF.
+
 **Ceník a cena práce.** Rozpočet umí načíst ceny z nabídky nebo ceníku v Excelu (XLSX) a CSV. Položky najde podle kódu a názvu, ostatní přiřadíte ručně, a uloží jen ceny, které zaškrtnete. Podklad k ocenění je Excel se všemi položkami, který dodavatel vyplní a vy ho načtete zpět. U ceny je datum a zdroj a filtr Zastaralé ukáže ceny starší než půl roku. V záložce Práce zadáte hodinovou sazbu a pracnost v minutách. Projekt uložený touto verzí starší verze aplikace neotevře.
 
 **Náprava přetížených kabelů.** Elektro → Obvody → Dimenzování → Navrhnout nápravu projde všechny obvody s kabelem mimo meze. U každého porovná větší průřez, menší jistič a rozdělení svazku do více tras. Vyberete, co se má použít, uvidíte počet kabelů mimo meze před a po a změny vrátíte jedním krokem Zpět. Ruční a zamčené kabely, přístroje a trasy zůstanou. Nižší jistič, který kabelu i příkonu vyhovuje, už automatický návrh nezvýší. Zkrat, vypínací podmínky, selektivitu a velikost svorek výpočet neřeší.

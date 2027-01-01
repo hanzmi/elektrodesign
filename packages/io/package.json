@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./vector": "./src/vector.ts",
-    "./report": "./src/report-pdf.ts"
+    "./report": "./src/report-pdf.ts",
+    "./drawing": "./src/drawing-pdf.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

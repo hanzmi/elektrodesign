@@ -1,4 +1,4 @@
-import { type OutlineSegment, wallsFromOutlines } from '@ed/geometry';
+import { type OutlineSegment, type WallsFromOutlines, wallsFromOutlines } from '@ed/geometry';
 import type { PdfPage, PdfPath, Pt } from '../pdf/types';
 import { suggestCrop } from '../propose/walls';
 import { type ImportProfile, groupStyles, setStyleClass, styleKey } from './styles';
@@ -103,6 +103,17 @@ function thicknessClusters(walls: readonly { t: number; len: number }[]): number
       return Math.round(median / 5) * 5;
     })
     .filter((t, i, all) => all.indexOf(t) === i);
+}
+
+/** Tloušťky, které se ve stěnách opakují (mm, po 5 mm), vzestupně. */
+export function wallThicknesses(found: WallsFromOutlines): number[] {
+  return thicknessClusters(
+    found.walls.map((w) => {
+      const a = found.nodes[w.start]!;
+      const b = found.nodes[w.end]!;
+      return { t: w.measuredThicknessMm, len: Math.hypot(b.x - a.x, b.y - a.y) };
+    }),
+  );
 }
 
 export function suggestStyles(page: PdfPage, opts: { mmPerPt: number }): StyleSuggestion {
