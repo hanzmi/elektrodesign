@@ -2417,7 +2417,7 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect(loadEdc(saveEdc(project())).project).toEqual(project());
   });
 
-  it('zemnič podle pasů a spoje: cesta z kontroly, provedení, výjimka a nákup bez okna', async () => {
+  async function prepareEarthLoop() {
     const floorId = project().floorOrder[0]!;
     const corner = [
       [0, 0],
@@ -2472,6 +2472,80 @@ describe('propojení přístrojů ve dvou racích', () => {
     ]);
     expect((await check('purchase')).items).toMatchObject([{ name: 'SR 02', qty: 2, joints: 1 }]);
 
+    return { material, bends, check };
+  }
+
+  it('čtyři svorky na spoji a vývodu, změna kóty a schválené vrácení', async () => {
+    const { material, bends, check } = await prepareEarthLoop();
+    const nodeId = bends.items[0]!.nodeId;
+    const edge = Object.values(project().routeEdges).find(
+      (e) =>
+        project().routes[e.routeId]!.discipline === 'earthing' && e.a !== nodeId && e.b !== nodeId,
+    )!;
+    const a = project().routeNodes[edge.a]!;
+    const b = project().routeNodes[edge.b]!;
+    await edit([
+      command('earthing.saveDetail', {
+        id: project().earthwork!.details[0]!.id,
+        kinds: ['splice', 'tee'],
+        asDefault: true,
+        lapMm: 200,
+        axesMm: [50, 150],
+        clamp: { name: 'SR 02', code: '', count: 2, packSize: null, lengthMm: 40 },
+      }),
+      command('earthing.saveRule', {
+        name: 'Projektové zadání',
+        joints: ['splice', 'teeStrip', 'teeWire'],
+        value: 2,
+      }),
+      command('earthing.addLead', {
+        edgeId: edge.id,
+        x: (a.x + b.x) / 2,
+        y: (a.y + b.y) / 2,
+        endZMm: 300,
+        purpose: 'spare',
+        parts: [{ material, finish: 'bare', toZMm: null }],
+      }),
+    ]);
+    session.approve(pending!);
+    const read = async () =>
+      (await call('earthing_check', { view: 'clamps' })) as {
+        items: { kind: string; bodies: { mark: string }[]; dims: { id: string; mm: number }[] }[];
+      };
+    const before = await read();
+    expect(before.items).toHaveLength(2);
+    expect(before.items.map((x) => x.kind).sort()).toEqual(['splice', 'tee']);
+    for (const j of before.items)
+      expect(j).toMatchObject({
+        norm: 'unverified',
+        clamps: { fitted: 2 },
+        rules: expect.arrayContaining(['Projekt požaduje 2 ks · zakresleno 2 ks · splněno']),
+      });
+    expect(new Set(before.items.flatMap((j) => j.bodies.map((x) => x.mark))).size).toBe(4);
+    const buy = await check('purchase');
+    expect(buy.items).toMatchObject([{ name: 'SR 02', qty: 4, joints: 2 }]);
+    const rules = await check('rules');
+    expect(rules.items).toMatchObject([{ origin: 'project' }]);
+    const splice = (data: typeof before) => data.items.find((j) => j.kind === 'splice')!;
+    expect(splice(before).dims).toContainEqual({ id: 'lap', mm: 200 });
+    const { proposalId } = await edit([command('earthing.setClamps', { nodeId, lapMm: 160 })]);
+    session.approve(pending!);
+    const after = await read();
+    expect(splice(after).dims).toContainEqual({ id: 'lap', mm: 160 });
+    expect(splice(after)).toMatchObject({ issues: ['clampOut'], norm: 'unverified' });
+    expect(after.items.find((j) => j.kind === 'tee')).toEqual(
+      before.items.find((j) => j.kind === 'tee'),
+    );
+    await call('undo_proposal', { proposalId });
+    expect(await read()).toEqual(after);
+    session.approve(pending!);
+    expect(await read()).toEqual(before);
+    expect(await check('purchase')).toEqual(buy);
+    expect(await check('rules')).toEqual(rules);
+  });
+
+  it('zemnič podle pasů a spoje: cesta z kontroly, provedení, výjimka a nákup bez okna', async () => {
+    const { material, bends, check } = await prepareEarthLoop();
     // dvě svorky v přesahu 200 mm, posun mimo přesah a požadavek projektu
     const { id: detailId } = project().earthwork!.details[0]!;
     const { nodeId } = bends.items[0]!;

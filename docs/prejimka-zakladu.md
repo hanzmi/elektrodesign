@@ -43,3 +43,9 @@ Na syntetické desce 24 × 18 m s tabulemi 3 × 2 m a přesahem dvou ok po 150 m
 - `pnpm exec vitest run fixtures/foundation/large-mesh.test.ts --reporter=verbose --disableConsoleIntercept` změří aktuální časy a úplné kontroly.
 - `pnpm exec vitest run apps/web/src/compute/foundation-plans.test.ts` ověří pozdní odpovědi a chyby zrušené úlohy pro síť i pásovinu.
 - V `apps/web` spusťte `pnpm exec playwright test e2e/foundation.spec.ts -g 'zrušení výpočtu sítě'`. V Chromiu se na Domě A zadrží načtení skriptu Workeru, výpočet se zruší a další návrh zahodí. Uložený plán čtyř tabulí i historie zůstaly beze změny. Druhý scénář zpomalí pracovní vlákno při desátém čtení rozteče na desce 24 × 18 m. Po zrušení ověří ukončení vlákna, nový návrh 95 tabulí a prázdnou historii po zahození návrhu. Zpomalení slouží jen k synchronizaci testu.
+
+## Zemnič se čtyřmi svorkami
+
+V testu `čtyři svorky` v `apps/web/src/mcpComposite.test.ts` má smyčka 36 m jeden podélný spoj a jeden vývod uprostřed jiné strany. Na obou místech projekt požaduje dvě svorky SR 02. Výkres rozlišil čtyři značky a nákup vykázal 4 ks na 2 místech. Normový požadavek zůstal neověřený.
+
+Při osách 50 a 150 mm a délce těla 40 mm končí druhá svorka na 170 mm. Po zkrácení přesahu z 200 na 160 mm se změnila kóta a vznikl konflikt na podélném spoji. Vývod zůstal stejný. Teprve schválení návrhu na vrácení obnovilo původní kóty a polohy. Výkaz i pravidla včetně původu se shodovaly s původním stavem.
