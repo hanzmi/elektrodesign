@@ -18,11 +18,13 @@ it('velká deska: stejný návrh a počet úplných kontrol při opakovaném vý
       const checks = check.mock.calls.length;
       console.info({
         elapsedMs,
-        checks,
+        ...plan.search,
         sheets: plan.variants[0]?.check.sheets,
         issues: plan.variants[0]?.check.issues.length,
       });
       expect(JSON.stringify(input)).toBe(before);
+      expect(plan.search.checks).toBe(checks);
+      expect(plan.search).toMatchObject({ patterns: 64, layouts: 24, packings: 72 });
       expect(checks).toBeGreaterThan(0);
       expect(plan.variants[0]!.check.issues).toEqual([]);
       return { plan, checks };

@@ -26,7 +26,10 @@ export interface MeshVariant {
   /** Rovné řezy tabulí; výřezy u otvorů jsou v check.notches. */
   cuts: number;
 }
+// Jeden běh, včetně neúspěšných pokusů a opakování pro různé cíle.
+const emptySearch = () => ({ patterns: 0, layouts: 0, packings: 0, checks: 0 });
 export interface MeshProposal {
+  search: ReturnType<typeof emptySearch>;
   variants: MeshVariant[];
   /** Méně nových tabulí nestačí ani plochou. */
   lowerBound: number;
@@ -436,6 +439,7 @@ export function proposeMesh(
   /** Zbytky ze skladu, které už používají jiné vrstvy. */
   taken: readonly number[] = [],
 ): MeshProposal {
+  const search = emptySearch();
   const { layer, laps, sheet } = s;
   const stockM2 = sheet?.stock.reduce(
     (sum, x, k) => sum + (Math.max(0, x.count - (taken[k] ?? 0)) * x.lengthMm * x.widthMm) / 1e6,
@@ -448,7 +452,7 @@ export function proposeMesh(
       )
     : 0;
   if (!sheet || !laps || s.missing.length || s.tooBig.length || s.areaM2 <= 0)
-    return { variants: [], lowerBound };
+    return { variants: [], lowerBound, search };
 
   // ---- plocha, kterou zamčené díly nekryjí; u styku se od nich odečte přesah
   const region = regionTraps(s.shapes, s.keep);
@@ -521,9 +525,11 @@ export function proposeMesh(
     packing: Packing;
   }
   const build = (cells: readonly Cell[]): Candidate | null => {
+    search.layouts++;
     const items = cells.map((c) => toItem(s, c)).sort(byPlace);
     let best: Packing | null = null;
     for (const order of ORDERS) {
+      search.packings++;
       const x = pack(s, items, locked, order, taken);
       if (
         x &&
@@ -543,6 +549,7 @@ export function proposeMesh(
   const options = pairs.map((pair) => {
     const seen = new Set<string>();
     return patterns.flatMap((x, order) => {
+      search.patterns++;
       const cells = layPart(s, pair, x);
       if (!cells) return [];
       const key = cells
@@ -555,7 +562,7 @@ export function proposeMesh(
       return one ? [{ cells, one, order }] : [];
     });
   });
-  if (options.some((x) => !x.length)) return { variants: [], lowerBound };
+  if (options.some((x) => !x.length)) return { variants: [], lowerBound, search };
   const pool: Candidate[] = [];
   if (options.length <= 1) pool.push(...(options[0]?.map((x) => x.one) ?? []));
   else
@@ -609,6 +616,7 @@ export function proposeMesh(
       const whole = grow(s, region, x.packing, x.items);
       for (const places of [whole, x.packing.places]) {
         const pieces = [...fixed, ...places];
+        search.checks++;
         const v: MeshVariant = {
           goal,
           pieces,
@@ -623,7 +631,7 @@ export function proposeMesh(
   };
   const [a, b] = [verify('sheets'), verify('pieces')];
   const same = a && b && a.pieces.length === b.pieces.length && a.check.sheets === b.check.sheets;
-  return { variants: [...(a ? [a] : []), ...(b && !same ? [b] : [])], lowerBound };
+  return { variants: [...(a ? [a] : []), ...(b && !same ? [b] : [])], lowerBound, search };
 }
 
 /** Návrh pokládky uložené vrstvy s ohledem na styky ostatních vrstev. */
@@ -631,7 +639,7 @@ export function proposeLayer(p: Project, layerId: Id): MeshProposal {
   const setup = foundationMeshes(p).find((x) => x.layer.id === layerId);
   return setup
     ? proposeMesh(setup, otherJoints(p, layerId), undefined, stockTaken(p, setup.layer))
-    : { variants: [], lowerBound: 0 };
+    : { variants: [], lowerBound: 0, search: emptySearch() };
 }
 
 /** Rovné řezy: strany dílu, které neleží na okraji tabule; společný řez se počítá jednou. */

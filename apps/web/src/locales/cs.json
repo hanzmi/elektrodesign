@@ -8047,6 +8047,8 @@
       "facts": "{{sheets}} nových tabulí · {{pieces}} dílů · řezů {{cuts}} · odpad {{waste}} m²",
       "stockUsed": "zbytků ze skladu {{n}}",
       "proven": "Méně tabulí nestačí ani plochou.",
+      "searchTitle": "Jak probíhal výpočet",
+      "searchFacts": "Vzory na částech plochy {{patterns}} · Rozložení dílů {{layouts}} · Pokusy o nářez {{packings}} · Úplné kontroly {{checks}}. Počty zahrnují i opakované pokusy.",
       "best": "Nejlepší nalezená varianta. Samotná plocha by vyžadovala nejméně {{n}} tabulí.",
       "use": "Použít pokládku",
       "discard": "Zahodit návrh",
