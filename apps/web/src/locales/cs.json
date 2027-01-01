@@ -9331,6 +9331,7 @@
       "iscPct": "Teplotní součinitel Isc (%/°C)",
       "maxSystemV": "Nejvyšší systémové napětí (V)"
     },
+    "discardUnmatched": "Odstranit jen nepřiřazené výjimky ({{n}})",
     "topAzimuthDeg": "Horní okraj výkresu míří na (0 sever, 90 východ) (°)",
     "addMounted": "Rozložit panely na střechu",
     "needRoof": "Nejdřív zadejte šikmou střechu ve Stavbě",
@@ -9354,6 +9355,7 @@
     "all": "Vrátit všechny panely",
     "issue": {
       "noPanel": "Zadejte výkon a rozměry panelu.",
+      "unmatched": "Po změně střechy nelze jednoznačně přiřadit některá vynechaná místa. Výpočet je nezohledňuje. Zkontrolujte náhled a znovu označte místa, která mají zůstat volná.",
       "noFace": "Vybraná plocha střechy už neexistuje. Vyberte jinou.",
       "noAzimuth": "Zadejte, kam míří horní okraj výkresu. Bez toho se výroba tohoto pole nepočítá.",
       "noRoom": "Na plochu se nevejde žádný panel."

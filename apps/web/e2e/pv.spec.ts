@@ -61,6 +61,13 @@ test('fotovoltaika: panely na střeše, stringy proti střídači a návratnost'
   await expect(count).toContainText('Panelů: 4 · 1,6 kWp');
   await first.press('Space');
   await expect(count).toContainText('Panelů: 5');
+  await first.click();
+  await fill('pv-marginMm', '250');
+  await expect(dialog.getByTestId('pv-unmatched')).toBeVisible();
+  await dialog.getByRole('button', { name: /Odstranit jen nepřiřazené/ }).click();
+  await expect(dialog.getByTestId('pv-unmatched')).toHaveCount(0);
+  await fill('pv-marginMm', '200');
+  await expect(count).toContainText('Panelů: 5');
   await fill('energy-latitude', '50');
   await fill('energy-inverter', '3');
   await dialog.getByTestId('energy-add-profile').click();

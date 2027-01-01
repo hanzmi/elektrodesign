@@ -113,6 +113,13 @@ export function MountedField({
   const surfaces = useSurfaces();
   const mount = field.mount!;
   const set = (c: Partial<PvMount>) => change({ mount: { ...mount, ...c } });
+  const resize = (c: Partial<PvMount>) =>
+    set({
+      ...c,
+      without: layout
+        ? [...layout.slots.filter((s) => !s.used).map((s) => s.anchor), ...layout.unmatched]
+        : mount.without,
+    });
   const at = `${mount.roofId}:${mount.side}`;
   const faces =
     pvSurfaces(p).find((s) => s.roofId === mount.roofId && s.side === mount.side)?.faces ?? [];
@@ -121,12 +128,13 @@ export function MountedField({
   const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
   const [w, h] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
   const poly = (c: readonly { x: number; y: number }[]) => c.map((q) => `${q.x},${q.y}`).join(' ');
-  const flip = (key: string) =>
-    set({
-      without: mount.without.includes(key)
-        ? mount.without.filter((k) => k !== key)
-        : [...mount.without, key],
-    });
+  const flip = (key: string) => {
+    if (!layout) return;
+    const without = layout.slots
+      .filter((s) => (s.key === key ? s.used : !s.used))
+      .map((s) => s.anchor);
+    set({ without: [...without, ...layout.unmatched] });
+  };
   return (
     <>
       <SelectField
@@ -155,21 +163,21 @@ export function MountedField({
         value={mount.portrait ? 'portrait' : 'landscape'}
         options={(['portrait', 'landscape'] as const).map((v) => [v, t(`pv.${v}`)])}
         testId="pv-orientation"
-        onChange={(v) => set({ portrait: v === 'portrait', without: [] })}
+        onChange={(v) => resize({ portrait: v === 'portrait' })}
       />
       <NumberField
         label={t('pv.marginMm')}
         min={0}
         value={mount.marginMm}
         testId="pv-marginMm"
-        onCommit={(marginMm) => set({ marginMm, without: [] })}
+        onCommit={(marginMm) => resize({ marginMm })}
       />
       <NumberField
         label={t('pv.gapMm')}
         min={0}
         value={mount.gapMm}
         testId="pv-gapMm"
-        onCommit={(gapMm) => set({ gapMm, without: [] })}
+        onCommit={(gapMm) => resize({ gapMm })}
       />
       <div className="pv-preview">
         {issues.map((x) => (
@@ -179,6 +187,16 @@ export function MountedField({
         ))}
         {layout && (
           <>
+            {layout.unmatched.length > 0 && (
+              <Action
+                small
+                onClick={() =>
+                  set({ without: mount.without.filter((k) => !layout.unmatched.includes(k)) })
+                }
+              >
+                {t('pv.discardUnmatched', { n: layout.unmatched.length })}
+              </Action>
+            )}
             <p data-testid="pv-count">
               {t('pv.placed', {
                 count: layout.count,

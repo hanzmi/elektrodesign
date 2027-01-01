@@ -1115,7 +1115,7 @@ const handlers: Handlers = {
       ...{ gaps: report.gaps, lengthsM: report.lengthsM, clamps: report.clamps },
     };
   },
-  energy_check(p, _item, { dayId }) {
+  energy_check(p, _item, { dayId, slots }) {
     const days = energyReport(p);
     if (dayId !== undefined) {
       const day = days.find((d) => d.id === dayId);
@@ -1138,6 +1138,12 @@ const handlers: Handlers = {
                 fieldId: field.id,
                 issues,
                 ...(layout && {
+                  unmatched: layout.unmatched,
+                  ...(slots
+                    ? {
+                        slots: layout.slots.map(({ key, anchor, used }) => ({ key, anchor, used })),
+                      }
+                    : {}),
                   count: layout.count,
                   kwp: layout.kwp,
                   tiltDeg: layout.tiltDeg,
