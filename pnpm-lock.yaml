@@ -137,6 +137,9 @@ importers:
       three:
         specifier: 0.187.0
         version: 0.187.0
+      web-ifc:
+        specifier: 0.0.81
+        version: 0.0.81
       zustand:
         specifier: ^5.1.0
         version: 5.1.0(@types/react@19.3.3)(immer@11.2.14)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
@@ -228,6 +231,9 @@ importers:
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
+      web-ifc:
+        specifier: 0.0.81
+        version: 0.0.81
 
   packages/io:
     dependencies:
@@ -2745,6 +2751,9 @@ packages:
 
   wasm-feature-detect@1.10.1:
     resolution: {integrity: sha512-+wz9+WpMKgQ7H1tm41nJbFwAvwX4DqY0jNY8Blw5Qe6hHg1yhCJ+AqU0R4lgX7p3pyo8irYIl1+mMNoBwSj2Zg==}
+
+  web-ifc@0.0.81:
+    resolution: {integrity: sha512-1RV6EGpny6im7USgSXMn0HYavy4VCNZCp9UV+zfy1xffku3OBLL5DxQR475HMgs1CCfMvxG41dqGtQYAkGS5lw==}
 
   webgl-constants@1.1.1:
     resolution: {integrity: sha512-LkBXKjU5r9vAW7Gcu3T5u+5cvSvh5WwINdr0C+9jpzVB41cjQAP5ePArDtk/WHYdVj0GefCgM73BA7FlIiNtdg==}
@@ -5586,6 +5595,8 @@ snapshots:
       - msw
 
   wasm-feature-detect@1.10.1: {}
+
+  web-ifc@0.0.81: {}
 
   webgl-constants@1.1.1: {}
 

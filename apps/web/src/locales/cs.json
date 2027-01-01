@@ -84,7 +84,10 @@
     "show": "Ukázat ve 3D",
     "toPlan": "Ukázat ve výkresu",
     "wall": "Oranžově je vybraná stěna: {{type}}, {{mm}} mm.",
-    "covering": "Střecha"
+    "covering": "Střecha",
+    "ifc": "Model IFC",
+    "ifcTypes": "Z modelu IFC:",
+    "ifcMissing": "Soubor s modelem IFC v projektu chybí. Vložte ho znovu v Domů → Importy a Exporty → IFC."
   },
   "space": {
     "view": {
@@ -5282,6 +5285,48 @@
       "units": "Soubor nemá čitelnou jednotku délky.",
       "size": "Soubor je větší než 60 MB.",
       "empty": "Soubor neobsahuje žádné podlaží."
+    },
+    "model": {
+      "title": "Celý model ve 3D",
+      "about": "Model z jiného programu se ukáže ve 3D jako podklad, včetně střech, schodišť a tvarů, které se převzít nedají. Do výpočtů, kolizí ani rozpočtu nevstupuje.",
+      "insert": "Vložit model do 3D",
+      "replace": "Nahradit model ve 3D",
+      "busy": "Převádím model…",
+      "inserted": "Ve 3D je model {{name}}.",
+      "guessed": "Poloha je odhadnutá podle středu půdorysu. Ve 3D ji zkontrolujte a případně upravte.",
+      "xMm": "Posun X (mm)",
+      "yMm": "Posun Y (mm)",
+      "zMm": "Výška (mm)",
+      "rotationDeg": "Natočení (°)",
+      "remove": "Odebrat model",
+      "error": {
+        "empty": "Soubor neobsahuje žádná tělesa.",
+        "size": "Model je pro 3D příliš podrobný. V původním programu uložte jen stavbu bez nábytku.",
+        "format": "Tělesa ze souboru se nepodařilo přečíst."
+      }
+    },
+    "type": {
+      "IFCWALL": "Stěny",
+      "IFCWALLSTANDARDCASE": "Stěny",
+      "IFCROOF": "Střecha",
+      "IFCSLAB": "Desky",
+      "IFCSTAIR": "Schodiště",
+      "IFCSTAIRFLIGHT": "Ramena schodiště",
+      "IFCCOLUMN": "Sloupy",
+      "IFCBEAM": "Trámy",
+      "IFCMEMBER": "Prvky konstrukce",
+      "IFCPLATE": "Plechy a výplně",
+      "IFCDOOR": "Dveře",
+      "IFCWINDOW": "Okna",
+      "IFCRAILING": "Zábradlí",
+      "IFCCOVERING": "Obklady a podhledy",
+      "IFCFOOTING": "Základy",
+      "IFCCURTAINWALL": "Lehký obvodový plášť",
+      "IFCFURNISHINGELEMENT": "Nábytek",
+      "IFCFURNITURE": "Nábytek",
+      "IFCBUILDINGELEMENTPROXY": "Ostatní prvky",
+      "IFCFLOWTERMINAL": "Zařizovací předměty",
+      "IFCSITE": "Terén"
     }
   },
   "diary": {
@@ -6787,6 +6832,11 @@
         "removeBarType": "Smazat ocel",
         "saveBars": "Uložit položku výztuže",
         "removeBars": "Smazat položku výztuže"
+      },
+      "ifcModel": {
+        "set": "Model IFC ve 3D",
+        "place": "Poloha modelu IFC",
+        "remove": "Odebrání modelu IFC"
       },
       "roof": {
         "save": "Uložit část střechy",

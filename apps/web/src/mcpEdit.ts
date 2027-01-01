@@ -792,6 +792,7 @@ const projectFields = {
   earthwork: true,
   pipework: true,
   radon: true,
+  ifcModel: true,
   foundation: true,
   roofs: true,
   stairs: true,
