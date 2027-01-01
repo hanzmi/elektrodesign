@@ -9,6 +9,9 @@ import {
 } from '@ed/core';
 import { type LaidBlock, blockLayout } from './block-laying';
 import { type CutPlan, cutStock } from './cut-stock';
+import { featureRange } from './foundation-slab';
+import { pointInPolygon } from './polygon';
+import { projectOnSegment } from './segment';
 import { foundationTakeoff } from './foundation';
 import { type Vec2, add, cross, distance, dot, lerp, normalize, sub } from './vec2';
 
@@ -119,7 +122,105 @@ export interface RebarIssue {
   groupId: Id;
   n?: number;
 }
+interface VerticalZone {
+  wallId: Id | null;
+  wallTopMm: number | null;
+  slab: 'unknown' | 'outside' | 'opening' | 'concrete';
+  bottomMm: number | null;
+  topMm: number | null;
+  positions: number;
+  first: Point & { floorId: Id };
+}
+
+/** Rozvin ohýbaného prutu sám o sobě neurčuje výšku. */
+export function canCheckVertical(group: BarGroup) {
+  const s = group.shape;
+  return group.placing.kind === 'across' && s?.kind === 'straight' && !s.bends && !s.hooksMm;
+}
+
+function verticalReach(p: Project, t: ReturnType<typeof foundationTakeoff>, item: RebarItem) {
+  const { group, type, points } = item;
+  const startMm = group.verticalStartMm;
+  if (startMm == null || !canCheckVertical(group)) return null;
+  const length = barLength(group.shape!, type.diameterMm);
+  const endMm = length === null ? null : startMm + length;
+  const zones = new Map<string, VerticalZone>();
+  const walls = t.blockWalls.filter((w) =>
+    group.targets.some((x) => x.kind === 'blocks' && (!x.wallId || x.wallId === w.wall.id)),
+  );
+  const features = p.foundation!.features.map((x) => ({
+    x,
+    polygon: t.features.find((v) => v.id === x.id)?.polygon,
+  }));
+  for (const point of points) {
+    let slab: VerticalZone['slab'] = 'unknown';
+    let bottomMm: number | null = null,
+      topMm: number | null = null;
+    if (t.slab && point.floorId === t.floorId && t.polygons.length) {
+      if (!t.polygons.some((poly) => pointInPolygon(point, poly))) slab = 'outside';
+      else {
+        slab = 'concrete';
+        bottomMm = t.slab.z0;
+        topMm = t.slab.z1;
+        let pocket = Infinity;
+        for (const { x, polygon } of features) {
+          if (!polygon || !pointInPolygon(point, polygon)) continue;
+          if (x.kind === 'opening') {
+            slab = 'opening';
+            break;
+          }
+          const { z0, z1 } = featureRange(x, t.slab);
+          if (x.kind === 'pocket') pocket = Math.min(pocket, z0);
+          if (x.kind === 'thickening') bottomMm = Math.min(bottomMm, z0);
+          if (x.kind === 'raise') topMm = Math.max(topMm, z1);
+        }
+        // Kapsa a náběh shora mohou dát dvě oddělená pásma betonu.
+        if (pocket < Infinity && topMm > t.slab.z1) slab = 'unknown';
+        topMm = Math.min(topMm, pocket);
+        if (slab === 'concrete' && topMm <= bottomMm) slab = 'opening';
+        if (slab !== 'concrete') bottomMm = topMm = null;
+      }
+    }
+    const matches = walls.filter(
+      (w) => w.floorId === point.floorId && projectOnSegment(point, w.a, w.b).distance < 0.5,
+    );
+    for (const wall of matches.length ? matches : [null]) {
+      const wallId = wall?.wall.id ?? null;
+      const key = [point.floorId, wallId, slab, bottomMm, topMm].join('/');
+      const old = zones.get(key);
+      if (old) old.positions++;
+      else
+        zones.set(key, {
+          wallId,
+          wallTopMm: wall?.topMm ?? null,
+          slab,
+          bottomMm,
+          topMm,
+          positions: 1,
+          first: point,
+        });
+    }
+  }
+  return {
+    startMm,
+    endMm,
+    zones: [...zones.values()].map((z) => {
+      const wallDeltaMm = endMm === null || z.wallTopMm === null ? null : endMm - z.wallTopMm;
+      if (endMm === null || z.bottomMm === null || z.topMm === null)
+        return { ...z, wallDeltaMm, gapMm: null, insideMm: null, aboveMm: null };
+      return {
+        ...z,
+        wallDeltaMm,
+        gapMm: Math.max(0, z.bottomMm - endMm),
+        insideMm: Math.max(0, Math.min(endMm, z.topMm) - Math.max(startMm, z.bottomMm)),
+        aboveMm: Math.max(0, endMm - z.topMm),
+      };
+    }),
+  };
+}
+
 export interface RebarItem {
+  vertical: ReturnType<typeof verticalReach>;
   group: BarGroup;
   type: BarType;
   /** Počet poloh, rohů nebo průběžných prutů. */
@@ -276,6 +377,7 @@ function compute(p: Project): RebarResult {
     );
     if (lost || !segments.length) say('lost');
     const item: RebarItem = {
+      vertical: null,
       group,
       type,
       positions: 0,
@@ -430,6 +532,7 @@ function compute(p: Project): RebarResult {
     if (!stockMm) say('noLength');
     item.kg = type.kgPerM === null ? null : item.metres * type.kgPerM;
     item.pieces.sort((a, b) => b.mm - a.mm);
+    item.vertical = verticalReach(p, t, item);
     items.push(item);
   }
   return { items, issues, cuts: cutPlans(items), strips, walls };

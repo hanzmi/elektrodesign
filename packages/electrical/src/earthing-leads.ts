@@ -109,7 +109,7 @@ function touchesWall(a: Point, b: Point, poly: Point[], margin: number) {
 function barZones(p: Project) {
   if (!p.foundation?.bars.length || !p.foundation.blockWalls.length) return [];
   const walls = foundationBlocks(p).walls;
-  return foundationRebar(p).items.flatMap(({ group, type, points }) =>
+  return foundationRebar(p).items.flatMap(({ group, type, points, vertical }) =>
     walls.flatMap(({ wall, shape, rows }) => {
       if (
         !shape ||
@@ -122,6 +122,11 @@ function barZones(p: Project) {
       );
       if (points.length && !axes.length) return [];
       return rows.flatMap(({ z0, z1 }, i) => {
+        if (vertical && vertical.endMm !== null) {
+          z0 = Math.max(z0, vertical.startMm);
+          z1 = Math.min(z1, vertical.endMm);
+          if (z1 < z0) return [];
+        }
         if (placing.kind === 'along' && !placing.rows.some((r) => r.row === i + 1)) return [];
         return [
           {

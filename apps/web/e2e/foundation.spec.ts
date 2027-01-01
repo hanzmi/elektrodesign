@@ -748,6 +748,10 @@ test('výztuž po prutech: podélné pruty, rohy, třmínky a nářez', async ({
   await commit('rebar-lastMm', '0');
   await commit('rebar-spacingMm', '500');
   await commit('rebar-developed', '1400');
+  await commit('rebar-start-z', '-900');
+  await expect(base.getByTestId('rebar-height')).toContainText('Horní konec vůči ±0 je 500 mm');
+  await commit('rebar-start-z', '');
+  await expect(base.getByTestId('rebar-height')).toHaveCount(0);
   await expect(base.getByTestId('rebar-issues')).toHaveCount(0);
   await expect(base.getByTestId('rebar-result')).toContainText('36 × 1 400 mm');
   await base.getByTestId('rebar-cuts').click();
@@ -1132,13 +1136,11 @@ test('vývod a pruty ve druhé řadě bednění', async ({ page }) => {
   );
   await page.goto('/');
   await expect(page.getByTestId('floors')).toBeVisible();
-  await page
-    .getByTestId('open-input')
-    .setInputFiles({
-      name: 'vystuz.edc',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from(saveEdc(state, { assets: {} })),
-    });
+  await page.getByTestId('open-input').setInputFiles({
+    name: 'vystuz.edc',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(saveEdc(state, { assets: {} })),
+  });
   await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
   await page.getByTestId('area-plan').click();
   await page.getByTestId('open-foundation').click();

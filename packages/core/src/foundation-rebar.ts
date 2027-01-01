@@ -108,6 +108,8 @@ export const barGroupFields = {
   typeId: id,
   targets: z.array(barTargetSchema).min(1).max(500),
   placing: barPlacingSchema,
+  /** Zadáním spodní kóty se přímá položka „across“ označí jako svislá. */
+  verticalStartMm: z.number().min(-100000).max(100000).nullable().optional(),
   /** Tvar jednoho kusu; u podélných prutů null = přímý prut podle délky běhu. */
   shape: barShapeSchema.nullable(),
   coverMm: z.number().min(0).max(1000).nullable(),

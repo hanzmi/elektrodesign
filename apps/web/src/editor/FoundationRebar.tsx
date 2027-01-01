@@ -15,6 +15,7 @@ import {
 import {
   type RebarCut,
   type RebarItem,
+  canCheckVertical,
   foundationBlocks,
   foundationRebar,
   foundationTakeoff,
@@ -542,6 +543,51 @@ function Item({
       )}
       <Placing item={item} save={(placing) => save({ placing })} />
       {g.shape && <Shape value={g.shape} save={(shape) => save({ shape })} />}
+      {canCheckVertical(g) && (
+        <OptionalNumberField
+          label={t('foundation.rebar.vertical.start')}
+          min={-100000}
+          max={100000}
+          value={g.verticalStartMm ?? null}
+          placeholder={t('foundation.rebar.vertical.empty')}
+          testId="rebar-start-z"
+          onCommit={(verticalStartMm) => save({ verticalStartMm })}
+        />
+      )}
+      {item.vertical && (
+        <div data-testid="rebar-height">
+          {item.vertical.endMm === null ? (
+            t('foundation.rebar.vertical.noLength')
+          ) : (
+            <>
+              <b>{t('foundation.rebar.vertical.end', { n: fmt(item.vertical.endMm, 2) })}</b>
+              {!item.vertical.zones.length && <p>{t('foundation.rebar.vertical.noPositions')}</p>}
+              <ul>
+                {item.vertical.zones.map((z, i) => (
+                  <li key={i}>
+                    {t('foundation.rebar.vertical.at', {
+                      n: z.positions,
+                      x: fmt(z.first.x),
+                      y: fmt(z.first.y),
+                    })}
+                    {z.wallDeltaMm !== null &&
+                      ' · ' + t('foundation.rebar.vertical.wall', { n: fmt(z.wallDeltaMm, 2) })}
+                    {' · '}
+                    {z.gapMm === null
+                      ? t(`foundation.rebar.vertical.${z.slab}`)
+                      : z.gapMm > 0
+                        ? t('foundation.rebar.vertical.gap', { n: fmt(z.gapMm, 2) })
+                        : t('foundation.rebar.vertical.inside', { n: fmt(z.insideMm!, 2) })}
+                    {!!z.aboveMm &&
+                      ' · ' + t('foundation.rebar.vertical.above', { n: fmt(z.aboveMm, 2) })}
+                  </li>
+                ))}
+              </ul>
+              <small>{t('foundation.rebar.vertical.note')}</small>
+            </>
+          )}
+        </div>
+      )}
       <p data-testid="rebar-result">
         <Amounts item={item} />
       </p>

@@ -935,6 +935,25 @@ describe('export dokumentace', () => {
     ).rejects.toThrow('nic nakresleného');
   });
 
+  it('svislý dosah prutu v MCP, uložení a vrácení', async () => {
+    const house = buildHouseA();
+    store().replace(house);
+    reopen();
+    const id = house.foundation!.bars[1]!.id;
+    const read = async () => (await call('foundation_check', {})).rebar.items[1].vertical;
+    expect(await read()).toBeNull();
+    const { proposalId } = await edit([
+      command('foundation.saveBars', { id, verticalStartMm: -750 }),
+    ]);
+    expect(await read()).toBeNull();
+    session.approve(pending!);
+    expect(await read()).toMatchObject({ startMm: -750, endMm: expect.any(Number) });
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId });
+    session.approve(pending!);
+    expect(await read()).toBeNull();
+  });
+
   it('vývody v bednění přes MCP po schválení a vrácení výztuže', async () => {
     const house = buildHouseA();
     store().replace(house);
