@@ -316,6 +316,7 @@ function checkCut(work: Pipework, run: PipeRun, part: PipePart, product: PipePro
 }
 
 const addInput = z.strictObject({
+  replaceEdges: pipeRunFields.replaces.min(1).optional(),
   runId: id,
   on: pipePartSchema.shape.on,
   parts: z.array(partInput).min(1).max(1000),
@@ -323,7 +324,20 @@ const addInput = z.strictObject({
 /** Přidá jeden nebo víc navazujících dílů jako jeden krok zpět. */
 export const addPipeParts = defineCommand<z.infer<typeof addInput>>(
   'pipework.addParts',
-  (d, { runId, on, parts }, ctx) => putParts(d, runId, on, parts, ctx),
+  (d, { runId, on, parts, replaceEdges }, ctx) => {
+    if (replaceEdges) {
+      if (!on) throw new CommandError('Chybí konec pro pokračování trasy.');
+      const { run, part } = partOf(d, on.partId);
+      open(run, part);
+      if (run.id !== runId || part.marks.some((m) => m.end === on.end))
+        throw new CommandError('Pro pokračování vyberte volný konec stejné sestavy.');
+      const replaces = [...run.replaces, ...replaceEdges];
+      if (new Set(replaces).size !== replaces.length)
+        throw new CommandError('Úsek už je součástí sestavy.');
+      putRun(d, { id: runId, replaces }, () => ctx.ids.next());
+    }
+    putParts(d, runId, on, parts, ctx);
+  },
   addInput,
 );
 function putParts(
@@ -732,4 +746,67 @@ export function previewPipeParts(
     if (e instanceof CommandError) return { error: e.message };
     throw e;
   }
+}
+
+/** Výběr výrobků v editoru i v MCP. Shoda DN slouží jen k hledání, spoj určuje profil a protikus. */
+export function pipeChoices(
+  p: Project,
+  a: PipeAssembly | undefined,
+  on: { partId: string; end: number } | null,
+  filter: {
+    search?: string | undefined;
+    maker?: string | undefined;
+    profileId?: string | undefined;
+    compatibleOnly?: boolean | undefined;
+  } = {},
+) {
+  const work = p.pipework;
+  const tip = on && a?.ends.find((e) => e.partId === on.partId && e.end === on.end);
+  if (on && !tip) throw new Error('Zvolený konec v sestavě neexistuje nebo je obsazený.');
+  if (filter.compatibleOnly && !a) throw new Error('Pro kontrolu spojení zadejte runId sestavy.');
+  const mate =
+    a && (tip || !a.parts.length)
+      ? pipeMateAt(a, tip ?? null, p.floors[a.run.floorId]!.elevationMm)
+      : null;
+  const profiles = new Map(work?.profiles.map((x) => [x.id, x]));
+  const norm = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '')
+      .toLowerCase()
+      .replace(/(\d),(?=\d)/g, '$1.')
+      .replace(/\bdn\s+(?=\d)/g, 'dn');
+  const words = norm(filter.search ?? '')
+    .split(/\s+/)
+    .filter(Boolean);
+  return (work?.products ?? []).flatMap((product) => {
+    if (a && !product.uses.includes(a.run.use)) return [];
+    if (filter.maker && product.maker !== filter.maker) return [];
+    if (filter.profileId && !product.ends.some((e) => e.profileId === filter.profileId)) return [];
+    const labels = product.ends.map((e) => profiles.get(e.profileId));
+    const terms = norm(
+      [
+        product.name,
+        product.maker,
+        product.code,
+        product.material,
+        product.dims.angleDeg,
+        product.dims.lengthMm,
+        ...labels.flatMap((x) => [x?.name, x?.dn, x?.dn && 'DN' + x.dn, x?.odMm]),
+      ].join(' '),
+    );
+    if (!words.every((w) => terms.includes(w))) return [];
+    const own = a && mate ? pipeOwnEnd(product, mate.spec, a.run.from) : null;
+    const reason = !a
+      ? null
+      : !mate
+        ? 'selectEnd'
+        : own !== null
+          ? null
+          : product.ends.some((e) => e.profileId === mate.spec?.profileId)
+            ? 'joint'
+            : 'profile';
+    if (filter.compatibleOnly && reason) return [];
+    return [{ product, own, reason, profiles: labels.map((x) => x?.name ?? '?') }];
+  });
 }

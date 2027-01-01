@@ -2078,12 +2078,26 @@ describe('propojení přístrojů ve dvou racích', () => {
     session.approve(pending!);
     const [run] = (await view('pipeRuns')).items;
     const runId = run!['id'];
+    const matches = await view('pipeCatalog', {
+      runId,
+      on: null,
+      catalog: { search: 'zkusebni 1000', profileId, compatibleOnly: true },
+    });
+    expect(matches.items).toMatchObject([{ name: 'Trubka 1000', own: 0, reason: null }]);
+    expect((await view('pipeCatalog', { catalog: { maker: 'jiný' } })).items).toHaveLength(0);
+    await expect(view('pipeCatalog', { catalog: { compatibleOnly: true } })).rejects.toThrow(
+      'runId',
+    );
     // z 2,5 m se poslední trubka zkrátí
     const target = { kind: 'place', floorId, x: -37500, y: 0, zMm: -850 };
-    const fill = (await view('pipeRuns', { runId, on: null, fill: { target } })) as unknown as {
+    const fill = (await view('pipeRuns', {
+      runId,
+      on: null,
+      fill: { target, productIds: [project().pipework!.products[0]!.id] },
+    })) as unknown as {
       plans: { joints: number; cuts: number; command: { type: string; payload: object } }[];
     };
-    expect(fill.plans[0]).toMatchObject({ joints: 3, cuts: 1 });
+    expect(fill.plans[0]).toMatchObject({ joints: 3, cuts: 1, minimumProven: false, delta: null });
     const { command: add } = fill.plans[0]!;
     await edit([command(add.type, add.payload)]);
     session.approve(pending!);
@@ -2119,6 +2133,34 @@ describe('propojení přístrojů ve dvou racích', () => {
     const before = project();
     store().undo();
     store().redo();
+    expect(project().pipework).toEqual(before.pipework);
+    await edit([
+      command('route.addPath', {
+        floorId,
+        points: [
+          { x: -60000, y: 0 },
+          { x: -58200, y: 0 },
+        ],
+        laying: 'floorConduit',
+        zMm: -1000,
+        pipe: { discipline: 'waste', diameterMm: 110 },
+      }),
+    ]);
+    session.approve(pending!);
+    const start = Object.values(project().routeNodes).find((n) => n.x === -60000)!;
+    const routeId = Object.values(project().routeEdges).find(
+      (e) => e.a === start.id || e.b === start.id,
+    )!.routeId;
+    expect(
+      await view('pipeRuns', {
+        split: { routeId, fromNodeId: start.id, profileId, joint: 'socket' },
+      }),
+    ).toMatchObject({
+      estimatedEdgeIds: [],
+      boughtMm: 2000,
+      cuts: 1,
+      command: { type: 'pipework.layRun' },
+    });
     expect(project().pipework).toEqual(before.pipework);
   });
 

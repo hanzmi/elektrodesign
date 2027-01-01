@@ -2,9 +2,11 @@ import { type Id, type PipeRun, type PipeUse, effectiveRouteNodes } from '@ed/co
 import { pipePrices } from '@ed/electrical';
 import {
   type PipeAssembly,
+  addPipeParts,
   layPipeRun,
   pipeBill,
   pipeClashes,
+  remainingPipeEdges,
   removePipeRun,
   savePipeRun,
   splitPipeRoute,
@@ -355,7 +357,7 @@ function NewRun({
   const [from, setFrom] = useState('');
   const [joint, setJoint] = useState('');
   const runs = p.pipework?.runs ?? [];
-  const taken = new Set(runs.flatMap((r) => r.replaces));
+
   const nodes = effectiveRouteNodes(p);
   // konce nakreslených tras kanalizace, ze kterých se dá začít
   const ends =
@@ -363,8 +365,8 @@ function NewRun({
       ? Object.values(p.routes)
           .filter((r) => r.discipline === 'waste')
           .flatMap((r) => {
-            const edges = Object.values(p.routeEdges).filter((e) => e.routeId === r.id);
-            if (!edges.length || edges.some((e) => taken.has(e.id))) return [];
+            const edges = remainingPipeEdges(p, r.id);
+            if (!edges.length) return [];
             const all = edges.flatMap((e) => [e.a, e.b]);
             return all
               .filter((n) => all.filter((k) => k === n).length === 1 && nodes[n])
@@ -445,11 +447,54 @@ function NewRun({
                   t('pipework.run.count', { n: split.parts.length }),
                   t('pipework.fill.joints', { n: split.joints }),
                   t('pipework.fill.cuts', { n: split.cuts }),
+                  t('pipework.fill.bought', { m: fmt(split.boughtMm / 1000, 3) }),
+                  t('pipework.fill.rest', { mm: fmt(split.restMm) }),
                   split.priceCzk === null
                     ? t('pipework.fill.noPrice')
-                    : t('pipework.fill.price', { czk: fmt(split.priceCzk, 0) }),
+                    : t('pipework.fill.price', { czk: fmt(split.priceCzk, 2) }),
                 ].join(' · ')}
               </p>
+              <p>
+                {t('pipework.split.coverage', {
+                  done: split.run.replaces.length,
+                  left: split.estimatedEdgeIds.length,
+                })}
+              </p>
+              {split.gap && (
+                <p>
+                  {t('pipework.fill.gap', {
+                    along: fmt(split.gap.alongMm),
+                    side: fmt(split.gap.sideMm),
+                    up: fmt(split.gap.upMm),
+                  })}
+                </p>
+              )}
+              {split.extension ? (
+                <p>
+                  {t('pipework.split.extend', {
+                    name: runs.find((r) => r.id === split.extension?.runId)?.name,
+                  })}
+                </p>
+              ) : (
+                runs.some((r) =>
+                  r.replaces.some((id) => p.routeEdges[id]?.routeId === from.split('/')[0]),
+                ) && <p role="alert">{t('pipework.split.boundary')}</p>
+              )}
+              {split.parts.length > 0 && (
+                <details>
+                  <summary>{t('pipework.split.order')}</summary>
+                  <ol>
+                    {split.parts.map((part, i) => (
+                      <li key={i}>
+                        {p.pipework!.products.find((x) => x.id === part.productId)?.name}
+                        {part.trimMm
+                          ? ' · ' + t('pipework.part.trimIs', { mm: fmt(part.trimMm) })
+                          : ''}
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
               {split.stop && (
                 <p role="alert">
                   {t('pipework.split.stop', {
@@ -464,11 +509,16 @@ function NewRun({
                 data-testid="pipe-split-use"
                 {...(!split.parts.length && { reason: t('pipework.split.nothing') })}
                 onClick={() => {
+                  if (split.extension) {
+                    dispatch(addPipeParts({ ...split.extension, parts: split.parts }));
+                    if (!useProjectStore.getState().commandError) onNew(split.extension.runId);
+                    return;
+                  }
                   dispatch(layPipeRun({ run: { ...split.run, name }, parts: split.parts }));
                   made();
                 }}
               >
-                {t('pipework.split.use')}
+                {t(split.extension ? 'pipework.split.append' : 'pipework.split.use')}
               </Action>
             </div>
           )}

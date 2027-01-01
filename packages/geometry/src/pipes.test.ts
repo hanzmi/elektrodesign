@@ -6,6 +6,7 @@ import {
   layPipeRun,
   markPipeEnd,
   pipeProductImpact,
+  pipeChoices,
   previewPipeParts,
   removePipePart,
   savePipePassage,
@@ -344,4 +345,21 @@ describe('sestava najednou, prostupy a náhled', () => {
     k.run(removePipePart({ id: partId, rest: 'all' }));
     expect(k.p.pipework!.passages).toEqual([]);
   });
+});
+
+it('filtr katalogu rozlišuje opačný konec, profil a obsazený spoj', () => {
+  const k = kit();
+  const pipe = k.pipe(1000);
+  reducer(k);
+  k.pipe(1500, 'total', k.b);
+  const id = k.begin();
+  const choices = () => pipeChoices(k.p, k.list[0], null);
+  expect(choices().map((x) => x.reason)).toEqual([null, 'joint', 'profile']);
+  expect(pipeChoices(k.p, k.list[0], null, { compatibleOnly: true })).toMatchObject([
+    { product: { id: pipe }, own: 0 },
+  ]);
+  expect(pipeChoices(k.p, undefined, null, { profileId: k.b, search: 'prechod' })).toHaveLength(1);
+  const partId = k.add(id, null, { productId: pipe });
+  expect(() => pipeChoices(k.p, k.list[0], { partId, end: 0 })).toThrow('obsazený');
+  expect(pipeChoices(k.p, k.list[0], { partId, end: 1 })[0]?.own).toBe(0);
 });

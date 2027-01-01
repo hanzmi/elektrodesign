@@ -18,7 +18,7 @@ import {
   pipeAssemblies,
   pipeLocalEnds,
   pipeMateAt,
-  pipeOwnEnd,
+  pipeChoices,
   pipeTargetPoint,
   proposePipeFill,
 } from '@ed/geometry';
@@ -31,6 +31,8 @@ import { PipeTargetPicker } from './PipeTarget';
 import { NumberField, OptionalNumberField, SelectField } from './fields';
 import { type PipeCurrent, type PipePick, type PipeView, endName, endOf, nextOn } from './pipeView';
 
+const signed = (n: number, digits = 0) =>
+  n.toLocaleString('cs-CZ', { maximumFractionDigits: digits, signDisplay: 'exceptZero' });
 const fmt = (n: number, digits = 0) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
 const GROUPS = {
   pipe: ['pipe', 'drain'],
@@ -70,8 +72,29 @@ export function PipeBuild({
   const level = p.floors[a.run.floorId]!.elevationMm;
   const mate = pipeMateAt(a, on, level);
   const products = (p.pipework?.products ?? []).filter((x) => x.uses.includes(a.run.use));
-  const own = products.filter((x) => (GROUPS[group] as readonly string[]).includes(x.family));
-  const fits = (x: PipeProduct) => !!mate && pipeOwnEnd(x, mate.spec, a.run.from) !== null;
+  const [search, setSearch] = useState('');
+  const [maker, setMaker] = useState('');
+  const [profileId, setProfile] = useState('');
+  const [compatibleOnly, setCompatible] = useState(false);
+  const makers = [...new Set(products.map((x) => x.maker).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b, 'cs'),
+  );
+  const profiles = (p.pipework?.profiles ?? []).filter((f) =>
+    products.some((x) => x.ends.some((e) => e.profileId === f.id)),
+  );
+  const choices = useMemo(
+    () => pipeChoices(p, a, on, { search, maker, profileId, compatibleOnly }),
+    [p, a, on, search, maker, profileId, compatibleOnly],
+  );
+  const inGroup = (k: Group) =>
+    choices.filter(({ product: x }) => (GROUPS[k] as readonly string[]).includes(x.family));
+  // Při hledání nabídnout první neprázdnou rodinu, i když byla aktivní jiná.
+  const visibleGroup =
+    search.trim() && !inGroup(group).length
+      ? ((Object.keys(GROUPS) as Group[]).find((k) => inGroup(k).length) ?? group)
+      : group;
+  const own = inGroup(visibleGroup);
+  const filtered = !!(search || maker || profileId || compatibleOnly);
   const finished = a.parts.length > 0 && !on;
   const [first] = view.draft ?? [];
   const upright = !!mate && Math.hypot(mate.dir[0], mate.dir[1]) < 1e-6;
@@ -145,6 +168,66 @@ export function PipeBuild({
       )}
       {!finished && (
         <>
+          {products.length > 0 && (
+            <div className="pipe-search">
+              <input
+                type="search"
+                maxLength={160}
+                data-testid="pipe-search"
+                aria-label="Hledat díl"
+                placeholder="Název, kód, DN, délka…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {makers.length > 0 && (
+                <select
+                  aria-label="Výrobce dílu"
+                  value={maker}
+                  onChange={(e) => setMaker(e.target.value)}
+                >
+                  <option value="">Všichni výrobci</option>
+                  {makers.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              )}
+              {profiles.length > 1 && (
+                <select
+                  aria-label="Profil dílu"
+                  value={profileId}
+                  onChange={(e) => setProfile(e.target.value)}
+                >
+                  <option value="">Všechny profily</option>
+                  {profiles.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <label>
+                <input
+                  type="checkbox"
+                  checked={compatibleOnly}
+                  onChange={(e) => setCompatible(e.target.checked)}
+                />
+                Jen připojitelné
+              </label>
+              {filtered && (
+                <Action
+                  small
+                  onClick={() => {
+                    setSearch('');
+                    setMaker('');
+                    setProfile('');
+                    setCompatible(false);
+                  }}
+                >
+                  Zrušit filtry
+                </Action>
+              )}
+            </div>
+          )}
           <div
             className="foundation-picks pipe-groups"
             role="group"
@@ -154,18 +237,25 @@ export function PipeBuild({
               <Action
                 key={k}
                 small
-                aria-pressed={k === group}
+                aria-pressed={k === visibleGroup}
+                disabled={!!search.trim() && !inGroup(k).length}
                 data-testid={`pipe-group-${k}`}
                 onClick={() => setGroup(k)}
               >
-                {t(`pipework.group.${k}`)}
+                {t(`pipework.group.${k}`)} · {inGroup(k).length}
               </Action>
             ))}
           </div>
-          {!own.length && <p className="hint">{t('pipework.build.noProducts')}</p>}
+          {!own.length && (
+            <p className="hint">
+              {filtered
+                ? 'Ve vybrané skupině žádný díl neodpovídá filtru.'
+                : t('pipework.build.noProducts')}
+            </p>
+          )}
           <ul className="foundation-runs">
-            {own.map((x) => {
-              const ok = fits(x);
+            {own.map(({ product: x, reason, profiles }) => {
+              const ok = !reason;
               return (
                 <li key={x.id}>
                   <button
@@ -185,8 +275,19 @@ export function PipeBuild({
                       })
                     }
                   >
+                    <PipeIcon product={x} />
                     <b>{x.name}</b>
-                    <small>{ok ? cardFacts(x, t).join(' · ') : t('pipework.build.misfit')}</small>
+                    <small>{[...new Set(profiles)].join(' / ')}</small>
+                    <small>{cardFacts(x, t).join(' · ')}</small>
+                    {!ok && (
+                      <small>
+                        {reason === 'joint'
+                          ? 'Chybí protilehlý typ konce'
+                          : reason === 'profile'
+                            ? 'Nesouhlasí profil spoje'
+                            : t('pipework.build.misfit')}
+                      </small>
+                    )}
                   </button>
                 </li>
               );
@@ -308,7 +409,7 @@ export function PipeBuild({
       )}
       {!finished && (
         <Fill
-          key={on ? `${on.partId}/${on.end}` : 'start'}
+          key={a.run.id + (on ? `${on.partId}/${on.end}` : 'start')}
           now={now}
           view={view}
           setView={setView}
@@ -322,6 +423,41 @@ export function PipeBuild({
   );
 }
 
+function PipeIcon({ product }: { product: PipeProduct }) {
+  const { family: f, dims } = product;
+  const branch = f === 'branch' || f === 'double';
+  const angle = ((dims.angleDeg ?? 45) * Math.PI) / 180;
+  const dx = 14 * Math.cos(angle),
+    dy = 14 * Math.sin(angle);
+  return (
+    <svg
+      className="pipe-icon"
+      viewBox="0 0 48 40"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="7"
+    >
+      {f === 'reducer' || f === 'adapter' ? (
+        <path d="M4 13H17L30 17H44V23H30L17 27H4Z" strokeWidth="2" fill="currentColor" />
+      ) : f === 'elbow' ? (
+        <path d={`M3 29H23L${23 + dx} ${29 - dy}`} />
+      ) : (
+        <>
+          <path d="M4 20H44" />
+          {branch && <path d={`M20 20l${dx} ${-dy}`} />}
+          {f === 'double' && <path d={`M20 20l${dx} ${dy}`} />}
+        </>
+      )}
+      {product.ends[0]?.joint === 'socket' && (
+        <path d={f === 'elbow' ? 'M6 22v14' : 'M6 13v14'} strokeWidth="4" />
+      )}
+      {f !== 'elbow' && product.ends[1]?.joint === 'socket' && (
+        <path d="M42 13v14" strokeWidth="4" />
+      )}
+    </svg>
+  );
+}
 function cardFacts(x: PipeProduct, t: TFunction) {
   const { dims } = x;
   return [
@@ -357,12 +493,28 @@ function Fill({
   const { a, on } = now;
   const [asked, setAsked] = useState(false);
   const { goal } = view;
+  const [allowed, setAllowed] = useState<Id[] | null>(null);
+  const items = p.pipework!.products.filter(
+    (x) =>
+      x.uses.includes(a.run.use) &&
+      (isPipeStick(x.family) || ['elbow', 'coupling', 'sleeve'].includes(x.family)),
+  );
+  const selected = items.filter((x) => !allowed || allowed.includes(x.id));
+  const select = (ids: Id[] | null) => {
+    setAllowed(ids);
+    setAsked(false);
+    if (found?.plans.some((plan) => view.draft === plan.parts)) setView({ ...view, draft: null });
+  };
   const found: PipeFill | null = useMemo(
     () =>
       asked && goal
-        ? proposePipeFill(p, { runId: a.run.id, on, target: goal }, pipePrices(p))
+        ? proposePipeFill(
+            p,
+            { runId: a.run.id, on, target: goal, ...(allowed && { productIds: allowed }) },
+            pipePrices(p),
+          )
         : null,
-    [asked, goal, p, a.run.id, on],
+    [asked, goal, p, a.run.id, on, allowed],
   );
   const name = (id: Id) => p.pipework!.products.find((x) => x.id === id)?.name ?? '';
   return (
@@ -376,7 +528,7 @@ function Fill({
         pick={pick}
         onChange={(v) => {
           setAsked(false);
-          setView({ ...view, goal: v });
+          setView({ ...view, goal: v, draft: null });
         }}
       />
       {gap && (
@@ -388,8 +540,45 @@ function Fill({
           })}
         </p>
       )}
+      <details>
+        <summary data-testid="pipe-allowed">
+          {t('pipework.fill.allowed', { n: selected.length, total: items.length })}
+        </summary>
+        <div className="foundation-picks">
+          <Action small onClick={() => select(null)}>
+            {t('pipework.fill.all')}
+          </Action>
+          <Action small onClick={() => select([])}>
+            {t('pipework.fill.none')}
+          </Action>
+        </div>
+        <div style={{ maxHeight: 220, overflowY: 'auto' }}>
+          {items.map((x) => (
+            <label key={x.id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+              <input
+                type="checkbox"
+                checked={selected.includes(x)}
+                onChange={(e) =>
+                  select(
+                    e.target.checked
+                      ? [...selected.map((v) => v.id), x.id]
+                      : selected.filter((v) => v !== x).map((v) => v.id),
+                  )
+                }
+              />
+              {[x.name, ...cardFacts(x, t)].filter(Boolean).join(' · ')}
+            </label>
+          ))}
+        </div>
+      </details>
+      {!selected.length && <p>{t('pipework.fill.empty')}</p>}
       {goal && (
-        <Action small data-testid="pipe-propose" onClick={() => setAsked(true)}>
+        <Action
+          small
+          disabled={!selected.length}
+          data-testid="pipe-propose"
+          onClick={() => setAsked(true)}
+        >
           {t('pipework.fill.propose')}
         </Action>
       )}
@@ -398,6 +587,9 @@ function Fill({
           {t(`pipework.fill.reason.${found.reason}`)}
         </p>
       )}
+      {found?.plans.some((x) => !x.minimumProven) && (
+        <p data-testid="pipe-minimum">{t('pipework.fill.minimum')}</p>
+      )}
       {found?.plans.map((x) => (
         <fieldset key={x.goal} data-testid="pipe-plan">
           <legend>{t(`pipework.fill.goal.${x.goal}`)}</legend>
@@ -405,13 +597,26 @@ function Fill({
             {[
               t('pipework.fill.joints', { n: x.joints }),
               t('pipework.fill.cuts', { n: x.cuts }),
-              t('pipework.fill.bought', { m: fmt(x.boughtMm / 1000, 2) }),
+              t('pipework.fill.bought', { m: fmt(x.boughtMm / 1000, 3) }),
               t('pipework.fill.rest', { mm: fmt(x.restMm, 1) }),
               x.priceCzk === null
                 ? t('pipework.fill.noPrice')
-                : t('pipework.fill.price', { czk: fmt(x.priceCzk) }),
+                : t('pipework.fill.price', { czk: fmt(x.priceCzk, 2) }),
             ].join(' · ')}
           </p>
+          {x.delta && (
+            <p>
+              <strong>{t('pipework.fill.compare')}</strong>{' '}
+              {[
+                t('pipework.fill.joints', { n: signed(x.delta.joints) }),
+                t('pipework.fill.cuts', { n: signed(x.delta.cuts) }),
+                t('pipework.fill.purchaseDelta', { m: signed(x.delta.boughtMm / 1000, 3) }),
+                x.delta.priceCzk === null
+                  ? t('pipework.fill.unknownDifference')
+                  : t('pipework.fill.price', { czk: signed(x.delta.priceCzk, 2) }),
+              ].join(' · ')}
+            </p>
+          )}
           <ol>
             {x.parts.map((v, i) => (
               <li key={i}>

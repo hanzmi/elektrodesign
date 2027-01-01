@@ -999,7 +999,7 @@ const handlers: Handlers = {
   service_check(p, _item, { view, pipes, offset, limit }) {
     if (pipes?.preview || pipes?.fill || pipes?.split) return pipeProposal(p, pipes);
     if (view === 'radon') return radonView(p, { offset, limit });
-    if (view.startsWith('pipe')) return pipeView(p, view, pipes?.runId, { offset, limit });
+    if (view.startsWith('pipe')) return pipeView(p, view, pipes, { offset, limit });
     const report = serviceReport(p);
     if (view === 'balance') return airBalance(p);
     if (view === 'sizing') {

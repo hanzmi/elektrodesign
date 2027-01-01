@@ -8,6 +8,7 @@ import {
   effectiveRouteNodes,
   isPipeStick,
 } from '@ed/core';
+import { pipeLeftAfterCut } from './pipe-bill';
 import {
   type PipePartInput,
   pipeExit,
@@ -16,6 +17,7 @@ import {
   pipePartEnds,
 } from './pipe-commands';
 import {
+  PIPE_FIT_MM,
   type PipeMate,
   type V3,
   gapTo,
@@ -45,7 +47,7 @@ export type PipeFillReason =
   /** Pro lom trasy není koleno s tímto úhlem. */
   | 'angle'
   | 'branch';
-export interface PipeFillPlan {
+interface Candidate {
   goal: PipeFillGoal;
   parts: PipePartInput[];
   joints: number;
@@ -55,6 +57,11 @@ export interface PipeFillPlan {
   restMm: number;
   /** Cena výrobků; null = některá cena chybí. */
   priceCzk: number | null;
+}
+export interface PipeFillPlan extends Candidate {
+  /** Rozdíl proti první nabídce. Záporná hodnota znamená úsporu. */
+  delta: { joints: number; cuts: number; boughtMm: number; priceCzk: number | null } | null;
+  minimumProven: false;
 }
 export interface PipeFill {
   plans: PipeFillPlan[];
@@ -104,7 +111,7 @@ const STEP = 10;
 function straight(options: Option[], rests: Option[], needMm: number, goal: PipeFillGoal) {
   type Best = { cost: number[]; parts: PipePartInput[]; joints: number; cuts: number };
   if (Math.abs(needMm) < 0.05)
-    return { cost: [0, 0, 0, 0], parts: [], joints: 0, cuts: 0, bought: 0, rest: 0, price: 0 };
+    return { cost: [0, 0, 0, 0], parts: [], joints: 0, cuts: 0, bought: 0, price: 0 };
   if (needMm < 0) return null;
   const size = Math.floor(needMm * STEP + 0.5);
   const weight = (o: Option) =>
@@ -131,7 +138,7 @@ function straight(options: Option[], rests: Option[], needMm: number, goal: Pipe
     for (let s = sum; s > 0; s -= units[via[s]!]!) list.push(options[via[s]!]!);
     return list;
   };
-  let best: (Best & { bought: number; rest: number; price: number | null }) | null = null;
+  let best: (Best & { bought: number; price: number | null }) | null = null;
   const consider = (sum: number, extra: Option[], cut: { o: Option; trim: number } | null) => {
     if (sum < 0 || sum > size || first[sum] === Infinity) return;
     const all = [...extra, ...(cut ? [cut.o] : [])];
@@ -158,7 +165,7 @@ function straight(options: Option[], rests: Option[], needMm: number, goal: Pipe
       joints: list.reduce((s, o) => s + o.joints, 0),
       cuts: cut ? 1 : 0,
       bought: list.reduce((s, o) => s + o.bought, 0),
-      rest: cut && cut.o.bought ? cut.trim : 0,
+
       price: prices.some((v) => v === null) ? null : prices.reduce<number>((s, v) => s + v!, 0),
     };
   };
@@ -183,7 +190,7 @@ function straight(options: Option[], rests: Option[], needMm: number, goal: Pipe
           consider(sum, extra, { o, trim: base / STEP + sum / STEP + o.add - needMm });
     }
   }
-  return best as (Best & { bought: number; rest: number; price: number | null }) | null;
+  return best as (Best & { bought: number; price: number | null }) | null;
 }
 
 interface Kit {
@@ -305,7 +312,7 @@ function line(kit: Kit, from: PipeMate, needMm: number, goal: PipeFillGoal): Str
   else if (lastCut.plainMm) lastCut.plainMm -= off;
   return found;
 }
-const join = (goal: PipeFillGoal, kit: Kit, bits: (Straight | PipePartInput)[]): PipeFillPlan => {
+const join = (goal: PipeFillGoal, kit: Kit, bits: (Straight | PipePartInput)[]): Candidate => {
   const sum = (f: (x: Straight) => number, own = 0) =>
     bits.reduce((s, x) => s + ('cost' in x ? f(x) : own), 0);
   const prices = bits.map((x) =>
@@ -317,7 +324,9 @@ const join = (goal: PipeFillGoal, kit: Kit, bits: (Straight | PipePartInput)[]):
     joints: sum((x) => x.joints, 1),
     cuts: sum((x) => x.cuts),
     boughtMm: sum((x) => x.bought),
-    restMm: sum((x) => x.rest),
+    restMm: sum((x) =>
+      x.parts.reduce((n, part) => n + pipeLeftAfterCut(part.trimMm ?? 0, kit.work.cut.kerfMm), 0),
+    ),
     priceCzk: prices.some((v) => v === null) ? null : prices.reduce<number>((s, v) => s + v!, 0),
   };
 };
@@ -326,7 +335,7 @@ const goalsFor = (kit: Kit): PipeFillGoal[] => [
   'price',
   ...(kit.work.cut.reuse && kit.rests.length ? (['rests'] as const) : []),
 ];
-const distinct = (plans: PipeFillPlan[]) =>
+const distinct = (plans: Candidate[]) =>
   plans.filter(
     (x, i) =>
       plans.findIndex((v) => JSON.stringify(v.parts) === JSON.stringify(x.parts)) === i &&
@@ -372,7 +381,7 @@ export function proposePipeFill(
   const rest = minus(to, mate.at);
   const along = dot(rest, mate.dir);
   const off = Math.hypot(...minus(rest, scale(mate.dir, along)));
-  const plans: PipeFillPlan[] = [];
+  const plans: Candidate[] = [];
   let reason: PipeFillReason = along < 1 ? 'short' : 'cut';
   for (const g of goalsFor(kit)) {
     if (off <= 1) {
@@ -387,7 +396,39 @@ export function proposePipeFill(
   }
   if (!plans.length) return none(reason, gap);
   // cenová varianta smí být první, jen když varianta s nejméně spoji není
-  return { plans: plans[0]!.goal === 'joints' ? distinct(plans) : plans, reason: null, gap };
+  const base = plans[0]!;
+  const choices = base.goal === 'joints' ? distinct(plans) : plans;
+  return {
+    plans: choices.map((x) => ({
+      ...x,
+      minimumProven: false,
+      delta:
+        x === base
+          ? null
+          : {
+              joints: x.joints - base.joints,
+              cuts: x.cuts - base.cuts,
+              boughtMm: x.boughtMm - base.boughtMm,
+              priceCzk:
+                x.priceCzk === null || base.priceCzk === null ? null : x.priceCzk - base.priceCzk,
+            },
+    })),
+    reason: null,
+    gap,
+  };
+}
+
+/** Každý kus bez hrdla lze přidělit jen jednou, včetně odřezků z jiné větve. */
+function remainingKit(kit: Kit, used: Straight): Kit {
+  const rests = kit.rests
+    .map((r) => ({
+      ...r,
+      count:
+        r.count -
+        used.parts.filter((p) => p.from?.kind === r.from.kind && p.from.id === r.from.id).length,
+    }))
+    .filter((r) => r.count > 0);
+  return { ...kit, rests };
 }
 const scale = (v: V3, k: number): V3 => [v[0] * k, v[1] * k, v[2] * k];
 
@@ -400,7 +441,7 @@ function dogleg(
   off: number,
   goal: PipeFillGoal,
 ) {
-  let best: PipeFillPlan | null = null;
+  let best: Candidate | null = null;
   const side = scale(minus(rest, scale(mate.dir, along)), 1 / off);
   for (const elbow of kit.work.products) {
     if (elbow.family !== 'elbow' || !kit.allowed(elbow) || pipeLocalEnds(elbow).gaps.length)
@@ -420,18 +461,42 @@ function dogleg(
     const slant = (off - dot(base, side)) / sin;
     const straightMm = along - dot(base, mate.dir) - slant * Math.cos((angle * Math.PI) / 180);
     if (slant < -0.05 || straightMm < -0.05) continue;
-    const middle = line(kit, walk(kit, mate, [first]), slant, goal);
-    const tail = line(kit, near, straightMm, goal);
-    if (!middle || !tail) continue;
-    const plan = join(goal, kit, [first, middle, back, tail]);
-    const value = (x: PipeFillPlan) =>
-      goal === 'price' ? (x.priceCzk ?? Infinity) : goal === 'rests' ? x.boughtMm : x.joints;
-    if (!best || value(plan) < value(best) - 1e-9) best = plan;
+    const start = walk(kit, mate, [first]);
+    // Zkusit obě pořadí rezervace. Delší kus může být potřebnější za druhým kolenem.
+    for (const tailFirst of goal === 'rests' ? [false, true] : [false]) {
+      const one = tailFirst ? line(kit, near, straightMm, goal) : line(kit, start, slant, goal);
+      if (!one) continue;
+      const available = goal === 'rests' ? remainingKit(kit, one) : kit;
+      const two = tailFirst
+        ? line(available, start, slant, goal)
+        : line(available, near, straightMm, goal);
+      if (!two) continue;
+      const plan = join(goal, kit, [first, tailFirst ? two : one, back, tailFirst ? one : two]);
+      const rank = (x: Candidate) => [
+        goal === 'price' ? (x.priceCzk ?? Infinity) : goal === 'rests' ? x.boughtMm : x.joints,
+        x.joints,
+        x.cuts,
+        x.restMm,
+      ];
+      if (!best) {
+        best = plan;
+        continue;
+      }
+      const before = rank(best);
+      const after = rank(plan);
+      const i = after.findIndex((v, k) => Math.abs(v - before[k]!) > 1e-6);
+      if (i >= 0 && after[i]! < before[i]!) best = plan;
+    }
   }
   return best;
 }
 
 export interface PipeRouteSplit {
+  extension: { runId: Id; on: { partId: Id; end: number }; replaceEdges: Id[] } | null;
+  boughtMm: number;
+  restMm: number;
+  /** Úseky zvolené trasy, které ve výkazu dál zůstávají odhadem. */
+  estimatedEdgeIds: Id[];
   run: Pick<
     PipeRun,
     'floorId' | 'start' | 'from' | 'startEnd' | 'startTarget' | 'replaces' | 'use'
@@ -447,6 +512,11 @@ export interface PipeRouteSplit {
 }
 /** Nejvyšší rozdíl úhlu kolena a lomu trasy; konec se vždy porovná s cílem. */
 const ANGLE_TOLERANCE = 1;
+export function remainingPipeEdges(p: Project, routeId: Id) {
+  const taken = new Set(p.pipework?.runs.flatMap((r) => r.replaces));
+  return Object.values(p.routeEdges).filter((e) => e.routeId === routeId && !taken.has(e.id));
+}
+
 /** Rozloží nakreslenou trasu od jednoho konce na trubky a kolena. Trasu nemění. */
 export function splitPipeRoute(
   p: Project,
@@ -454,7 +524,7 @@ export function splitPipeRoute(
   prices: PipePrices = () => null,
 ): PipeRouteSplit | null {
   const nodes = effectiveRouteNodes(p);
-  const edges = Object.values(p.routeEdges).filter((e) => e.routeId === x.routeId);
+  const edges = remainingPipeEdges(p, x.routeId);
   const at = (n: Id) => edges.filter((e) => e.a === n || e.b === n);
   const chain: Id[] = [x.fromNodeId];
   const used: Id[] = [];
@@ -497,16 +567,52 @@ export function splitPipeRoute(
     from: x.joint === 'socket' ? 'outlet' : 'inlet',
     startEnd: { joint: x.joint, profileId: x.profileId },
     startTarget: { kind: 'node', id: x.fromNodeId },
-    replaces: used,
+    replaces: [],
   };
+  // Bod nákresu je průsečík os kolena. Pro další řez je rozhodující skutečné čelo.
+  const matches = pipeAssemblies(p).flatMap((a) => {
+    if (
+      a.run.locked ||
+      a.run.use !== run.use ||
+      a.run.floorId !== run.floorId ||
+      a.run.from !== run.from ||
+      !a.run.replaces.some((id) => {
+        const edge = p.routeEdges[id];
+        return edge?.routeId === x.routeId && (edge.a === x.fromNodeId || edge.b === x.fromNodeId);
+      })
+    )
+      return [];
+    return a.ends.flatMap((on) => {
+      const part = a.parts.find((v) => v.part.id === on.partId)!;
+      const end = part.ends[on.end]!;
+      if (
+        part.part.locked ||
+        end.mark ||
+        part.product.family !== 'elbow' ||
+        end.spec.profileId !== x.profileId ||
+        end.spec.joint !== x.joint ||
+        dot(end.dir, d0) < 1 - 1e-9
+      )
+        return [];
+      const local = pipeLocalEnds(part.product, part.part);
+      if (local.gaps.length) return [];
+      const reach = Math.hypot(...local.ends[on.end]!.at);
+      if (Math.hypot(...minus(minus(end.at, scale(end.dir, reach)), points[0]!)) > PIPE_FIT_MM)
+        return [];
+      const tip = pipeMateAt(a, on, p.floors[start.floorId]!.elevationMm);
+      return tip ? [{ runId: a.run.id, on, tip }] : [];
+    });
+  });
+  const match = matches.length === 1 ? matches[0] : null;
   const kit = kitFor(p, { ...run, id: '' as Id } as unknown as PipeRun, prices);
-  let mate: PipeMate = {
+  let mate: PipeMate = match?.tip ?? {
     ...pipeStartFrame(run),
     at: points[0]!,
     spec: { ...run.startEnd!, depthMm: null },
     laid: false,
   };
   const bits: (Straight | PipePartInput)[] = [];
+  let reached = 0;
   let stop: PipeRouteSplit['stop'] = null;
   for (let i = 1; i < points.length && !stop; i++) {
     const node = chain[i]!;
@@ -514,6 +620,7 @@ export function splitPipeRoute(
     if (lastPoint) {
       const found = line(kit, mate, dot(minus(points[i]!, mate.at), mate.dir), 'joints');
       if (found) {
+        reached = i;
         bits.push(found);
         mate = walk(kit, mate, found.parts);
       } else
@@ -565,12 +672,25 @@ export function splitPipeRoute(
     const dirAt = (rollDeg: number) => walk(kit, mate, [{ productId: elbow.id, own, rollDeg }]).dir;
     const rollDeg = (Math.atan2(dot(dirAt(90), side), dot(dirAt(0), side)) * 180) / Math.PI;
     const piece = { productId: elbow.id, own, rollDeg };
+    reached = i;
     bits.push(piece);
     mate = walk(kit, mate, [piece]);
   }
+  // Průchod grafem zná celou větev předem. Nahrazovat lze jen úseky po poslední sestavený lom.
+  run.replaces = used.slice(0, reached);
+  const estimatedEdgeIds = edges.map((e) => e.id).filter((id) => !run.replaces.includes(id));
   const plan = join('joints', kit, bits);
   return {
-    ...{ run, parts: plan.parts, stop },
+    ...{
+      run,
+      parts: plan.parts,
+      stop,
+      estimatedEdgeIds,
+      boughtMm: plan.boughtMm,
+      restMm: plan.restMm,
+    },
+    extension:
+      match && reached ? { runId: match.runId, on: match.on, replaceEdges: run.replaces } : null,
     gap: gapTo(mate.at, mate.dir, points.at(-1)!),
     ...{ joints: plan.joints, cuts: plan.cuts, priceCzk: plan.priceCzk },
   };

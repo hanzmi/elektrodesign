@@ -37,10 +37,11 @@ describe('doplnění mezi dvěma body', () => {
     const whole = fill(k, runId, to(k, 1880));
     expect(whole.plans).toHaveLength(1);
     expect(whole.plans[0]).toMatchObject({ joints: 2, cuts: 0, boughtMm: 2000, restMm: 0 });
+    k.run(savePipeRules({ kerfMm: 3 }));
     const cut = fill(k, runId, to(k, 1800));
     expect(cut.plans[0]).toMatchObject({ joints: 2, cuts: 1, boughtMm: 2000 });
     expect(cut.plans[0]!.parts.map((x) => x.trimMm ?? 0)).toEqual([0, 80]);
-    k.run(savePipeRules({ kerfMm: 3 }));
+    expect(cut.plans[0]!.restMm).toBe(77);
     lay(k, runId, cut);
     expect(k.list[0]!.parts.at(-1)!.ends[1]!.at[0]).toBeCloseTo(1800);
     const bill = pipeBill(k.p);
@@ -48,6 +49,17 @@ describe('doplnění mezi dvěma body', () => {
     expect(bill.cuts).toHaveLength(1);
     expect(bill.cuts[0]).toMatchObject({ cuts: 1, leftMm: 77 });
     expect(bill.lengths).toEqual({ axisMm: 1800, fittedMm: 1920, boughtMm: 2000 });
+  });
+
+  it('respektuje povolené výrobky i prázdný výběr', () => {
+    const k = kit();
+    const short = k.pipe(1000);
+    k.pipe(2000);
+    const runId = k.begin();
+    const plans = (productIds: Id[]) =>
+      proposePipeFill(k.p, { runId, on: null, target: to(k, 1800), productIds }).plans;
+    expect(plans([])).toEqual([]);
+    expect(plans([short])[0]?.parts.map((p) => p.productId)).toEqual([short, short]);
   });
 
   it('nejdřív málo spojů, potom méně řezů; levnější varianta jen s úplnými cenami', () => {
@@ -64,6 +76,7 @@ describe('doplnění mezi dvěma body', () => {
       'Trubka 3000': 90,
     };
     const priced = fill(k, runId, to(k, 2820), (n) => list[n]!);
+    expect(priced.plans[1]?.delta).toEqual({ joints: 2, cuts: -1, boughtMm: 0, priceCzk: -60 });
     expect(priced.plans.map((x) => [x.goal, x.joints, x.priceCzk])).toEqual([
       ['joints', 1, 90],
       ['price', 3, 30],
@@ -100,6 +113,27 @@ describe('doplnění mezi dvěma body', () => {
     expect(end.at[1]).toBeCloseTo(900, 3);
     expect(end.at[2]).toBeCloseTo(-920, 3);
     expect(k.list[0]!.parts.filter((v) => v.product.family === 'elbow')).toHaveLength(2);
+  });
+
+  it.each([1, 2])('odskočení dvěma koleny nepřekročí sklad (%i ks)', (count) => {
+    const k = kit();
+    const pipe = k.pipe(1000);
+    coupling(k);
+    k.elbow(45);
+    k.run(savePipeRules({ kerfMm: 3, stock: [{ productId: pipe, lengthMm: 900, count }] }));
+    const runId = k.begin();
+    const result = fill(k, runId, to(k, 1200, 450));
+    const index = result.plans.findIndex((x) => x.goal === 'rests');
+    expect(index).toBeGreaterThan(0);
+    const plan = result.plans[index]!;
+    expect(plan.parts.filter((x) => x.from?.kind === 'stock')).toHaveLength(count);
+    expect(plan.delta).toMatchObject({ boughtMm: -count * 1000, priceCzk: null });
+    expect(plan.boughtMm).toBe((2 - count) * 1000);
+    lay(k, runId, result, index);
+    expect(pipeBill(k.p).issues.map((x) => x.code)).not.toContain('stockCount');
+    const end = k.list[0]!.parts.at(-1)!.ends[1]!;
+    expect(end.at[0]).toBeCloseTo(1200);
+    expect(end.at[1]).toBeCloseTo(450);
   });
 
   it('zbytek bez hrdla použije se spojkou a dvě větve ho nedostanou obě', () => {
@@ -193,6 +227,49 @@ describe('rozložení nakreslené trasy', () => {
     expect(Math.min(...slopes)).toBeGreaterThan(1.9);
     expect(Object.keys(k.p.routeEdges)).toHaveLength(2);
   });
+  it('při chybějícím druhém kolenu zachová odhad a dovolí dopracovat zbytek', () => {
+    const k = kit();
+    k.pipe(1000);
+    k.elbow(45);
+    const routeId = route(k, [
+      { x: 0, y: 0, zMm: -1000 },
+      { x: 2000, y: 0, zMm: -1000 },
+      { x: 4000, y: 2000, zMm: -1000 },
+      { x: 2000, y: 4000, zMm: -1000 },
+    ]);
+    const start = Object.values(k.p.routeNodes).find((n) => n.x === 0)!.id;
+    const corner = Object.values(k.p.routeNodes).find((n) => n.x === 2000 && n.y === 0)!.id;
+    const args = { routeId, profileId: k.a, joint: 'socket' as const };
+    const first = splitPipeRoute(k.p, { ...args, fromNodeId: start })!;
+    expect(first.stop?.reason).toBe('angle');
+    expect(first.run.replaces).toHaveLength(1);
+    expect(first.estimatedEdgeIds).toHaveLength(2);
+    expect(first.boughtMm).toBeGreaterThan(0);
+    k.run(savePipeRun(first.run));
+    k.run(addPipeParts({ runId: k.p.pipework!.runs[0]!.id, on: null, parts: first.parts }));
+    expect(splitPipeRoute(k.p, { ...args, fromNodeId: start })).toBeNull();
+    k.elbow(90);
+    const next = splitPipeRoute(k.p, { ...args, fromNodeId: corner })!;
+    expect(next.run.replaces).toEqual(first.estimatedEdgeIds);
+    expect(next.estimatedEdgeIds).toEqual([]);
+    const run = k.p.pipework!.runs[0]!;
+    expect(next.extension?.runId).toBe(run.id);
+    const last = run.parts.at(-1)!;
+    expect(next.extension?.on.partId).toBe(last.id);
+    const append = addPipeParts({ ...next.extension!, parts: next.parts });
+    k.run(setPipePart({ id: last.id, locked: true }));
+    expect(splitPipeRoute(k.p, { ...args, fromNodeId: corner })?.extension).toBeNull();
+    expect(() => k.run(append)).toThrow('zamčený');
+    expect(k.list[0]!.run.replaces).toHaveLength(1);
+    k.run(setPipePart({ id: last.id, locked: false }));
+    k.run(append);
+    expect(k.list).toHaveLength(1);
+    expect(k.list[0]!.run.replaces).toHaveLength(3);
+    const end = k.list[0]!.parts.at(-1)!.ends[1]!;
+    expect(end.at[0]).toBeCloseTo(2000, 2);
+    expect(end.at[1]).toBeCloseTo(4000, 2);
+    expect(k.list[0]!.parts[run.parts.length]!.ends[0]!.insertMm).toBe(60);
+  });
   it('bez vhodného kolena se zastaví a řekne kde', () => {
     const k = kit();
     k.pipe(1000);
@@ -206,6 +283,8 @@ describe('rozložení nakreslené trasy', () => {
     const x = splitPipeRoute(k.p, { routeId, fromNodeId, profileId: k.a, joint: 'socket' })!;
     expect(x.stop).toMatchObject({ reason: 'angle' });
     expect(x.stop!.angleDeg).toBeCloseTo(90);
+    expect(x.run.replaces).toEqual([]);
+    expect(x.estimatedEdgeIds).toHaveLength(2);
   });
 });
 

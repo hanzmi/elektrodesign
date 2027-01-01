@@ -292,3 +292,38 @@
 .foundation .foundation-detail ul {
   margin: 6px 0;
 }
+.pipe-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+  margin-block: 8px;
+}
+.pipe-search :is(select, input[type='search']) {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 124px;
+  padding: 6px;
+  border: 1px solid var(--line, #ccd7df);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--ui-surface);
+}
+.pipe-search input[type='search'] {
+  flex-basis: 100%;
+}
+.base-fields .pipe-search label,
+.pipe-search label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.base-workspace button svg.pipe-icon,
+button svg.pipe-icon {
+  float: left;
+  width: 42px;
+  height: 40px;
+  margin-right: 9px;
+  color: var(--ui-accent-strong);
+}
