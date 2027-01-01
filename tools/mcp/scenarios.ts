@@ -201,6 +201,7 @@ export const scenarios: Scenario[] = [
     files: [
       'editor/BuildingPreview.tsx',
       'editor/Building3D.tsx',
+      'editor/OpeningModel.tsx',
       'editor/BuildingSection.tsx',
       'editor/SpaceCheck.tsx',
     ],

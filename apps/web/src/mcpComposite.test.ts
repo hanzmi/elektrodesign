@@ -950,6 +950,9 @@ describe('export dokumentace', () => {
         role: 'window',
         opening: expect.objectContaining({
           center: { x: 2000, y: 1500 },
+          schematic: true,
+          parts: expect.arrayContaining([expect.objectContaining({ role: 'glass' })]),
+          axis: { x: expect.closeTo(0, 5), y: 1 },
           normal: { x: expect.closeTo(1, 5), y: expect.closeTo(0, 5) },
           outsideInferred: true,
         }),

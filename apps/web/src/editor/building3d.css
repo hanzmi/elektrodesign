@@ -232,3 +232,40 @@
     order: -2;
   }
 }
+.model-stage .opening-size {
+  padding: 8px 12px;
+  margin: 6px 0;
+  background: var(--ui-surface-soft);
+  border-radius: 8px;
+}
+.opening-size summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.opening-size form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  margin-top: 8px;
+}
+.opening-size form label {
+  display: grid;
+  gap: 4px;
+  max-width: 100%;
+}
+.opening-size form input {
+  max-width: 130px;
+}
+.opening-size [role='alert'] {
+  color: var(--ui-danger, #a32915);
+}
+.infill-note {
+  display: block;
+  margin: 4px 0;
+}
+@media (max-width: 600px) {
+  .model-stage .opening-size {
+    order: -2;
+  }
+}

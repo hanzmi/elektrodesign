@@ -920,6 +920,7 @@ export const actions: Action[] = [
     {
       'editor/BuildingPreview.tsx': ['*'],
       'editor/Building3D.tsx': ['*'],
+      'editor/OpeningModel.tsx': ['*'],
       'editor/IfcModelMesh.tsx': ['*'],
       'editor/Panels.tsx': ['wall-model3'],
     },

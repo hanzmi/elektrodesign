@@ -1,4 +1,5 @@
 import {
+  applyPatches,
   type Actor,
   type Command,
   type Id,
@@ -11,7 +12,17 @@ import {
   setRoomFinish,
 } from '@ed/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addOpening, addRoom, addWalls, updateRoom, updateWall } from './commands';
+import { placeDevice } from './device-commands';
+import { openingViews, buildingScene } from './twin';
+import {
+  updateOpening,
+  removeOpening,
+  addOpening,
+  addRoom,
+  addWalls,
+  updateRoom,
+  updateWall,
+} from './commands';
 import { finishQuantities } from './finishes';
 
 let p: ReturnType<typeof createProject>;
@@ -290,4 +301,56 @@ describe('finish.set', () => {
     expect(() => finish(id, { floor: '  ' })).toThrow();
     expect(() => finish('nic' as Id, { floor: 'X' })).toThrow();
   });
+});
+it('A3 – posun okna zachová odpočet a vazby i po vrácení smazání', () => {
+  const wallId = outer[0]!;
+  run(
+    addOpening({
+      wallId,
+      kind: 'window',
+      offsetMm: 1500,
+      widthMm: 1200,
+      heightMm: 1500,
+      sillMm: 900,
+    }),
+  );
+  const win = Object.values(p.openings)[0]!;
+  expect(of(id).wallM2).toBeCloseTo(37.72);
+  for (const catalogCode of ['GEN-OKNO-KONTAKT', 'GEN-ZAL-MOTOR'])
+    run(
+      placeDevice({
+        floorId,
+        catalogCode,
+        placement: { kind: 'opening', openingId: win.id, alongMm: 0, side: 'right' },
+        mounting: 'wall',
+        heightMm: 2000,
+      }),
+    );
+  run(updateOpening({ id: win.id, offsetMm: 1800, sillMm: 800 }));
+  expect(of(id).wallM2).toBeCloseTo(37.72);
+  expect(openingViews(p)(win.id)).toMatchObject({
+    z0: 800,
+    z1: 2300,
+    deviceIds: Object.keys(p.devices),
+  });
+  expect(() => run(addOpening({ wallId, kind: 'door', offsetMm: 2100 }))).toThrow(/překrývá/);
+  const deleted = execute(p, removeOpening({ id: win.id }), { ids, actor: 'user' });
+  expect(Object.values(deleted.state.devices).map((d) => d.placement.kind)).toEqual([
+    'wall',
+    'wall',
+  ]);
+  expect(buildingScene(applyPatches(deleted.state, deleted.inversePatches))).toEqual(
+    buildingScene(p),
+  );
+});
+it('A3 – opačná stěna a portál až k podlaze', () => {
+  run(
+    addOpening({ wallId: outer[2]!, kind: 'liftSlide', offsetMm: 2000, widthMm: 3000, sillMm: 0 }),
+  );
+  const view = openingViews(p)(Object.values(p.openings)[0]!.id)!;
+  expect(view.axis.x).toBe(-1);
+  expect(view.z0).toBe(0);
+  expect(view.parts.some((b) => b.role === 'sill')).toBe(false);
+  expect(new Set(view.parts.filter((b) => b.role === 'glass').map((b) => b.v)).size).toBe(2);
+  expect(view.parts.every((b) => Math.min(b.width, b.height, b.depth) > 0)).toBe(true);
 });
