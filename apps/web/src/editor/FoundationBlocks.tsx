@@ -22,6 +22,7 @@ import {
 } from '@ed/geometry';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { type ProjectCard, listProjects, projectOf } from '../autosave';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { toNumber } from '../ui/number';
@@ -515,6 +516,57 @@ function Section({ value: x }: { value: BlockWallResult }) {
   );
 }
 
+/** Typy z jiné stavby uložené v prohlížeči. Převezme se kopie, zdroj se nezmění. */
+function TakeType() {
+  const { t } = useTranslation();
+  const { dispatch, project } = useProjectStore();
+  const [cards, setCards] = useState<ProjectCard[] | null>(null);
+  const [found, setFound] = useState<FormBlockType[] | null>(null);
+  return (
+    <details
+      data-testid="block-type-take"
+      onToggle={(e) => {
+        if (e.currentTarget.open && !cards)
+          void listProjects()
+            .then((list) => setCards(list.filter((x) => x.projectId !== project.id)))
+            .catch(() => setCards([]));
+      }}
+    >
+      <summary>{t('foundation.blocks.take.title')}</summary>
+      {cards && !cards.length && <p>{t('foundation.blocks.take.noProject')}</p>}
+      {cards && cards.length > 0 && (
+        <SelectField
+          label={t('foundation.blocks.take.project')}
+          value=""
+          testId="block-type-take-project"
+          options={[
+            ['', t('foundation.unset')],
+            ...cards.map((x): [string, string] => [x.key, x.name]),
+          ]}
+          onChange={(key) =>
+            void projectOf(key)
+              .then((p) => setFound(p?.foundation?.blockTypes ?? []))
+              .catch(() => setFound([]))
+          }
+        />
+      )}
+      {found && !found.length && <p>{t('foundation.blocks.take.noType')}</p>}
+      {found?.map(({ id, ...x }) => (
+        <p key={id}>
+          {x.name} {x.maker}{' '}
+          <Action
+            small
+            data-testid="block-type-take-one"
+            onClick={() => dispatch(saveBlockType(x))}
+          >
+            {t('foundation.blocks.take.take')}
+          </Action>
+        </p>
+      ))}
+    </details>
+  );
+}
+
 const NEW = ['name', 'lengthMm', 'heightMm', 'widthMm'] as const;
 /** Typy tvárnic podle podkladu výrobce. */
 function Types({ types, used }: { types: FormBlockType[]; used: Set<Id> }) {
@@ -564,6 +616,7 @@ function Types({ types, used }: { types: FormBlockType[]; used: Set<Id> }) {
           {t('foundation.blocks.saveType')}
         </button>
       </form>
+      <TakeType />
     </Disclosure>
   );
 }

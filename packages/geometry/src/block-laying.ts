@@ -31,6 +31,8 @@ export interface LaidBlock {
   end: CutNeed['end'];
   /** Ručně položený nebo zamčený. */
   fixed: boolean;
+  /** Otočený o 180°, dutiny se počítají od druhého čela. */
+  turned: boolean;
   /** Číslo řezané tvárnice; null = celý kus. */
   source: number | null;
   stage: number | null;
@@ -149,6 +151,7 @@ interface Bit {
   piece: FormBlockPiece;
   cut: boolean;
   fixed: boolean;
+  turned?: boolean;
 }
 interface Seam {
   x: number;
@@ -641,6 +644,7 @@ function fixedAt(l: Line, course: number) {
             piece: main,
             cut: f.lengthMm < main.lengthMm - TOL,
             fixed: true,
+            ...(f.turned && { turned: true }),
           };
         }),
     )
@@ -920,6 +924,7 @@ export function layBlocks(shapes: readonly BlockWallShape[]): BlockLayout {
           cut: b.cut,
           end: need?.end ?? null,
           fixed: b.fixed,
+          turned: !!b.turned,
           source: null,
           stage: blockRowStage(wall, r.course - part.first + 1),
           detail: part.shape.wall.openings.some((o) => {

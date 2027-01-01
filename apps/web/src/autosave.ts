@@ -171,6 +171,9 @@ export async function listProjects() {
   return db.cards.orderBy('savedAt').reverse().toArray();
 }
 
+/** Uložená stavba jen pro čtení; otevřená se nemění. */
+export const projectOf = async (key: string) => (await openDb().documents.get(key))?.project;
+
 /** Další kopie stejné stavby v Moje stavby (z obnovené zálohy nebo souboru), nejnovější první. */
 export async function copiesOf(projectId: string): Promise<string[]> {
   const keys: string[] = [];

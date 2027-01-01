@@ -1,5 +1,12 @@
 import type { Id, Point } from '@ed/core';
-import { type FoundationLevel, type FoundationPlan, snapFoundationPoint } from '@ed/geometry';
+import {
+  type FoundationLevel,
+  type FoundationPlan,
+  meshToLayer,
+  outlineDiagonals,
+  snapFoundationPoint,
+  snapMeshPiece,
+} from '@ed/geometry';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AddRegular,
@@ -10,11 +17,11 @@ import {
 import { type EarthCutDrawing, EarthCutShapes } from './EarthingCutMap';
 import { type BlockDrawing, BlockShapes } from './FoundationBlocksMap';
 import { type RebarDrawing, RebarShapes } from './FoundationRebarMap';
-import { type MeshDrawing, MeshShapes } from './FoundationMeshMap';
+import { type MeshDrag, type MeshDrawing, MeshShapes } from './FoundationMeshMap';
 import { type TraceDrawing, TraceShapes } from './FoundationTrace';
 import { type PipeDrawing, PipeShapes } from './PipeworkMap';
 import { currentRun } from './FoundationRuns';
-import { fitView, toWorld, zoomAt, type View } from './view';
+import { fitView, toWorld, worldToLocal, zoomAt, type View } from './view';
 
 const points = (poly: Point[]) => poly.map((p) => p.x + ',' + p.y).join(' ');
 const routeColor = (type: string) =>
@@ -265,6 +272,127 @@ function RunAxis({ run: r, px }: { run: FoundationPlan['runs'][number]; px: numb
   );
 }
 
+type Side = FoundationPlan['sides'][number];
+/** O kolik mm ven je bod od strany obrysu; strana vede kolem desky proti směru hodin nebo po něm. */
+function sideShift(s: Side, polygon: Point[], from: Point, to: Point) {
+  const len = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) || 1;
+  const n = { x: (s.b.y - s.a.y) / len, y: -(s.b.x - s.a.x) / len };
+  const turn = polygon.reduce((sum, p, i) => {
+    const q = polygon[(i + 1) % polygon.length]!;
+    return sum + p.x * q.y - q.x * p.y;
+  }, 0);
+  const mm = ((to.x - from.x) * n.x + (to.y - from.y) * n.y) * Math.sign(turn || 1);
+  return Math.round(mm / 10) * 10;
+}
+const Dim = ({ a, b, px, text }: { a: Point; b: Point; px: number; text: string }) => (
+  <text
+    x={(a.x + b.x) / 2}
+    y={(a.y + b.y) / 2}
+    textAnchor="middle"
+    dominantBaseline="central"
+    fontSize={px * 12}
+    fontWeight="600"
+    fill="#16232f"
+    stroke="white"
+    strokeWidth={px * 3}
+    paintOrder="stroke"
+    pointerEvents="none"
+  >
+    {text}
+  </text>
+);
+const metres = (mm: number) =>
+  `${(mm / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 3 })} m`;
+
+/** Strany obrysu s délkou a úhlopříčkami. Stranu jde vybrat a vybranou táhnout. */
+function OutlineSides({
+  plan,
+  px,
+  selected,
+  drag,
+}: {
+  plan: FoundationPlan;
+  px: number;
+  selected: number | null;
+  drag: { side: number; mm: number } | null;
+}) {
+  return (
+    <g data-testid="base-sides">
+      {plan.polygons.flatMap(outlineDiagonals).map((x, i) => (
+        <g key={`d${i}`} pointerEvents="none" data-testid="base-diagonal">
+          <line
+            x1={x.a.x}
+            y1={x.a.y}
+            x2={x.b.x}
+            y2={x.b.y}
+            stroke="#55788d"
+            strokeWidth={px}
+            strokeDasharray={`${px * 3} ${px * 5}`}
+          />
+          {/* čísla úhlopříček by se ve středu překryla */}
+          <Dim
+            a={x.a}
+            b={{ x: x.a.x + (x.b.x - x.a.x) / 2, y: x.a.y + (x.b.y - x.a.y) / 2 }}
+            px={px}
+            text={metres(x.mm)}
+          />
+        </g>
+      ))}
+      {plan.sides.map((s, i) => {
+        const len = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) || 1;
+        const on = selected === i;
+        return (
+          <g key={i}>
+            {len / px > 60 && <Dim a={s.a} b={s.b} px={px} text={metres(len)} />}
+            <line
+              data-side={i}
+              data-testid="base-side-hit"
+              x1={s.a.x}
+              y1={s.a.y}
+              x2={s.b.x}
+              y2={s.b.y}
+              stroke={on ? '#c65302' : 'transparent'}
+              strokeOpacity={on ? 0.25 : 1}
+              strokeWidth={px * 14}
+              style={{ cursor: on ? 'move' : 'pointer' }}
+            />
+          </g>
+        );
+      })}
+      {drag && plan.sides[drag.side] && <SideGhost plan={plan} px={px} {...drag} />}
+    </g>
+  );
+}
+function SideGhost({
+  plan,
+  px,
+  side,
+  mm,
+}: {
+  plan: FoundationPlan;
+  px: number;
+  side: number;
+  mm: number;
+}) {
+  const s = plan.sides[side]!;
+  const len = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) || 1;
+  const n = { x: (s.b.y - s.a.y) / len, y: -(s.b.x - s.a.x) / len };
+  const sign = Math.sign(
+    sideShift(s, plan.polygons[s.polygon] ?? [], s.a, {
+      x: s.a.x + n.x * 1000,
+      y: s.a.y + n.y * 1000,
+    }) || 1,
+  );
+  const move = (v: Point) => ({ x: v.x + n.x * mm * sign, y: v.y + n.y * mm * sign });
+  const [a, b] = [move(s.a), move(s.b)];
+  return (
+    <g pointerEvents="none" data-testid="base-side-ghost">
+      <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#c65302" strokeWidth={px * 3} />
+      <Dim a={a} b={b} px={px} text={`${mm > 0 ? '+' : ''}${mm.toLocaleString('cs-CZ')} mm`} />
+    </g>
+  );
+}
+
 /** Jediný pohled v souřadnicích projektu. Změna úrovně nikdy nevolá nové přizpůsobení. */
 export function FoundationMap({
   plan,
@@ -284,6 +412,8 @@ export function FoundationMap({
   feature,
   side,
   onFeature,
+  onSide,
+  gaps,
   onStop,
   mesh,
   joints,
@@ -310,6 +440,10 @@ export function FoundationMap({
   feature: Id | null;
   side: number | null;
   onFeature: (id: Id | null) => void;
+  /** Výběr strany obrysu, nebo její posun ven o mm. */
+  onSide: (side: number, byMm?: number) => void;
+  /** Volné konce stěn a návrh spojnic, když se obrys neuzavřel. */
+  gaps: { ends: Point[]; gaps: { a: Point; b: Point; mm: number }[] };
   onStop: () => void;
   /** Díly zemniče podle dělení. */
   cut: EarthCutDrawing | null;
@@ -338,6 +472,10 @@ export function FoundationMap({
   const [cursor, setCursor] = useState<Point | null>(null);
   const [outline, setOutline] = useState<Point[]>([]);
   const drawing = !!tool;
+  const [moving, setMoving] = useState<{ side: number; mm: number } | { piece: MeshDrag } | null>(
+    null,
+  );
+  const sidesOn = level.kind === 'slab' && !mesh && !drawing && !earth;
   useEffect(() => {
     if (!drawing) return;
     setPicking(false);
@@ -363,6 +501,7 @@ export function FoundationMap({
     run: Id | null;
     feature: Id | null;
     piece: number | null;
+    side: number | null;
     joint: Id | null;
     block: Id | null;
     laid: string | null;
@@ -455,6 +594,7 @@ export function FoundationMap({
               ] as Id | undefined) ?? null,
             joint: ((e.target as SVGElement).dataset['nodeId'] as Id | undefined) ?? null,
             piece: (([v]) => (v ? Number(v) : null))([(e.target as SVGElement).dataset['piece']]),
+            side: (([v]) => (v ? Number(v) : null))([(e.target as SVGElement).dataset['side']]),
             run: ((e.target as SVGElement).dataset['runId'] as Id | undefined) ?? null,
             moved: false,
           };
@@ -469,16 +609,49 @@ export function FoundationMap({
             dy = p.y - d.start.y;
           if (!d.moved && Math.hypot(dx, dy) < 4) return;
           d.moved = true;
+          const [from, to] = [toWorld(view, d.start), toWorld(view, p)];
+          const held = plan.sides[side ?? -1];
+          if (sidesOn && held && d.side === side) {
+            const mm = sideShift(held, plan.polygons[held.polygon] ?? [], from, to);
+            setMoving({ side: d.side!, mm });
+            return;
+          }
+          const piece = d.piece !== null && mesh?.onMove && d.piece === mesh.piece;
+          if (piece) {
+            const local = (v: Point) =>
+              meshToLayer(worldToLocal(v, mesh.placement), mesh.layer.layer);
+            const [a, b] = [local(from), local(to)];
+            const old = mesh.pieces[d.piece!]!;
+            setMoving({
+              piece: {
+                index: d.piece!,
+                ...snapMeshPiece(
+                  mesh.layer,
+                  mesh.pieces,
+                  d.piece!,
+                  { u: old.u + b.x - a.x, v: old.v + b.y - a.y },
+                  px * 10,
+                ),
+              },
+            });
+            return;
+          }
           setManual({ ...d.view, x: d.view.x + dx, y: d.view.y + dy });
         }}
         onPointerCancel={() => {
+          setMoving(null);
           drag.current = null;
         }}
         onPointerUp={(e) => {
           const d = drag.current;
           if (!d || d.id !== e.pointerId) return;
           drag.current = null;
-          if (d.moved) return;
+          setMoving(null);
+          if (d.moved) {
+            if (moving && 'piece' in moving) mesh?.onMove?.(moving.piece.index, moving.piece);
+            else if (moving && moving.mm) onSide(moving.side, moving.mm);
+            return;
+          }
           if (tool) {
             const at = snap(position(e));
             if (tool.kind === 'point') {
@@ -512,6 +685,7 @@ export function FoundationMap({
           else if (rebar) rebar.onPick(d.rebar);
           else if (blocks) blocks.onPick(d.block, d.laid);
           else if (level.kind === 'strips' && !earth) onSelect(d.strip, d.run);
+          else if (sidesOn && d.side !== null) onSide(d.side);
           else if (level.kind === 'slab') onFeature(d.feature);
         }}
       >
@@ -649,7 +823,51 @@ export function FoundationMap({
               />
             ))}
           {pipes && <PipeShapes value={pipes} px={px} />}
-          {mesh && <MeshShapes value={mesh} px={px} />}
+          {mesh && (
+            <MeshShapes
+              value={mesh}
+              px={px}
+              drag={moving && 'piece' in moving ? moving.piece : null}
+            />
+          )}
+          {sidesOn && (
+            <OutlineSides
+              plan={plan}
+              px={px}
+              selected={side}
+              drag={moving && 'side' in moving ? moving : null}
+            />
+          )}
+          {(level.kind === 'slab' || level.kind === 'layers') && (
+            <g pointerEvents="none" data-testid="base-gaps">
+              {gaps.gaps.map((x, i) => (
+                <g key={i}>
+                  <line
+                    x1={x.a.x}
+                    y1={x.a.y}
+                    x2={x.b.x}
+                    y2={x.b.y}
+                    stroke="#c62020"
+                    strokeWidth={px * 2}
+                    strokeDasharray={`${px * 8} ${px * 5}`}
+                  />
+                  <Dim a={x.a} b={x.b} px={px} text={metres(x.mm)} />
+                </g>
+              ))}
+              {gaps.ends.map((v, i) => (
+                <circle
+                  key={i}
+                  data-testid="base-free-end"
+                  cx={v.x}
+                  cy={v.y}
+                  r={px * 9}
+                  fill="#fff8"
+                  stroke="#c62020"
+                  strokeWidth={px * 3}
+                />
+              ))}
+            </g>
+          )}
           {level.kind === 'slab' && side !== null && plan.sides[side] && (
             <line
               data-testid="base-side"

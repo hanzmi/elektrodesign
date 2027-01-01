@@ -299,7 +299,10 @@ function Piece({
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
   const near = (f: BlockFixed) => f.row === x.row && Math.abs(f.atMm - x.atMm) < 1;
-  const own = { row: x.row, atMm: x.atMm, lengthMm: x.lengthMm, kind: x.kind, code: x.code };
+  const own: BlockFixed = {
+    ...{ row: x.row, atMm: x.atMm, lengthMm: x.lengthMm, kind: x.kind, code: x.code },
+    ...(x.turned && { turned: true }),
+  };
   const save = (fixed: BlockFixed[]) => {
     dispatch(saveBlockWalls({ ids: [wall.id], fixed }));
     onChanged();
@@ -333,6 +336,7 @@ function Piece({
               mm: fmt(other?.lengthMm ?? 0, 1),
               row: other?.row,
             })}
+        {x.turned && ` ${t('foundation.blocks.lay.turned')}`}
         {x.detail && ` ${t('foundation.blocks.lay.detail')}`}
       </p>
       <div className="heat-fields">
@@ -390,6 +394,14 @@ function Piece({
         </Action>
         <Action
           small
+          aria-pressed={x.turned}
+          data-testid="laid-turn"
+          onClick={() => change({ turned: !x.turned })}
+        >
+          {t('foundation.blocks.lay.turn')}
+        </Action>
+        <Action
+          small
           data-testid="laid-lock-row"
           onClick={() => {
             const rest = wall.fixed.filter((f) => f.row !== x.row);
@@ -404,6 +416,7 @@ function Piece({
                       lengthMm: v.lengthMm,
                       kind: v.kind,
                       code: v.code,
+                      ...(v.turned && { turned: true }),
                     })),
                   ],
             );

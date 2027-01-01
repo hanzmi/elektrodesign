@@ -245,6 +245,30 @@ describe('výztuž podle prutů', () => {
     expect(codes()).toContain('noCorner');
   });
 
+  it('otočený nesymetrický kus posune dutiny na druhou stranu', () => {
+    const w = wall(0, 0, 500, 0);
+    const [type] = f().blockTypes;
+    const cavities = [{ atMm: 50, lengthMm: 100, widthMm: 150 }];
+    run(saveBlockType({ id: type!.id, pieces: type!.pieces.map((x) => ({ ...x, cavities })) }));
+    bars('O', [w], {
+      placing: { kind: 'across', perPosition: 1, rule: { kind: 'cavities', every: 1 } },
+      shape: straight(900),
+    });
+    expect(item('O').allowed).toEqual([100]);
+    const rows = f().blockWalls[0]!.rows;
+    const turned = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        ...{ row: i + 1, atMm: 0, lengthMm: 500, kind: 'normal' as const, code: '', turned: true },
+      }));
+    run(saveBlockWalls({ ids: [w], fixed: turned(rows) }));
+    expect(item('O').allowed).toEqual([400]);
+    // jen jedna otočená řada: společná dutina nezbude
+    if (rows > 1) {
+      run(saveBlockWalls({ ids: [w], fixed: turned(1) }));
+      expect(item('O').allowed).toEqual([]);
+    }
+  });
+
   it('svislé pruty jdou jen dutinami společnými všem řadám', () => {
     const w = wall(0, 0, 3000, 0);
     const place = (rule: Extract<BarPlacing, { kind: 'across' }>['rule']): BarPlacing => ({

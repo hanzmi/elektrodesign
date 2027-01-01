@@ -114,6 +114,8 @@ export const blockFixedSchema = z.strictObject({
   lengthMm: size,
   kind: z.enum(BLOCK_PIECE_KINDS),
   code: name,
+  /** Kus otočený o 180°; u nesymetrického se tím posunou dutiny. */
+  turned: z.boolean().optional(),
 });
 export const BLOCK_JOINS = ['bond', 'butt'] as const;
 export const blockWallFields = {

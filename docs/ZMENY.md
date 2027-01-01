@@ -166,3 +166,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Návrh zapojení a tras i v jednoduchém režimu.** Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu, úplný režim kvůli nim není potřeba. Do něj teď vede tlačítko Všechny nástroje vpravo na liště.
 
 **Výkopy a štěrk podle skutečnosti.** V Základech jde výkop pasu rozšířit pro práci, zadat místní výšku terénu a jámy. Vrstva pod deskou může být jen v části plochy, třeba v garáži, nebo mít místně jinou tloušťku. Objednávka štěrku se zaokrouhlí i na m³. Pas z tvarovek jde rozdělit na litou část a tvarovky s náhledem množství. Po smazání stěny pas převezme její poslední tvar. Projekt uložený touto verzí starší verze aplikace neotevře.
+
+**Obrys desky a síť myší.** V Základech táhnete stranu desky i položený díl sítě přímo v plánu, díl se přichytí k požadovanému přesahu. Plán ukazuje délky stran, úhlopříčky a u neuzavřeného půdorysu volné konce. Síti jde určit oblasti pro styky a zapsat detail napojení na jinou síť nebo obejití prostupu. Typ tvárnice převezmete z jiné stavby a položený kus otočíte o 180°. Projekt uložený touto verzí starší verze aplikace neotevře.

@@ -72,11 +72,10 @@ export function pieceLitres(t: FormBlockType, x: LaidBlock): number | null {
     // drážky v příčkách se u dořezu bez povoleného poměru nedají rozdělit
     if (x.cut && piece.groovesL > 0 && ratio === null) return null;
     const [from, to] = x.cut ? kept(x, piece.lengthMm) : [0, piece.lengthMm];
-    const mm2 = piece.cavities.reduce(
-      (s, c) =>
-        s + Math.max(0, Math.min(to!, c.atMm + c.lengthMm) - Math.max(from!, c.atMm)) * c.widthMm,
-      0,
-    );
+    const mm2 = piece.cavities.reduce((s, c) => {
+      const at = x.turned ? piece.lengthMm - c.atMm - c.lengthMm : c.atMm;
+      return s + Math.max(0, Math.min(to!, at + c.lengthMm) - Math.max(from!, at)) * c.widthMm;
+    }, 0);
     return (mm2 * t.heightMm) / 1e6 + piece.groovesL * (ratio ?? 1);
   }
   if (piece.fill === null || (x.cut && ratio === null)) return null;

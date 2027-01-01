@@ -2,7 +2,9 @@ import type { Id, MeshLayer, MeshPiece, MeshSheet, Project } from '@ed/core';
 import { foundationTakeoff } from './foundation';
 import { offsetSides } from './foundation-slab';
 import { type Box, type Trap, regionAreaM2, regionParts, regionTraps } from './region';
-import { type Vec2, rotate } from './vec2';
+import { pointInPolygon } from './polygon';
+import { projectOnSegment, segmentIntersection } from './segment';
+import { type Vec2, distance, lerp, rotate } from './vec2';
 
 /** Přesnost porovnání délek, mm. */
 const EPS = 0.01;
@@ -152,6 +154,39 @@ export const pieceBox = (x: MeshPlace): Box => ({
   v0: x.v,
   v1: x.v + (x.rotated ? x.l : x.w),
 });
+/**
+ * Místo taženého dílu: přichytí se k přesahu podle zadání, k hraně souseda nebo k okraji plochy,
+ * jinak na celých 10 mm.
+ */
+export function snapMeshPiece(
+  s: MeshSetup,
+  pieces: readonly MeshPlace[],
+  index: number,
+  to: { u: number; v: number },
+  tolMm: number,
+): { u: number; v: number } {
+  const x = pieces[index]!;
+  const box = pieceBox({ ...x, ...to });
+  const area = s.shapes.flat();
+  const axis = (k: 'u' | 'v') => {
+    const [lo, hi] = k === 'u' ? (['u0', 'u1'] as const) : (['v0', 'v1'] as const);
+    const size = box[hi] - box[lo];
+    const lap = s.laps?.[(k === 'u') === x.rotated ? 'w' : 'l'].edgeMm ?? 0;
+    const edges = area.map((v) => (k === 'u' ? v.x : v.y));
+    const at = [
+      Math.min(...edges),
+      Math.max(...edges) - size,
+      ...pieces.flatMap((y, i) => {
+        if (i === index) return [];
+        const b = pieceBox(y);
+        return [b[hi] - lap, b[lo] + lap - size, b[lo], b[hi] - size];
+      }),
+    ];
+    const near = at.reduce((a, b) => (Math.abs(b - to[k]) < Math.abs(a - to[k]) ? b : a));
+    return Math.abs(near - to[k]) <= tolMm ? near : Math.round(to[k] / 10) * 10;
+  };
+  return { u: axis('u'), v: axis('v') };
+}
 export const boxPolygon = (b: Box): Vec2[] => [
   { x: b.u0, y: b.v0 },
   { x: b.u1, y: b.v0 },
@@ -180,6 +215,8 @@ export type MeshIssue =
   | { code: 'over'; piece: number; sizeMm: number }
   | { code: 'stack'; count: number; at: Vec2 }
   | { code: 'shift'; haveMm: number; at: Vec2 }
+  /** Styk vede mimo povolené oblasti, mm = délka mimo. */
+  | { code: 'area'; mm: number; at: Vec2 }
   | { code: 'source'; piece: number }
   | { code: 'stock'; piece: number }
   | { code: 'cut'; piece: number }
@@ -436,6 +473,18 @@ export function checkMesh(
     if (worst) issues.push({ code: 'shift', ...worst });
   }
 
+  const { jointAreas } = layer;
+  if (jointAreas)
+    for (const x of joints) {
+      const mm = outsideMm(x, jointAreas);
+      if (mm > 1)
+        issues.push({
+          code: 'area',
+          mm,
+          at: { x: (x.a.x + x.b.x) / 2, y: (x.a.y + x.b.y) / 2 },
+        });
+    }
+
   const sheetM2 = [...used].reduce((sum, [, k]) => {
     const size = k === null ? sheet : sheet.stock[k];
     return sum + (size ? (size.lengthMm * size.widthMm) / 1e6 : 0);
@@ -472,7 +521,155 @@ function seamDistance(x: MeshJoint, y: MeshJoint): number | null {
   return shared > 1 ? Math.abs(p.off) : null;
 }
 
+/** Délka styku, která neleží v žádné z oblastí; hranice oblasti ještě vyhoví. */
+function outsideMm(x: MeshJoint, areas: readonly (readonly Vec2[])[]): number {
+  const length = distance(x.a, x.b);
+  const cuts = areas.flatMap((area) =>
+    area.flatMap((p, i) => {
+      const q = area[(i + 1) % area.length]!;
+      const at = segmentIntersection(x.a, x.b, p, q);
+      return at ? [at.t] : [];
+    }),
+  );
+  const ts = [0, ...cuts, 1].sort((a, b) => a - b);
+  return ts.slice(1).reduce((sum, t, i) => {
+    const from = ts[i]!;
+    const mid = lerp(x.a, x.b, (from + t) / 2);
+    const inside = areas.some(
+      (area) =>
+        pointInPolygon(mid, area) ||
+        area.some((p, k) => projectOnSegment(mid, p, area[(k + 1) % area.length]!).distance < 0.5),
+    );
+    return inside ? sum : sum + (t - from) * length;
+  }, 0);
+}
+
+/** Sousední vrstva ve stejné poloze; napojení musí potvrdit uživatel. */
+export interface MeshNeighbour {
+  layerId: Id;
+  /** Jiný typ tabule. */
+  differs: boolean;
+  /** Společná plocha vrstev a mezera mezi nimi, když se nepřekrývají. */
+  overlapM2: number;
+  gapMm: number;
+  /** Zapsaný detail; null = čeká na potvrzení. */
+  note: string | null;
+}
+/** Prostup, kterým síť prochází: dráty se neodstraňují, detail zapíše uživatel. */
+export interface MeshOpening {
+  id: Id;
+  name: string;
+  /** Dráty položených dílů, které prostup protíná; null = polohy drátů neznáme. */
+  wires: number | null;
+  note: string | null;
+}
+
+/** Plocha vrstvy v půdorysu po dílech bez zlomů. */
+function planParts(s: MeshSetup): Vec2[][] {
+  const shapes = s.shapes.map((x) => x.map((v) => meshToPlan(v, s.layer)));
+  return regionTraps(shapes, s.keep).map((t) => [
+    { x: t.l0, y: t.v0 },
+    { x: t.r0, y: t.v0 },
+    { x: t.r1, y: t.v1 },
+    { x: t.l1, y: t.v1 },
+  ]);
+}
+const gapOf = (a: readonly Vec2[], b: readonly Vec2[]) =>
+  Math.min(
+    ...a.flatMap((p) => b.map((q, i) => projectOnSegment(p, q, b[(i + 1) % b.length]!).distance)),
+  );
+/** Vrstvy ve stejné poloze, které se překrývají nebo jsou od sebe nejvýš jedno oko. */
+function neighbours(s: MeshSetup, all: readonly MeshSetup[]): MeshNeighbour[] {
+  const { position } = s.layer;
+  const split = (x: MeshSetup) => !!x.layer.extent || x.layer.exclusions.length > 0;
+  // dvě vrstvy přes celou desku leží na sobě, napojení mezi nimi není
+  const near = all.filter(
+    (o) =>
+      o !== s && position !== 'other' && o.layer.position === position && (split(s) || split(o)),
+  );
+  if (!near.length) return [];
+  const own = planParts(s);
+  return near.flatMap((o): MeshNeighbour[] => {
+    const other = planParts(o);
+    if (!own.length || !other.length) return [];
+    const overlapM2 = regionAreaM2(
+      [...own, ...other],
+      (inside) => inside.indexOf(true) < own.length && inside.lastIndexOf(true) >= own.length,
+    );
+    const gapMm =
+      overlapM2 > 1e-6
+        ? 0
+        : Math.min(...own.flatMap((a) => other.map((b) => Math.min(gapOf(a, b), gapOf(b, a)))));
+    const mesh = Math.max(
+      ...[s, o].flatMap(({ sheet, layer }) => [
+        sheet?.pitchLMm ?? 0,
+        sheet?.pitchWMm ?? 0,
+        2 * (layer.edgeCoverMm ?? 0),
+      ]),
+      1,
+    );
+    if (gapMm > mesh + EPS) return [];
+    return [
+      {
+        layerId: o.layer.id,
+        differs: o.layer.sheetId !== s.layer.sheetId,
+        overlapM2,
+        gapMm,
+        // detail stačí zapsat u jedné z obou vrstev
+        note:
+          s.layer.joins?.find((x) => x.layerId === o.layer.id)?.note ??
+          o.layer.joins?.find((x) => x.layerId === s.layer.id)?.note ??
+          null,
+      },
+    ];
+  });
+}
+/** Kolik drátů položených dílů prochází tvarem v osách vrstvy. */
+function wiresIn(s: MeshSetup, hole: readonly Vec2[]): number | null {
+  const sheet = s.sheet;
+  if (!sheet?.ends || !sheet.pitchLMm || !sheet.pitchWMm || !s.layer.pieces.length) return null;
+  const { ends } = sheet;
+  let count = 0;
+  for (const x of s.layer.pieces) {
+    if (x.stock !== null) return null;
+    const box = pieceBox(x);
+    // podélné dráty stojí po šířce tabule, příčné po délce
+    for (const side of ['l', 'w'] as const) {
+      const [pitch, e0, e1, total, from, size] =
+        side === 'l'
+          ? [sheet.pitchLMm, ends.l0, ends.l1, sheet.lengthMm, x.sx, x.l]
+          : [sheet.pitchWMm, ends.w0, ends.w1, sheet.widthMm, x.sy, x.w];
+      const n = Math.floor((total - e0 - e1) / pitch + 1e-6);
+      for (let i = 0; i <= n; i++) {
+        const at = e0 + i * pitch - from;
+        if (at < -EPS || at > size + EPS) continue;
+        // otočením o 90° se obrátí směr šířky
+        const alongU = (side === 'l') !== x.rotated;
+        const pos = !alongU ? box.v0 + at : x.rotated ? box.u1 - at : box.u0 + at;
+        const [a, b] = alongU
+          ? [
+              { x: pos, y: box.v0 },
+              { x: pos, y: box.v1 },
+            ]
+          : [
+              { x: box.u0, y: pos },
+              { x: box.u1, y: pos },
+            ];
+        const hit =
+          pointInPolygon(a, hole) ||
+          pointInPolygon(b, hole) ||
+          hole.some((p, k) => segmentIntersection(a, b, p, hole[(k + 1) % hole.length]!));
+        if (hit) count++;
+      }
+    }
+  }
+  return count;
+}
+
 export interface MeshLayerResult extends MeshSetup {
+  /** Napojení na sousední vrstvy a prostupy, kterými síť prochází. */
+  joins: MeshNeighbour[];
+  openings: MeshOpening[];
   /** null = vrstva nemá položené díly nebo chybí zadání. */
   check: MeshCheck | null;
   /** Položeno, zkontrolováno a bez nálezu. */
@@ -489,7 +686,17 @@ export function foundationMeshes(p: Project): MeshLayerResult[] {
       ? checkMesh(s, s.layer.pieces, [], stockTaken(p, s.layer, true))
       : null,
   );
+  const t = setups.length ? foundationTakeoff(p) : null;
   const result = setups.map((s, i): MeshLayerResult => {
+    const joins = neighbours(s, setups);
+    const openings = (t?.features ?? []).flatMap((x): MeshOpening[] => {
+      const f = p.foundation!.features.find((y) => y.id === x.id);
+      if (f?.kind !== 'opening' || f.cutsMesh !== false) return [];
+      const hole = x.polygon.map((v) => meshToLayer(v, s.layer));
+      const touches = regionTraps([...s.shapes, hole], (all) => all.at(-1)! && s.keep(all));
+      if (!touches.length) return [];
+      return [{ id: x.id, name: f.name, wires: wiresIn(s, hole), note: f.meshDetail || null }];
+    });
     const others = checks.flatMap((c, k) => (k === i || !c ? [] : c.joints));
     const check =
       checks[i] && s.layer.jointShiftMm
@@ -497,8 +704,16 @@ export function foundationMeshes(p: Project): MeshLayerResult[] {
         : checks[i]!;
     return {
       ...s,
+      joins,
+      openings,
       check,
-      done: !!check && !check.issues.length && !s.missing.length && !s.tooBig.length,
+      done:
+        !!check &&
+        !check.issues.length &&
+        !s.missing.length &&
+        !s.tooBig.length &&
+        // dvě různé sítě vedle sebe potřebují potvrzený detail
+        !joins.some((x) => x.differs && x.note === null),
     };
   });
   last = { project: p, result };

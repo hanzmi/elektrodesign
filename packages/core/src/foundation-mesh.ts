@@ -88,6 +88,13 @@ export const meshLayerFields = {
   extent: polygon.nullable(),
   /** Místa bez této vrstvy. */
   exclusions: z.array(polygon).max(200),
+  /** Oblasti, kde smějí být styky; bez nich kdekoli. */
+  jointAreas: z.array(polygon).max(100).optional(),
+  /** Potvrzený detail napojení na sousední vrstvu sítě. */
+  joins: z
+    .array(z.strictObject({ layerId: id, note: z.string().trim().min(1).max(500) }))
+    .max(50)
+    .optional(),
   pieces: z.array(meshPieceSchema).max(5000),
 };
 export const meshLayerSchema = z.strictObject({ id, ...meshLayerFields });

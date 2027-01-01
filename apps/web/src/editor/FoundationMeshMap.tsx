@@ -23,10 +23,25 @@ export interface MeshDrawing {
   mark: Point | null;
   placement: FloorPlacement;
   onPiece: (index: number | null) => void;
+  /** Vybraný díl jde táhnout; chybí = jen náhled návrhu. */
+  onMove?: (index: number, to: { u: number; v: number }) => void;
 }
+/** Kam se díl právě táhne, v osách vrstvy. */
+export type MeshDrag = { index: number; u: number; v: number };
 
-export function MeshShapes({ value, px }: { value: MeshDrawing; px: number }) {
-  const { layer, pieces, placement } = value;
+export function MeshShapes({
+  value,
+  px,
+  drag,
+}: {
+  value: MeshDrawing;
+  px: number;
+  drag: MeshDrag | null;
+}) {
+  const { layer, placement } = value;
+  const pieces = value.pieces.map((x, i) =>
+    drag?.index === i ? { ...x, u: drag.u, v: drag.v } : x,
+  );
   const path = (poly: readonly Point[], of: MeshLayerResult) =>
     poly
       .map((v) => localToWorld(meshToPlan(v, of.layer), placement))
@@ -42,6 +57,21 @@ export function MeshShapes({ value, px }: { value: MeshDrawing; px: number }) {
           stroke="#33465d"
           strokeWidth={px}
           strokeDasharray={`${px * 4} ${px * 3}`}
+          pointerEvents="none"
+        />
+      ))}
+      {layer.layer.jointAreas?.map((x, i) => (
+        <polygon
+          key={`joint-${i}`}
+          points={x
+            .map((v) => localToWorld(v, placement))
+            .map((v) => `${v.x},${v.y}`)
+            .join(' ')}
+          data-testid="mesh-joint-area"
+          fill="#00867a1f"
+          stroke="#00867a"
+          strokeWidth={px}
+          strokeDasharray={`${px * 2} ${px * 3}`}
           pointerEvents="none"
         />
       ))}
@@ -76,6 +106,7 @@ export function MeshShapes({ value, px }: { value: MeshDrawing; px: number }) {
               fillOpacity={on ? 0.45 : 0.16}
               stroke={color}
               strokeWidth={px * (on ? 3 : 1.25)}
+              {...(value.onMove && value.piece === i && { style: { cursor: 'move' } })}
             />
             {Math.min(x.l, x.w) / px > 22 && (
               <text
