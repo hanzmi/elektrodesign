@@ -1,10 +1,11 @@
-import type { Id } from '@ed/core';
-import { BUILDING_TABLES, diffBuilding, mergeBuilding, pickBuilding } from '@ed/geometry';
+import { type Id, placeIfcModel } from '@ed/core';
+import { BUILDING_TABLES, diffBuilding, mergeBuilding, pickBuilding, placeIfc } from '@ed/geometry';
 import { IfcError, type IfcImport, lostInIfc, readIfc } from '@ed/io';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { IfcExport } from './IfcExport';
+import { IfcModelPanel } from './IfcModelPanel';
 import './services.css';
 import { Window } from '../ui/window';
 
@@ -12,8 +13,8 @@ import { Window } from '../ui/window';
 export function IfcDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
   const input = useRef<HTMLInputElement>(null);
-  const { project: p, dispatch } = useProjectStore();
-  const [file, setFile] = useState<(IfcImport & { name: string }) | null>(null);
+  const { project: p, dispatch, batch } = useProjectStore();
+  const [file, setFile] = useState<(IfcImport & { name: string; bytes: Uint8Array }) | null>(null);
   const [skipped, setSkipped] = useState<ReadonlySet<Id>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const diff = useMemo(() => file && diffBuilding(p, file.data), [p, file]);
@@ -27,7 +28,8 @@ export function IfcDialog({ onClose }: { onClose: () => void }) {
     setFile(null);
     setSkipped(new Set());
     try {
-      setFile({ ...readIfc(await f.text()), name: f.name });
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      setFile({ ...readIfc(new TextDecoder().decode(bytes)), name: f.name, bytes });
     } catch (e) {
       setError(t(`ifc.error.${e instanceof IfcError ? e.code : 'format'}`));
     }
@@ -38,6 +40,18 @@ export function IfcDialog({ onClose }: { onClose: () => void }) {
       if (on) next.delete(id);
       else next.add(id);
     setSkipped(next);
+  };
+  const apply = () => {
+    if (!file) return;
+    const merge = mergeBuilding(pickBuilding(file.data, new Set(chosen), p));
+    // model vložený dřív než podlaží měl polohu jen odhadnutou, podlaží ji určí přesně
+    const fits = p.ifcModel?.name === file.name && !file.data.floors.some((f) => p.floors[f.id]);
+    const floors = file.data.floors.filter((f) => chosen.includes(f.id));
+    if (!fits || !floors.length) return dispatch(merge);
+    const next = { ...p, floors: Object.fromEntries(floors.map((f) => [f.id, f])) };
+    const box = { min: [0, 0, 0], max: [0, 0, 0] };
+    const { xMm, yMm, zMm, rotationDeg } = placeIfc(next, floors, box);
+    batch([merge, placeIfcModel({ xMm, yMm, zMm, rotationDeg })], t('ifc.title'));
   };
   return (
     <Window className="services" label={t('ifc.title')} kind="live" onClose={onClose}>
@@ -140,12 +154,16 @@ export function IfcDialog({ onClose }: { onClose: () => void }) {
             className="primary"
             data-testid="ifc-apply"
             disabled={!chosen.length}
-            onClick={() => dispatch(mergeBuilding(pickBuilding(file.data, new Set(chosen), p)))}
+            onClick={apply}
           >
             {t('ifc.apply', { n: chosen.length })}
           </button>
         </>
       )}
+      <IfcModelPanel
+        key={file?.name ?? ''}
+        file={file && { name: file.name, bytes: file.bytes, floors: file.data.floors }}
+      />
       <p className="hint">{t('ifc.scope')}</p>
     </Window>
   );

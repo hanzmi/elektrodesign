@@ -43,3 +43,4 @@ export * from './weather';
 export * from './item-records';
 export { type MergeConflict, type Merged, mergeProjects } from './merge';
 export * from './share-parts';
+export * from './ifc-model';

@@ -31,6 +31,15 @@ Import ukáže nové, změněné a zamčené prvky a seznam toho, co se nepřene
 - **Při importu:** jiné typy prvků (střechy, sloupy, schodiště, obklady), obloukové a šikmo seříznuté stěny, tvary jiné než tažený obrys (BRep, sítě, mapované tvary), cizí sady vlastností. Každá položka je v seznamu s typem a důvodem.
 - Směr otevírání dveří z jiného programu se nečte a je potřeba ho nastavit.
 
+## Celý model ve 3D
+
+**Vložit model do 3D** přidá všechna tělesa ze souboru jako podklad: střechy, schodiště, sloupy i tvary, které se převzít nedají. Tělesa čte web-ifc až při vložení, ve vlastním vlákně.
+
+- Model je jen k prohlížení. Výpočty, kolize, výkazy ani výkresy ho neberou.
+- V projektu je nejvýš jeden. Ukládá se síť trojúhelníků, ne původní IFC, nejvýš 38 MB kvůli sdílení. Schéma projektu 81.
+- Poloha se vezme z podlaží převzatého ze stejného souboru. Bez něj se srovnají středy půdorysů a nejnižší podlaží, což je odhad. Posun, výška a natočení jdou zadat.
+- Ve 3D se model zapíná volbou **Model IFC** a jde skrýt po typech prvků. U jednoho podlaží je oříznutý na jeho výšku, **Celá stavba** ho ukáže celý.
+
 ## Ověření
 
-Přenos tam a zpět hlídá test na ukázkovém domě a test s ručně psaným souborem IFC2x3 v metrech. Výstup jsme nezkoušeli v jiném BIM programu ani validátoru.
+Přenos tam a zpět hlídá test na ukázkovém domě a test s ručně psaným souborem IFC2x3 v metrech. Export ukázkového domu prošel validátorem IfcOpenShell 0.9 včetně pravidel schématu (1. 1. 2027) a otevřel ho web-ifc. Soubory z jiných BIM programů vyzkoušené nejsou.

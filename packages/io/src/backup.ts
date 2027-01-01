@@ -67,6 +67,7 @@ export function backupsToDrop<T extends BackupInfo>(rows: readonly T[], tight = 
 export function projectAssetIds(project: Project): string[] {
   const ids = [
     ...Object.values(project.floors).map((f) => f.underlay?.assetId),
+    project.ifcModel?.assetId,
     ...(project.invoices ?? []).map((i) => i.attachment?.assetId),
     ...(project.diary ?? []).flatMap((e) => e.photos),
     ...(project.defects ?? []).flatMap((x) => x.photos),
@@ -119,6 +120,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   earthwork: 'settings',
   pipework: 'building',
   radon: 'building',
+  ifcModel: 'building',
   foundation: 'building',
   roofs: 'building',
   stairs: 'building',

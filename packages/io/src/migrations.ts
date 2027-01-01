@@ -660,6 +660,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
       schemaVersion: 80,
     };
   },
+  // v81: model z cizího IFC jako podklad ve 3D; starší projekt ho nemá
+  80: (raw) => ({ ...raw, schemaVersion: 81 }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

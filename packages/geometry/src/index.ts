@@ -69,3 +69,4 @@ export * from './pipe-bill';
 export * from './pipe-profile';
 export * from './radon';
 export * from './radon-commands';
+export * from './ifc-placement';

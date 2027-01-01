@@ -909,6 +909,7 @@ export const actions: Action[] = [
     {
       'editor/BuildingPreview.tsx': ['*'],
       'editor/Building3D.tsx': ['*'],
+      'editor/IfcModelMesh.tsx': ['*'],
       'editor/Panels.tsx': ['wall-model3'],
     },
     'building3d',
@@ -1134,6 +1135,7 @@ export const actions: Action[] = [
       'HomePage.tsx': ['open-ifc'],
       'editor/IfcDialog.tsx': ['*'],
       'editor/IfcExport.tsx': ['*'],
+      'editor/IfcModelPanel.tsx': ['*'],
     },
     'ifc',
     'Výměna stavby přes IFC',

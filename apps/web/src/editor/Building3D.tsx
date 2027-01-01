@@ -11,6 +11,7 @@ import {
   BufferGeometry,
   Color,
   Matrix4,
+  Plane,
   type InstancedMesh,
   DoubleSide,
   Float32BufferAttribute,
@@ -40,6 +41,7 @@ import {
 } from '@ed/geometry';
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
+import { IfcModelMesh, IfcTypes, ifcCorners, useIfcMesh } from './IfcModelMesh';
 import { BandLegend, installationBands } from './InstallationBands';
 import { useCables, useRoutingOptions } from './routing';
 import { type SpaceItem, type SpaceReport, isCollision } from '@ed/electrical';
@@ -341,7 +343,10 @@ function Floor({
     bars: false,
     bands: false,
     building: false,
+    ifc: true,
   });
+  const ifc = useIfcMesh(useProjectStore((s) => s.assets[p.ifcModel?.assetId ?? '']));
+  const [ifcHidden, hideIfc] = useState<string[]>([]);
   const [pins] = useState(() => new Map<Id, HTMLButtonElement>());
   const model = useMemo(() => {
     const height = p.floors[id]!.clearHeightMm;
@@ -456,7 +461,10 @@ function Floor({
       for (const part of c.sleeves ?? []) segment(part.start, part.end, 'sleeves');
     const steel = foundationRebar(p).verticalModel;
     const bars = steel.bars.filter((b) => whole || b.floorId === id);
+    // obálka cizího modelu; u jednoho podlaží jen v půdorysu, výšku ořežou roviny
+    const corners = flags.ifc && ifc && p.ifcModel ? ifcCorners(ifc, p.ifcModel) : [];
     const points = [
+      ...corners.map((c) => ({ x: c[0], y: c[2] })),
       ...bars,
       ...axes.flatMap((w) => [w.a, w.b]),
       ...(flags.covering ? covering.flatMap((f) => f.polygon) : []),
@@ -473,10 +481,12 @@ function Floor({
     const bottom = Math.max(
       bars.reduce((m, b) => Math.max(m, el - b.z0), levels.base),
       ...solids.map((s) => -s.low),
+      ...(whole ? corners.map((c) => el - c[1]) : []),
     );
     const h = Math.max(
       bars.reduce((m, b) => Math.max(m, b.z1 - el), height + top),
       ...solids.map((s) => s.low + s.depth),
+      ...(whole ? corners.map((c) => c[1] - el) : []),
       ...(flags.covering
         ? covering.flatMap((f) => f.polygon.map((q) => planeZ(f.plane, q) + f.thickMm - el))
         : []),
@@ -505,7 +515,30 @@ function Floor({
       center: [-x - dx / 2, (bottom - h) / 2, -y - dy / 2] as XYZ,
       radius: Math.hypot(dx, dy, h + bottom) / 2,
     };
-  }, [p, id, list, byCode, profile, building, report, flags.building, flags.covering]);
+  }, [
+    p,
+    id,
+    list,
+    byCode,
+    profile,
+    building,
+    report,
+    flags.building,
+    flags.covering,
+    flags.ifc,
+    ifc,
+  ]);
+  const centerY = model?.center[1] ?? 0;
+  /** Řez cizího modelu: od hrubé podlahy po strop podlaží; celá stavba se neřeže. */
+  const planes = useMemo(() => {
+    if (flags.building) return [];
+    const floor = p.floors[id]!;
+    const low = -(floor.conduitLayers?.floor.thicknessMm ?? 0) - 1;
+    return [
+      new Plane(new Vector3(0, 1, 0), -(low + centerY)),
+      new Plane(new Vector3(0, -1, 0), floor.clearHeightMm - 1 + centerY),
+    ];
+  }, [flags.building, p.floors, id, centerY]);
   if (!model) return <p>{t('model3.empty')}</p>;
   const { radius: r } = model;
   const active = model.devices.find((d) => d.id === selected);
@@ -519,6 +552,7 @@ function Floor({
       <div className="model-tools">
         {(Object.keys(flags) as (keyof typeof flags)[])
           .filter((k) => k !== 'bars' || model.bars.length + model.omitted > 0)
+          .filter((k) => k !== 'ifc' || ifc)
           .map((k) => (
             <label key={k}>
               <input
@@ -551,12 +585,16 @@ function Floor({
               bars: false,
               bands: false,
               building: false,
+              ifc: true,
             });
+            hideIfc([]);
           }}
         >
           {t('model3.reset')}
         </button>
       </div>
+      {flags.ifc && ifc && <IfcTypes mesh={ifc} hidden={ifcHidden} onChange={hideIfc} />}
+      {p.ifcModel && !ifc && <small>{t('model3.ifcMissing')}</small>}
       {flags.roof && model.customCeilings.length > 0 && (
         <small>
           Vlastní skladba stropu ·{' '}
@@ -584,11 +622,24 @@ function Floor({
           dpr={[1, 1.5]}
           camera={{ position: [r * 1.12, r * 1.95, r * 1.72], fov: 44, near: 1, far: r * 15 }}
           gl={{ antialias: true }}
+          onCreated={({ gl }) => {
+            gl.localClippingEnabled = true;
+          }}
         >
           <Fit key={reset} radius={r} />
           <hemisphereLight args={['#ffffff', '#c2ceda', 1.8]} />
           <directionalLight position={[4, 9, 5]} intensity={1.9} />
           <group position={model.center}>
+            {flags.ifc && ifc && p.ifcModel && (
+              <IfcModelMesh
+                mesh={ifc}
+                place={p.ifcModel}
+                floorMm={p.floors[id]!.elevationMm}
+                ghost={flags.ghost}
+                hidden={ifcHidden}
+                planes={planes}
+              />
+            )}
             {model.surfaces.map((shape, i) => (
               <mesh key={'floor' + i} rotation-x={-Math.PI / 2} position-y={-2}>
                 <shapeGeometry args={[shape]} />

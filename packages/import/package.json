@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./raster": "./src/raster/index.ts"
+    "./raster": "./src/raster/index.ts",
+    "./ifc": "./src/ifc/format.ts",
+    "./ifc-read": "./src/ifc/read.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"
@@ -14,6 +16,7 @@
     "@ed/core": "workspace:^",
     "@ed/electrical": "workspace:^",
     "@ed/geometry": "workspace:^",
-    "pdfjs-dist": "^6.5.438"
+    "pdfjs-dist": "^6.5.438",
+    "web-ifc": "0.0.81"
   }
 }

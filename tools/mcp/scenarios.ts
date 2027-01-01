@@ -750,9 +750,16 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Výměna stavby přes IFC',
-    files: ['editor/IfcDialog.tsx', 'editor/IfcExport.tsx'],
+    files: [
+      'editor/IfcDialog.tsx',
+      'editor/IfcExport.tsx',
+      'editor/IfcModelPanel.tsx',
+      'editor/IfcModelMesh.tsx',
+      'import/ifc-mesh.ts',
+      'import/ifc.worker.ts',
+    ],
     tools: ['ifc_check', 'export_document'],
-    commands: ['building.merge'],
+    commands: ['building.merge', 'ifcModel.'],
     automation: { diffBuilding: { mcp: ['ifc_check'] } },
     inputs: {
       'editor/IfcDialog.tsx': [
