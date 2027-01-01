@@ -2,13 +2,16 @@ import { PortalHeight } from './PortalHeight';
 import { effectiveRouteNodes } from '@ed/core';
 import { ConduitLayers } from './ConduitLayers';
 import { CableEntry, CableEntrySelect } from './CableEntry';
-import { useLayoutEffect, useMemo, useState } from 'react';
+import { useRef, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { panelScene, categoryHeightMm } from '@ed/electrical';
 import { Line, OrbitControls, Edges } from '@react-three/drei';
 import {
   BufferGeometry,
+  Color,
+  Matrix4,
+  type InstancedMesh,
   DoubleSide,
   Float32BufferAttribute,
   Shape,
@@ -19,6 +22,8 @@ import {
 import type { Id, PathPoint, Opening } from '@ed/core';
 import {
   type BuildingModel,
+  foundationRebar,
+  type VerticalBar,
   buildingModel,
   wallTopMm,
   updateDevice,
@@ -45,7 +50,68 @@ import { FormNumber } from '../ui/number-field';
 
 type XYZ = [number, number, number];
 const xyz = (p: PathPoint): XYZ => [p.x, p.zMm, p.y];
-const colors = { devices: '#0061b0', wires: '#df490b', routes: '#00857b', sleeves: '#8835c5' };
+const colors = {
+  bars: '#006b80',
+  devices: '#0061b0',
+  wires: '#df490b',
+  routes: '#00857b',
+  sleeves: '#8835c5',
+};
+function VerticalBars({
+  bars,
+  elevation,
+  ghost,
+}: {
+  bars: VerticalBar[];
+  elevation: number;
+  ghost: boolean;
+}) {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const mesh = ref.current!;
+    const matrix = new Matrix4();
+    const normal = new Color(colors.bars),
+      conflict = new Color('#de172d');
+    bars.forEach((bar, i) => {
+      const r = bar.diameterMm / 2;
+      matrix
+        .makeScale(r, bar.z1 - bar.z0, r)
+        .setPosition(bar.x, (bar.z1 + bar.z0) / 2 - elevation, bar.y);
+      mesh.setMatrixAt(i, matrix);
+      mesh.setColorAt(i, bar.conflict ? conflict : normal);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+  }, [bars, elevation]);
+  // Ve vzdáleném pohledu může mít skutečný průměr méně než pixel.
+  const highlights = useMemo(
+    () =>
+      new Float32Array(
+        bars.flatMap((b) =>
+          b.conflict ? [b.x, b.z0 - elevation, b.y, b.x, b.z1 - elevation, b.y] : [],
+        ),
+      ),
+    [bars, elevation],
+  );
+  return (
+    <>
+      <instancedMesh ref={ref} args={[undefined, undefined, bars.length]}>
+        <cylinderGeometry args={[1, 1, 1, 12]} />
+        <meshBasicMaterial />
+      </instancedMesh>
+      {ghost && highlights.length > 0 && (
+        <lineSegments renderOrder={10}>
+          <bufferGeometry>
+            <bufferAttribute attach="attributes-position" args={[highlights, 3]} />
+          </bufferGeometry>
+          <lineBasicMaterial color="#de172d" transparent depthTest={false} depthWrite={false} />
+        </lineSegments>
+      )}
+    </>
+  );
+}
+
 function Fit({ radius }: { radius: number }) {
   const { width, height } = useThree((s) => s.size);
   const camera = useThree((s) => s.camera);
@@ -272,6 +338,7 @@ function Floor({
     wires: true,
     routes: true,
     sleeves: true,
+    bars: false,
     bands: false,
     building: false,
   });
@@ -387,7 +454,10 @@ function Floor({
         c.points.slice(1).forEach((b, i) => segment(c.points[i]!, b, 'wires'));
     for (const c of list)
       for (const part of c.sleeves ?? []) segment(part.start, part.end, 'sleeves');
+    const steel = foundationRebar(p).verticalModel;
+    const bars = steel.bars.filter((b) => whole || b.floorId === id);
     const points = [
+      ...bars,
       ...axes.flatMap((w) => [w.a, w.b]),
       ...(flags.covering ? covering.flatMap((f) => f.polygon) : []),
       ...devices.map((d) => ({ x: d.pos[0], y: d.pos[2] })),
@@ -400,9 +470,12 @@ function Floor({
       y = Math.min(...ys),
       dx = Math.max(...xs) - x,
       dy = Math.max(...ys) - y;
-    const bottom = Math.max(levels.base, ...solids.map((s) => -s.low));
+    const bottom = Math.max(
+      bars.reduce((m, b) => Math.max(m, el - b.z0), levels.base),
+      ...solids.map((s) => -s.low),
+    );
     const h = Math.max(
-      height + top,
+      bars.reduce((m, b) => Math.max(m, b.z1 - el), height + top),
       ...solids.map((s) => s.low + s.depth),
       ...(flags.covering
         ? covering.flatMap((f) => f.polygon.map((q) => planeZ(f.plane, q) + f.thickMm - el))
@@ -410,6 +483,8 @@ function Floor({
     );
     return {
       walls,
+      bars,
+      omitted: steel.omitted.length,
       solids,
       covering: covering.map((f) => ({ id: f.id, geometry: roofGeometry(f, el) })),
       pv: (p.energy?.pv ?? []).flatMap((field) => {
@@ -442,19 +517,21 @@ function Floor({
           <PortalHeight key={o.id} opening={o} />
         ))}
       <div className="model-tools">
-        {(Object.keys(flags) as (keyof typeof flags)[]).map((k) => (
-          <label key={k}>
-            <input
-              type="checkbox"
-              checked={flags[k]}
-              onChange={() => toggle({ ...flags, [k]: !flags[k] })}
-            />
-            {k in colors && (
-              <i aria-hidden style={{ background: colors[k as keyof typeof colors] }} />
-            )}
-            {t('model3.' + k)}
-          </label>
-        ))}
+        {(Object.keys(flags) as (keyof typeof flags)[])
+          .filter((k) => k !== 'bars' || model.bars.length + model.omitted > 0)
+          .map((k) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                checked={flags[k]}
+                onChange={() => toggle({ ...flags, [k]: !flags[k] })}
+              />
+              {k in colors && (
+                <i aria-hidden style={{ background: colors[k as keyof typeof colors] }} />
+              )}
+              {t('model3.' + k)}
+            </label>
+          ))}
         <button disabled={!hidden.length} onClick={() => hide([])}>
           {t('model3.restore', { n: hidden.length })}
         </button>
@@ -471,6 +548,7 @@ function Floor({
               wires: true,
               routes: true,
               sleeves: true,
+              bars: false,
               bands: false,
               building: false,
             });
@@ -483,6 +561,15 @@ function Floor({
         <small>
           Vlastní skladba stropu ·{' '}
           {model.customCeilings.map((z) => z.name + ' ' + z.ceiling + ' mm').join(' · ')}
+        </small>
+      )}
+      {flags.bars && (
+        <small data-testid="model3-bars">
+          {t('model3.barInfo', {
+            n: model.bars.length,
+            hits: model.bars.filter((b) => b.conflict).length,
+            skip: model.omitted,
+          })}
         </small>
       )}
       {flags.bands && <BandLegend project={p} profile={profile} />}
@@ -508,6 +595,14 @@ function Floor({
                 <meshStandardMaterial color={SOLID_COLORS.floorLayer} side={DoubleSide} />
               </mesh>
             ))}
+            {flags.bars && model.bars.length > 0 && (
+              <VerticalBars
+                key={model.bars.length}
+                bars={model.bars}
+                ghost={flags.ghost}
+                elevation={p.floors[id]!.elevationMm}
+              />
+            )}
             {model.solids.map((s) => {
               const flat = s.kind === 'ceilingLayer' || s.kind === 'slab';
               const wall =

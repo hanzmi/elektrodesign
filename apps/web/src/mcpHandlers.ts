@@ -1209,7 +1209,8 @@ const handlers: Handlers = {
         }))(blockFill(p)),
       }))(foundationBlocks(p)),
       excavationM3: t.excavationM3,
-      rebar: (({ items, issues, cuts }) => ({
+      rebar: (({ items, issues, cuts, verticalModel }) => ({
+        verticalModel,
         items: items.map(({ group, type, points, lines: _lines, ...x }) => ({
           ...{ id: group.id, mark: group.mark, typeId: type.id },
           ...x,
