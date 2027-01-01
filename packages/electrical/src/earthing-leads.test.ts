@@ -172,6 +172,8 @@ describe('vývody ze zemniče', () => {
       }),
     );
     expect(info().rebarReview.map((x) => x.row)).toEqual([1, 2]);
+    run(saveBars({ id: p.foundation!.bars[0]!.id, verticalStartMm: -500 }));
+    expect(info().rebarReview.map((x) => x.row)).toEqual([2]);
     expect(info(2).rebarReview).toEqual([]);
   });
 

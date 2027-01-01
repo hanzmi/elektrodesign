@@ -16,10 +16,13 @@ import {
   saveBlockType,
   saveBlockWalls,
   saveFoundationStrip,
+  setFoundation,
+  saveFoundationFeature,
   joinFoundationSegments,
   splitFoundationSegment,
 } from '@ed/core';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { foundationTakeoff } from './foundation';
 import { barLength, blockRebarKg, foundationRebar, splitBar, zonePositions } from './rebar';
 
 let p: Project;
@@ -353,4 +356,68 @@ describe('rozvin', () => {
       issues: [],
     });
   });
+});
+
+it('svislý dosah podle místního zesílení, otvoru a kapsy bez změny nářezu', () => {
+  const id = wall(0, 0, 3000, 0);
+  run(
+    setFoundation({
+      outline: {
+        kind: 'own',
+        polygons: [
+          [
+            { x: -100, y: -500 },
+            { x: 2800, y: -500 },
+            { x: 2800, y: 500 },
+            { x: -100, y: 500 },
+          ],
+        ],
+      },
+      slab: { thicknessMm: 150, overhangMm: 0, concrete: '', mesh: '', meshLayers: 1 },
+    }),
+  );
+  const { z0 } = foundationTakeoff(p).slab!;
+  bars('V', [id], {
+    placing: {
+      kind: 'across',
+      perPosition: 1,
+      rule: { kind: 'spacing', firstMm: 0, lastMm: 0, spacingMm: 1000 },
+    },
+    shape: straight(800),
+  });
+  const group = item('V').group.id;
+  expect(item('V').vertical).toBeNull();
+  const original = item('V').pieces;
+  run(saveBars({ id: group, verticalStartMm: z0 - 700 }));
+  expect(item('V').vertical).toMatchObject({
+    endMm: z0 + 100,
+    zones: [
+      { positions: 3, wallDeltaMm: z0 + 400, insideMm: 100 },
+      { slab: 'outside', insideMm: null },
+    ],
+  });
+  for (const [x, kind] of [
+    [0, 'thickening'],
+    [1000, 'opening'],
+    [2000, 'pocket'],
+  ] as const) {
+    run(
+      saveFoundationFeature({
+        kind,
+        shape: { kind: 'rect', x, y: 0, widthMm: 300, lengthMm: 300, rotationDeg: 0 },
+        ...(kind === 'opening' ? {} : { depthMm: 80 }),
+      }),
+    );
+  }
+  expect(item('V').vertical!.zones).toMatchObject([
+    { insideMm: 180 },
+    { slab: 'opening', insideMm: null },
+    { insideMm: 70, aboveMm: 30 },
+    { slab: 'outside' },
+  ]);
+  run(saveBars({ id: group, verticalStartMm: z0 - 900 }));
+  expect(item('V').vertical!.zones[0]).toMatchObject({ gapMm: 20, insideMm: 0 });
+  expect(item('V').pieces).toEqual(original);
+  run(saveBars({ id: group, shape: { ...straight(800), kind: 'l' } }));
+  expect(item('V').vertical).toBeNull();
 });

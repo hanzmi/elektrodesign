@@ -8347,6 +8347,22 @@
       "name": "Popis",
       "type": "Ocel",
       "placing": "Umístění",
+      "vertical": {
+        "start": "Jen svislé pruty · spodní konec vůči ±0 (mm)",
+        "empty": "Příčný prut nebo neznámá výška",
+        "end": "Horní konec vůči ±0 je {{n}} mm",
+        "noLength": "Doplňte délku přímého prutu.",
+        "noPositions": "Pro porovnání s deskou doplňte polohy prutů.",
+        "at": "Poloh {{n}} · první X {{x}}, Y {{y}} mm",
+        "wall": "vůči vrchu bednění {{n}} mm",
+        "gap": "k desce chybí {{n}} mm",
+        "inside": "v desce {{n}} mm",
+        "above": "nad deskou {{n}} mm",
+        "outside": "mimo obrys desky",
+        "opening": "v otvoru desky",
+        "unknown": "výšku desky nelze určit",
+        "note": "Geometrické porovnání os prutů. Kotvení a krytí ověřte podle statického návrhu."
+      },
       "where": "Konstrukce",
       "add": "Přidat položku",
       "kind": {

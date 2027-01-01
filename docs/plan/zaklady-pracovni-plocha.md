@@ -261,8 +261,18 @@ Zbývá: objem výztuže se neodečítá, kus s prostupem má plnou spotřebu a 
 - Nářez je zvlášť pro každou ocel a etapu, vlastní zbytky se použijí jednou. Do výkazu jdou čisté kg i
   s přesahy, bez hmotnosti na metr zůstanou metry. Nakoupené tyče jsou u nářezu.
 
-Verze 77 přidává oceli, položky výztuže a kg/m u bednění. Zbývá: výška svislého prutu se nekontroluje
-proti desce a výšce bednění, střet s jiným prutem a s vývodem zemniče, pruty ve 3D, hák ve směru kladení.
+Verze 77 přidává oceli, položky výztuže a kg/m u bednění.
+
+U rovné položky „Svisle nebo příčně“ bez háků a ohybů lze zadat spodní konec vůči ±0 v mm.
+Prázdné pole ponechá směr neurčený. Výpočet porovná horní konec s vrchem vybraného bednění a
+v každé poloze zjistí mezeru k desce, délku v betonu a přesah nad desku. Stejné výsledky seskupí.
+Zohlední otvor, zesílení, zvýšení a kapsu. Při překryvu zvýšení a kapsy nebo neznámé desce
+výsledek pro desku neurčí. Kontrola pracuje s osou, neověřuje krytí ani dostatečné kotvení.
+Kóta nemění délku prutu ani nákup. Při kontrole vývodů zemniče omezí rozsah řad na délku prutu.
+
+MCP používá volitelné pole `verticalStartMm` v `foundation.saveBars`, návrat k prázdnému poli
+je `null`. Výsledky vrací `foundation_check` v `rebar.items[].vertical`. Původní projekty kótu
+neobsahují. Zbývají vzájemné střety prutů, pruty ve 3D a hák ve směru kladení.
 
 ## Část 8a: jediný výkaz a nákup (#296)
 
