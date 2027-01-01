@@ -1,4 +1,4 @@
-/** Import PDF (M1b) a obrázků (M6). */
+/** Import PDF (M1b), obrázků (M6) a DXF. */
 export const SUPPORTED_IMPORT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'] as const;
 export type ImportMimeType = (typeof SUPPORTED_IMPORT_TYPES)[number];
 
@@ -28,3 +28,4 @@ export * from './rooms/names';
 export * from './rooms/propose';
 export * from './raster/index';
 export * from './invoice';
+export * from './dxf/index';

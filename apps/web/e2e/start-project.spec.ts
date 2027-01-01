@@ -47,7 +47,7 @@ test('ukázkový byt se vytvoří samostatně, zrušení průvodce ho nezmění'
 test('průvodce otevře import PDF nebo obrázku', async ({ page }) => {
   await newProject(page);
   await page.getByText('Začít s průvodcem').click();
-  await page.getByText('Nahrát PDF nebo obrázek').click();
+  await page.getByText('Nahrát PDF, DXF nebo obrázek').click();
   await page.getByText('Vytvořit a pokračovat').click();
   await expect(page.getByTestId('import-dialog')).toBeVisible();
 });

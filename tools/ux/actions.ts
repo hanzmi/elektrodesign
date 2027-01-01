@@ -343,9 +343,9 @@ export const actions: Action[] = [
   // Importy a podklad
   a(
     'import.plan',
-    'Importovat půdorys z PDF nebo obrázku',
-    'Domů → Importy → Půdorys, prázdný výkres → Importovat PDF nebo obrázek, průvodce → Import',
-    'Domů → Importovat půdorys, prázdný výkres → Importovat PDF nebo obrázek, průvodce → Import',
+    'Importovat půdorys z PDF, DXF nebo obrázku',
+    'Domů → Importy → Půdorys, prázdný výkres → Importovat PDF, DXF nebo obrázek, průvodce → Import',
+    'Domů → Importovat půdorys, prázdný výkres → Importovat PDF, DXF nebo obrázek, průvodce → Import',
     {
       'HomePage.tsx': ['import-open'],
       'editor/ProjectGuide.tsx': ['guide.import'],
@@ -2534,7 +2534,7 @@ export const duplicates: Duplicate[] = [
     ids: ['import.plan'],
     entries: [
       'Domů → Importy → Půdorys',
-      'Prázdný výkres → Importovat PDF nebo obrázek',
+      'Prázdný výkres → Importovat PDF, DXF nebo obrázek',
       'Průvodce → import',
     ],
     main: 'Domů → Importy',

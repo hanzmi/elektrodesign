@@ -618,7 +618,7 @@
     "save": "Uložit soubor",
     "check": "Kontrola",
     "backup": "Soupis Excel",
-    "import": "Nahrát PDF nebo obrázek",
+    "import": "Nahrát PDF, DXF nebo obrázek",
     "importHint": "Otevře nastavení podkladu a měřítka."
   },
   "buildings": {
@@ -784,7 +784,7 @@
     "how": "Jak chcete začít?",
     "draw": "Nakreslit půdorys",
     "open": "Otevřít projekt .edc",
-    "import": "Importovat PDF nebo obrázek",
+    "import": "Importovat PDF, DXF nebo obrázek",
     "detected": "Rozpoznáno na podlaží",
     "single": "Místnost · {{area}} m²",
     "multiple": "Nové místnosti ({{n}})",
@@ -1197,8 +1197,8 @@
     "flipSide": "Posuvné dílce na druhou stranu stěny"
   },
   "import": {
-    "title": "Import půdorysu (PDF nebo obrázek)",
-    "chooseFile": "Vybrat výkres (PDF nebo obrázek)",
+    "title": "Import půdorysu (PDF, DXF nebo obrázek)",
+    "chooseFile": "Vybrat výkres (PDF, DXF nebo obrázek)",
     "noFile": "Žádný soubor nevybrán",
     "page": "Stránka",
     "reading": "Načítám výkres…",
@@ -1294,12 +1294,37 @@
       "roomMissing": "Místnost {{number}} {{name}} z tabulky se v půdorysu nenašla – chybí stěna nebo není uzavřená.",
       "roomWithoutNumber": "Uzavřená oblast {{area}} m² nemá číslo místnosti.",
       "openCorner": "Roh dvou stěn zůstal otevřený (mezera {{gap}} mm) – zkontrolujte ho a případně stěny protáhněte.",
-      "wallsRejected": "Nevloženo {{count}} dvojic rovnoběžných čar s tloušťkou mimo skladby profilu ({{thicknesses}} mm) – nejspíš šrafy. Jde-li o stěny, doplňte tloušťku do skladeb."
+      "wallsRejected": "Nevloženo {{count}} dvojic rovnoběžných čar s tloušťkou mimo skladby profilu ({{thicknesses}} mm) – nejspíš šrafy. Jde-li o stěny, doplňte tloušťku do skladeb.",
+      "scaleMismatchDxf": "Kóty ({{count}}) nesedí s jednotkami výkresu."
     },
     "error": {
-      "read": "PDF se nepodařilo přečíst."
+      "read": "PDF se nepodařilo přečíst.",
+      "dxf": {
+        "dwg": "Soubor DWG číst neumíme. Uložte výkres v CADu jako DXF.",
+        "binary": "Binární DXF číst neumíme. Uložte ho jako textové (ASCII) DXF.",
+        "format": "Soubor není platné DXF.",
+        "empty": "V modelovém prostoru výkresu nejsou žádné čáry.",
+        "size": "Výkres je příliš velký. V CADu uložte jen půdorys."
+      }
     },
-    "undoLabelRaster": "Import půdorysu z obrázku"
+    "undoLabelRaster": "Import půdorysu z obrázku",
+    "undoLabelDxf": "Import půdorysu z DXF",
+    "useDimUnits": "Použít měřítko podle kót",
+    "dxf": {
+      "unit": "Jednotky výkresu",
+      "measured": "podle čáry",
+      "units": {
+        "mm": "milimetry",
+        "cm": "centimetry",
+        "m": "metry",
+        "in": "palce",
+        "ft": "stopy"
+      },
+      "guessed": "Jednotky v souboru chybí nebo neodpovídají velikosti výkresu, jsou odhadnuté. Zkontrolujte je podle kóty.",
+      "external": "Připojené výkresy v souboru chybí: {{names}}. V CADu je před uložením vložte do výkresu (Bind).",
+      "farAway": "Objekty daleko mimo výkres se vynechaly: {{n}}.",
+      "unread": "Nenačtené typy objektů: {{list}}. Pokud v nich jsou stěny, v CADu je před uložením rozložte."
+    }
   },
   "dc": {
     "parallel": "Paralelní provoz (výrobce ho dovoluje)",
@@ -5772,7 +5797,7 @@
       },
       "planImport": {
         "title": "Půdorys",
-        "text": "PDF nebo obrázek jako podklad nebo rovnou stěny."
+        "text": "PDF, DXF nebo obrázek jako podklad nebo rovnou stěny."
       },
       "labelsImport": {
         "title": "Popisky obvodů",

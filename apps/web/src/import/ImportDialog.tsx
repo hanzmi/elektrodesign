@@ -13,17 +13,25 @@ import {
   type ImportProposal,
   type ImportReason,
   type ImportWarning,
+  type DxfDrawing,
+  type DxfUnit,
   type PdfPage,
   type PdfPath,
   DEFAULT_PROFILES,
+  DXF_UNITS,
+  DxfError,
   buildImportPlan,
   calibrateFromLine,
   detectScale,
+  dxfDrawing,
+  dxfMmPerPt,
   extractPdfPage,
   forkProfile,
   groupStyles,
   hasVectorDrawing,
   isBuiltInProfile,
+  isDwg,
+  isDxf,
   knownProfiles,
   profileFromSuggestion,
   suggestStyles,
@@ -36,12 +44,14 @@ import {
   setStyleClass,
   styleKey,
   suggestCrop,
+  suggestDxfProfile,
 } from '@ed/import';
 import { inkMask, kernelForWallPx, otsuThreshold, strokeWidthAt, toGray } from '@ed/import/raster';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { loadProfileLibrary, saveProfileToLibrary } from '../autosave';
+import { loadFonts } from '../export/panel-drawing';
 import { useProjectStore, userCtx } from '../store';
 import { type RenderedPage, openPdfRegionRenderer, renderPdfPage } from './pdf';
 import { isPdf } from './pdf-lazy';
@@ -129,6 +139,8 @@ interface Loaded {
   pageIndex: number;
   page: PdfPage;
   rendered: RenderedPage;
+  /** Výkres z DXF: jednotky místo měřítka a co se nenačetlo. `bytes` jsou pak PDF podkladu. */
+  dxf?: DxfDrawing;
 }
 
 /**
@@ -228,11 +240,55 @@ export function ImportDialog(props: { onClose: () => void }) {
       suggestStyles(page, { mmPerPt: mm }),
     );
 
+  /** Půdorys z DXF: vrstvy a jednotky jsou v souboru, podkladem bude PDF vytvořené z výkresu. */
+  const openDxf = async (source: Uint8Array, fileName: string) => {
+    const dxf = dxfDrawing(source);
+    const [{ drawingPdf }, fonts] = await Promise.all([import('@ed/io/drawing'), loadFonts()]);
+    const bytes = await drawingPdf(dxf.page, fonts.regular);
+    const rendered = await renderPdfPage(bytes, 1, 2048);
+    const mm = dxfMmPerPt(dxf, dxf.unit);
+    const picked = pickProfile(known, groupStyles(dxf.page), dxf.page.generator);
+    const working =
+      picked ??
+      suggestDxfProfile(
+        dxf.page,
+        {
+          id: crypto.randomUUID(),
+          name: fileName.replace(/\.dxf$/i, ''),
+          generator: 'DXF',
+          styleRules: [],
+          wallThicknessesMm: [],
+        },
+        { mmPerPt: mm },
+      );
+    choose(working);
+    setSource(picked ? 'known' : 'suggested');
+    setMmPerPt(mm);
+    setMode('crop');
+    setMeasure(null);
+    setCrop(suggestCrop(dxf.page, working));
+    setLoaded({
+      kind: 'pdf',
+      underlay: 'pdf',
+      bytes,
+      fileName,
+      pages: 1,
+      pageIndex: 0,
+      page: dxf.page,
+      rendered,
+      dxf,
+    });
+  };
+
   /** Nové měřítko; profil navržený z výkresu se pro něj navrhne znovu. */
   const applyScale = (mm: number | null) => {
     setMmPerPt(mm);
     if (mm && loaded?.kind === 'pdf' && profile && source === 'suggested' && !forkedFrom) {
-      choose(suggestFor(loaded.page, profile, mm));
+      choose(
+        loaded.dxf
+          ? suggestDxfProfile(loaded.page, profile, { mmPerPt: mm })
+          : suggestFor(loaded.page, profile, mm),
+      );
     }
   };
 
@@ -285,6 +341,10 @@ export function ImportDialog(props: { onClose: () => void }) {
     setBusy(true);
     setError(null);
     try {
+      if (isDxf(bytes) || isDwg(bytes)) {
+        await openDxf(bytes, fileName);
+        return;
+      }
       if (!isPdf(bytes)) {
         await openImage(bytes, fileName);
         return;
@@ -332,8 +392,16 @@ export function ImportDialog(props: { onClose: () => void }) {
         page,
         rendered,
       });
-    } catch {
-      setError(t('import.error.read'));
+    } catch (e) {
+      setError(
+        t(
+          e instanceof DxfError
+            ? `import.error.dxf.${e.code}`
+            : /\.dxf$/i.test(fileName)
+              ? 'import.error.dxf.format'
+              : 'import.error.read',
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -424,6 +492,14 @@ export function ImportDialog(props: { onClose: () => void }) {
     setKernelPx(kernelForWallPx(w));
     setMode('crop');
   };
+
+  /** Jednotka DXF odpovídající měřítku; null = měřítko změřené čarou. */
+  const dxfUnit =
+    loaded?.dxf && mmPerPt
+      ? (Object.keys(DXF_UNITS) as DxfUnit[]).find(
+          (u) => Math.abs(dxfMmPerPt(loaded.dxf!, u) / mmPerPt - 1) < 1e-6,
+        )
+      : undefined;
 
   const floor = floorId ? project.floors[floorId] : undefined;
   const floorEmpty =
@@ -562,9 +638,12 @@ export function ImportDialog(props: { onClose: () => void }) {
       originMm: origin,
       reason: reasonText,
     });
-    const assetId = `underlay-${targetId}-${loaded.fileName}`;
+    const assetId = `underlay-${targetId}-${loaded.fileName}${loaded.dxf ? '.pdf' : ''}`;
     addAsset(assetId, loaded.bytes);
-    const saved: ImportProfile = { ...profile, scaleHint: scaleDenominator(mmPerPt) };
+    // list DXF je pomocný, jeho měřítko příštímu výkresu nic neřekne
+    const saved: ImportProfile = loaded.dxf
+      ? profile
+      : { ...profile, scaleHint: scaleDenominator(mmPerPt) };
     batch(
       [
         ...(floorEmpty
@@ -594,14 +673,14 @@ export function ImportDialog(props: { onClose: () => void }) {
         importPlan(payload),
         saveImportProfile({ profile: saved }),
       ],
-      t('import.undoLabel'),
+      t(loaded.dxf ? 'import.undoLabelDxf' : 'import.undoLabel'),
     );
     void saveProfileToLibrary(saved);
     setFloor(targetId);
     // návrh čeká na kontrolu: panel se otevře sám i s varováními importu
     useProjectStore.getState().openReview(
       targetId,
-      proposal.warnings.map((w) => warningText(t, w)),
+      proposal.warnings.map((w) => warningText(t, w, !!loaded.dxf)),
     );
     // nové podlaží se vykreslí až po přepnutí; žádost o přizpůsobení pohledu pošleme potom
     setTimeout(requestFit, 0);
@@ -650,7 +729,7 @@ export function ImportDialog(props: { onClose: () => void }) {
             ref={fileInput}
             type="file"
             hidden
-            accept="application/pdf,image/png,image/jpeg"
+            accept="application/pdf,image/png,image/jpeg,.dxf,.dwg"
             data-testid="import-file"
             onChange={async (e) => {
               const f = e.target.files?.[0];
@@ -718,7 +797,25 @@ export function ImportDialog(props: { onClose: () => void }) {
 
           <div className="import-side">
             <div className="import-measure">
-              {loaded.underlay === 'pdf' && (
+              {loaded.dxf && (
+                <label>
+                  {t('import.dxf.unit')}{' '}
+                  <select
+                    data-testid="import-dxf-unit"
+                    value={dxfUnit ?? ''}
+                    onChange={(e) => applyScale(dxfMmPerPt(loaded.dxf!, e.target.value as DxfUnit))}
+                  >
+                    {!dxfUnit && <option value="">{t('import.dxf.measured')}</option>}
+                    {(Object.keys(DXF_UNITS) as DxfUnit[]).map((u) => (
+                      <option key={u} value={u}>
+                        {t(`import.dxf.units.${u}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {loaded.dxf && <DxfNotes dxf={loaded.dxf} />}
+              {loaded.underlay === 'pdf' && !loaded.dxf && (
                 <label>
                   {t('import.scale')}{' '}
                   <span className="scale-input">
@@ -847,7 +944,8 @@ export function ImportDialog(props: { onClose: () => void }) {
                     ? t('import.sourceSuggested')
                     : t('import.sourceKnown', { name: profile.name })}
                 </p>
-                {(['wall', 'opening'] as const).map((cls) => {
+                {/* v DXF mívají stěny víc vrstev, třídí se proto rovnou v tabulce */}
+                {(loaded.dxf ? [] : (['wall', 'opening'] as const)).map((cls) => {
                   const current = profile.styleRules.find((r) => r.class === cls)?.key ?? '';
                   return (
                     <div
@@ -913,7 +1011,11 @@ export function ImportDialog(props: { onClose: () => void }) {
                     </button>
                   </p>
                 )}
-                <details className="import-advanced" data-testid="import-advanced">
+                <details
+                  className="import-advanced"
+                  data-testid="import-advanced"
+                  open={loaded.dxf ? true : undefined}
+                >
                   <summary>{t('import.advanced')}</summary>
                   <label>
                     {t('import.profile')}{' '}
@@ -1020,7 +1122,7 @@ export function ImportDialog(props: { onClose: () => void }) {
                 <ul className="import-warnings">
                   {summary.warnings.map((w, i) => (
                     <li key={i} data-testid={`import-warning-${w.kind}`}>
-                      {warningText(t, w)}
+                      {warningText(t, w, !!loaded.dxf)}
                       {w.kind === 'scaleMismatch' && (
                         <>
                           {' '}
@@ -1028,9 +1130,11 @@ export function ImportDialog(props: { onClose: () => void }) {
                             data-testid="import-scale-from-dims"
                             onClick={() => applyScale(mmPerPtForScale(w.suggestedDenominator))}
                           >
-                            {t('import.useDimScale', {
-                              n: w.suggestedDenominator.toLocaleString('cs-CZ'),
-                            })}
+                            {loaded.dxf
+                              ? t('import.useDimUnits')
+                              : t('import.useDimScale', {
+                                  n: w.suggestedDenominator.toLocaleString('cs-CZ'),
+                                })}
                           </button>
                         </>
                       )}
@@ -1060,11 +1164,39 @@ export function ImportDialog(props: { onClose: () => void }) {
   );
 }
 
+/** Co se z DXF nenačetlo nebo je odhad; uživatel to má vědět před převzetím. */
+function DxfNotes({ dxf }: { dxf: DxfDrawing }) {
+  const { t } = useTranslation();
+  const notes = [
+    ...(dxf.unitGuessed ? [t('import.dxf.guessed')] : []),
+    ...(dxf.external.length ? [t('import.dxf.external', { names: dxf.external.join(', ') })] : []),
+    ...(dxf.farAway ? [t('import.dxf.farAway', { n: dxf.farAway })] : []),
+    ...(dxf.unread.length
+      ? [
+          t('import.dxf.unread', {
+            list: dxf.unread
+              .slice(0, 6)
+              .map((u) => `${u.type} ${u.count}×`)
+              .join(', '),
+          }),
+        ]
+      : []),
+  ];
+  if (notes.length === 0) return null;
+  return (
+    <ul className="import-warnings" data-testid="import-dxf-notes">
+      {notes.map((n) => (
+        <li key={n}>{n}</li>
+      ))}
+    </ul>
+  );
+}
+
 /** Plocha v m² česky (desetinná čárka, dvě místa). */
 const formatM2 = (m2: number) =>
   m2.toLocaleString('cs-CZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-function warningText(t: TFunction, w: ImportWarning): string {
+function warningText(t: TFunction, w: ImportWarning, dxf = false): string {
   switch (w.kind) {
     case 'codeCount':
       return t('import.warn.codeCount', { code: w.code, expected: w.expected, found: w.found });
@@ -1073,6 +1205,7 @@ function warningText(t: TFunction, w: ImportWarning): string {
     case 'doorWithoutSwing':
       return t('import.warn.doorWithoutSwing', { code: w.code ?? t('import.noCode') });
     case 'scaleMismatch':
+      if (dxf) return t('import.warn.scaleMismatchDxf', { count: w.matched });
       return t('import.warn.scaleMismatch', {
         suggested: w.suggestedDenominator.toLocaleString('cs-CZ'),
         current: w.currentDenominator.toLocaleString('cs-CZ'),

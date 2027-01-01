@@ -48,6 +48,46 @@ const textCenter = (t: PdfText): Vec2 => ({
   y: t.at.y - 0.35 * t.sizePt,
 });
 
+/** Číslo místnosti u názvu: 101, 1.01, 0-12. */
+const NUMBER_RE = /^\d{3}$|^\d{1,2}[.-]\d{1,3}$/;
+/** Číslo i název v jednom textu: „101 Chodba“. */
+const NUMBERED_RE = /^\s*(\d{3}|\d{1,2}[.-]\d{1,3})\s+(\p{L}.*)$/u;
+/** Číslo patří k názvu, když je od něj nejdál tolik výšek písma. */
+const NUMBER_REACH = 6;
+
+/**
+ * Název a číslo z textů v místnosti, když výkres tabulku místností nemá. Bere jen text, podle
+ * kterého jde poznat druh místnosti; ostatní (materiál, kóta) by byly tip naslepo.
+ */
+function roomLabel(
+  texts: readonly PdfText[],
+  inside: (p: Vec2) => boolean,
+): { name: string; number: string; type: RoomType } | null {
+  const own = texts.filter((t) => inside(textCenter(t)));
+  for (const t of own) {
+    const name = roomName(t.str.replace(NUMBERED_RE, '$2'));
+    const type = roomTypeFromName(name);
+    if (!type.matched || name.length > 40) continue;
+    const c = textCenter(t);
+    const near = (q: PdfText) => {
+      const d = textCenter(q);
+      return Math.hypot(d.x - c.x, d.y - c.y);
+    };
+    const number =
+      NUMBERED_RE.exec(t.str.trim())?.[1] ??
+      own
+        .filter(
+          (q) =>
+            NUMBER_RE.test(q.str.trim()) && near(q) <= NUMBER_REACH * Math.max(q.sizePt, t.sizePt),
+        )
+        .sort((a, b) => near(a) - near(b))[0]
+        ?.str.trim() ??
+      '';
+    return { name, number, type: type.type };
+  }
+  return null;
+}
+
 /**
  * Místnosti z navržených stěn (M1c §4.2): uzavřené oblasti mezi stěnami, číslo místnosti
  * v oblasti (text ve výřezu) a k němu řádek tabulky místností (název, výška, plocha).
@@ -92,15 +132,22 @@ export function proposeRooms(
       if (region.areaM2 < MIN_UNNUMBERED_M2) continue;
       const seed = interiorPoint(region.clearPolygon);
       if (!seed) continue;
+      const own =
+        table.length === 0
+          ? roomLabel(
+              texts,
+              (p) => inCrop(p) && pointInPolygon({ x: p.x * k, y: p.y * k }, region.clearPolygon),
+            )
+          : null;
       unnumbered.push({
         seed,
-        number: '',
-        name: '',
-        type: 'room',
+        number: own?.number ?? '',
+        name: own?.name ?? '',
+        type: own?.type ?? 'room',
         clearHeightMm: null,
         areaM2: round2(region.areaM2),
         areaTableM2: null,
-        confidence: 0.3,
+        confidence: own ? 0.6 : 0.3,
       });
       continue;
     }
