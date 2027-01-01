@@ -1,4 +1,5 @@
 import type { Project, PvField, PvMount, PvPanel } from '@ed/core';
+import { planOrientation } from './calibration';
 import { insideSpans } from './building-model';
 import { type RoofFace, roofTakeoff } from './roof';
 import { type Vec2, add, dot, normalize, perpLeft, scale } from './vec2';
@@ -6,12 +7,15 @@ import { type Vec2, add, dot, normalize, perpLeft, scale } from './vec2';
 /** Místo pro jeden panel; `key` je řada a sloupec od okapu, `corners` v půdorysu. */
 export interface PvSlot {
   key: string;
+  /** Střed v desetinách mm v podlaží, nezávislý na pořadí částí po rozdělení. */
+  anchor: string;
   faceId: string;
   corners: Vec2[];
   used: boolean;
 }
 export interface PvLayout {
   slots: PvSlot[];
+  unmatched: string[];
   count: number;
   kwp: number;
   tiltDeg: number;
@@ -19,7 +23,7 @@ export interface PvLayout {
   azimuthDeg: number | null;
 }
 /** noPanel = chybí výkon nebo rozměry panelu, noFace = plocha střechy neexistuje nebo je vodorovná. */
-export type PvLayoutIssue = 'noPanel' | 'noFace' | 'noAzimuth' | 'noRoom';
+export type PvLayoutIssue = 'noPanel' | 'noFace' | 'noAzimuth' | 'noRoom' | 'unmatched';
 
 type Size = Record<'wp' | 'widthMm' | 'heightMm', number>;
 const sizeOf = (x: PvPanel | undefined): Size | null =>
@@ -105,7 +109,7 @@ function layFace(face: RoofFace, index: number, panel: Size, m: PvMount): PvSlot
   );
   if (free.length)
     start += (Math.min(...free.map((x) => x[1])) - Math.min(...free.map((x) => x[0]))) / 2;
-  const without = new Set(m.without);
+
   const plan = (x: number, y: number) => add(scale(u, x), scale(up, y / k));
   return rows.flatMap(({ row, y, spans }) =>
     spans.flatMap((span) =>
@@ -114,9 +118,10 @@ function layFace(face: RoofFace, index: number, panel: Size, m: PvMount): PvSlot
         const key = `${index}:${row}:${column}`;
         return {
           key,
+          anchor: panelAnchor(plan(x + w / 2, y + h / 2)),
           faceId: face.id,
           corners: [plan(x, y), plan(x + w, y), plan(x + w, y + h), plan(x, y + h)],
-          used: !without.has(key),
+          used: true,
         };
       }),
     ),
@@ -135,6 +140,23 @@ export function pvSurfaces(p: Project): { roofId: string; side: number; faces: R
   return out;
 }
 
+const panelAnchor = (q: Vec2) => '@' + Math.round(q.x * 10) + ':' + Math.round(q.y * 10);
+
+/** Staré projekty čteme podle původního rastru. Nové vazby nesmějí přeskočit na jinou část střechy. */
+export function bindPanelSlots(slots: PvSlot[], without: readonly string[]) {
+  const lookup = new Map<string, PvSlot | null>();
+  for (const s of slots) {
+    for (const k of [s.anchor, s.key]) lookup.set(k, lookup.has(k) ? null : s);
+  }
+  const unmatched: string[] = [];
+  for (const k of new Set(without)) {
+    const hit = lookup.get(k);
+    if (hit) hit.used = false;
+    else unmatched.push(k);
+  }
+  return unmatched;
+}
+
 export function pvLayout(
   p: Project,
   field: PvField,
@@ -149,11 +171,16 @@ export function pvLayout(
       issues: [...(panel ? [] : ['noPanel' as const]), ...(surface ? [] : ['noFace' as const])],
     };
   const slots = surface.faces.flatMap((f, i) => layFace(f, i, panel, m));
+  const unmatched = bindPanelSlots(slots, m.without);
   const count = slots.filter((s) => s.used).length;
-  const top = p.energy?.topAzimuthDeg;
+  const top = planOrientation(
+    p.energy?.topAzimuthDeg,
+    p.floors[surface.faces[0]!.floorId]!.placement.rotationDeg,
+  )?.topAzimuthDeg;
   return {
     layout: {
       slots,
+      unmatched,
       count,
       kwp: (count * panel.wp) / 1000,
       tiltDeg: faceTilt(surface.faces[0]!),
@@ -161,6 +188,7 @@ export function pvLayout(
     },
     issues: [
       ...(top === undefined ? ['noAzimuth' as const] : []),
+      ...(unmatched.length ? ['unmatched' as const] : []),
       ...(count ? [] : ['noRoom' as const]),
     ],
   };

@@ -1,7 +1,7 @@
 import { pointInPolygon } from './polygon';
 import type { Id, Project } from '@ed/core';
 import { buildingModel, placedBuildingModel, type Solid } from './building-model';
-import { applyPlacement } from './calibration';
+import { applyPlacement, planOrientation } from './calibration';
 import { betweenFloors } from './pipes';
 import { roofTakeoff, type RoofFace } from './roof';
 import { roomFloors } from './resolve';
@@ -59,7 +59,7 @@ export function openingViews(p: Project, target?: Id) {
       b = w && p.wallNodes[w.endNode];
     if (!o || !w || !a || !b || !distance(a, b) || !p.floors[w.floorId]) return null;
     if (!rooms.has(w.floorId)) rooms.set(w.floorId, roomFloors(p, w.floorId));
-    const { adjacent, outlines } = rooms.get(w.floorId)!;
+    const { adjacent, outlines, at, base } = rooms.get(w.floorId)!;
     const mid = lerp(a, b, o.offsetMm / distance(a, b));
     const step = (w.thicknessMm / 2 + 2) / distance(a, b);
     const inside = (sign: number) =>
@@ -78,7 +78,8 @@ export function openingViews(p: Project, target?: Id) {
     const u = scenePoint(p, w.floorId, a, target),
       v = scenePoint(p, w.floorId, b, target);
     const k = (right && !left ? -1 : 1) / distance(u, v);
-    const z0 = p.floors[w.floorId]!.elevationMm + o.sillMm;
+    const z0 =
+      p.floors[w.floorId]!.elevationMm + o.sillMm + at(w, o.offsetMm, o.floorRoomId) - base;
     return {
       wallId: w.id,
       floorId: w.floorId,
@@ -97,8 +98,8 @@ interface SceneNode {
   sourceId: Id;
   floorId: Id;
   role: string;
-  solids: Omit<Solid, 'id'>[];
-  faces: Omit<RoofFace, 'id'>[];
+  solids: (Omit<Solid, 'id'> & { partKey: string })[];
+  faces: (Omit<RoofFace, 'id'> & { partKey: string })[];
   opening?: OpeningView;
 }
 export function buildingScene(p: Project) {
@@ -110,11 +111,27 @@ export function buildingScene(p: Project) {
     if (!nodes.has(key)) nodes.set(key, { key, floorId, sourceId, role, solids: [], faces: [] });
     return nodes.get(key)!;
   }
-  function withoutIndex<T extends { id: string }>({ id: _id, ...geometry }: T) {
-    return geometry;
+  // Klíč v rámci uzlu vychází z místního obrysu, ne z pořadí při dělení.
+  // U shodných dílů je nutné ověřit jednoznačnost před navázáním.
+  const contour = (points: Vec2[]) =>
+    points.map((q) => [q.x, q.y]).sort(([x, y], [u, v]) => x! - u! || y! - v!);
+  function part<T extends { id: string }>({ id: _id, ...geometry }: T, shape: unknown[]) {
+    return { ...geometry, partKey: JSON.stringify(shape) };
   }
-  for (const s of model.solids) node(s.floorId, s.sourceId, s.kind).solids.push(withoutIndex(s));
-  for (const f of roof.faces) node(f.floorId, f.roofId, 'roof').faces.push(withoutIndex(f));
+  const local = buildingModel(p);
+  model.solids.forEach((s, i) => {
+    const original = local.solids[i]!;
+    const el = p.floors[s.floorId]!.elevationMm;
+    node(s.floorId, s.sourceId, s.kind).solids.push(
+      part(s, [s.z0 - el, s.z1 - el, contour(original.polygon), original.holes.map(contour)]),
+    );
+  });
+  const localRoof = roofTakeoff(p);
+  roof.faces.forEach((f, i) =>
+    node(f.floorId, f.roofId, 'roof').faces.push(
+      part(f, [f.side, contour(localRoof.faces[i]!.polygon)]),
+    ),
+  );
   const omitted = [];
   const view = openingViews(p);
   for (const o of Object.values(p.openings)) {
@@ -126,6 +143,17 @@ export function buildingScene(p: Project) {
     version: 1,
     unit: 'mm',
     coordinates: 'project',
+    axes: { x: 'right', y: 'down', z: 'up', originZ: '±0' },
+    orientation: planOrientation(p.energy?.topAzimuthDeg),
+    floors: p.floorOrder.map((floorId) => {
+      const { placement, elevationMm } = p.floors[floorId]!;
+      return {
+        floorId,
+        placement,
+        elevationMm,
+        orientation: planOrientation(p.energy?.topAzimuthDeg, placement.rotationDeg),
+      };
+    }),
     nodes: [...nodes.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
     omitted,
     roofIssues: roof.issues,

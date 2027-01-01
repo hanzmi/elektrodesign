@@ -959,6 +959,33 @@ describe('export dokumentace', () => {
       expect.objectContaining({ floorId: house.floorOrder[1], z1: 3900 }),
     );
   });
+  it('A1 – orientace a vazba FV panelu z MCP přežijí EDC', async () => {
+    const house = loadEdc(
+      readFileSync(new URL('../../../fixtures/twin/house.edc', import.meta.url)),
+    ).project;
+    store().replace(house);
+    reopen();
+    expect((await call('space_check', { scene: true })).scene.orientation).toBeNull();
+    const { roofId, side } = (await call('energy_check', {})).surfaces[0];
+    const mount = { roofId, side, portrait: true, marginMm: 0, gapMm: 10, without: [] as string[] };
+    const energy = {
+      topAzimuthDeg: 0,
+      panel: { name: 'Panel', wp: 400, widthMm: 1000, heightMm: 1700 },
+      pv: [{ id: 'p', name: 'P', kwp: 1, tiltDeg: 0, azimuthDeg: 0, lossPct: 0, mount }],
+    };
+    store().replace({ ...house, energy });
+    reopen();
+    const scene = (await call('space_check', { scene: true })).scene;
+    expect(scene.floors[1].orientation.topAzimuthDeg).toBe(90);
+    const { anchor } = (await call('energy_check', { slots: true })).roof[0].slots[0];
+    const edited = structuredClone(energy);
+    edited.pv[0]!.mount.without = [anchor, '@0:0'];
+    store().replace(loadEdc(saveEdc({ ...house, energy: edited })).project);
+    reopen();
+    const field = (await call('energy_check', { slots: true })).roof[0];
+    expect(field.unmatched).toEqual(['@0:0']);
+    expect(field.slots[0]).toMatchObject({ anchor, used: false });
+  });
   it('svislý dosah prutu v MCP, uložení a vrácení', async () => {
     const house = buildHouseA();
     store().replace(house);

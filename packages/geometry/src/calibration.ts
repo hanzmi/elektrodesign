@@ -78,3 +78,12 @@ export function projectToLocal(
     (-placement.rotationDeg * Math.PI) / 180,
   );
 }
+
+/** Azimut horní hrany podlaží ve směru hodinových ručiček od severu.
+ * V půdorysu jde +x doprava, +y dolů. Bez orientace sever neodhadujeme. */
+export function planOrientation(topAzimuthDeg: number | undefined, rotationDeg = 0) {
+  if (topAzimuthDeg === undefined) return null;
+  const top = (((topAzimuthDeg + rotationDeg) % 360) + 360) % 360;
+  const angle = (top * Math.PI) / 180;
+  return { topAzimuthDeg: top, north: { x: -Math.sin(angle), y: -Math.cos(angle) } };
+}

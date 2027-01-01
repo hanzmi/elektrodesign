@@ -12,9 +12,10 @@ import {
   saveRoof,
 } from '@ed/core';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addWalls } from './commands';
+import { setFloorPlacement, addWalls } from './commands';
 import { pointInPolygon } from './polygon';
-import { faceAzimuth, faceTilt, pvLayout, pvSurfaces } from './pv-layout';
+import { bindPanelSlots, faceAzimuth, faceTilt, pvLayout, pvSurfaces } from './pv-layout';
+import { buildingScene } from './twin';
 import { roofSites, roofTakeoff } from './roof';
 
 let p: Project;
@@ -172,4 +173,39 @@ describe('panely na střeše', () => {
     run(saveRoof({ id: p.roofs![0]!.id, kind: 'flat' }));
     expect(pvSurfaces(p)).toEqual([]);
   });
+});
+
+it('sever a azimut střechy se přepočítají do souřadnic otočeného patra', () => {
+  roof('gable');
+  const before = buildingScene(p);
+  const f = field();
+  expect(pvLayout(p, f).layout!.azimuthDeg).toBeCloseTo(0);
+  run(
+    setFloorPlacement({ floorId: p.floorOrder[0]!, offsetMm: { x: 2000, y: 0 }, rotationDeg: 90 }),
+  );
+  const after = buildingScene(p);
+  expect(after.floors[0]!.orientation?.north).toEqual({ x: -1, y: expect.closeTo(0, 6) });
+  expect(pvLayout(p, f).layout!.azimuthDeg).toBeCloseTo(90);
+  const parts = (s: typeof after) =>
+    s.nodes.flatMap((n) => [...n.solids, ...n.faces].map((x) => [n.key, x.partKey]));
+  expect(parts(after)).toEqual(parts(before));
+  expect(buildingScene({ ...p, energy: {} }).orientation).toBeNull();
+});
+it('vynechaná místa přežijí změnu pořadí dílů, nejednoznačná místa se nepřenesou', () => {
+  roof('gable');
+  const slots = pvLayout(p, field()).layout!.slots;
+  const [a, b] = slots;
+  const split = [
+    { ...a!, key: '1:0:0' },
+    { ...b!, key: a!.key },
+  ];
+  expect(bindPanelSlots(split, [a!.anchor])).toEqual([]);
+  expect(split.map((s) => s.used)).toEqual([false, true]);
+  const conflict = [{ ...a! }, { ...a!, key: '1:0:0' }];
+  expect(bindPanelSlots(conflict, [a!.anchor])).toEqual([a!.anchor]);
+  expect(conflict.every((s) => s.used)).toBe(true);
+  const stale = pvLayout(p, field({ without: [a!.anchor, '@0:0'] }));
+  expect(stale.layout!.count).toBe(slots.length - 1);
+  expect(stale.layout!.unmatched).toEqual(['@0:0']);
+  expect(stale.issues).toContain('unmatched');
 });
