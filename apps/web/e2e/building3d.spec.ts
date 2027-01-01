@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { newProject, drawPolyline, clickMm, selectMode, useTool } from './helpers';
+import { setOpeningKind, newProject, drawPolyline, clickMm, selectMode, useTool } from './helpers';
 test('3D náhled zobrazí podlaží a umožní skrýt stěnu', async ({ page }) => {
   await newProject(page);
   await drawPolyline(
@@ -144,4 +144,34 @@ test('A1 – otočené patro s garáží v náhledu a řezu', async ({ page }) =
   await expect(dialog.locator('canvas').first()).toBeVisible();
   await dialog.getByTestId('space-view-section').click();
   await expect(dialog.getByTestId('section-roof').first()).toBeVisible();
+});
+test('A2 – vybraný otvor ve 3D a řezu po návratu', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [5000, 0],
+      [5000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await useTool(page, 'Otvor');
+  await setOpeningKind(page, 'window');
+  await clickMm(page, 2500, 0);
+  await selectMode(page);
+  await clickMm(page, 2500, 0);
+  for (let i = 0; i < 5; i++) {
+    await page.getByRole('button', { name: '3D', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+    await expect(dialog.getByTestId('focus-opening')).toBeVisible();
+    await dialog.getByTestId('reverse-opening').click();
+    await dialog.getByTestId('space-view-section').click();
+    await expect(dialog.getByTestId('section-wall').first()).toBeVisible();
+    await dialog.getByTestId('space-view-3d').click();
+    await expect(dialog.getByTestId('focus-opening')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
 });

@@ -51,6 +51,8 @@
     "floorNote": "Výchozí podlaha je {{mm}} mm nad deskou. Tloušťku nastavíte v Nastavení podlaží, odchylku ve vlastnostech místnosti."
   },
   "model3": {
+    "opening": "Zaměřit otvor · {{w}} × {{h}} mm",
+    "reverse": "Pohled z druhé strany",
     "bars": "Svislé pruty",
     "barInfo": "Zobrazeno {{n}} prutů · pruty v kolizi červeně ({{hits}}) · vynechané skupiny bez svislé polohy v projektu {{skip}}. Předepsané odstupy se nekontrolují.",
     "full": "Celá obrazovka",

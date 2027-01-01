@@ -948,7 +948,11 @@ describe('export dokumentace', () => {
     expect(r.scene.items).toContainEqual(
       expect.objectContaining({
         role: 'window',
-        opening: expect.objectContaining({ center: { x: 2000, y: 1500 } }),
+        opening: expect.objectContaining({
+          center: { x: 2000, y: 1500 },
+          normal: { x: expect.closeTo(1, 5), y: expect.closeTo(0, 5) },
+          outsideInferred: true,
+        }),
       }),
     );
     expect(r.section).toContainEqual(

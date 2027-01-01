@@ -195,6 +195,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    // Zaměření otvoru a obrácení pohledu využívají opening.normal ze space_check.
     name: 'Náhled stavby ve 3D',
     files: [
       'editor/BuildingPreview.tsx',

@@ -1,8 +1,10 @@
+import { pointInPolygon } from './polygon';
 import type { Id, Project } from '@ed/core';
 import { buildingModel, placedBuildingModel, type Solid } from './building-model';
 import { applyPlacement } from './calibration';
 import { betweenFloors } from './pipes';
 import { roofTakeoff, type RoofFace } from './roof';
+import { roomFloors } from './resolve';
 import { distance, lerp, type Vec2 } from './vec2';
 
 /** Bez cílového podlaží vracíme souřadnice projektu. Výšky zůstávají vůči ±0. */
@@ -47,6 +49,49 @@ export function sceneRoof(p: Project, target?: Id) {
   };
 }
 
+/** Směr od středu otvoru ke kameře. Při nejasné straně zachováme pravou normálu. */
+export function openingViews(p: Project, target?: Id) {
+  const rooms = new Map<Id, ReturnType<typeof roomFloors>>();
+  return (id: Id) => {
+    const o = p.openings[id],
+      w = o && p.walls[o.wallId],
+      a = w && p.wallNodes[w.startNode],
+      b = w && p.wallNodes[w.endNode];
+    if (!o || !w || !a || !b || !distance(a, b) || !p.floors[w.floorId]) return null;
+    if (!rooms.has(w.floorId)) rooms.set(w.floorId, roomFloors(p, w.floorId));
+    const { adjacent, outlines } = rooms.get(w.floorId)!;
+    const mid = lerp(a, b, o.offsetMm / distance(a, b));
+    const step = (w.thicknessMm / 2 + 2) / distance(a, b);
+    const inside = (sign: number) =>
+      outlines.some((poly) =>
+        pointInPolygon(
+          { x: mid.x + sign * (a.y - b.y) * step, y: mid.y + sign * (b.x - a.x) * step },
+          poly,
+        ),
+      );
+    let right = inside(1),
+      left = inside(-1);
+    if (!right && !left) {
+      right = adjacent(w, o.offsetMm, 'right').length > 0;
+      left = adjacent(w, o.offsetMm, 'left').length > 0;
+    }
+    const u = scenePoint(p, w.floorId, a, target),
+      v = scenePoint(p, w.floorId, b, target);
+    const k = (right && !left ? -1 : 1) / distance(u, v);
+    const z0 = p.floors[w.floorId]!.elevationMm + o.sillMm;
+    return {
+      wallId: w.id,
+      floorId: w.floorId,
+      center: lerp(u, v, o.offsetMm / distance(a, b)),
+      normal: { x: (u.y - v.y) * k, y: (v.x - u.x) * k },
+      outsideInferred: w.type === 'exterior' && right !== left,
+      widthMm: o.widthMm,
+      z0,
+      z1: z0 + o.heightMm,
+    };
+  };
+}
+export type OpeningView = NonNullable<ReturnType<ReturnType<typeof openingViews>>>;
 interface SceneNode {
   key: string;
   sourceId: Id;
@@ -54,7 +99,7 @@ interface SceneNode {
   role: string;
   solids: Omit<Solid, 'id'>[];
   faces: Omit<RoofFace, 'id'>[];
-  opening?: { center: Vec2; widthMm: number; z0: number; z1: number };
+  opening?: OpeningView;
 }
 export function buildingScene(p: Project) {
   const model = sceneModel(p),
@@ -71,21 +116,11 @@ export function buildingScene(p: Project) {
   for (const s of model.solids) node(s.floorId, s.sourceId, s.kind).solids.push(withoutIndex(s));
   for (const f of roof.faces) node(f.floorId, f.roofId, 'roof').faces.push(withoutIndex(f));
   const omitted = [];
+  const view = openingViews(p);
   for (const o of Object.values(p.openings)) {
-    const w = p.walls[o.wallId],
-      a = w && p.wallNodes[w.startNode],
-      b = w && p.wallNodes[w.endNode];
-    if (!w || !a || !b || !distance(a, b) || !p.floors[w.floorId]) {
-      omitted.push({ sourceId: o.id, reason: 'Chybí platná osa stěny nebo podlaží.' });
-      continue;
-    }
-    const z0 = p.floors[w.floorId]!.elevationMm + o.sillMm;
-    node(w.floorId, o.id, o.kind).opening = {
-      center: scenePoint(p, w.floorId, lerp(a, b, o.offsetMm / distance(a, b))),
-      widthMm: o.widthMm,
-      z0,
-      z1: z0 + o.heightMm,
-    };
+    const opening = view(o.id);
+    if (opening) node(opening.floorId, o.id, o.kind).opening = opening;
+    else omitted.push({ sourceId: o.id, reason: 'Chybí platná osa stěny nebo podlaží.' });
   }
   return {
     version: 1,
