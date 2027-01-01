@@ -237,6 +237,7 @@ export const scenarios: Scenario[] = [
       'editor/SocketRow.tsx',
       'editor/SocketLoad.tsx',
       'editor/RoomAssistant.tsx',
+      'editor/RoomCopyDialog.tsx',
     ],
     tools: [
       'list_devices',
@@ -250,6 +251,7 @@ export const scenarios: Scenario[] = [
       proposeDevicePlacement: { except: POINTER },
       planDeviceGroup: { mcp: ['preview_edit', 'preview_changes'] },
       planBulk: { mcp: ['preview_bulk_edit'] },
+      planRoomCopy: { mcp: ['preview_edit', 'preview_changes'] },
       proposeBlinds: { mcp: ['preview_edit'], note: 'Příkaz device.proposeBlinds.' },
     },
   },

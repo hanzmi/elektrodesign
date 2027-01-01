@@ -903,6 +903,16 @@ export const actions: Action[] = [
     DEVICES,
   ),
   a(
+    'room.copy',
+    'Kopírovat vybavení místnosti i s obvody',
+    'Stavba → výběr → pravý panel místnosti → Kopírovat do jiné místnosti',
+    'Výkres → výběr → pravý panel místnosti → Kopírovat do jiné místnosti',
+    { 'editor/RoomCopyDialog.tsx': ['*'] },
+    'room-copy',
+    DEVICES,
+    { when: 'Na některém podlaží je další místnost s uzavřeným obrysem.' },
+  ),
+  a(
     'guide.steps',
     'Pokračovat podle postupu projektu',
     'Stavba → pravý panel → Postup projektu. Jednoduchý režim → Rozmístit zásuvky a světla',

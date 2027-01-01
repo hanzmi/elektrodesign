@@ -94,3 +94,4 @@ export * from './earthing-leads';
 export * from './earth-clamp-drawing';
 export * from './earthing-purchase';
 export * from './drawing-devices';
+export * from './room-copy';
