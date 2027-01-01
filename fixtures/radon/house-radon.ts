@@ -39,7 +39,7 @@ export function* houseRadon(project: () => Project): Generator<Command> {
     ...{ name: 'Zkušební R100', dn: '100', odMm: 100, wallMm: 3, socketOdMm: 120 },
     ...{ depthMm: 50, gapMm: 0, source },
   });
-  const profileId = work().profiles[0]!.id;
+  const profileId = work().profiles.find((x) => x.name === 'Zkušební R100')!.id;
   const spigot = (cut = false) => ({ joint: 'spigot' as const, profileId, cut });
   const socket = { joint: 'socket' as const, profileId };
   const common = { uses: ['radon' as const], seal: 'included' as const, source };
@@ -79,7 +79,7 @@ export function* houseRadon(project: () => Project): Generator<Command> {
     start: { x: 500, y: 1000, zMm: RADON_Z, azimuthDeg: 0, risePct: 0, vertical: null },
     startEnd: { joint: 'socket', profileId },
   });
-  const main = work().runs[0]!.id;
+  const main = radonRun(project(), 'Hlavní větev');
   yield addPipeParts({
     runId: main,
     on: null,
@@ -92,7 +92,7 @@ export function* houseRadon(project: () => Project): Generator<Command> {
       { productId: product('Vyústění') },
     ],
   });
-  const tee = pipeAssemblies(project())[0]!.parts[2]!;
+  const tee = pipeAssemblies(project()).find((a) => a.run.id === main)!.parts[2]!;
   yield markPipeEnd({ partId: tee.part.id, end: 2, state: 'inlet' });
   const [x, y] = tee.ends[2]!.at;
   yield savePipeRun({
@@ -101,13 +101,17 @@ export function* houseRadon(project: () => Project): Generator<Command> {
     startEnd: { joint: 'socket', profileId },
     startTarget: { kind: 'end', partId: tee.part.id, end: 2 },
   });
-  const second = work().runs[1]!.id;
+  const second = radonRun(project(), 'Druhé pole');
   yield addPipeParts({
     runId: second,
     on: null,
     parts: [{ productId: product('Děrovaná 6000') }],
   });
-  yield markPipeEnd({ partId: work().runs[1]!.parts[0]!.id, end: 1, state: 'closed' });
+  yield markPipeEnd({
+    partId: work().runs.find((r) => r.id === second)!.parts[0]!.id,
+    end: 1,
+    state: 'closed',
+  });
   yield saveRadon({
     mode: 'passive',
     layer: 'Štěrk 16/32',
