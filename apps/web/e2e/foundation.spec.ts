@@ -994,3 +994,48 @@ for (const mobile of [false, true]) {
     });
   });
 }
+
+test('zrušení výpočtu sítě ponechá přijatý plán a dovolí nový návrh', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('floors')).toBeVisible();
+  await page.getByTestId('open-input').setInputFiles('../../fixtures/foundation/house-a.edc');
+  await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  await base.getByTestId('level-slab').click();
+  await base.getByTestId('base-mesh').click();
+  const result = base.getByTestId('mesh-result');
+  await expect(result).toBeVisible();
+  const original = await result.textContent();
+  const start = base.getByTestId('mesh-propose');
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const script = /mesh\.worker[^/]*\.js/;
+  await page.route(
+    script,
+    async (route) => {
+      await wait;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    const requested = page.waitForRequest(script);
+    await start.click();
+    await requested;
+    await expect(start).toHaveText('Zrušit výpočet');
+    await start.click();
+    await expect(base.getByTestId('mesh-variants')).toHaveCount(0);
+    await expect(result).toHaveText(original!);
+  } finally {
+    release();
+  }
+  await start.click();
+  await expect(base.getByTestId('mesh-variant').first()).toBeVisible();
+  await base.getByRole('button', { name: 'Zahodit návrh', exact: true }).click();
+  await expect(result).toHaveText(original!);
+  await expect(page.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();
+});

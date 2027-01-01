@@ -993,6 +993,75 @@ describe('export dokumentace', () => {
     expect(list(again)).toEqual(list(direct));
   });
 
+  it('EDC 66 s LPS: oddělené profese čtou společný výkaz a mění jen svou část', async () => {
+    const bytes = readFileSync(
+      new URL('../../../fixtures/foundation/house-lps-v66.edc', import.meta.url),
+    );
+    const { project: original, migratedFrom } = loadEdc(bytes);
+    expect(migratedFrom).toBe(66);
+    store().replace(original);
+    const strip = command('foundation.saveStrip', {
+      id: original.foundation!.strips[0]!.id,
+      widthMm: 600,
+    });
+    const lps = command('project.setEarthing', { earthing: { ...original.earthing, minDowns: 3 } });
+    const inspect = async () => {
+      const foundation = await call('foundation_check', {});
+      const downs = await call('earthing_check', { view: 'downs' });
+      const review = await call('earthing_check', {});
+      expect(foundation.strips[0].concreteM3).toBeCloseTo(14.4, 6);
+      expect(downs.items).toMatchObject([{ lengthM: 3.8, air: true, earth: true, joint: true }]);
+      expect(review.items).toContainEqual(expect.objectContaining({ code: 'downsFew' }));
+      expect(review.gaps).toContain('lpsSource');
+      return { foundation, downs, review };
+    };
+    reopen(['construction']);
+    const initial = await inspect();
+    expect(project()).toEqual(original);
+    for (const ops of [[lps], [strip, lps]]) {
+      await expect(edit(ops)).rejects.toThrow('smí měnit jen profese');
+      expect(pending).toBeNull();
+      expect(project()).toEqual(original);
+    }
+    const change = await edit([strip]);
+    expect(project()).toEqual(original);
+    session.approve(pending!);
+    expect((await call('foundation_check', {})).strips[0].concreteM3).toBeCloseTo(17.28, 6);
+    expect(project().earthing).toEqual(original.earthing);
+    expect(project().routeEdges).toEqual(original.routeEdges);
+    await call('undo_proposal', { proposalId: change.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(original);
+    reopen(['electrical']);
+    expect(await inspect()).toEqual(initial);
+    await expect(edit([strip])).rejects.toThrow('smí měnit jen profese');
+    expect(pending).toBeNull();
+    await edit([lps]);
+    const old = pending!;
+    const previous = session;
+    reopen(['construction']);
+    previous.approve(old);
+    expect(project()).toEqual(original);
+    reopen(['electrical']);
+    const approved = await edit([lps]);
+    session.approve(pending!);
+    expect(project().earthing?.minDowns).toBe(3);
+    expect(project().foundation).toEqual(original.foundation);
+    expect(loadEdc(saveEdc(project())).project).toEqual(project());
+    await call('undo_proposal', { proposalId: approved.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(original);
+    reopen(['construction', 'electrical']);
+    const both = await edit([strip, lps]);
+    session.approve(pending!);
+    expect(project().earthing?.minDowns).toBe(3);
+    expect(project().foundation!.strips[0]!.widthMm).toBe(600);
+    await call('undo_proposal', { proposalId: both.proposalId });
+    session.approve(pending!);
+    expect(project()).toEqual(original);
+    expect(await inspect()).toEqual(initial);
+  });
+
   it('EDC 66: import a lokální obnova zachovají pas, zamítnutí, zastarání a vrácení návrhu', async () => {
     const bytes = readFileSync(
       new URL('../../../fixtures/foundation/house-v66.edc', import.meta.url),
