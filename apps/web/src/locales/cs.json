@@ -51,6 +51,12 @@
     "floorNote": "Výchozí podlaha je {{mm}} mm nad deskou. Tloušťku nastavíte v Nastavení podlaží, odchylku ve vlastnostech místnosti."
   },
   "model3": {
+    "reveal": "Dočasně zobrazit",
+    "hideAgain": "Znovu skrýt",
+    "selectedOpening": "Otvor ve stěně",
+    "selectedWall": "Stěna",
+    "hiddenSelection": "{{name}} · skryto",
+    "visibleSelection": "{{name}} · dočasně zobrazeno",
     "layers": "Vrstvy",
     "opening": "Zaměřit otvor · {{w}} × {{h}} mm",
     "reverse": "Pohled z druhé strany",

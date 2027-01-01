@@ -163,6 +163,16 @@ test('od stěny ke skladbě podlaží i místnosti a do 3D a zpět', async ({ pa
   // prvek: podrobnosti ve 3D a zpět na něj ve výkresu
   await clickMm(page, 1000, 120);
   await page.getByRole('button', { name: '3D', exact: true }).click();
+  const devices = model.getByLabel('Prvky', { exact: true });
+  await devices.uncheck();
+  const show = model.getByTestId('model3-reveal');
+  await show.click();
+  await expect(devices).not.toBeChecked();
+  await expect(model.getByTestId('model3-to-plan')).toBeVisible();
+  await show.click();
+  await expect(model.getByTestId('model3-to-plan')).toHaveCount(0);
+  await devices.check();
+  await expect(show).toHaveCount(0);
   await model.getByTestId('model3-to-plan').click();
   await expect(model).toBeHidden();
   await expect(card).toContainText('Zásuvka');

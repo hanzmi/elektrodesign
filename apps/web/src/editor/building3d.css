@@ -218,3 +218,17 @@
     display: none;
   }
 }
+.model-reveal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--ui-accent-soft);
+  border-radius: 6px;
+}
+@media (max-width: 600px) {
+  .model-reveal {
+    order: -2;
+  }
+}
