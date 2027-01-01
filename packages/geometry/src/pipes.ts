@@ -198,6 +198,32 @@ export interface PipeAssembly {
   ends: { partId: Id; end: number }[];
   issues: PipeIssue[];
 }
+/** Pořadí průchodu sestavou od kořene. Čísla konců pro montáž začínají jedničkou. */
+export function pipeMountSteps(all: PipeAssembly[], runId?: Id) {
+  const marks = new Map(all.flatMap((a) => a.parts.map((x) => [x.part.id, x.mark] as const)));
+  return all
+    .filter((a) => !runId || a.run.id === runId)
+    .flatMap((a) =>
+      a.parts.map((piece, i) => {
+        const { own, on } = piece.part;
+        return {
+          piece,
+          installation: {
+            step: i + 1,
+            runId: a.run.id,
+            from: a.run.from,
+            parentMark: on ? (marks.get(on.partId) ?? null) : null,
+            parentEndNumber: on ? on.end + 1 : null,
+            ownEndNumber: own + 1,
+            source: piece.part.from,
+            sourceMark:
+              piece.part.from?.kind === 'part' ? (marks.get(piece.part.from.id) ?? null) : null,
+          },
+        };
+      }),
+    );
+}
+
 /** Zasunutí hladkého konce do hrdla: hloubka bez předepsané vůle. */
 export function pipeInsertion(
   profile: PipeProfile | null,

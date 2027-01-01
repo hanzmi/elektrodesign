@@ -2112,6 +2112,16 @@ describe('propojení přístrojů ve dvou racích', () => {
     await edit([command(add.type, add.payload)]);
     session.approve(pending!);
     const parts = (await view('pipeParts')).items;
+    expect(parts[0]).toMatchObject({
+      installation: { step: 1, parentMark: null, ownEndNumber: 1, runId },
+    });
+    expect(parts[1]).toMatchObject({
+      installation: { step: 2, parentMark: 'K1.1', parentEndNumber: 2, ownEndNumber: 1 },
+      ends: [
+        { end: 0, endNumber: 1, insertMm: 60 },
+        { end: 1, endNumber: 2 },
+      ],
+    });
     expect(parts.map((x) => [x['mark'], x['slopePct']])).toEqual([
       ['K1.1', 2],
       ['K1.2', 2],

@@ -9945,7 +9945,15 @@
     "profileMain": "Podélný profil",
     "profileOf": "Profil větve z {{mark}}",
     "profileEnd": "dno {{z}} · {{m}} m",
-    "parts": "Seznam dílů ({{n}})",
+    "parts": "Montážní plán ({{n}} dílů)",
+    "mount": {
+      "start": "Začátek sestavy",
+      "parent": "{{mark}}, konec {{n}}",
+      "unknown": "zasunutí neurčeno",
+      "datum": "Kóty dna v mm vůči ±0,000. Pomlčka znamená chybějící údaj.",
+      "invert": "Dno {{n}}: {{z}}",
+      "source": "odřezek z {{mark}}"
+    },
     "findings": "Nálezy ({{n}})",
     "noFindings": "Bez nálezů",
     "catalog": {

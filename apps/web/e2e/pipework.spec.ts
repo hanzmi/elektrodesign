@@ -74,6 +74,15 @@ test('složená kanalizace: nález vede na místo, vložení odbočky, návrh k 
   const view = await open(page, 'pipework/house-kg');
   await expect(view.getByTestId('pipe-shape')).toHaveCount(8);
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-kg.png' });
+  await view.getByTestId('pipe-parts').click();
+  const steps = view.getByTestId('pipe-part');
+  await expect(steps).toHaveCount(8);
+  await expect(steps.last()).toContainText('K1.3, konec 3');
+  await expect(steps.nth(1)).toContainText('K1.1, konec 2');
+  await expect(steps.nth(1)).toContainText('zasunutí');
+  await expect(steps.nth(1)).toContainText('Dno 2');
+  await steps.nth(1).click();
+  await expect(view.getByTestId('pipe-part-form')).toContainText('K1.2');
   await view.getByTestId('pipe-clash').click();
   await expect(view.getByTestId('pipe-spot')).toBeVisible();
   await expect(view.getByTestId('pipe-part-form')).toContainText('K1.1');
