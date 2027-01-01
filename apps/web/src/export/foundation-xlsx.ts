@@ -21,6 +21,9 @@ import {
   foundationOrders,
   foundationRebar,
   foundationTakeoff,
+  pipeAssemblies,
+  pipeMountSteps,
+  pipeBill,
   supplyOf,
 } from '@ed/geometry';
 import { type XlsxSheet, writeXlsx } from '@ed/io';
@@ -347,6 +350,118 @@ export function foundationSheets(
   }
 
   if (inStage(stage, null)) {
+    const assemblies = pipeAssemblies(p);
+    const runs = new Map(assemblies.map((a) => [a.run.id, a]));
+    const steps = pipeMountSteps(assemblies);
+    const bill = pipeBill(p);
+    const pipeMm = (v: number | null) => (v === null ? null : round(v, 2));
+    const issues = new Map<string, string[]>();
+    const note = (id: string, message: string) =>
+      issues.set(id, [...(issues.get(id) ?? []), message]);
+    for (const a of assemblies)
+      for (const issue of a.issues)
+        if (issue.partId)
+          note(
+            issue.partId,
+            t(`pipework.issue.${issue.code}`, {
+              value: issue.value ?? '—',
+              limit: issue.limit ?? '—',
+            }),
+          );
+    for (const issue of bill.issues) note(issue.partId, t(`pipework.bill.issue.${issue.code}`));
+    add(
+      'pipeMount',
+      [
+        'pipeRun',
+        'direction',
+        'no',
+        'mark',
+        'item',
+        'code',
+        'parentMark',
+        'parentEnd',
+        'ownEnd',
+        'insertMm',
+        'length',
+        'trim',
+        'slope',
+        'origin',
+        'note',
+        'pipeChecks',
+      ],
+      steps.map(({ piece: v, installation: k }) => {
+        const a = runs.get(k.runId)!;
+        return [
+          a.run.name,
+          t(`pipework.run.froms.${a.run.use}.${k.from}`),
+          k.step,
+          v.mark,
+          v.product.name,
+          v.product.code,
+          k.parentMark ?? t('pipework.mount.start'),
+          k.parentEndNumber,
+          k.ownEndNumber,
+          pipeMm(v.ends[v.part.own]!.insertMm),
+          pipeMm(v.lengthMm),
+          pipeMm(v.part.trimMm),
+          pipeMm(v.slopePct),
+          k.source?.kind === 'stock'
+            ? x('fromStock')
+            : (k.sourceMark ?? (v.part.plainMm === null ? x('fromNew') : null)),
+          v.part.note,
+          issues.get(v.part.id)?.join(' · ') ?? null,
+        ];
+      }),
+      [24, 26, 10, 12, 32, 18, 22, 14, 14, 16, 15, 16, 12, 19, 32, 48],
+    );
+    const pipeMarks = new Map(steps.map(({ piece: v }) => [v.part.id, v.mark]));
+    add(
+      'pipeEnds',
+      ['mark', 'endNo', 'joint', 'profile', 'x', 'y', 'z', 'invert', 'mate', 'mateEnd', 'insertMm'],
+      steps.flatMap(({ piece: v }) =>
+        v.ends.map((e) => [
+          v.mark,
+          e.index + 1,
+          t(`pipework.joint.${e.spec.joint}`),
+          e.profile?.name ?? null,
+          ...e.at.map(pipeMm),
+          pipeMm(e.invertMm),
+          e.mate
+            ? (pipeMarks.get(e.mate.partId) ?? null)
+            : e.start
+              ? t('pipework.mount.start')
+              : null,
+          e.mate ? e.mate.end + 1 : null,
+          pipeMm(e.insertMm),
+        ]),
+      ),
+      [12, 12, 20, 22, 14, 14, 22, 23, 22, 16, 16],
+    );
+    add(
+      'pipeCuts',
+      ['no', 'item', 'code', 'origin', 'length', 'cutList', 'cutCount', 'kerf', 'left', 'use'],
+      bill.cuts.map((c, i) => [
+        i + 1,
+        c.product.name,
+        c.product.code,
+        x(c.source === 'stock' ? 'fromStock' : 'fromNew'),
+        pipeMm(c.lengthMm),
+        c.uses
+          .map((u) => u.mark + ' · ' + round(u.lengthMm, 2).toLocaleString('cs-CZ'))
+          .join(' + '),
+        c.cuts,
+        pipeMm(c.kerfMm),
+        pipeMm(c.leftMm),
+        c.leftMm === null
+          ? null
+          : c.leftMm < -0.05
+            ? t('pipework.bill.issue.over')
+            : c.leftMm <= 0.05
+              ? null
+              : x(c.waste ? 'waste' : 'rest'),
+      ]),
+      [10, 32, 18, 18, 16, 48, 14, 19, 16, 24],
+    );
     const cuts = earthMaterials(p).map((v) => ({ cut: earthingCut(p, v), z: marks.conductor(v) }));
     const plain = cuts.filter((c) => c.cut.stock);
     add(

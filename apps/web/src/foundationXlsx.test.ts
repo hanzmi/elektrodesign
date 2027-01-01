@@ -13,6 +13,7 @@ import { type XlsxSheet, readXlsx } from '@ed/io';
 import { setEarthClamps } from '@ed/services';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { buildClampHouse, nodeAt } from '../../../fixtures/clamps/clamps';
+import { buildHouseKg } from '../../../fixtures/pipework/house-kg';
 import { buildHouseA } from '../../../fixtures/foundation/house-a';
 import { foundationFileName, foundationSheets, foundationWorkbook } from './export/foundation-xlsx';
 import i18n from './i18n';
@@ -38,6 +39,19 @@ beforeAll(() => {
 });
 
 describe('nákupní sešit základů', () => {
+  it('montáž potrubí vede i na odbočku a zůstává mimo číslované etapy', () => {
+    const kg = buildHouseKg();
+    const list = make(kg);
+    const mount = sheet(list, 'Montáž potrubí')!;
+    expect(col(mount, 'Značka')).toHaveLength(8);
+    expect(col(mount, 'Předchozí díl').at(-1)).toBe('K1.3');
+    expect(col(mount, 'Jeho konec').at(-1)).toBe(3);
+    const ends = sheet(list, 'Konce potrubí')!;
+    expect(col(ends, 'Protější díl')).toContain('K1.8');
+    expect(col(ends, 'Dno (mm nad ±0)').some((x) => typeof x === 'number')).toBe(true);
+    expect(sheet(make(kg, { stage: 1 }), 'Montáž potrubí')).toBeUndefined();
+    expect(sheet(make(kg, { stage: 'none' }), 'Montáž potrubí')).toEqual(mount);
+  });
   it('nákup odpovídá výkazu a zdroje dávají jeho čisté množství', () => {
     const list = make(p);
     const rows = foundationReport(p).rows;

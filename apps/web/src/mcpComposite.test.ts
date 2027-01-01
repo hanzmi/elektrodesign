@@ -2130,6 +2130,15 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect((await view('pipeFindings')).items).toMatchObject([
       { kind: 'issue', code: 'open', mark: 'K1.3' },
     ]);
+    const exported = await content('export_document', { document: 'foundationOrder' });
+    const workbook = readXlsx(
+      Uint8Array.from(atob(exported.resource!.blob!), (c) => c.charCodeAt(0)),
+    );
+    expect(workbook.find((s) => s.name === 'Montáž potrubí')?.rows).toHaveLength(4);
+    expect(workbook.find((s) => s.name === 'Řezy potrubí')?.rows[1]).toEqual(
+      expect.arrayContaining([1000, 1]),
+    );
+    expect(workbook.find((s) => s.name === 'Řezy potrubí')?.rows[1]?.[5]).toContain('K1.3');
     const cuts = (await view('pipeCuts')) as unknown as { buy: object[] };
     expect(cuts.buy).toMatchObject([
       { name: 'Trubka 1000', count: 3, marks: ['K1.1', 'K1.2', 'K1.3'] },
