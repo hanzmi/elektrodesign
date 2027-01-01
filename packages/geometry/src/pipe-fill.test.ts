@@ -92,7 +92,16 @@ describe('doplnění mezi dvěma body', () => {
       ...{ plans: [], reason: 'offset', gap: { alongMm: 1800, sideMm: 0, upMm: 40 } },
     });
     k.run(savePipeRules({ minPieceMm: 500 }));
-    expect(fill(k, runId, to(k, 200)).reason).toBe('short');
+    expect(fill(k, runId, to(k, 200))).toMatchObject({
+      reason: 'short',
+      nearest: { shortByMm: null, overByMm: 240 },
+    });
+    expect(fill(k, runId, to(k, 1200))).toMatchObject({
+      plans: [],
+      reason: 'cut',
+      nearest: { shortByMm: 260, overByMm: 180 },
+    });
+    expect(fill(k, runId, to(k, 1380)).nearest).toBeUndefined();
     k.run(savePipeProfile({ id: k.a, depthMm: null }));
     expect(fill(k, runId, to(k, 1880)).reason).toBe('noPipe');
     expect(k.p.pipework!.runs[0]!.parts).toEqual([]);
@@ -192,6 +201,25 @@ describe('doplnění mezi dvěma body', () => {
       available: 1,
       assigned: 1,
       belowMinimum: false,
+    });
+  });
+
+  it('balení objedná až po sečtení sestav a do nákupu zahrne i celé kusy navíc', () => {
+    const k = kit();
+    const pipe = k.pipe(1000);
+    k.product({ id: pipe, packSize: 4, code: 'KG-1000' });
+    const first = k.begin();
+    k.add(first, null, { productId: pipe });
+    const second = k.begin({ start: { ...k.start, y: 1000 } });
+    k.add(second, null, { productId: pipe });
+    expect(pipeBill(k.p, first).rows[0]).toMatchObject({
+      count: 1,
+      orderedCount: 4,
+      surplusCount: 3,
+    });
+    expect(pipeBill(k.p)).toMatchObject({
+      rows: [{ count: 2, orderedCount: 4, surplusCount: 2, packs: { count: 1, size: 4 } }],
+      lengths: { boughtMm: 4000, fittedMm: 2000 },
     });
   });
 

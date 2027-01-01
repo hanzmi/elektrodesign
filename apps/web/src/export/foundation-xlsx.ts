@@ -354,6 +354,45 @@ export function foundationSheets(
     const runs = new Map(assemblies.map((a) => [a.run.id, a]));
     const steps = pipeMountSteps(assemblies);
     const bill = pipeBill(p);
+    add(
+      'pipeOrder',
+      [
+        'item',
+        'maker',
+        'code',
+        'needPcs',
+        'packSize',
+        'packCount',
+        'orderPcs',
+        'extraPcs',
+        'pieces',
+      ],
+      [
+        ...bill.rows.map(({ product, count, packs, orderedCount, surplusCount, parts }) => [
+          product.name,
+          product.maker,
+          product.code,
+          count,
+          packs?.size ?? null,
+          packs?.count ?? null,
+          orderedCount,
+          surplusCount,
+          parts.map((v) => v.mark).join(', '),
+        ]),
+        ...bill.seals.map((s) => [
+          t('foundation.assembly.seal', { name: s.name }),
+          null,
+          null,
+          s.count,
+          null,
+          null,
+          s.count,
+          0,
+          s.parts.map((v) => v.mark).join(', '),
+        ]),
+      ],
+      [34, 20, 20, 16, 16, 16, 18, 16, 48],
+    );
     const pipeMm = (v: number | null) => (v === null ? null : round(v, 2));
     const issues = new Map<string, string[]>();
     const note = (id: string, message: string) =>

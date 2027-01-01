@@ -64,7 +64,13 @@ export interface PipeFillPlan extends Candidate {
   delta: { joints: number; cuts: number; boughtMm: number; priceCzk: number | null } | null;
   minimumProven: false;
 }
+interface PipeNear {
+  shortByMm: number | null;
+  overByMm: number | null;
+}
 export interface PipeFill {
+  /** Orientační rozdíl pro nové přímé trubky bez skladových zbytků, bez příkazu k vložení. */
+  nearest?: PipeNear;
   plans: PipeFillPlan[];
   reason: PipeFillReason | null;
   /** Co chybí do cíle ve směru konce, stranou a výškově. */
@@ -111,7 +117,13 @@ export function freePipeRests(
 
 const STEP = 10;
 /** Nejlepší složení přesné délky z přímých kusů; nejvýš jeden kus se zkrátí. */
-function straight(options: Option[], rests: Option[], needMm: number, goal: PipeFillGoal) {
+function straight(
+  options: Option[],
+  rests: Option[],
+  needMm: number,
+  goal: PipeFillGoal,
+  nearest?: PipeNear,
+) {
   type Best = { cost: number[]; parts: PipePartInput[]; joints: number; cuts: number };
   if (Math.abs(needMm) < 0.05)
     return { cost: [0, 0, 0, 0], parts: [], joints: 0, cuts: 0, bought: 0, price: 0 };
@@ -191,6 +203,20 @@ function straight(options: Option[], rests: Option[], needMm: number, goal: Pipe
       for (let sum = from; sum <= to; sum++)
         if (first[sum] !== Infinity)
           consider(sum, extra, { o, trim: base / STEP + sum / STEP + o.add - needMm });
+    }
+  }
+  if (!best && nearest) {
+    // Znovu použijeme dosažitelné součty. Poslední kus může být celý nebo
+    // zkrácený na přípustné minimum. Úseky kratší než cíl vyplníme celými kusy.
+    for (let n = size; n >= 0; n--) {
+      if (first[n] === Infinity) continue;
+      if (n > 0 && nearest.shortByMm === null && n / STEP < needMm)
+        nearest.shortByMm = needMm - n / STEP;
+      for (const o of options) {
+        const excess = n / STEP + o.add - o.trim - needMm;
+        if (excess > 0 && (nearest.overByMm === null || excess < nearest.overByMm))
+          nearest.overByMm = excess;
+      }
     }
   }
   return best as (Best & { bought: number; price: number | null }) | null;
@@ -303,10 +329,16 @@ function kitFor(p: Project, run: PipeRun, prices: PipePrices, productIds?: reado
 }
 type Straight = NonNullable<ReturnType<typeof straight>>;
 /** Rovný kus dané délky od konce; přesný zbytek po zaokrouhlení srovná poslední řez. */
-function line(kit: Kit, from: PipeMate, needMm: number, goal: PipeFillGoal): Straight | null {
+function line(
+  kit: Kit,
+  from: PipeMate,
+  needMm: number,
+  goal: PipeFillGoal,
+  nearest?: PipeNear,
+): Straight | null {
   if (!from.spec) return null;
   const { options, rests } = optionsFor(kit, from.spec, goal);
-  const found = straight(options, rests, needMm, goal);
+  const found = straight(options, rests, needMm, goal, nearest);
   const lastCut = found?.parts.filter((x) => x.trimMm || x.plainMm).at(-1);
   if (!found || !lastCut) return found;
   const end = walk(kit, from, found.parts);
@@ -386,10 +418,11 @@ export function proposePipeFill(
   const along = dot(rest, mate.dir);
   const off = Math.hypot(...minus(rest, scale(mate.dir, along)));
   const plans: Candidate[] = [];
+  const nearest: PipeNear = { shortByMm: null, overByMm: null };
   let reason: PipeFillReason = along < 1 ? 'short' : 'cut';
   for (const g of goalsFor(kit)) {
     if (off <= 1) {
-      const found = line(kit, mate, along, g);
+      const found = line(kit, mate, along, g, g === 'joints' ? nearest : undefined);
       if (found) plans.push(join(g, kit, [found]));
       else if (along < Math.min(...options.map((o) => o.add - o.trim))) reason = 'short';
       continue;
@@ -398,7 +431,11 @@ export function proposePipeFill(
     if (best) plans.push(best);
     else reason = 'offset';
   }
-  if (!plans.length) return none(reason, gap);
+  if (!plans.length) {
+    const failure = none(reason, gap);
+    if (nearest.shortByMm !== null || nearest.overByMm !== null) failure.nearest = nearest;
+    return failure;
+  }
   // cenová varianta smí být první, jen když varianta s nejméně spoji není
   const base = plans[0]!;
   const choices = base.goal === 'joints' ? distinct(plans) : plans;

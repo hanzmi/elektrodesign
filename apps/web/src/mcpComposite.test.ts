@@ -24,13 +24,15 @@ import {
 import { loadBuiltinProfile } from '@ed/rules';
 import { saveUnit, setServiceSettings } from '@ed/services';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readXlsx } from '@ed/io';
+import { readXlsx, unpackEdc } from '@ed/io';
+import { loadAutosave, saveDocument } from './autosave';
 import {
   buildHouseA,
   houseA,
   houseAEarth,
   houseALeads,
 } from '../../../fixtures/foundation/house-a';
+import { buildHouseB, houseB } from '../../../fixtures/foundation/house-b';
 import { foundationSheets } from './export/foundation-xlsx';
 import i18n from './i18n';
 import type { Proposal } from './mcpData';
@@ -990,6 +992,82 @@ describe('export dokumentace', () => {
     const { project: again } = loadEdc(saveEdc(project(), { assets: {} }));
     expect(list(again)).toEqual(list(direct));
   });
+
+  it('EDC 66: import a lokální obnova zachovají pas, zamítnutí, zastarání a vrácení návrhu', async () => {
+    const bytes = readFileSync(
+      new URL('../../../fixtures/foundation/house-v66.edc', import.meta.url),
+    );
+    const { raw, assets } = unpackEdc(bytes);
+    const imported = loadEdc(bytes);
+    expect(imported.migratedFrom).toBe(66);
+    const db = openDb();
+    const row = {
+      key: 'current' as const,
+      project: raw as Project,
+      assets,
+      savedAt: '2026-01-01T00:00:00Z',
+    };
+    await db.autosave.put(row);
+    try {
+      const restored = await loadAutosave();
+      expect(restored).toEqual({ status: 'ok', doc: { project: imported.project, assets } });
+      expect(await db.autosave.get('current')).toEqual(row);
+      store().replace(imported.project);
+      reopen();
+      const before = project();
+      const check = () => call('foundation_check', {});
+      const report = await check();
+      expect(report.strips).toMatchObject([
+        { lengthM: expect.closeTo(36, 6), concreteM3: expect.closeTo(14.4, 6) },
+      ]);
+      const ops = [
+        command('foundation.saveStrip', { id: before.foundation!.strips[0]!.id, widthMm: 600 }),
+      ];
+      await edit(ops);
+      session.reject(pending!);
+      expect(project()).toEqual(before);
+      const change = await edit(ops);
+      session.approve(pending!);
+      expect((await check()).strips[0].concreteM3).toBeCloseTo(17.28, 6);
+      await call('undo_proposal', { proposalId: change.proposalId });
+      session.approve(pending!);
+      expect(project()).toEqual(before);
+      expect(await check()).toEqual(report);
+      await saveDocument({ project: project(), assets });
+      expect(await loadAutosave()).toEqual(restored);
+      const current = loadEdc(saveEdc(project(), { assets }));
+      expect(current.migratedFrom).toBeNull();
+      expect(current.project).toEqual(before);
+      await edit(ops);
+      const obsolete = pending!;
+      store().dispatch(renameProject({ name: 'Ruční změna' }));
+      session.approve(obsolete);
+      expect(project().name).toBe('Ruční změna');
+      expect(project().foundation).toEqual(before.foundation);
+    } finally {
+      await db.autosave.delete('current');
+      await loadAutosave();
+    }
+  });
+
+  it('dům B přes MCP zachová zdroje, etapy i rozpis po otevření EDC', async () => {
+    store().replace(createProject({ name: 'Dům B' }, ids));
+    reopen();
+    for (const { type, payload } of houseB(project)) {
+      await edit([command(type, payload as object)]);
+      session.approve(pending!);
+    }
+    const direct = buildHouseB();
+    const again = loadEdc(saveEdc(project())).project;
+    expect(again).toEqual(project());
+    for (const stage of [null, 1, 2, 'none'] as const) {
+      const list = (q: Project) =>
+        foundationSheets(q, { stage, prices: true }, i18n.t)
+          .slice(1)
+          .map((s) => [s.name, s.rows]);
+      expect(list(again)).toEqual(list(direct));
+    }
+  }, 30000);
 
   it('montážní listy vydá jako SVG i PDF pro vybranou část', async () => {
     store().replace(buildHouseA());
@@ -2063,7 +2141,7 @@ describe('propojení přístrojů ve dvou racích', () => {
     const profileId = project().pipework!.profiles[0]!.id;
     await edit([
       command('pipework.saveProduct', {
-        ...{ name: 'Trubka 1000', family: 'pipe', seal: 'included' },
+        ...{ name: 'Trubka 1000', family: 'pipe', seal: 'included', packSize: 4, code: 'KG-1000' },
         dims: { lengthMm: 1000, lengthKind: 'total' },
         ends: [
           { joint: 'spigot', profileId, cut: true },
@@ -2139,9 +2217,23 @@ describe('propojení přístrojů ve dvou racích', () => {
       expect.arrayContaining([1000, 1]),
     );
     expect(workbook.find((s) => s.name === 'Řezy potrubí')?.rows[1]?.[5]).toContain('K1.3');
+    expect(workbook.find((s) => s.name === 'Nákup potrubí')?.rows[1]?.slice(2, 8)).toEqual([
+      'KG-1000',
+      3,
+      4,
+      1,
+      4,
+      1,
+    ]);
     const cuts = (await view('pipeCuts')) as unknown as { buy: object[] };
     expect(cuts.buy).toMatchObject([
-      { name: 'Trubka 1000', count: 3, marks: ['K1.1', 'K1.2', 'K1.3'] },
+      {
+        name: 'Trubka 1000',
+        count: 3,
+        orderedCount: 4,
+        surplusCount: 1,
+        marks: ['K1.1', 'K1.2', 'K1.3'],
+      },
     ]);
     const bill = (await call('bill_of_materials', {})) as {
       items: { name: string; qty: number }[];

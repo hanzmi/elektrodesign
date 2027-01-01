@@ -890,75 +890,107 @@ test('zemnič podle pasů: obvod, spoje, provedení a nákup', async ({ page }) 
   if (process.env.SHOT) await page.screenshot({ path: '/tmp/s8/m-earth-lead.png' });
 });
 
-test('sledovat odpad z půdorysu přes desku až mezi pasy a zpět', async ({ page }) => {
-  let p = loadEdc(
-    new Uint8Array(
-      readFileSync(new URL('../../../fixtures/foundation/house-a.edc', import.meta.url)),
-    ),
-  ).project;
-  const ids = createSeededIdGenerator(9);
-  p = execute(
-    p,
-    addRoutePath({
-      floorId: p.floorOrder[0]!,
-      points: [
-        { x: 3000, y: 3000, zMm: 500 },
-        { x: 3000, y: 3000, zMm: -700 },
-        { x: 3250, y: 3000, zMm: -705 },
-        { x: 3250, y: 5000, zMm: -745 },
-      ],
-      laying: 'floorConduit',
-      zMm: 0,
-      pipe: { discipline: 'waste', diameterMm: 110 },
-    }),
-    { ids, actor: 'user' },
-  ).state;
-  await page.goto('/');
-  await expect(page.getByTestId('floors')).toBeVisible();
-  await page.getByTestId('open-input').setInputFiles({
-    ...{ name: 'dum.edc', mimeType: 'application/zip' },
-    buffer: Buffer.from(saveEdc(p, { assets: {} })),
-  });
-  await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
-  await page.getByTestId('area-plan').click();
-  await page.getByTestId('open-foundation').click();
-  const view = page.getByTestId('foundation-page');
-  await view.getByTestId('level-services').click();
-  await view.getByTestId('base-line-follow').first().click();
-  const steps = view.getByTestId('trace-step');
-  await expect(steps).toHaveCount(3);
-  await expect(steps.nth(1)).toContainText('odskok 250 mm');
-  await expect(view.getByTestId('trace-no-opening')).toHaveCount(1);
-  await expect(view.getByTestId('base-marker')).toBeVisible();
-  await expect(view.locator('[data-hit=true]')).toHaveCount(4);
-  const transform = await view
-    .getByTestId('base-map')
-    .locator(':scope > g')
-    .getAttribute('transform');
-  await steps.nth(1).click();
-  await expect(view.getByTestId('trace-offset')).toHaveText('250 mm');
-  if (shot) await page.screenshot({ path: `${shot}-trace.png` });
-  // chybějící otvor jen nabídne, nic nezaloží
-  await view.getByTestId('trace-no-opening').getByRole('button').click();
-  await expect(view.getByTestId('level-slab')).toHaveAttribute('aria-pressed', 'true');
-  await expect(view.getByTestId('slab-crossings')).toBeVisible();
-  if (shot) await page.screenshot({ path: `${shot}-trace-slab.png` });
-  await expect(view.getByTestId('base-map').locator(':scope > g')).toHaveAttribute(
-    'transform',
-    transform!,
-  );
-  await expect(page.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();
-  await view.getByTestId('trace-stop').click();
-  await expect(view.getByTestId('base-trace')).toHaveCount(0);
+for (const mobile of [false, true]) {
+  test.describe(mobile ? 'Mobilní rozložení' : 'Počítač', () => {
+    test.use(
+      mobile ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {},
+    );
+    test('sledovat odpad z půdorysu přes desku až mezi pasy a zpět', async ({ page }) => {
+      let p = loadEdc(
+        new Uint8Array(
+          readFileSync(new URL('../../../fixtures/foundation/house-a.edc', import.meta.url)),
+        ),
+      ).project;
+      const ids = createSeededIdGenerator(9);
+      p = execute(
+        p,
+        addRoutePath({
+          floorId: p.floorOrder[0]!,
+          points: [
+            { x: 3000, y: 3000, zMm: 500 },
+            { x: 3000, y: 3000, zMm: -700 },
+            { x: 3250, y: 3000, zMm: -705 },
+            { x: 3250, y: 5000, zMm: -745 },
+          ],
+          laying: 'floorConduit',
+          zMm: 0,
+          pipe: { discipline: 'waste', diameterMm: 110 },
+        }),
+        { ids, actor: 'user' },
+      ).state;
+      await page.goto('/');
+      await expect(page.getByTestId('floors')).toBeVisible();
+      await page.getByTestId('open-input').setInputFiles({
+        ...{ name: 'dum.edc', mimeType: 'application/zip' },
+        buffer: Buffer.from(saveEdc(p, { assets: {} })),
+      });
+      await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
+      await page.getByTestId('area-plan').click();
+      await page.getByTestId('open-foundation').click();
+      const view = page.getByTestId('foundation-page');
+      await expect(view).toBeVisible();
+      const picker = view.locator('.base-mobile button[aria-expanded]');
+      const services = async () => {
+        if (await picker.isVisible()) await picker.click();
+        await view.getByTestId('level-services').click();
+        await expect(view.getByTestId('level-services')).toHaveAttribute('aria-pressed', 'true');
+      };
+      await services();
+      await view.getByTestId('base-line-follow').first().click();
+      const steps = view.getByTestId('trace-step');
+      await expect(steps).toHaveCount(3);
+      await expect(steps.nth(1)).toContainText('odskok 250 mm');
+      await expect(view.getByTestId('trace-no-opening')).toHaveCount(1);
+      await expect(view.getByTestId('base-marker')).toBeVisible();
+      await expect(view.locator('[data-hit=true]')).toHaveCount(4);
+      const transform = await view
+        .getByTestId('base-map')
+        .locator(':scope > g')
+        .getAttribute('transform');
+      await steps.nth(1).click();
+      await expect(view.getByTestId('trace-offset')).toHaveText('250 mm');
+      if (shot) await page.screenshot({ path: `${shot}-trace.png` });
+      // chybějící otvor jen nabídne, nic nezaloží
+      await view.getByTestId('trace-no-opening').getByRole('button').click();
+      await expect(view.getByTestId('level-slab')).toHaveAttribute('aria-pressed', 'true');
+      await expect(view.getByTestId('slab-crossings')).toBeVisible();
+      if (shot) await page.screenshot({ path: `${shot}-trace-slab.png` });
+      await expect(view.getByTestId('base-map').locator(':scope > g')).toHaveAttribute(
+        'transform',
+        transform!,
+      );
+      await expect(page.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();
+      await view.getByTestId('trace-stop').click();
+      await expect(view.getByTestId('base-trace')).toHaveCount(0);
 
-  // z výkresu jedním klepnutím a zpět na stejný výběr
-  await view.getByTestId('level-services').click();
-  await view.locator('.base-line').last().click();
-  await page.getByTestId('related-trace').click();
-  await expect(steps).toHaveCount(3);
-  await page.setViewportSize({ width: 390, height: 820 });
-  await expect(steps.first()).toBeAttached();
-  if (shot) await page.screenshot({ path: `${shot}-trace-phone.png` });
-  await page.getByTestId('back-to-plan').click();
-  await expect(page.getByTestId('related-trace')).toBeVisible();
-});
+      // z výkresu jedním klepnutím a zpět na stejný výběr
+      await services();
+      await view.locator('.base-line').last().click();
+      await page.getByTestId('related-trace').click();
+      await expect(steps).toHaveCount(3);
+      await page.setViewportSize({ width: 390, height: 820 });
+      await expect(steps.first()).toBeAttached();
+      if (shot) await page.screenshot({ path: `${shot}-trace-phone.png` });
+      await page.getByTestId('back-to-plan').click();
+      await expect(page.getByTestId('related-trace')).toBeVisible();
+    });
+
+    test('EDC 66 zachová výkaz pasu po importu i obnově z místního úložiště', async ({ page }) => {
+      await page.goto('/');
+      await expect(page.getByTestId('floors')).toBeVisible();
+      await page.getByTestId('open-input').setInputFiles('../../fixtures/foundation/house-v66.edc');
+      for (const reload of [false, true]) {
+        if (reload) await page.reload();
+        await expect(page.getByLabel('Název projektu')).toHaveValue('Dům 66');
+        const base = page.getByTestId('foundation-page');
+        if (!(await base.isVisible())) {
+          await page.getByTestId('area-plan').click();
+          await page.getByTestId('open-foundation').click();
+        }
+        await expect(base.getByTestId('strip-result')).toContainText('délka 36 m · beton 14,4 m³');
+        await base.getByTestId('base-bill').click();
+        await expect(base.getByTestId('foundation-materials')).toContainText('14,4');
+      }
+    });
+  });
+}

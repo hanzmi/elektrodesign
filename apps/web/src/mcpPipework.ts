@@ -93,7 +93,10 @@ export function pipeView(
     return {
       lengths,
       issues,
-      buy: rows.map(({ product, count, packs, parts }) => ({
+      buy: rows.map(({ product, count, orderedCount, surplusCount, packs, parts }) => ({
+        orderedCount,
+        surplusCount,
+        maker: product.maker,
         ...{ productId: product.id, name: product.name, code: product.code, count, packs },
         marks: parts.map((x) => x.mark),
       })),
