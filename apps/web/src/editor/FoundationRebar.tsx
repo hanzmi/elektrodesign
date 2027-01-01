@@ -166,6 +166,26 @@ export function FoundationRebar({
           </p>
         </>
       )}
+      {result.verticalModel.conflicts.length > 0 && (
+        <ul className="foundation-issues" data-testid="bar-conflicts">
+          {result.verticalModel.conflicts.map(({ a, b, count, first }) => (
+            <li key={a + '/' + b}>
+              {t('foundation.rebar.conflict', {
+                n: count,
+                x: fmt(first.x, 1),
+                y: fmt(first.y, 1),
+                from: fmt(first.z0, 1),
+                to: fmt(first.z1, 1),
+              })}{' '}
+              {[...new Set([a, b])].map((id) => (
+                <Action key={id} small onClick={() => onSelect(id)}>
+                  {mark(id)}
+                </Action>
+              ))}
+            </li>
+          ))}
+        </ul>
+      )}
       {result.issues.length > 0 && (
         <ul className="foundation-issues" data-testid="rebar-issues">
           {result.issues.map((x) => (

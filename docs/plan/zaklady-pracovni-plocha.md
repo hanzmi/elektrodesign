@@ -272,7 +272,9 @@ Kóta nemění délku prutu ani nákup. Při kontrole vývodů zemniče omezí r
 
 MCP používá volitelné pole `verticalStartMm` v `foundation.saveBars`, návrat k prázdnému poli
 je `null`. Výsledky vrací `foundation_check` v `rebar.items[].vertical`. Původní projekty kótu
-neobsahují. Zbývají vzájemné střety prutů, pruty ve 3D a hák ve směru kladení.
+neobsahují. V náhledu 3D zapněte Svislé pruty. Zobrazí se jednotlivé přímé pruty se známou spodní kótou, délkou a polohou. Při průhledných stěnách se zvýrazní i zakryté kolize.
+
+Pro každý pár na stejném podlaží se porovná společný výškový interval a vzdálenost os se součtem poloměrů. Dotyk se za překryv nepočítá. Upozornění umožní vybrat jednu z položek. MCP vrací geometrie a nálezy v `foundation_check.rebar.verticalModel`. Neurčené polohy, svazky bez rozestupů a ostatní tvary jsou vynechané. Zbývají kolize mezi podlažími, podélná a ohýbaná výztuž a hák ve směru kladení.
 
 ## Část 8a: jediný výkaz a nákup (#296)
 

@@ -51,6 +51,8 @@
     "floorNote": "Výchozí podlaha je {{mm}} mm nad deskou. Tloušťku nastavíte v Nastavení podlaží, odchylku ve vlastnostech místnosti."
   },
   "model3": {
+    "bars": "Svislé pruty",
+    "barInfo": "Zobrazeno {{n}} prutů · pruty v kolizi červeně ({{hits}}) · vynechané skupiny bez svislé polohy v projektu {{skip}}. Předepsané odstupy se nekontrolují.",
     "full": "Celá obrazovka",
     "fullExit": "Zmenšit",
     "panel": "Rozvaděč",
@@ -8346,6 +8348,7 @@
       "mark": "Značka položky",
       "name": "Popis",
       "type": "Ocel",
+      "conflict": "Překryv svislých prutů ({{n}}×). První výskyt X {{x}}, Y {{y}} mm, výška {{from}} až {{to}} mm.",
       "placing": "Umístění",
       "vertical": {
         "start": "Jen svislé pruty · spodní konec vůči ±0 (mm)",

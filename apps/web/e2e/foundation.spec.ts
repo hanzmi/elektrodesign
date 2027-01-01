@@ -1152,3 +1152,51 @@ test('vývod a pruty ve druhé řadě bednění', async ({ page }) => {
   await base.getByTestId('earth-lead').last().click();
   await expect(base.getByTestId('earth-lead-bars')).toContainText('Neznámý rozměr vodiče');
 });
+
+test('překrývající se svislé pruty v 3D a ve výkazu výztuže', async ({ page }) => {
+  const house = loadEdc(
+    new Uint8Array(
+      readFileSync(new URL('../../../fixtures/foundation/house-a.edc', import.meta.url)),
+    ),
+  ).project;
+  const group = house.foundation!.bars[1]!;
+  const ctx = { ids: createSeededIdGenerator(289), actor: 'user' as const };
+  const first = execute(house, saveBars({ id: group.id, verticalStartMm: -750 }), ctx).state;
+  const { state } = execute(
+    first,
+    saveBars({
+      typeId: group.typeId,
+      shape: group.shape,
+      targets: group.targets,
+      placing: group.placing,
+      mark: 'V3',
+      verticalStartMm: -700,
+    }),
+    ctx,
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('floors')).toBeVisible();
+  await page
+    .getByTestId('open-input')
+    .setInputFiles({
+      name: 'pruty.edc',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(saveEdc(state, { assets: {} })),
+    });
+  await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  await dialog.getByLabel('Svislé pruty').check();
+  await expect(dialog.getByTestId('model3-bars')).toContainText(
+    /Zobrazeno [1-9]\d* prutů.*\([1-9]\d*\)/,
+  );
+  await expect(dialog.locator('canvas')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Zavřít', exact: true }).click();
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  await base.getByTestId('level-strips').click();
+  await base.getByTestId('base-rebar').click();
+  await base.getByTestId('bar-conflicts').getByRole('button', { name: 'V3' }).click();
+  await expect(base.getByTestId('rebar-edit')).toContainText('V3');
+});

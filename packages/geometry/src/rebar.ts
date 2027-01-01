@@ -252,7 +252,104 @@ export interface RebarCut {
   /** Kusy delší než každá prodávaná tyč; v nářezu nejsou. */
   tooLong: number;
 }
+export interface VerticalBar extends Point {
+  floorId: Id;
+  groupId: Id;
+  mark: string;
+  z0: number;
+  z1: number;
+  diameterMm: number;
+  conflict: boolean;
+}
+
+interface BarConflict {
+  a: Id;
+  b: Id;
+  count: number;
+  first: {
+    floorId: Id;
+    x: number;
+    y: number;
+    z0: number;
+    z1: number;
+    axisDistanceMm: number;
+    requiredMm: number;
+  };
+}
+
+/** Pouze jednotlivé přímé svislé pruty. Počet na pozici neurčuje odsazení svazku. */
+function verticalModel(items: RebarItem[]) {
+  const bars: VerticalBar[] = [];
+  const omitted: Id[] = [];
+  const conflicts = new Map<string, BarConflict>();
+  // Průměr podle schématu nepřekročí 100 mm. Sousední buňky postačí i na hranici.
+  const grid = new Map<string, VerticalBar[]>();
+  for (const { group, type, points, vertical } of items) {
+    if (
+      !vertical ||
+      vertical.endMm === null ||
+      !points.length ||
+      group.placing.kind !== 'across' ||
+      group.placing.perPosition !== 1
+    ) {
+      omitted.push(group.id);
+      continue;
+    }
+    for (const point of points) {
+      const bar: VerticalBar = {
+        ...point,
+        groupId: group.id,
+        mark: group.mark,
+        z0: vertical.startMm,
+        z1: vertical.endMm,
+        diameterMm: type.diameterMm,
+        conflict: false,
+      };
+      const cellX = Math.floor(bar.x / 100),
+        cellY = Math.floor(bar.y / 100);
+      const key = (x: number, y: number) => [bar.floorId, x, y].join('/');
+      for (let x = cellX - 1; x <= cellX + 1; x++)
+        for (let y = cellY - 1; y <= cellY + 1; y++) {
+          for (const other of grid.get(key(x, y)) ?? []) {
+            const z0 = Math.max(bar.z0, other.z0),
+              z1 = Math.min(bar.z1, other.z1);
+            if (z1 <= z0) continue;
+            const axisDistanceMm = distance(bar, other),
+              requiredMm = (bar.diameterMm + other.diameterMm) / 2;
+            if (axisDistanceMm >= requiredMm - 1e-6) continue;
+            bar.conflict = other.conflict = true;
+            const pair = other.groupId + '/' + bar.groupId;
+            const old = conflicts.get(pair);
+            if (old) old.count++;
+            else
+              conflicts.set(pair, {
+                a: other.groupId,
+                b: bar.groupId,
+                count: 1,
+                first: {
+                  floorId: bar.floorId,
+                  x: other.x,
+                  y: other.y,
+                  z0,
+                  z1,
+                  axisDistanceMm,
+                  requiredMm,
+                },
+              });
+          }
+        }
+      const k = key(cellX, cellY);
+      const cell = grid.get(k);
+      if (cell) cell.push(bar);
+      else grid.set(k, [bar]);
+      bars.push(bar);
+    }
+  }
+  return { bars, omitted, conflicts: [...conflicts.values()] };
+}
+
 export interface RebarResult {
+  verticalModel: ReturnType<typeof verticalModel>;
   items: RebarItem[];
   issues: RebarIssue[];
   cuts: RebarCut[];
@@ -313,7 +410,14 @@ export function foundationRebar(p: Project): RebarResult {
 
 function compute(p: Project): RebarResult {
   const f = p.foundation;
-  const none = { items: [], issues: [], cuts: [], strips: new Set<Id>(), walls: new Set<Id>() };
+  const none = {
+    verticalModel: verticalModel([]),
+    items: [],
+    issues: [],
+    cuts: [],
+    strips: new Set<Id>(),
+    walls: new Set<Id>(),
+  };
   if (!f?.bars.length) return none;
   const t = foundationTakeoff(p);
   const issues: RebarIssue[] = [];
@@ -535,7 +639,14 @@ function compute(p: Project): RebarResult {
     item.vertical = verticalReach(p, t, item);
     items.push(item);
   }
-  return { items, issues, cuts: cutPlans(items), strips, walls };
+  return {
+    verticalModel: verticalModel(items),
+    items,
+    issues,
+    cuts: cutPlans(items),
+    strips,
+    walls,
+  };
 }
 
 /** Polohy, které v dutině jsou, zůstanou; ostatní dostanou nejbližší volnou společnou dutinu. */

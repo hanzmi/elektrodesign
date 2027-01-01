@@ -948,6 +948,9 @@ describe('export dokumentace', () => {
     expect(await read()).toBeNull();
     session.approve(pending!);
     expect(await read()).toMatchObject({ startMm: -750, endMm: expect.any(Number) });
+    const model = (await call('foundation_check', {})).rebar.verticalModel;
+    expect(model.bars[0]).toMatchObject({ groupId: id, z0: -750, diameterMm: 12 });
+    expect(model.omitted).toContain(house.foundation!.bars[0]!.id);
     expect(loadEdc(saveEdc(project())).project).toEqual(project());
     await call('undo_proposal', { proposalId });
     session.approve(pending!);

@@ -421,3 +421,44 @@ it('svislý dosah podle místního zesílení, otvoru a kapsy bez změny nářez
   run(saveBars({ id: group, shape: { ...straight(800), kind: 'l' } }));
   expect(item('V').vertical).toBeNull();
 });
+
+it('svislé pruty: překryv přes hranici buňky, dotyk, oddělené výšky a neurčený svazek', () => {
+  const id = wall(0, 0, 2000, 0);
+  const place = (mark: string, at: number, start: number, perPosition = 1) =>
+    bars(mark, [id], {
+      verticalStartMm: start,
+      shape: straight(500),
+      placing: { kind: 'across', perPosition, rule: { kind: 'manual', atMm: [at] } },
+    });
+  place('A', 98, -700);
+  place('B', 102, -300);
+  place('C', 112, -300);
+  place('D', 102, 200);
+  place('E', 102, -300, 2);
+  const model = result().verticalModel;
+  expect(model.conflicts).toEqual([
+    {
+      a: item('A').group.id,
+      b: item('B').group.id,
+      count: 1,
+      first: {
+        floorId: p.floorOrder[0],
+        x: 98,
+        y: 0,
+        z0: -300,
+        z1: -200,
+        axisDistanceMm: 4,
+        requiredMm: 10,
+      },
+    },
+  ]);
+  expect(model.bars.map((x) => [x.mark, x.conflict])).toEqual([
+    ['A', true],
+    ['B', true],
+    ['C', false],
+    ['D', false],
+  ]);
+  expect(model.omitted).toEqual([item('E').group.id]);
+  run(saveBars({ id: item('B').group.id, verticalStartMm: 700 }));
+  expect(result().verticalModel.conflicts).toEqual([]);
+});
