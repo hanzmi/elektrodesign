@@ -1,3 +1,4 @@
+import { largeMeshProject } from '../../../fixtures/foundation/large-mesh';
 import { readFileSync } from 'node:fs';
 import { createSeededIdGenerator, execute } from '@ed/core';
 import { addRoutePath } from '@ed/geometry';
@@ -1037,5 +1038,68 @@ test('zrušení výpočtu sítě ponechá přijatý plán a dovolí nový návrh
   await expect(base.getByTestId('mesh-variant').first()).toBeVisible();
   await base.getByRole('button', { name: 'Zahodit návrh', exact: true }).click();
   await expect(result).toHaveText(original!);
+  await expect(page.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();
+});
+
+test('zrušení výpočtu sítě během práce na desce 24 × 18 m', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('floors')).toBeVisible();
+  await page.getByTestId('open-input').setInputFiles({
+    name: 'deska.edc',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(saveEdc(largeMeshProject(), { assets: {} })),
+  });
+  await expect(page.getByLabel('Název projektu')).toHaveValue('Zkušební deska');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  await base.getByTestId('level-slab').click();
+  await base.getByTestId('base-mesh').click();
+  const start = base.getByTestId('mesh-propose');
+  // Zpomalíme až opakované čtení rozteče v reálném výpočtu. Bez závodu s rychlostí CPU.
+  const script = /mesh\.worker[^/]*\.js/;
+  await page.route(
+    script,
+    async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({
+        response,
+        body:
+          (await response.text()) +
+          `
+;{
+  const compute = self.onmessage;
+  self.onmessage = event => {
+    const sheet = event.data.project.foundation.sheets[0];
+    const pitch = sheet.pitchLMm;
+    let reads = 0;
+    Object.defineProperty(sheet, 'pitchLMm', {get() {
+      if (++reads === 10) {
+        console.info('mesh-in-progress');
+        const end = performance.now() + 8000;
+        while (performance.now() < end) {}
+      }
+      return pitch;
+    }});
+    compute(event);
+  };
+}`,
+      });
+    },
+    { times: 1 },
+  );
+  const running = page.waitForEvent('console', (m) => m.text() === 'mesh-in-progress');
+  const spawned = page.waitForEvent('worker', (w) => script.test(w.url()));
+  await start.click();
+  const worker = await spawned;
+  await running;
+  const closed = new Promise<void>((resolve) => worker.once('close', () => resolve()));
+  await expect(start).toHaveText('Zrušit výpočet');
+  await start.click();
+  await closed;
+  await expect(base.getByTestId('mesh-variants')).toHaveCount(0);
+  await start.click();
+  await expect(base.getByTestId('mesh-variant').first()).toContainText('95 nových tabulí');
+  await base.getByRole('button', { name: 'Zahodit návrh', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();
 });
