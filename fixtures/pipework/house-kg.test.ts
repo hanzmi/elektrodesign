@@ -10,6 +10,9 @@ import {
 } from '../../packages/electrical/src/index';
 import {
   pipeAssemblies,
+  radonReport,
+  radonBranch,
+  savePipeRun,
   pipeBill,
   pipeClashes,
   pipeProfiles,
@@ -22,6 +25,7 @@ import { loadEdc, saveEdc } from '../../packages/io/src/index';
 import { serviceQuantities } from '../../packages/services/src/index';
 import { describe, expect, it } from 'vitest';
 import { buildHouseA } from '../foundation/house-a';
+import { houseRadon, radonRun } from '../radon/house-radon';
 import { buildHouseKg } from './house-kg';
 
 const p = buildHouseKg();
@@ -39,6 +43,75 @@ describe('kanalizace z dílů pod domem A (#299 až #301)', () => {
     expect([x, y, z].map((v) => Math.round(v * 10) / 10)).toEqual([3000, 6000, -740]);
     for (const v of a!.parts) if (v.product.family === 'pipe') expect(v.slopePct).toBeCloseTo(2, 6);
     expect(riser.slopePct).toBeNull();
+  });
+  it('společný dům KG a radon: zkrácení za odbočkou a odpojení druhého pole', () => {
+    const ctx = { ids: createSeededIdGenerator(302), actor: 'user' as const };
+    let house = p;
+    for (const c of houseRadon(() => house)) house = execute(house, c, ctx).state;
+    const kg = (q: typeof p) => pipeAssemblies(q).find((x) => x.run.id === a!.run.id)!;
+    const end = (q: typeof p, mark: string) => kg(q).parts.find((x) => x.mark === mark)!.ends[1]!;
+    const vent = radonReport(house);
+    expect(vent).toMatchObject({
+      connected: 2,
+      total: 2,
+      outlets: [{ mark: 'R1.6' }],
+      proof: { effect: 'unverified' },
+    });
+    const pipe = kg(house).parts.find((x) => x.mark === 'K1.4')!.part;
+    const short = execute(
+      house,
+      setPipePart({ id: pipe.id, trimMm: pipe.trimMm + 500 }),
+      ctx,
+    ).state;
+    // 500 mm po ose, spád 2 % vůči vodorovné vzdálenosti.
+    const dy = 500 / Math.hypot(1, 0.02);
+    for (const mark of ['K1.4', 'K1.5', 'K1.6']) {
+      const old = end(house, mark),
+        next = end(short, mark);
+      expect(old.at[1] - next.at[1]).toBeCloseTo(dy, 6);
+      expect(old.invertMm! - next.invertMm!).toBeCloseTo(dy * 0.02, 6);
+    }
+    for (const mark of ['K1.3', 'K1.8']) expect(end(short, mark)).toEqual(end(house, mark));
+    expect(radonReport(short)).toEqual(vent);
+    const before = pipeBill(house),
+      after = pipeBill(short);
+    expect(before.lengths.fittedMm - after.lengths.fittedMm).toBeCloseTo(500, 6);
+    expect(after.rows).toEqual(before.rows);
+    const sockets = after.cuts.filter((bar) => bar.product.name === 'Trubka 160 × 3000');
+    expect(after.rows.find((r) => r.product.name === 'Trubka 160 × 3000')).toMatchObject({
+      count: 3,
+      orderedCount: 3,
+    });
+    // První trubka je celá, pouze dvě další patří do nářezu.
+    expect(sockets).toHaveLength(2);
+    for (const bar of sockets)
+      expect(bar).toMatchObject({ source: 'new', uses: [{ kind: 'main' }] });
+    const rest = (bill: typeof before) => bill.cuts.find((bar) => bar.id === pipe.id)!.leftMm!;
+    expect(rest(after) - rest(before)).toBeCloseTo(500, 6);
+    expect(after.lengths.boughtMm).toEqual(before.lengths.boughtMm);
+    const cut = execute(
+      short,
+      savePipeRun({ id: radonRun(short, 'Druhé pole'), startTarget: null }),
+      ctx,
+    ).state;
+    const report = radonReport(cut);
+    expect(report).toMatchObject({
+      connected: 1,
+      total: 2,
+      fields: [{ state: 'connected' }, { state: 'blocked' }],
+      proof: { effect: 'unverified' },
+    });
+    const drain = pipeAssemblies(cut)
+      .flatMap((x) => x.parts)
+      .find((x) => x.mark === 'R2.1')!.part.id;
+    expect(radonBranch(cut, drain)).toEqual({
+      parts: [drain],
+      fields: [cut.radon!.fields[1]!.id],
+      out: false,
+    });
+    expect(kg(cut)).toEqual(kg(short));
+    expect(pipeBill(cut)).toEqual(after);
+    expect(loadEdc(saveEdc(cut)).project).toEqual(cut);
   });
   it('prostup pasem je potvrzený, výztuž v místě zůstane hlášená', () => {
     expect(pipeClashes(p)).toMatchObject([

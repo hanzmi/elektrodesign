@@ -49,3 +49,11 @@ Na syntetické desce 24 × 18 m s tabulemi 3 × 2 m a přesahem dvou ok po 150 m
 V testu `čtyři svorky` v `apps/web/src/mcpComposite.test.ts` má smyčka 36 m jeden podélný spoj a jeden vývod uprostřed jiné strany. Na obou místech projekt požaduje dvě svorky SR 02. Výkres rozlišil čtyři značky a nákup vykázal 4 ks na 2 místech. Normový požadavek zůstal neověřený.
 
 Při osách 50 a 150 mm a délce těla 40 mm končí druhá svorka na 170 mm. Po zkrácení přesahu z 200 na 160 mm se změnila kóta a vznikl konflikt na podélném spoji. Vývod zůstal stejný. Teprve schválení návrhu na vrácení obnovilo původní kóty a polohy. Výkaz i pravidla včetně původu se shodovaly s původním stavem.
+
+## Kanalizace a odvětrání v jednom domě
+
+Scénář `společný dům KG a radon` v `fixtures/pipework/house-kg.test.ts` spojuje oba zkušební projekty nad stejným půdorysem domu A.
+
+- Zkrácení K1.4 o 500 mm po ose při spádu 2 % posunulo hrdla K1.4 až K1.6 včetně přechodu o 499,90 mm vodorovně a snížilo kóty dna o 9,998 mm. Odbočka K1.3 a boční větev K1.8 zůstaly na místě.
+- Na nákup vycházejí stále tři trubky 160 × 3000 mm. První se neřeže, dvě další mají každá vlastní hrdlo. Zbytek z K1.4 se prodloužil o 500 mm. Výsledek odvětrání se nezměnil.
+- Po odpojení druhého pole zůstalo připojené jedno ze dvou polí. Přerušená větev obsahovala jen R2.1. Sestava KG i nákup a nářez se zachovaly. Po uložení a načtení se projekt shodoval. Cesta k vyústění R1.6 sama nedokládá účinnost odvětrání.
