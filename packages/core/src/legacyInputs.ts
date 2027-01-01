@@ -195,6 +195,15 @@ const shape37 = z.strictObject({
 const shape38 = z.strictObject({ id: id, binding: shape34 });
 const shape39 = z.strictObject({ id: id, output: z.union([z.null(), z.literal(2), z.literal(1)]) });
 const shape40 = z.strictObject({
+  watts: z.number(),
+  lumens: z.number(),
+  beamDeg: z.number(),
+  warmShare: z.number().optional(),
+  photometryId: id.optional(),
+  up: z.union([z.literal(false), z.literal(true)]).optional(),
+  diffuserPct: z.number().optional(),
+});
+const shape41 = z.strictObject({
   floorId: id,
   catalogCode: z.string(),
   placement: z.union([shape2, shape3, shape4]),
@@ -205,30 +214,22 @@ const shape40 = z.strictObject({
   confidence: z.union([z.null(), z.number()]).optional(),
   reason: z.union([z.null(), z.string()]).optional(),
   review: z.union([z.null(), z.literal('pending'), z.literal('accepted')]).optional(),
+  light: shape40.optional(),
   id: id.optional(),
 });
-const shape41 = z.strictObject({
+const shape42 = z.strictObject({
   floorId: id,
   catalogCode: z.string(),
   reasons: z.record(safeKey, z.string()).optional(),
 });
-const shape42 = z.strictObject({
+const shape43 = z.strictObject({
   id: id,
   locked: z.union([z.literal(false), z.literal(true)]).optional(),
   origin: z.enum(['auto', 'manual']).optional(),
 });
-const shape43 = z.strictObject({
+const shape44 = z.strictObject({
   deviceId: id,
   mode: z.union([z.null(), z.literal('classic'), z.literal('knx'), z.literal('hybrid')]),
-});
-const shape44 = z.strictObject({
-  watts: z.number(),
-  lumens: z.number(),
-  beamDeg: z.number(),
-  warmShare: z.number().optional(),
-  photometryId: id.optional(),
-  up: z.union([z.literal(false), z.literal(true)]).optional(),
-  diffuserPct: z.number().optional(),
 });
 const shape45 = z.strictObject({ stickM: z.number(), diffuser: z.boolean() });
 const shape46 = z.strictObject({
@@ -248,7 +249,7 @@ const shape47 = z.strictObject({
     .union([z.null(), z.literal('floorConduit'), z.literal('ceilingConduit')])
     .optional(),
   lightGroupId: z.union([z.null(), id]).optional(),
-  light: shape44.optional(),
+  light: shape40.optional(),
   led: z.union([z.null(), shape46]).optional(),
   supplyW: z.union([z.null(), z.number()]).optional(),
   socketLoad: z
@@ -1354,11 +1355,11 @@ export const legacyInputs = {
   'controlLink.remove': shape6,
   'controlLink.setOutput': shape39,
   'device.move': shape5,
-  'device.place': shape40,
-  'device.proposeBlinds': shape41,
+  'device.place': shape41,
+  'device.proposeBlinds': shape42,
   'device.remove': shape6,
-  'device.setFlags': shape42,
-  'device.setInstallMode': shape43,
+  'device.setFlags': shape43,
+  'device.setInstallMode': shape44,
   'device.update': shape47,
   'equipment.paste': shape52,
   'equipment.remove': shape6,
@@ -1366,7 +1367,7 @@ export const legacyInputs = {
   'floor.add': shape54,
   'floor.conduitLayers': shape56,
   'floor.remove': shape6,
-  'floor.setFlags': shape42,
+  'floor.setFlags': shape43,
   'floor.setPlacement': shape57,
   'floor.setUnderlay': shape60,
   'floor.update': shape61,

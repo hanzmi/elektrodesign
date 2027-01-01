@@ -13,7 +13,7 @@ import {
   effectiveRouteNodes,
   isPipeStick,
 } from '@ed/core';
-import { applyPlacement } from './calibration';
+import { applyPlacement, projectToLocal } from './calibration';
 
 export type V3 = [number, number, number];
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -468,11 +468,7 @@ function place(
 export function betweenFloors(p: Project, from: Id, to: Id, v: Point): Point {
   const [a, b] = [p.floors[from]?.placement, p.floors[to]?.placement];
   if (from === to || !a || !b) return { x: v.x, y: v.y };
-  const w = applyPlacement(v, a);
-  const c = Math.cos(rad(-b.rotationDeg));
-  const s = Math.sin(rad(-b.rotationDeg));
-  const [x, y] = [w.x - b.offsetMm.x, w.y - b.offsetMm.y];
-  return { x: x * c - y * s, y: x * s + y * c };
+  return projectToLocal(applyPlacement(v, a), b);
 }
 /** Skutečné místo cíle v souřadnicích podlaží sestavy; výška null = nezadaná. */
 export function pipeTargetPoint(

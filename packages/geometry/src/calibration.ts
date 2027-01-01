@@ -68,3 +68,13 @@ export function underlayToFloor(
   const r = rotate(local, (u.rotationDeg * Math.PI) / 180);
   return { x: r.x + u.offsetMm.x, y: r.y + u.offsetMm.y };
 }
+
+export function projectToLocal(
+  p: Vec2,
+  placement: Pick<Placement, 'offsetMm' | 'rotationDeg'>,
+): Vec2 {
+  return rotate(
+    { x: p.x - placement.offsetMm.x, y: p.y - placement.offsetMm.y },
+    (-placement.rotationDeg * Math.PI) / 180,
+  );
+}

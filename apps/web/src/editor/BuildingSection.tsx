@@ -6,7 +6,8 @@ import {
   type SpaceIssue,
   buildingSection,
   roofSection,
-  roofTakeoff,
+  sceneRoof,
+  scenePoint,
   distance,
   updateWall,
 } from '@ed/geometry';
@@ -40,20 +41,28 @@ const metres = (mm: number) =>
   });
 
 /** Poloha kabelů v rovině řezu. */
-function crossings(p: Project, cables: readonly RoutedCable[], axis: 'x' | 'y', at: number) {
+function crossings(
+  p: Project,
+  cables: readonly RoutedCable[],
+  axis: 'x' | 'y',
+  at: number,
+  frame?: Id,
+) {
   const other = axis === 'x' ? 'y' : 'x';
   return cables.flatMap((c) =>
     c.status === 'noRoute'
       ? []
       : c.points.slice(1).flatMap((b, i) => {
           const a = c.points[i]!;
-          const [d0, d1] = [a[other] - at, b[other] - at];
+          const u = scenePoint(p, a.floorId, a, frame),
+            v = scenePoint(p, b.floorId, b, frame);
+          const [d0, d1] = [u[other] - at, v[other] - at];
           const floor = p.floors[a.floorId];
           if (!floor || a.floorId !== b.floorId || d0 === d1 || d0 * d1 > 0) return [];
           const t = d0 / (d0 - d1);
           return [
             {
-              s: a[axis] + (b[axis] - a[axis]) * t,
+              s: u[axis] + (v[axis] - u[axis]) * t,
               z: floor.elevationMm + a.zMm + (b.zMm - a.zMm) * t,
             },
           ];
@@ -68,6 +77,7 @@ export function BuildingSection(props: {
   cables: readonly RoutedCable[];
   items: readonly SpaceItem[];
   /** Místo, kterým řez vede po otevření. */
+  frame?: Id;
   focus: SpaceItem | null;
   /** Řez konstrukcí skrz připnutý bod, v osách projektu. */
   pin?: {
@@ -81,7 +91,7 @@ export function BuildingSection(props: {
   };
 }) {
   const { t } = useTranslation();
-  const { project: p, model, focus } = props;
+  const { project: p, model, focus, frame } = props;
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (focus) root.current?.scrollIntoView({ block: 'nearest' });
@@ -89,7 +99,7 @@ export function BuildingSection(props: {
   const [picked, pick] = useState<Solid | null>(null);
   const { pin } = props;
   // Střecha i elektroinstalace v původním 3D pohledu pracují v souřadnicích podlaží.
-  const { faces, roofs } = pin ? { faces: [], roofs: [] } : roofTakeoff(p);
+  const { faces, roofs } = pin ? { faces: [], roofs: [] } : sceneRoof(p, frame);
   const box = useMemo(() => {
     const points = [...model.solids, ...faces].flatMap((s) => s.polygon);
     const range = (k: 'x' | 'y') => {
@@ -109,13 +119,19 @@ export function BuildingSection(props: {
   const [freeAxis, setAxis] = useState<'x' | 'y'>(() => {
     const w = focus?.wallId ? p.walls[focus.wallId] : undefined;
     const [a, b] = [p.wallNodes[w?.startNode as never], p.wallNodes[w?.endNode as never]];
-    return a && b && Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? 'y' : 'x';
+    if (!a || !b || !w) return 'x';
+    const u = scenePoint(p, w.floorId, a, frame),
+      v = scenePoint(p, w.floorId, b, frame);
+    return Math.abs(v.x - u.x) > Math.abs(v.y - u.y) ? 'y' : 'x';
   });
   const axis = pin?.axis ?? freeAxis;
   const [share, setShare] = useState(() => {
     if (!focus) return 50;
     const o = axis === 'x' ? 'y' : 'x';
-    return ((focus[o] - box[o][0]) * 100) / (box[o][1] - box[o][0] || 1);
+    return (
+      ((scenePoint(p, focus.floorId, focus, frame)[o] - box[o][0]) * 100) /
+      (box[o][1] - box[o][0] || 1)
+    );
   });
   const other = axis === 'x' ? 'y' : 'x';
   const at = pin?.at[other] ?? box[other][0] + ((box[other][1] - box[other][0]) * share) / 100;
@@ -130,13 +146,13 @@ export function BuildingSection(props: {
     () => roofSection(faces, point(from), point(to)),
     [faces, axis, at, from, to],
   );
-  const dots = crossings(p, props.cables, axis, at);
+  const dots = crossings(p, props.cables, axis, at, frame);
   const marks = props.items.flatMap((x) => {
     const f = p.floors[x.floorId];
-    if (!f || Math.abs(x[other] - at) > 150) return [];
+    if (!f || Math.abs(scenePoint(p, x.floorId, x, frame)[other] - at) > 150) return [];
     const z =
       f.elevationMm + (x.zMm ?? f.clearHeightMm + (f.conduitLayers?.ceiling.thicknessMm ?? 0));
-    return [{ x, s: x[axis], z }];
+    return [{ x, s: scenePoint(p, x.floorId, x, frame)[axis], z }];
   });
   const joints = (pin?.joints ?? []).filter((x) => Math.abs(x.at[other] - at) <= NEAR_MM);
   const [z0, z1] = [

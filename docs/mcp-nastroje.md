@@ -891,9 +891,10 @@ Kladečský plán průběžné stěny v mm včetně otvorů, vazby rohů, překl
 
 Odkaz: čtení.
 
-Prostupy a kolize kabelů a potrubí se stavbou. items: wall a slab = prostup stěnou a stropem, lintel a ring = zásah do překladu a věnce, crossing = křížení potrubí s vedením. state: open = bez návrhu, planned = navržený, approved = schválený prostup. collisions jsou zásahy bez schválení a křížení. needMm je nejmenší rozměr bez izolace a dilatace, u kabelů bez jejich průměru (ten se nezadává, proto může být 0). Prostup zapisují příkazy passage.save, passage.approve a passage.remove, potrubí je trasa s discipline water, waste, heating, ventilation nebo gas a diameterMm. issues hlásí rozdíly výšek stěn a podlaží. section vrátí svislý řez stavbou od from k to: tělesa s rozsahem podél řezu a výškami nad ±0. Pro řez skrz připnutý bod z foundation_check použij section.projectCoordinates=true (posun a otočení podlaží).
+Prostupy a kolize kabelů a potrubí se stavbou. items: wall a slab = prostup stěnou a stropem, lintel a ring = zásah do překladu a věnce, crossing = křížení potrubí s vedením. state: open = bez návrhu, planned = navržený, approved = schválený prostup. collisions jsou zásahy bez schválení a křížení. needMm je nejmenší rozměr bez izolace a dilatace, u kabelů bez jejich průměru (ten se nezadává, proto může být 0). Prostup zapisují příkazy passage.save, passage.approve a passage.remove, potrubí je trasa s discipline water, waste, heating, ventilation nebo gas a diameterMm. issues hlásí rozdíly výšek stěn a podlaží. section vrátí svislý řez stavbou od from k to: tělesa s rozsahem podél řezu a výškami nad ±0. Pro řez skrz připnutý bod z foundation_check použij section.projectCoordinates=true (posun a otočení podlaží). scene=true přidá stránkovaná tělesa, otvory a střechy v mm vůči ±0 se stabilními klíči.
 
 - `collisionsOnly`: boolean
+- `scene`: boolean
 - `section`: { projectCoordinates, from, to }
 - `offset`: integer
 - `limit`: integer
