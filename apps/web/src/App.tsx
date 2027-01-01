@@ -220,11 +220,15 @@ export function App() {
     tool,
     project.id,
   ]);
-  const lastContext = useRef(modelContext);
+  const model3 = useNavStore((s) => s.model3);
+  const lastContext = useRef({ modelContext, model3 });
   useLayoutEffect(() => {
-    if (lastContext.current !== modelContext) useNavStore.setState({ model3: null });
-    lastContext.current = modelContext;
-  }, [modelContext]);
+    const last = lastContext.current;
+    // 3D otevřené týmž krokem, který pohled změnil (Základy → Ukázat ve 3D), zůstane.
+    if (last.modelContext !== modelContext && last.model3 === model3)
+      useNavStore.setState({ model3: null });
+    lastContext.current = { modelContext, model3 };
+  }, [modelContext, model3]);
   const commandError = useProjectStore((s) => s.commandError);
   const proposalOpen = useProjectStore((s) => s.proposalOpen);
   const autoRouteOpen = useProjectStore((s) => s.autoRouteOpen);
