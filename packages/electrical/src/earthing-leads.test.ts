@@ -4,6 +4,10 @@ import {
   type Id,
   type Project,
   addFloor,
+  saveBarType,
+  saveBlockType,
+  addBlockWalls,
+  saveBars,
   createProject,
   createSeededIdGenerator,
   execute,
@@ -84,6 +88,93 @@ beforeEach(() => {
 });
 
 describe('vývody ze zemniče', () => {
+  it('vývod kontroluje vyztuženou řadu jen v její výšce a na jejím půdorysu', () => {
+    run(saveBarType({ name: 'B500B', diameterMm: 10 }));
+    run(
+      saveBlockType({
+        name: 'T25',
+        heightMm: 250,
+        widthMm: 250,
+        pieces: [
+          {
+            kind: 'normal',
+            code: '',
+            lengthMm: 500,
+            cavities: [],
+            groovesL: null,
+            fill: null,
+            perPallet: null,
+            stock: 0,
+          },
+        ],
+      }),
+    );
+    run(
+      addBlockWalls({
+        typeId: p.foundation!.blockTypes[0]!.id,
+        rows: 2,
+        places: [
+          { kind: 'own', floorId, baseMm: -800, a: at(3000, 0), b: at(5000, 0) },
+          { kind: 'own', floorId, baseMm: -800, a: at(6000, 0), b: at(8000, 0) },
+        ],
+      }),
+    );
+    const wallId = p.foundation!.blockWalls[0]!.id;
+    run(
+      saveBars({
+        mark: 'P1',
+        typeId: p.foundation!.barTypes[0]!.id,
+        targets: [{ kind: 'blocks', wallId }],
+        placing: {
+          kind: 'along',
+          levels: [],
+          rows: [{ row: 2, count: 2 }],
+          startAddMm: 0,
+          endAddMm: 0,
+          lapZones: null,
+          staggerMm: null,
+        },
+      }),
+    );
+    lead();
+    lead({ x: 8000, edgeId: earthingNetwork(p).edges.find((e) => e.lengthM === 6)!.id });
+    lead({
+      x: 4500,
+      edgeId: earthingNetwork(p).edges.find(
+        (e) => e.lengthM === 4 && p.routeNodes[p.routeEdges[e.id]!.a]!.x === 4000,
+      )!.id,
+      endZMm: -580,
+      parts: [{ material: FEZN, finish: 'bare', toZMm: null }],
+    });
+    expect(info().issues).toContain('rebarReview');
+    expect(info().rebarReview).toMatchObject([
+      { wallId, mark: 'P1', diameterMm: 10, row: 2, profileKnown: true },
+    ]);
+    expect(info(1).rebarReview).toEqual([]);
+    expect(info(2).rebarReview).toEqual([]);
+    run(
+      saveBars({
+        id: p.foundation!.bars[0]!.id,
+        shape: {
+          kind: 'straight',
+          developedMm: 500,
+          legsMm: [],
+          ref: 'sum',
+          radiusMm: null,
+          bends: 0,
+          hooksMm: 0,
+        },
+        placing: {
+          kind: 'across',
+          perPosition: 1,
+          rule: { kind: 'spacing', firstMm: 0, lastMm: 0, spacingMm: 1000 },
+        },
+      }),
+    );
+    expect(info().rebarReview.map((x) => x.row)).toEqual([1, 2]);
+    expect(info(2).rebarReview).toEqual([]);
+  });
+
   it('holý 0,8 m a izolovaný 1,2 m s přídavkem 0,3 m dají 0,8 a 1,5 m, chránička je zvlášť', () => {
     lead({
       purpose: 'spare',

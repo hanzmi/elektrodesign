@@ -1,6 +1,6 @@
 import { largeMeshProject } from '../../../fixtures/foundation/large-mesh';
 import { readFileSync } from 'node:fs';
-import { createSeededIdGenerator, execute } from '@ed/core';
+import { createSeededIdGenerator, execute, saveBars } from '@ed/core';
 import { addRoutePath } from '@ed/geometry';
 import { loadEdc, saveEdc } from '@ed/io';
 import { expect, test } from '@playwright/test';
@@ -1104,4 +1104,49 @@ test('zrušení výpočtu sítě během práce na desce 24 × 18 m', async ({ pa
   await expect(base.getByText(/Úplné kontroly 56/)).toBeVisible();
   await base.getByRole('button', { name: 'Zahodit návrh', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();
+});
+
+test('vývod a pruty ve druhé řadě bednění', async ({ page }) => {
+  const house = loadEdc(
+    new Uint8Array(
+      readFileSync(new URL('../../../fixtures/foundation/house-a.edc', import.meta.url)),
+    ),
+  ).project;
+  const { state } = execute(
+    house,
+    saveBars({
+      mark: 'P3',
+      typeId: house.foundation!.barTypes[0]!.id,
+      targets: [{ kind: 'blocks', wallId: null }],
+      placing: {
+        kind: 'along',
+        levels: [],
+        rows: [{ row: 2, count: 2 }],
+        startAddMm: 0,
+        endAddMm: 0,
+        lapZones: null,
+        staggerMm: null,
+      },
+    }),
+    { ids: createSeededIdGenerator(285), actor: 'user' },
+  );
+  await page.goto('/');
+  await expect(page.getByTestId('floors')).toBeVisible();
+  await page
+    .getByTestId('open-input')
+    .setInputFiles({
+      name: 'vystuz.edc',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.from(saveEdc(state, { assets: {} })),
+    });
+  await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const base = page.getByTestId('foundation-page');
+  await base.getByTestId('level-strips').click();
+  await base.getByTestId('base-earth').click();
+  await base.getByTestId('earth-lead').first().click();
+  await expect(base.getByTestId('earth-lead-bars')).toContainText('Prut P3 · Ø 12 mm · 2. řada');
+  await base.getByTestId('earth-lead').last().click();
+  await expect(base.getByTestId('earth-lead-bars')).toContainText('Neznámý rozměr vodiče');
 });

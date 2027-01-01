@@ -172,6 +172,15 @@ function LeadForm({ value: x, jump }: { value: EarthLeadInfo; jump: (at: EarthPo
           ))}
         </ul>
       )}
+      {x.rebarReview.length > 0 && (
+        <ul data-testid="earth-lead-bars">
+          {x.rebarReview.map((hit) => (
+            <li key={[hit.edgeId, hit.wallId, hit.groupId, hit.row].join('/')}>
+              {t('earthwork.lead.barRow', hit)} {!hit.profileKnown && t('earthwork.lead.axisOnly')}
+            </li>
+          ))}
+        </ul>
+      )}
       {x.meetsMesh && (
         <p className="hint" data-testid="earth-lead-mesh">
           {t('earthwork.lead.mesh')}

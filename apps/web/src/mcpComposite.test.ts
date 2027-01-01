@@ -935,6 +935,41 @@ describe('export dokumentace', () => {
     ).rejects.toThrow('nic nakresleného');
   });
 
+  it('vývody v bednění přes MCP po schválení a vrácení výztuže', async () => {
+    const house = buildHouseA();
+    store().replace(house);
+    reopen();
+    const read = () => call('earthing_check', { view: 'leads' });
+    const before = await read();
+    const { proposalId } = await edit([
+      command('foundation.saveBars', {
+        mark: 'P3',
+        typeId: house.foundation!.barTypes[0]!.id,
+        targets: [{ kind: 'blocks', wallId: null }],
+        placing: {
+          kind: 'along',
+          levels: [],
+          rows: [{ row: 1, count: 2 }],
+          startAddMm: 0,
+          endAddMm: 0,
+          lapZones: null,
+          staggerMm: null,
+        },
+      }),
+    ]);
+    expect(await read()).toEqual(before);
+    session.approve(pending!);
+    expect(await read()).toMatchObject({
+      items: [true, false].map((profileKnown) => ({
+        issues: expect.arrayContaining(['rebarReview']),
+        rebarReview: [{ mark: 'P3', row: 1, profileKnown }],
+      })),
+    });
+    await call('undo_proposal', { proposalId });
+    session.approve(pending!);
+    expect(await read()).toEqual(before);
+  });
+
   it('počty pokusů pokládky přes MCP', async () => {
     const house = buildHouseA();
     store().replace(house);

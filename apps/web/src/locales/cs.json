@@ -9693,6 +9693,8 @@
       "pull": "Dotáhnout k cíli",
       "remove": "Zrušit popis vývodu",
       "show": "Ukázat",
+      "barRow": "Prut {{mark}} · Ø {{diameterMm}} mm · {{row}}. řada",
+      "axisOnly": "Neznámý rozměr vodiče, kontrolována pouze osa.",
       "issue": {
         "lost": "Konec vývodu v nákresu už není. Zrušte popis, nebo vedení znovu nakreslete.",
         "noStart": "Vedení nevede k zemniči.",
@@ -9701,6 +9703,7 @@
         "targetFar": "Konec vývodu k cílovému prvku nedosahuje.",
         "finish": "Určete, která část je holá a která izolovaná.",
         "joint": "Některý spoj na vývodu není vyřešený.",
+        "rebarReview": "Vývod zasahuje do oblasti výztuže bednění. Ověřte polohu prutů v dutinách a průchod vývodu.",
         "itemOut": "Chránička nebo díl přesahuje délku vývodu.",
         "ground": "Zadejte úroveň terénu v Základech."
       }
