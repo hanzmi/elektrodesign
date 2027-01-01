@@ -10078,6 +10078,7 @@
       "cuts": "řezů {{n}}",
       "bought": "nakoupit {{m}} m",
       "rest": "z nových trubek po prořezu zbude {{mm}} mm",
+      "waste": "z toho odpad {{mm}} mm",
       "noPrice": "některé ceny chybí",
       "price": "{{czk}} Kč",
       "show": "Ukázat",
@@ -10221,10 +10222,13 @@
     },
     "stock": {
       "title": "Zbytky na skladě",
+      "count": "Počet kusů",
+      "balance": "Přiděleno {{used}} · Volné {{free}}",
+      "short": "Pod minimem pro automatický návrh.",
       "row": "{{n}}× {{name}}, {{mm}} mm",
       "product": "Z trubky",
       "length": "Délka zbytku (mm)",
-      "missing": "Vyberte trubku a zadejte délku.",
+      "missing": "Vyberte trubku a zadejte délku a počet kusů.",
       "add": "Přidat zbytek",
       "remove": "Odebrat"
     },

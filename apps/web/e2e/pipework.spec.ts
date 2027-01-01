@@ -116,6 +116,13 @@ test('složená kanalizace: nález vede na místo, vložení odbočky, návrh k 
   await expect(view.getByTestId('pipe-shape')).toHaveCount(9);
   await view.getByTestId('pipe-cuts').click();
   await expect(view.getByTestId('pipe-buy')).toContainText('Těsnění Zkušební 160');
+  await view.getByTestId('pipe-stock-product').selectOption({ index: 1 });
+  await view.getByTestId('pipe-stock-length').fill('620');
+  await view.getByTestId('pipe-stock-count').fill('3');
+  await view.getByTestId('pipe-stock-add').click();
+  await expect(view.getByTestId('pipe-stock-balance').last()).toContainText(
+    'Přiděleno 0 · Volné 3',
+  );
   await view.getByTestId('base-bill').click();
   await expect(view.getByTestId('foundation-materials')).toContainText('Trubka 160 × 3000');
 });

@@ -6,7 +6,7 @@ import {
   setFoundation,
 } from '@ed/core';
 import { describe, expect, it } from 'vitest';
-import { pipeBill } from './pipe-bill';
+import { pipeBill, pipeStockBalance } from './pipe-bill';
 import { pipeClashes } from './pipe-clash';
 import { addPipeParts, savePipeRun, setPipePart } from './pipe-commands';
 import { freePipeRests, proposePipeFill, splitPipeRoute } from './pipe-fill';
@@ -162,6 +162,37 @@ describe('doplnění mezi dvěma body', () => {
     const { from } = k.p.pipework!.runs[0]!.parts[0]!;
     k.add(second, null, { productId: pipe, plainMm: 700, from });
     expect(pipeBill(k.p).issues.map((x) => x.code)).toContain('stockCount');
+  });
+
+  it('minimum se vyhodnotí po prořezu a platí i pro sklad, přesná mez projde', () => {
+    const k = kit();
+    const pipe = k.pipe(1000);
+    coupling(k);
+    k.run(
+      savePipeRules({
+        minRestMm: 400,
+        kerfMm: 5,
+        stock: [{ productId: pipe, lengthMm: 395, count: 2 }],
+      }),
+    );
+    const run = k.begin();
+    const proposal = fill(k, run, to(k, 540));
+    expect(proposal.plans[0]).toMatchObject({ restMm: 395, wasteMm: 395 });
+    lay(k, run, proposal);
+    expect(pipeBill(k.p).cuts[0]).toMatchObject({ leftMm: 395, waste: true });
+    const second = k.begin({ start: { ...k.start, y: 1000 } });
+    expect(freePipeRests(k.p)).toEqual([]);
+    expect(fill(k, second, to(k, 330, 1000)).plans.map((x) => x.goal)).toEqual(['joints']);
+    k.run(savePipeRules({ minRestMm: 395 }));
+    expect(freePipeRests(k.p).map((x) => x.count)).toEqual([2, 1]);
+    expect(pipeBill(k.p).cuts[0]?.waste).toBe(false);
+    const result = fill(k, second, to(k, 330, 1000));
+    lay(k, second, result, 1);
+    expect(pipeStockBalance(k.p)[0]).toMatchObject({
+      available: 1,
+      assigned: 1,
+      belowMinimum: false,
+    });
   });
 
   it('kus z vlastního řezu se znovu nekupuje a přečerpaná trubka je nález', () => {

@@ -4,6 +4,7 @@ import {
   type PipeBill,
   type PipeClash,
   type V3,
+  pipeStockBalance,
   savePipePassage,
 } from '@ed/geometry';
 import type { TFunction } from 'i18next';
@@ -196,6 +197,7 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
   const { cut, stock } = p.pipework!;
   const sticks = p.pipework!.products.filter((x) => isPipeStick(x.family));
   const [productId, setProduct] = useState('');
+  const [count, setCount] = useState<number | null>(1);
   const [length, setLength] = useState<number | null>(null);
   if (!a.parts.length) return null;
   return (
@@ -291,16 +293,21 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
       </label>
       <h5>{t('pipework.stock.title')}</h5>
       <ul>
-        {stock.map((x) => (
+        {pipeStockBalance(p).map((x) => (
           <li key={x.id}>
             {t('pipework.stock.row', {
               n: x.count,
               name: sticks.find((v) => v.id === x.productId)?.name,
               mm: fmt(x.lengthMm),
             })}{' '}
+            <span data-testid="pipe-stock-balance">
+              {t('pipework.stock.balance', { used: x.assigned, free: x.available })}
+            </span>{' '}
+            {x.belowMinimum && t('pipework.stock.short')}
             <Action
               small
-              onClick={() => dispatch(savePipeRules({ stock: stock.filter((v) => v !== x) }))}
+              disabled={x.assigned > 0}
+              onClick={() => dispatch(savePipeRules({ stock: stock.filter((v) => v.id !== x.id) }))}
             >
               {t('pipework.stock.remove')}
             </Action>
@@ -309,6 +316,7 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
       </ul>
       <div className="heat-fields">
         <SelectField
+          testId="pipe-stock-product"
           label={t('pipework.stock.product')}
           value={productId}
           options={[
@@ -318,22 +326,36 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
           onChange={setProduct}
         />
         <OptionalNumberField
+          live
+          testId="pipe-stock-length"
           label={t('pipework.stock.length')}
           above={0}
           value={length}
           onCommit={setLength}
         />
+        <OptionalNumberField
+          live
+          testId="pipe-stock-count"
+          label={t('pipework.stock.count')}
+          value={count}
+          min={1}
+          max={10000}
+          integer
+          onCommit={setCount}
+        />
       </div>
       <Action
         small
-        {...((!productId || !length) && { reason: t('pipework.stock.missing') })}
+        data-testid="pipe-stock-add"
+        {...((!productId || !length || !count) && { reason: t('pipework.stock.missing') })}
         onClick={() => {
           dispatch(
             savePipeRules({
-              stock: [...stock, { productId: productId as Id, lengthMm: length!, count: 1 }],
+              stock: [...stock, { productId: productId as Id, lengthMm: length!, count: count! }],
             }),
           );
           setLength(null);
+          setCount(1);
         }}
       >
         {t('pipework.stock.add')}

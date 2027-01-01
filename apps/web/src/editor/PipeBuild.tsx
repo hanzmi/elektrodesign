@@ -599,6 +599,7 @@ function Fill({
               t('pipework.fill.cuts', { n: x.cuts }),
               t('pipework.fill.bought', { m: fmt(x.boughtMm / 1000, 3) }),
               t('pipework.fill.rest', { mm: fmt(x.restMm, 1) }),
+              ...(x.wasteMm > 0 ? [t('pipework.fill.waste', { mm: fmt(x.wasteMm, 1) })] : []),
               x.priceCzk === null
                 ? t('pipework.fill.noPrice')
                 : t('pipework.fill.price', { czk: fmt(x.priceCzk, 2) }),
