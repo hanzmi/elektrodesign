@@ -61,6 +61,8 @@ export type PipeBillIssue =
   /** Zbytek ze skladu je použitý víckrát, než kolik je kusů. */
   | 'stockCount';
 export interface PipeBillRow {
+  orderedCount: number;
+  surplusCount: number;
   product: PipeProduct;
   /** Kusy k nákupu; zbytky ze skladu a kusy z vlastních řezů se nekupují. */
   count: number;
@@ -97,7 +99,7 @@ export function pipeBill(p: Project, runId?: Id): PipeBill {
   const assemblies = pipeAssemblies(p);
   const everything = assemblies.flatMap((a) => a.parts.map((x) => ({ x, run: a.run })));
   const chosen = everything.filter((v) => !runId || v.run.id === runId);
-  const rows = new Map<Id, PipeBillRow>();
+  const rows = new Map<Id, Pick<PipeBillRow, 'product' | 'count' | 'parts'>>();
   const seals = new Map<Id, PipeBill['seals'][number]>();
   const report = (code: PipeBillIssue, x: PlacedPipe) =>
     out.issues.push({ code, partId: x.part.id, mark: x.mark });
@@ -146,12 +148,12 @@ export function pipeBill(p: Project, runId?: Id): PipeBill {
     }
     if (part.plainMm !== null && part.from) continue;
     if (part.plainMm !== null) report('noSource', x);
-    const row = rows.get(product.id) ?? { product, count: 0, parts: [], packs: null };
+    const row = rows.get(product.id) ?? { product, count: 0, parts: [] };
     row.count += 1;
     row.parts.push({ partId: part.id, runId: run.id, mark: x.mark });
     rows.set(product.id, row);
     if (!stick) continue;
-    out.lengths.boughtMm += product.dims.lengthMm ?? 0;
+
     const own = pieces.filter((v) => v.x.part.from?.id === part.id);
     if (!part.trimMm && part.plainMm === null && !own.length) continue;
     const length = product.dims.lengthMm;
@@ -193,7 +195,11 @@ export function pipeBill(p: Project, runId?: Id): PipeBill {
   }
   out.rows = [...rows.values()].map((r) => {
     const size = r.product.packSize;
-    return { ...r, packs: size ? { size, count: Math.ceil(r.count / size) } : null };
+    const packs = size ? { size, count: Math.ceil(r.count / size) } : null;
+    const orderedCount = packs ? packs.size * packs.count : r.count;
+    if (isPipeStick(r.product.family))
+      out.lengths.boughtMm += orderedCount * (r.product.dims.lengthMm ?? 0);
+    return { ...r, packs, orderedCount, surplusCount: orderedCount - r.count };
   });
   out.seals = [...seals.values()];
   return out;

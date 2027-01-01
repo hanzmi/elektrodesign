@@ -4,11 +4,12 @@ import {
   type PipeBill,
   type PipeClash,
   type V3,
+  pipeBill,
   pipeStockBalance,
   savePipePassage,
 } from '@ed/geometry';
 import type { TFunction } from 'i18next';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
@@ -191,10 +192,12 @@ export function PassageForm({ x, detailed = false }: { x: PipeClash; detailed?: 
 }
 
 /** Nářez trubek, zbytky a nákup skutečných kusů. */
-export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
+export function PipeCuts({ a, bill: local }: { a: PipeAssembly; bill: PipeBill }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
   const { cut, stock } = p.pipework!;
+  const [whole, setWhole] = useState(false);
+  const bill = useMemo(() => (whole ? pipeBill(p) : local), [whole, p, local]);
   const sticks = p.pipework!.products.filter((x) => isPipeStick(x.family));
   const [productId, setProduct] = useState('');
   const [count, setCount] = useState<number | null>(1);
@@ -206,6 +209,16 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
       testId="pipe-cuts"
       summary={t('pipework.bill.title', { n: bill.cuts.filter((x) => x.cuts > 0).length })}
     >
+      <label>
+        <input
+          type="checkbox"
+          data-testid="pipe-buy-project"
+          checked={whole}
+          onChange={(e) => setWhole(e.target.checked)}
+        />
+        {t('pipework.bill.project')}
+      </label>
+      <p>{t(whole ? 'pipework.bill.combined' : 'pipework.bill.single')}</p>
       <p>
         {t('pipework.bill.lengths', {
           axis: fmt(bill.lengths.axisMm / 1000, 2),
@@ -217,6 +230,7 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
         <thead>
           <tr>
             <th>{t('pipework.bill.count')}</th>
+            <th>{t('pipework.bill.order')}</th>
             <th>{t('pipework.bill.product')}</th>
             <th>{t('pipework.bill.where')}</th>
           </tr>
@@ -226,7 +240,13 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
             <tr key={x.product.id}>
               <td>{x.count}</td>
               <td>
-                {x.product.name}
+                {x.orderedCount}
+                {x.surplusCount > 0 && (
+                  <small> {t('pipework.bill.surplus', { n: x.surplusCount })}</small>
+                )}
+              </td>
+              <td>
+                {[x.product.name, x.product.maker, x.product.code].filter(Boolean).join(' · ')}
                 {x.packs && (
                   <small>
                     {' '}
@@ -239,6 +259,7 @@ export function PipeCuts({ a, bill }: { a: PipeAssembly; bill: PipeBill }) {
           ))}
           {bill.seals.map((x) => (
             <tr key={x.profileId}>
+              <td>{x.count}</td>
               <td>{x.count}</td>
               <td>{t('foundation.assembly.seal', { name: x.name })}</td>
               <td>{x.parts.map((v) => v.mark).join(', ')}</td>

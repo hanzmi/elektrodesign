@@ -750,13 +750,13 @@ export function pipePartLines(p: Project): BomLine[] {
     label: x.mark,
     part: { kind: 'pipe' as const, id: x.partId, stage: null },
   });
-  for (const { product, count, parts, packs } of rows) {
+  for (const { product, count, parts, orderedCount } of rows) {
     const { name, code, maker, family } = product;
     const key = pipePartKey(product.id);
     for (const x of parts)
       add(key, { group: 'pipePart', family, name, code, maker }, 'ks', source(x));
     // počet vyšel z nářezu, obecný prořez se nepřidává
-    addPurchase(lines.get(key)!, count, packs ? packs.count * packs.size : count, 'plan');
+    addPurchase(lines.get(key)!, count, orderedCount, 'plan');
   }
   for (const { profileId, name, count, parts } of seals) {
     const key = `pipePart:seal/${profileId}`;

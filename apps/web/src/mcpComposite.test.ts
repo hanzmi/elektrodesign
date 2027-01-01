@@ -2063,7 +2063,7 @@ describe('propojení přístrojů ve dvou racích', () => {
     const profileId = project().pipework!.profiles[0]!.id;
     await edit([
       command('pipework.saveProduct', {
-        ...{ name: 'Trubka 1000', family: 'pipe', seal: 'included' },
+        ...{ name: 'Trubka 1000', family: 'pipe', seal: 'included', packSize: 4, code: 'KG-1000' },
         dims: { lengthMm: 1000, lengthKind: 'total' },
         ends: [
           { joint: 'spigot', profileId, cut: true },
@@ -2139,9 +2139,23 @@ describe('propojení přístrojů ve dvou racích', () => {
       expect.arrayContaining([1000, 1]),
     );
     expect(workbook.find((s) => s.name === 'Řezy potrubí')?.rows[1]?.[5]).toContain('K1.3');
+    expect(workbook.find((s) => s.name === 'Nákup potrubí')?.rows[1]?.slice(2, 8)).toEqual([
+      'KG-1000',
+      3,
+      4,
+      1,
+      4,
+      1,
+    ]);
     const cuts = (await view('pipeCuts')) as unknown as { buy: object[] };
     expect(cuts.buy).toMatchObject([
-      { name: 'Trubka 1000', count: 3, marks: ['K1.1', 'K1.2', 'K1.3'] },
+      {
+        name: 'Trubka 1000',
+        count: 3,
+        orderedCount: 4,
+        surplusCount: 1,
+        marks: ['K1.1', 'K1.2', 'K1.3'],
+      },
     ]);
     const bill = (await call('bill_of_materials', {})) as {
       items: { name: string; qty: number }[];

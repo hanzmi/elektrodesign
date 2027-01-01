@@ -585,6 +585,20 @@ function Fill({
       {found?.reason && (
         <p role="alert" data-testid="pipe-fill-reason">
           {t(`pipework.fill.reason.${found.reason}`)}
+          {found.nearest && (
+            <>
+              <br />
+              {t('pipework.fill.near')}{' '}
+              {[
+                found.nearest.shortByMm !== null &&
+                  t('pipework.fill.shortBy', { mm: fmt(found.nearest.shortByMm, 1) }),
+                found.nearest.overByMm !== null &&
+                  t('pipework.fill.overBy', { mm: fmt(found.nearest.overByMm, 1) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </>
+          )}
         </p>
       )}
       {found?.plans.some((x) => !x.minimumProven) && (
