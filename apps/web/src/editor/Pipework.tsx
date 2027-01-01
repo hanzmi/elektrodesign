@@ -2,6 +2,7 @@ import { type Id, type PipeRun, type PipeUse, effectiveRouteNodes } from '@ed/co
 import { pipePrices } from '@ed/electrical';
 import {
   type PipeAssembly,
+  addPipeParts,
   layPipeRun,
   pipeBill,
   pipeClashes,
@@ -468,9 +469,17 @@ function NewRun({
                   })}
                 </p>
               )}
-              {runs.some((r) =>
-                r.replaces.some((id) => p.routeEdges[id]?.routeId === from.split('/')[0]),
-              ) && <p role="alert">{t('pipework.split.boundary')}</p>}
+              {split.extension ? (
+                <p>
+                  {t('pipework.split.extend', {
+                    name: runs.find((r) => r.id === split.extension?.runId)?.name,
+                  })}
+                </p>
+              ) : (
+                runs.some((r) =>
+                  r.replaces.some((id) => p.routeEdges[id]?.routeId === from.split('/')[0]),
+                ) && <p role="alert">{t('pipework.split.boundary')}</p>
+              )}
               {split.parts.length > 0 && (
                 <details>
                   <summary>{t('pipework.split.order')}</summary>
@@ -500,11 +509,16 @@ function NewRun({
                 data-testid="pipe-split-use"
                 {...(!split.parts.length && { reason: t('pipework.split.nothing') })}
                 onClick={() => {
+                  if (split.extension) {
+                    dispatch(addPipeParts({ ...split.extension, parts: split.parts }));
+                    if (!useProjectStore.getState().commandError) onNew(split.extension.runId);
+                    return;
+                  }
                   dispatch(layPipeRun({ run: { ...split.run, name }, parts: split.parts }));
                   made();
                 }}
               >
-                {t('pipework.split.use')}
+                {t(split.extension ? 'pipework.split.append' : 'pipework.split.use')}
               </Action>
             </div>
           )}

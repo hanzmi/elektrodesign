@@ -10275,6 +10275,8 @@
       "coverage": "Nově zpracované úseky: {{done}} · Ve výkazu zůstane odhadem: {{left}}",
       "boundary": "Na trase už je sestava. Nová začíná v bodě nákresu. Zkontrolujte napojení hrdel a délky na rozhraní.",
       "order": "Pořadí dílů a řezy",
+      "extend": "Díly navážou na volný konec kolena v sestavě „{{name}}“. Délky počítáme od čela spoje.",
+      "append": "Prodloužit sestavu",
       "from": "Začátek trasy",
       "end": "{{name}}: konec {{x}}, {{y}}, výška {{z}}",
       "stop": "Dál to nejde: {{why}}{{angle}}",

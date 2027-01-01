@@ -316,6 +316,7 @@ function checkCut(work: Pipework, run: PipeRun, part: PipePart, product: PipePro
 }
 
 const addInput = z.strictObject({
+  replaceEdges: pipeRunFields.replaces.min(1).optional(),
   runId: id,
   on: pipePartSchema.shape.on,
   parts: z.array(partInput).min(1).max(1000),
@@ -323,7 +324,20 @@ const addInput = z.strictObject({
 /** Přidá jeden nebo víc navazujících dílů jako jeden krok zpět. */
 export const addPipeParts = defineCommand<z.infer<typeof addInput>>(
   'pipework.addParts',
-  (d, { runId, on, parts }, ctx) => putParts(d, runId, on, parts, ctx),
+  (d, { runId, on, parts, replaceEdges }, ctx) => {
+    if (replaceEdges) {
+      if (!on) throw new CommandError('Chybí konec pro pokračování trasy.');
+      const { run, part } = partOf(d, on.partId);
+      open(run, part);
+      if (run.id !== runId || part.marks.some((m) => m.end === on.end))
+        throw new CommandError('Pro pokračování vyberte volný konec stejné sestavy.');
+      const replaces = [...run.replaces, ...replaceEdges];
+      if (new Set(replaces).size !== replaces.length)
+        throw new CommandError('Úsek už je součástí sestavy.');
+      putRun(d, { id: runId, replaces }, () => ctx.ids.next());
+    }
+    putParts(d, runId, on, parts, ctx);
+  },
   addInput,
 );
 function putParts(

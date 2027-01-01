@@ -252,6 +252,23 @@ describe('rozložení nakreslené trasy', () => {
     const next = splitPipeRoute(k.p, { ...args, fromNodeId: corner })!;
     expect(next.run.replaces).toEqual(first.estimatedEdgeIds);
     expect(next.estimatedEdgeIds).toEqual([]);
+    const run = k.p.pipework!.runs[0]!;
+    expect(next.extension?.runId).toBe(run.id);
+    const last = run.parts.at(-1)!;
+    expect(next.extension?.on.partId).toBe(last.id);
+    const append = addPipeParts({ ...next.extension!, parts: next.parts });
+    k.run(setPipePart({ id: last.id, locked: true }));
+    expect(splitPipeRoute(k.p, { ...args, fromNodeId: corner })?.extension).toBeNull();
+    expect(() => k.run(append)).toThrow('zamčený');
+    expect(k.list[0]!.run.replaces).toHaveLength(1);
+    k.run(setPipePart({ id: last.id, locked: false }));
+    k.run(append);
+    expect(k.list).toHaveLength(1);
+    expect(k.list[0]!.run.replaces).toHaveLength(3);
+    const end = k.list[0]!.parts.at(-1)!.ends[1]!;
+    expect(end.at[0]).toBeCloseTo(2000, 2);
+    expect(end.at[1]).toBeCloseTo(4000, 2);
+    expect(k.list[0]!.parts[run.parts.length]!.ends[0]!.insertMm).toBe(60);
   });
   it('bez vhodného kolena se zastaví a řekne kde', () => {
     const k = kit();

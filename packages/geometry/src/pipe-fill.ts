@@ -17,6 +17,7 @@ import {
   pipePartEnds,
 } from './pipe-commands';
 import {
+  PIPE_FIT_MM,
   type PipeMate,
   type V3,
   gapTo,
@@ -491,6 +492,7 @@ function dogleg(
 }
 
 export interface PipeRouteSplit {
+  extension: { runId: Id; on: { partId: Id; end: number }; replaceEdges: Id[] } | null;
   boughtMm: number;
   restMm: number;
   /** Úseky zvolené trasy, které ve výkazu dál zůstávají odhadem. */
@@ -567,8 +569,43 @@ export function splitPipeRoute(
     startTarget: { kind: 'node', id: x.fromNodeId },
     replaces: [],
   };
+  // Bod nákresu je průsečík os kolena. Pro další řez je rozhodující skutečné čelo.
+  const matches = pipeAssemblies(p).flatMap((a) => {
+    if (
+      a.run.locked ||
+      a.run.use !== run.use ||
+      a.run.floorId !== run.floorId ||
+      a.run.from !== run.from ||
+      !a.run.replaces.some((id) => {
+        const edge = p.routeEdges[id];
+        return edge?.routeId === x.routeId && (edge.a === x.fromNodeId || edge.b === x.fromNodeId);
+      })
+    )
+      return [];
+    return a.ends.flatMap((on) => {
+      const part = a.parts.find((v) => v.part.id === on.partId)!;
+      const end = part.ends[on.end]!;
+      if (
+        part.part.locked ||
+        end.mark ||
+        part.product.family !== 'elbow' ||
+        end.spec.profileId !== x.profileId ||
+        end.spec.joint !== x.joint ||
+        dot(end.dir, d0) < 1 - 1e-9
+      )
+        return [];
+      const local = pipeLocalEnds(part.product, part.part);
+      if (local.gaps.length) return [];
+      const reach = Math.hypot(...local.ends[on.end]!.at);
+      if (Math.hypot(...minus(minus(end.at, scale(end.dir, reach)), points[0]!)) > PIPE_FIT_MM)
+        return [];
+      const tip = pipeMateAt(a, on, p.floors[start.floorId]!.elevationMm);
+      return tip ? [{ runId: a.run.id, on, tip }] : [];
+    });
+  });
+  const match = matches.length === 1 ? matches[0] : null;
   const kit = kitFor(p, { ...run, id: '' as Id } as unknown as PipeRun, prices);
-  let mate: PipeMate = {
+  let mate: PipeMate = match?.tip ?? {
     ...pipeStartFrame(run),
     at: points[0]!,
     spec: { ...run.startEnd!, depthMm: null },
@@ -652,6 +689,8 @@ export function splitPipeRoute(
       boughtMm: plan.boughtMm,
       restMm: plan.restMm,
     },
+    extension:
+      match && reached ? { runId: match.runId, on: match.on, replaceEdges: run.replaces } : null,
     gap: gapTo(mate.at, mate.dir, points.at(-1)!),
     ...{ joints: plan.joints, cuts: plan.cuts, priceCzk: plan.priceCzk },
   };

@@ -631,7 +631,7 @@ export const scenarios: Scenario[] = [
     automation: {
       proposePipeFill: {
         mcp: ['service_check'],
-        note: 'Varianty dílů k cíli: pipes.fill, vybranou uloží pipework.addParts.',
+        note: 'pipes.fill navrhne díly k cíli. pipes.split vrátí pro pokračování za kolenem pipework.addParts s replaceEdges, jinak pipework.layRun.',
       },
     },
   },

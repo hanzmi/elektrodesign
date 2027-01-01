@@ -186,7 +186,11 @@ export function pipeProposal(p: Project, q: Query) {
     const { run, parts, ...rest } = found;
     return {
       ...rest,
-      ...(parts.length && { command: { type: 'pipework.layRun', payload: { run, parts } } }),
+      ...(parts.length && {
+        command: found.extension
+          ? { type: 'pipework.addParts', payload: { ...found.extension, parts } }
+          : { type: 'pipework.layRun', payload: { run, parts } },
+      }),
     };
   }
   const runId = q.runId as Id | undefined;
