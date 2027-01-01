@@ -8,7 +8,7 @@
   flex-wrap: wrap;
   margin: 12px 0;
 }
-dialog.model3 .model-tools label {
+.model3 .model-tools label {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -61,7 +61,7 @@ dialog.model3 .model-tools label {
   font-weight: 700;
 }
 .model3 .model-detail form,
-dialog.model3 .model-detail label {
+.model3 .model-detail label {
   display: flex;
   flex-direction: row;
   justify-content: flex-start;
@@ -103,7 +103,7 @@ dialog.model3 .model-detail label {
   align-items: flex-start;
   gap: 12px;
 }
-dialog.model3 .conduit-layers label {
+.model3 .conduit-layers label {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -111,7 +111,7 @@ dialog.model3 .conduit-layers label {
   font-size: 14px;
   margin-bottom: 6px;
 }
-dialog.model3 .conduit-layers input {
+.model3 .conduit-layers input {
   width: 80px;
   flex-shrink: 0;
   border: 1px solid #839db4;
@@ -122,7 +122,7 @@ dialog.model3 .conduit-layers input {
   color: #972f14;
 }
 
-dialog.elevation.model3.full {
+.model-stage.full {
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -135,7 +135,7 @@ dialog.elevation.model3.full {
   border-radius: 0;
   box-sizing: border-box;
 }
-.model3.full .ui-window-body {
+.model3.full .model-content {
   display: flex;
   flex-direction: column;
 }
@@ -179,4 +179,42 @@ dialog.elevation.model3.full {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 6px;
+}
+.model-stage .model-layers-toggle {
+  display: none;
+}
+.model-conduits {
+  margin-top: 8px;
+}
+@media (max-width: 600px) {
+  .model-stage .model-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .model-stage .model-content > * {
+    flex-shrink: 0;
+  }
+  .model-stage .model-floor {
+    order: -4;
+    margin: 0;
+  }
+  .model-stage .model-content:has(.model-viewport) .model-viewport {
+    order: -3;
+    height: clamp(210px, calc(100% - 96px), 65dvh);
+    flex: none;
+  }
+  .model-stage .model-layers-toggle {
+    display: block;
+    order: -2;
+    width: 100%;
+    min-height: 36px;
+  }
+  .model-stage .model-tools[data-layers] {
+    order: -1;
+    margin: 0;
+  }
+  .model-stage .model-tools[data-layers='false'] {
+    display: none;
+  }
 }

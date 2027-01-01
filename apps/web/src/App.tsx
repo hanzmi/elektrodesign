@@ -59,6 +59,7 @@ import { HomePage } from './HomePage';
 import { useCatalog } from './catalog';
 import { CatalogCsv, CatalogPanel } from './editor/CatalogPanel';
 import { ProjectGuide, Welcome, RoomList } from './editor/ProjectGuide';
+import { ModelWorkspace } from './editor/BuildingPreview';
 import { Editor } from './editor/Editor';
 import { FloorPanel, FloorTabs, PropertiesPanel, ToolOptions } from './editor/Panels';
 import { BugReport } from './BugReport';
@@ -210,6 +211,20 @@ export function App() {
   const { catalog } = useCatalog();
   const setLibrary = useProjectStore((s) => s.setLibrary);
   const mainView = useProjectStore((s) => s.mainView);
+  const modelContext = JSON.stringify([
+    session,
+    profession,
+    home,
+    onSite,
+    mainView,
+    tool,
+    project.id,
+  ]);
+  const lastContext = useRef(modelContext);
+  useLayoutEffect(() => {
+    if (lastContext.current !== modelContext) useNavStore.setState({ model3: null });
+    lastContext.current = modelContext;
+  }, [modelContext]);
   const commandError = useProjectStore((s) => s.commandError);
   const proposalOpen = useProjectStore((s) => s.proposalOpen);
   const autoRouteOpen = useProjectStore((s) => s.autoRouteOpen);
@@ -688,6 +703,7 @@ export function App() {
         )}
 
         <div className="workspace" inert={busy}>
+          <ModelWorkspace />
           {!home && !onSite && !hasRibbonGallery(tool) && mainView === 'plan' && (
             <SidePanel side="left" label={t('app.toolsSidebar')}>
               {tool === 'equipment' ? (

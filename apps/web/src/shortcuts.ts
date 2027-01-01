@@ -11,7 +11,7 @@ export function ignoresProjectShortcuts(event: KeyboardEvent): boolean {
   if (event.defaultPrevented || event.isComposing) return true;
   const target = event.target;
   if (target instanceof HTMLElement && isEditable(target)) return true;
-  return modalOpen();
+  return modalOpen() || !!document.querySelector('.workspace > .model-stage');
 }
 
 /** Je otevřené okno, které zakrývá aplikaci? */

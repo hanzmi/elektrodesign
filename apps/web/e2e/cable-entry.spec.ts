@@ -48,7 +48,7 @@ test('kabel ke světlu jde vést stropem, kabel mezi spínači podlahou', async 
 
   // stejná volba je i ve 3D u vybraného prvku
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const dialog = page.getByRole('region', { name: '3D náhled stavby' });
   const canvas = dialog.locator('canvas');
   await expect(canvas).toBeVisible();
   const cables = dialog.getByTestId('model-cable');

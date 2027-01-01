@@ -1176,16 +1176,14 @@ test('překrývající se svislé pruty v 3D a ve výkazu výztuže', async ({ p
   );
   await page.goto('/');
   await expect(page.getByTestId('floors')).toBeVisible();
-  await page
-    .getByTestId('open-input')
-    .setInputFiles({
-      name: 'pruty.edc',
-      mimeType: 'application/octet-stream',
-      buffer: Buffer.from(saveEdc(state, { assets: {} })),
-    });
+  await page.getByTestId('open-input').setInputFiles({
+    name: 'pruty.edc',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(saveEdc(state, { assets: {} })),
+  });
   await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A');
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const dialog = page.getByRole('region', { name: '3D náhled stavby' });
   await dialog.getByLabel('Svislé pruty').check();
   await expect(dialog.getByTestId('model3-bars')).toContainText(
     /Zobrazeno [1-9]\d* prutů.*\([1-9]\d*\)/,

@@ -195,6 +195,7 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    // Přepnutí pracovní plochy a přechod kamery jsou místní stav zobrazení.
     // Zaměření otvoru a obrácení pohledu využívají opening.normal ze space_check.
     name: 'Náhled stavby ve 3D',
     files: [
