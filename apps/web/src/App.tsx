@@ -102,6 +102,9 @@ import { Notice } from './ui/controls';
 const ImportDialog = lazy(() =>
   import('./import/ImportDialog').then((m) => ({ default: m.ImportDialog })),
 );
+const DxfDevicesDialog = lazy(() =>
+  import('./import/DxfDevicesDialog').then((m) => ({ default: m.DxfDevicesDialog })),
+);
 
 export function App() {
   const { t } = useTranslation();
@@ -212,6 +215,8 @@ export function App() {
   const autoRouteOpen = useProjectStore((s) => s.autoRouteOpen);
   const importOpen = useProjectStore((s) => s.importOpen);
   const setImportOpen = useProjectStore((s) => s.setImportOpen);
+  const devicesFrom = useProjectStore((s) => s.devicesFrom);
+  const setDevicesFrom = useProjectStore((s) => s.setDevicesFrom);
   useEffect(() => {
     void loadCatalogLibrary().then(setLibrary);
   }, [setLibrary]);
@@ -449,7 +454,14 @@ export function App() {
   // klávesové zkratky ve stylu CAD
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (switching.current || importOpen || proposalOpen || ignoresProjectShortcuts(e) || e.altKey)
+      if (
+        switching.current ||
+        importOpen ||
+        devicesFrom ||
+        proposalOpen ||
+        ignoresProjectShortcuts(e) ||
+        e.altKey
+      )
         return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') {
@@ -667,6 +679,11 @@ export function App() {
         {importOpen && (
           <Suspense fallback={null}>
             <ImportDialog onClose={() => setImportOpen(false)} />
+          </Suspense>
+        )}
+        {devicesFrom && (
+          <Suspense fallback={null}>
+            <DxfDevicesDialog initial={devicesFrom} onClose={() => setDevicesFrom(null)} />
           </Suspense>
         )}
 

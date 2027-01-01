@@ -27,6 +27,7 @@ import {
   dxfMmPerPt,
   extractPdfPage,
   forkProfile,
+  groupBlocks,
   groupStyles,
   hasVectorDrawing,
   isBuiltInProfile,
@@ -58,6 +59,7 @@ import { isPdf } from './pdf-lazy';
 import { type RasterInfo, analyzeRaster, isLatestRaster } from './raster';
 import { NumberInput } from '../ui/number-field';
 import { Window } from '../ui/window';
+import { DxfNotes, DxfUnitSelect } from './DxfParts';
 
 /** Šířka náhledu listu v px (výška podle poměru stran; na obrazovce se přizpůsobí sloupci). */
 const PREVIEW_W = 900;
@@ -154,6 +156,8 @@ export function ImportDialog(props: { onClose: () => void }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Po importu DXF pokračovat přiřazením elektrických značek. */
+  const [withDevices, setWithDevices] = useState(true);
   const [library, setLibrary] = useState<ImportProfile[]>([]);
   const [profile, setProfile] = useState<ImportProfile | null>(null);
   /** mm na jednotku výkresu (bod listu PDF, u obrázku pixel). */
@@ -407,6 +411,10 @@ export function ImportDialog(props: { onClose: () => void }) {
     }
   };
 
+  const hasDevices = useMemo(() => {
+    const d = loaded?.dxf;
+    return !!d && groupBlocks(d.inserts, dxfMmPerPt(d, d.unit)).some((g) => g.suggestion);
+  }, [loaded?.dxf]);
   const groups = useMemo(() => (loaded ? groupStyles(loaded.page) : []), [loaded]);
   const pathsByKey = useMemo(() => {
     const m = new Map<string, PdfPath[]>();
@@ -684,6 +692,8 @@ export function ImportDialog(props: { onClose: () => void }) {
     );
     // nové podlaží se vykreslí až po přepnutí; žádost o přizpůsobení pohledu pošleme potom
     setTimeout(requestFit, 0);
+    if (loaded.dxf && hasDevices && withDevices)
+      useProjectStore.getState().setDevicesFrom({ fileName: loaded.fileName, dxf: loaded.dxf });
     props.onClose();
   };
 
@@ -798,23 +808,23 @@ export function ImportDialog(props: { onClose: () => void }) {
           <div className="import-side">
             <div className="import-measure">
               {loaded.dxf && (
-                <label>
-                  {t('import.dxf.unit')}{' '}
-                  <select
-                    data-testid="import-dxf-unit"
-                    value={dxfUnit ?? ''}
-                    onChange={(e) => applyScale(dxfMmPerPt(loaded.dxf!, e.target.value as DxfUnit))}
-                  >
-                    {!dxfUnit && <option value="">{t('import.dxf.measured')}</option>}
-                    {(Object.keys(DXF_UNITS) as DxfUnit[]).map((u) => (
-                      <option key={u} value={u}>
-                        {t(`import.dxf.units.${u}`)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <DxfUnitSelect
+                  value={dxfUnit}
+                  onChange={(u) => applyScale(dxfMmPerPt(loaded.dxf!, u))}
+                />
               )}
               {loaded.dxf && <DxfNotes dxf={loaded.dxf} />}
+              {hasDevices && (
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    data-testid="import-with-devices"
+                    checked={withDevices}
+                    onChange={(e) => setWithDevices(e.target.checked)}
+                  />
+                  {t('dxfDevices.afterPlan')}
+                </label>
+              )}
               {loaded.underlay === 'pdf' && !loaded.dxf && (
                 <label>
                   {t('import.scale')}{' '}
@@ -1161,34 +1171,6 @@ export function ImportDialog(props: { onClose: () => void }) {
         </div>
       )}
     </Window>
-  );
-}
-
-/** Co se z DXF nenačetlo nebo je odhad; uživatel to má vědět před převzetím. */
-function DxfNotes({ dxf }: { dxf: DxfDrawing }) {
-  const { t } = useTranslation();
-  const notes = [
-    ...(dxf.unitGuessed ? [t('import.dxf.guessed')] : []),
-    ...(dxf.external.length ? [t('import.dxf.external', { names: dxf.external.join(', ') })] : []),
-    ...(dxf.farAway ? [t('import.dxf.farAway', { n: dxf.farAway })] : []),
-    ...(dxf.unread.length
-      ? [
-          t('import.dxf.unread', {
-            list: dxf.unread
-              .slice(0, 6)
-              .map((u) => `${u.type} ${u.count}×`)
-              .join(', '),
-          }),
-        ]
-      : []),
-  ];
-  if (notes.length === 0) return null;
-  return (
-    <ul className="import-warnings" data-testid="import-dxf-notes">
-      {notes.map((n) => (
-        <li key={n}>{n}</li>
-      ))}
-    </ul>
   );
 }
 

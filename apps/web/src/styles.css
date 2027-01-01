@@ -402,6 +402,48 @@ footer {
   width: 100%;
   max-width: 100%;
 }
+.dxf-devices-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+}
+.modal .dxf-devices-unit select {
+  width: auto;
+}
+.dxf-devices-plans figure {
+  margin: 0;
+  min-width: 0;
+}
+.plan-canvas {
+  display: block;
+  box-sizing: border-box;
+  touch-action: none;
+}
+.dxf-devices-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+.dxf-devices-table th {
+  text-align: left;
+}
+.dxf-devices-table :is(td, th) {
+  padding: 3px 6px;
+  border-bottom: 1px solid #eee;
+}
+.dxf-devices-table .num {
+  text-align: right;
+}
+.dxf-devices-table tr.muted strong {
+  font-weight: normal;
+}
+.dxf-devices-table select {
+  width: 100%;
+  min-width: 11rem;
+}
+.dxf-devices-table input {
+  width: 6em;
+}
 .import-zoom {
   display: flex;
   flex-wrap: wrap;

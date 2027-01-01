@@ -67,8 +67,10 @@ export function copyPanelDeviceLabel(p: Project, source: PanelDevice): string {
 }
 
 /** Výchozí označení nového rozvaděče: RP, pak R2, R3… (uživatel přepíše). */
-export function nextPanelLabel(p: Project): string {
-  const used = new Set(Object.values(p.panels).map((x) => x.label));
+export const nextPanelLabel = (p: Project): string =>
+  freePanelLabel(new Set(Object.values(p.panels).map((x) => x.label)));
+
+export function freePanelLabel(used: ReadonlySet<string>): string {
   if (!used.has('RP')) return 'RP';
   for (let n = 2; ; n++) if (!used.has(`R${n}`)) return `R${n}`;
 }

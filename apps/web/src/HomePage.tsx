@@ -27,6 +27,9 @@ import { Action, Notice, Switcher } from './ui/controls';
 const FloorDrawingDialog = lazy(() =>
   import('./export/FloorDrawingDialog').then((m) => ({ default: m.FloorDrawingDialog })),
 );
+const DxfDevicesDialog = lazy(() =>
+  import('./import/DxfDevicesDialog').then((m) => ({ default: m.DxfDevicesDialog })),
+);
 const LabelsImportDialog = lazy(() =>
   import('./import/LabelsImportDialog').then((m) => ({ default: m.LabelsImportDialog })),
 );
@@ -195,7 +198,7 @@ function McpStatus() {
 
 function Imports(props: { onCatalog: () => void; onDone: () => void }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState<'labels' | 'panel' | 'ifc' | null>(null);
+  const [open, setOpen] = useState<'labels' | 'devices' | 'panel' | 'ifc' | null>(null);
   const setImportOpen = useProjectStore((s) => s.setImportOpen);
   const setMainView = useProjectStore((s) => s.setMainView);
   const floorId = useProjectStore((s) => s.floorId);
@@ -204,7 +207,7 @@ function Imports(props: { onCatalog: () => void; onDone: () => void }) {
   const [before, setBefore] = useState<Project | null>(null);
   const importOpen = useProjectStore((s) => s.importOpen);
   const { onDone } = props;
-  const start = (what: 'plan' | 'labels' | 'panel') => {
+  const start = (what: 'plan' | 'labels' | 'devices' | 'panel') => {
     setBefore(useProjectStore.getState().project);
     if (what === 'plan') setImportOpen(true);
     else setOpen(what);
@@ -234,6 +237,11 @@ function Imports(props: { onCatalog: () => void; onDone: () => void }) {
       <ul className="home-list">
         <Item id="planImport" reason={noFloor}>
           <Action data-testid="import-open" reason={noFloor} onClick={() => start('plan')}>
+            {t('home.choose')}
+          </Action>
+        </Item>
+        <Item id="dxfDevices" reason={noFloor}>
+          <Action data-testid="dxf-devices-open" reason={noFloor} onClick={() => start('devices')}>
             {t('home.choose')}
           </Action>
         </Item>
@@ -271,6 +279,7 @@ function Imports(props: { onCatalog: () => void; onDone: () => void }) {
       </ul>
       <Suspense fallback={null}>
         {open === 'labels' && <LabelsImportDialog onClose={close} />}
+        {open === 'devices' && <DxfDevicesDialog onClose={close} />}
         {open === 'panel' && panelId && <PanelImportDialog panelId={panelId} onClose={close} />}
         {open === 'ifc' && <IfcDialog onClose={() => setOpen(null)} />}
       </Suspense>

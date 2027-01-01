@@ -428,6 +428,27 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'Prvky z výkresu DXF',
+    files: [
+      'import/DxfDevicesDialog.tsx',
+      'import/DxfParts.tsx',
+      'import/PlanCanvas.tsx',
+      'import/dxfCircuits.ts',
+      'import/blockPrefs.ts',
+    ],
+    tools: ['list_devices', 'preview_add_devices'],
+    commands: [],
+    automation: {
+      planDrawingDevices: { except: LOCAL_FILE },
+    },
+    inputs: {
+      'import/DxfDevicesDialog.tsx': [
+        { what: 'výkres DXF', way: { except: LOCAL_FILE } },
+        { what: 'seznam svítidel', way: { except: LOCAL_FILE } },
+      ],
+    },
+  },
+  {
     name: 'Import rozvaděče a popisů obvodů',
     files: ['import/PanelImportDialog.tsx', 'import/LabelsImportDialog.tsx'],
     tools: ['list_circuits', 'read_project_section'],

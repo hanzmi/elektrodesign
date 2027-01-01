@@ -1,3 +1,4 @@
+import type { DxfDrawing } from '@ed/import';
 import type { PipeSpec } from '@ed/geometry';
 import type { UnitKind } from '@ed/core';
 import type { DisciplineId } from '@ed/lowvoltage';
@@ -227,6 +228,9 @@ interface ProjectStore {
   /** Dialog importu půdorysu je otevřený (tlačítko v ribbonu). */
   importOpen: boolean;
   setImportOpen: (open: boolean) => void;
+  /** Výkres z importu půdorysu, ze kterého se mají přiřadit ještě elektrické značky. */
+  devicesFrom: { fileName: string; dxf: DxfDrawing } | null;
+  setDevicesFrom: (from: { fileName: string; dxf: DxfDrawing } | null) => void;
 }
 
 export const HOME_VIEWS = ['files', 'import', 'export', 'settings'] as const;
@@ -422,6 +426,8 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     proposalOpen: false,
     importOpen: false,
     setImportOpen: (importOpen) => set({ importOpen }),
+    devicesFrom: null,
+    setDevicesFrom: (devicesFrom) => set({ devicesFrom }),
     setProposalOpen: (proposalOpen) =>
       set({
         proposalOpen,

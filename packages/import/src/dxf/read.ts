@@ -37,6 +37,8 @@ export interface DxfFile {
   lineTypes: Map<string, number[]>;
   blocks: Map<string, DxfBlock>;
   entities: DxfRecord[];
+  /** Upravené kopie dynamických bloků (*U12) → jméno předlohy. */
+  dynamic: Map<string, string>;
 }
 
 /** dwg = výkres je DWG, binary = binární DXF, format = není DXF, empty = nic k načtení, size = příliš velký. */
@@ -114,7 +116,8 @@ function records(text: string): DxfRecord[] {
     }
     // vložený objekt opakuje kódy entity s jiným významem
     if (code === 101) embedded = true;
-    if (!current || embedded || code >= 999) continue;
+    // rozšířená data se čtou jen u bloků: dynamický blok v nich odkazuje na svou předlohu
+    if (!current || embedded || (code >= 999 && current.type !== 'BLOCK_RECORD')) continue;
     current.g.push([code, value.includes('\\U+') ? unescape(value) : value]);
   }
   return out;
@@ -130,7 +133,10 @@ export function readDxf(bytes: Uint8Array): DxfFile {
     lineTypes: new Map(),
     blocks: new Map(),
     entities: [],
+    dynamic: new Map(),
   };
+  const handles = new Map<string, string>();
+  const copies: { name: string; of: string }[] = [];
   let section = '';
   let block: DxfBlock | null = null;
   for (const r of records(decode(bytes))) {
@@ -157,6 +163,12 @@ export function readDxf(bytes: Uint8Array): DxfFile {
         // vypnutá vrstva má zápornou barvu, zmrazená příznak 1
         hidden: color < 0 || (num(r, 70) & 1) === 1,
       });
+    } else if (section === 'TABLES' && r.type === 'BLOCK_RECORD') {
+      const name = first(r, 2)?.trim() ?? '';
+      handles.set(nameKey(first(r, 5)?.trim() ?? ''), name);
+      const tag = r.g.findIndex((x) => x[0] === 1001 && x[1].trim() === 'AcDbBlockRepBTag');
+      const of = tag < 0 ? undefined : r.g.slice(tag).find((x) => x[0] === 1005)?.[1];
+      if (of) copies.push({ name, of: nameKey(of.trim()) });
     } else if (section === 'TABLES' && r.type === 'LTYPE') {
       file.lineTypes.set(
         nameKey(first(r, 2)?.trim() ?? ''),
@@ -175,6 +187,10 @@ export function readDxf(bytes: Uint8Array): DxfFile {
       } else if (r.type === 'ENDBLK') block = null;
       else block?.entities.push(r);
     } else if (section === 'ENTITIES') file.entities.push(r);
+  }
+  for (const c of copies) {
+    const of = handles.get(c.of);
+    if (of) file.dynamic.set(nameKey(c.name), of);
   }
   return file;
 }
