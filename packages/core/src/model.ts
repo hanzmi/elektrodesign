@@ -28,7 +28,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 81;
+export const SCHEMA_VERSION = 82;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';

@@ -1,6 +1,7 @@
 import { type Id, type Project, type Point, effectiveRouteNodes } from '@ed/core';
 import { applyPlacement } from './calibration';
 import { foundationTakeoff } from './foundation';
+import { shapePolygon } from './foundation-slab';
 import { interiorPoint } from './interior';
 import { wallOutlines } from './outline';
 import { floorWalls } from './plan';
@@ -125,6 +126,21 @@ export function foundationPlan(p: Project) {
     const x = p.foundation!.features.find((y) => y.id === id);
     return x ? [{ id, kind: x.kind, name: x.name, polygon: polygon.map(toBase) }] : [];
   });
+  /** Místní plochy vrstev, terénu a vlastní jámy. */
+  const f0 = p.foundation;
+  const places = [
+    ...(f0?.layers ?? []).flatMap((l) => [
+      ...(l.area ?? []).map((shape) => ({ level: 'layers' as const, name: l.name, shape })),
+      ...(l.zones ?? []).map(({ name, shape }) => ({
+        level: 'layers' as const,
+        name: name || l.name,
+        shape,
+      })),
+    ]),
+    ...[...(f0?.dig?.grounds ?? []), ...(f0?.dig?.pits ?? [])].map(({ name, shape }) => ({
+      ...{ level: 'strips' as const, name, shape },
+    })),
+  ].map(({ shape, ...x }) => ({ ...x, polygon: shapePolygon(shape).map(toBase) }));
   /** Obvodové a nosné stěny bez pasu, které uživatel vědomě nevynechal. */
   const uncovered = t.issues.find((x) => x.code === 'uncovered')?.wallIds ?? [];
   const nodes = effectiveRouteNodes(p);
@@ -195,6 +211,7 @@ export function foundationPlan(p: Project) {
     polygons,
     sides,
     features,
+    places,
     crossings,
     routes,
     lowerFaceMm,

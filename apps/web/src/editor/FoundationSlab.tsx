@@ -27,7 +27,9 @@ const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFracti
 export interface SlabTool {
   kind: 'point' | 'polygon';
   /** Co se kreslí; podle toho se zvýrazní tlačítko. */
-  what: 'outline' | 'feature';
+  what: 'outline' | 'feature' | 'place';
+  /** Seznam míst, do kterého se kreslí. */
+  list?: string;
   onDone: (points: Point[]) => void;
 }
 export interface SlabView {

@@ -92,15 +92,22 @@ export function LayerSupply({
               testId="supply-value"
               onCommit={(value) => set({ value })}
             />
-            {(['densityTm3', 'truckM3', 'truckT', 'stepT'] as const).map((k) => (
+            {(['densityTm3', 'truckM3', 'truckT', 'stepT', 'stepM3'] as const).map((k) => (
               <OptionalNumberField
                 key={k}
                 label={t(`foundation.supply.${k}`)}
                 min={0.01}
-                value={supply[k]}
+                value={supply[k] ?? null}
                 placeholder={t('foundation.unset')}
                 testId={`supply-${k}`}
-                onCommit={(v) => set({ [k]: v })}
+                // zaokrouhluje se jen v jedné jednotce
+                onCommit={(v) =>
+                  set({
+                    [k]: v,
+                    ...(v && k === 'stepT' && { stepM3: null }),
+                    ...(v && k === 'stepM3' && { stepT: null }),
+                  })
+                }
               />
             ))}
             <NumberField

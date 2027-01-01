@@ -82,6 +82,23 @@ function RoomLabel({
   );
 }
 
+/** Místní plocha vrstvy, terénu nebo vlastní jáma. */
+function PlaceShape({ place: x, px }: { place: FoundationPlan['places'][number]; px: number }) {
+  return (
+    <polygon
+      points={points(x.polygon)}
+      data-testid="base-place"
+      fill="#d08c2c2e"
+      stroke="#8a5a12"
+      strokeWidth={px * 1.5}
+      strokeDasharray={`${px * 8} ${px * 4}`}
+      pointerEvents="none"
+    >
+      <title>{x.name}</title>
+    </polygon>
+  );
+}
+
 function Drawing({
   plan,
   level,
@@ -122,6 +139,10 @@ function Drawing({
           />
         ))}
       {(level.kind === 'slab' || level.kind === 'layers') &&
+        plan.places
+          .filter((x) => x.level === 'layers' && level.kind === 'layers')
+          .map((x, i) => <PlaceShape key={i} place={x} px={px} />)}
+      {(level.kind === 'slab' || level.kind === 'layers') &&
         plan.features.map((x) => (
           <polygon
             key={x.id}
@@ -149,6 +170,10 @@ function Drawing({
             strokeWidth={px * 1.25}
           />
         ))}
+      {strips &&
+        plan.places
+          .filter((x) => x.level === 'strips')
+          .map((x, i) => <PlaceShape key={i} place={x} px={px} />)}
       {plan.routes
         .filter((r) =>
           earth

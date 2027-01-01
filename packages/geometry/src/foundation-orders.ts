@@ -42,10 +42,17 @@ export function supplyOf(compactedM3: number, s: FoundationSupply): SupplyResult
   const density = s.densityTm3;
   const tons = net === null ? compactedM3 * s.value : density && net * density;
   const reserve = 1 + s.reservePct / 100;
-  // zaokrouhlení v tunách a rezerva se uplatní jen tady
-  const orderT = tons === null ? null : roundUp(tons * reserve, s.stepT);
+  // zaokrouhlení v tunách nebo sypaných m³ a rezerva se uplatní jen tady
+  const byVolume = s.stepM3 && net !== null ? roundUp(net * reserve, s.stepM3) : null;
+  const orderT =
+    byVolume !== null
+      ? density && byVolume * density
+      : tons === null
+        ? null
+        : roundUp(tons * reserve, s.stepT);
   const orderM3 =
-    orderT !== null && density ? orderT / density : net === null ? null : net * reserve;
+    byVolume ??
+    (orderT !== null && density ? orderT / density : net === null ? null : net * reserve);
   const missing: SupplyResult['missing'] = [
     ...(density ? [] : ['density' as const]),
     ...(s.truckM3 && s.truckT ? [] : ['truck' as const]),

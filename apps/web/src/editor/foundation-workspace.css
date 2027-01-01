@@ -310,6 +310,7 @@
 }
 .base-fields :is(.base-volume, .base-line) {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   margin-top: 10px;
   text-align: left;
@@ -334,6 +335,13 @@
 }
 .base-fields .ui-table {
   font-size: 12px;
+}
+.base-fields .foundation .ui-table td .field {
+  width: 100%;
+}
+.base-fields .foundation .ui-table td :is(.fui-Input, input) {
+  min-width: 0;
+  width: 100%;
 }
 .base-fields .ui-table :is(td, th) {
   white-space: normal;

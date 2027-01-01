@@ -164,3 +164,5 @@ Kde se původní název záměrně ponechává a proč, popisuje [ux/UX-B4.md](u
 **Uzemnění, hromosvod a pospojování.** Výkres → Elektro → Uzemnění nakreslí zemnič, jímací vedení, svody a pospojování. Ukáže, co není spojené, porovná svody a odpor se zadanými mezemi a přidá vodiče do výkazu. Podrobnosti jsou v [uzemneni.md](uzemneni.md).
 
 **Návrh zapojení a tras i v jednoduchém režimu.** Navrhnout zapojení a Navrhnout trasy jsou přímo na liště Výkresu, úplný režim kvůli nim není potřeba. Do něj teď vede tlačítko Všechny nástroje vpravo na liště.
+
+**Výkopy a štěrk podle skutečnosti.** V Základech jde výkop pasu rozšířit pro práci, zadat místní výšku terénu a jámy. Vrstva pod deskou může být jen v části plochy, třeba v garáži, nebo mít místně jinou tloušťku. Objednávka štěrku se zaokrouhlí i na m³. Pas z tvarovek jde rozdělit na litou část a tvarovky s náhledem množství. Po smazání stěny pas převezme její poslední tvar. Projekt uložený touto verzí starší verze aplikace neotevře.
