@@ -1,6 +1,7 @@
 import type { Id, Project, Point } from '@ed/core';
 import {
   type BuildingModel,
+  type OpeningView,
   type Solid,
   type SolidKind,
   type SpaceIssue,
@@ -77,6 +78,7 @@ export function BuildingSection(props: {
   cables: readonly RoutedCable[];
   items: readonly SpaceItem[];
   /** Místo, kterým řez vede po otevření. */
+  opening?: OpeningView | null;
   frame?: Id;
   focus: SpaceItem | null;
   /** Řez konstrukcí skrz připnutý bod, v osách projektu. */
@@ -116,7 +118,9 @@ export function BuildingSection(props: {
     };
   }, [model, faces, roofs]);
   // řez kolmo ke stěně ukáže prostup v celé tloušťce
+  const opening = focus ? null : props.opening;
   const [freeAxis, setAxis] = useState<'x' | 'y'>(() => {
+    if (opening) return Math.abs(opening.normal.x) > Math.abs(opening.normal.y) ? 'x' : 'y';
     const w = focus?.wallId ? p.walls[focus.wallId] : undefined;
     const [a, b] = [p.wallNodes[w?.startNode as never], p.wallNodes[w?.endNode as never]];
     if (!a || !b || !w) return 'x';
@@ -126,10 +130,11 @@ export function BuildingSection(props: {
   });
   const axis = pin?.axis ?? freeAxis;
   const [share, setShare] = useState(() => {
-    if (!focus) return 50;
+    if (!focus && !opening) return 50;
     const o = axis === 'x' ? 'y' : 'x';
     return (
-      ((scenePoint(p, focus.floorId, focus, frame)[o] - box[o][0]) * 100) /
+      (((focus ? scenePoint(p, focus.floorId, focus, frame) : opening!.center)[o] - box[o][0]) *
+        100) /
       (box[o][1] - box[o][0] || 1)
     );
   });

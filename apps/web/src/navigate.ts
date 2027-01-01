@@ -392,10 +392,8 @@ export function openLighting() {
 
 /** 3D náhled podlaží; vybranou stěnu zvýrazní, u prvku ukáže podrobnosti. */
 export function openModel3() {
-  const { floorId, selection: s, project: p } = useProjectStore.getState();
-  if (!floorId) return;
-  const focus = s?.kind === 'opening' ? (p.openings[s.id]?.wallId ?? null) : (s?.id ?? null);
-  useNavStore.setState({ model3: { floorId, focus } });
+  const { floorId, selection } = useProjectStore.getState();
+  if (floorId) useNavStore.setState({ model3: { floorId, focus: selection?.id ?? null } });
 }
 
 /** Posun a měřítko výkresu; zapisuje je editor. */

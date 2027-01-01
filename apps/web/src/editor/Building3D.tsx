@@ -23,6 +23,8 @@ import {
 import type { Id, PathPoint, Opening } from '@ed/core';
 import {
   type BuildingModel,
+  openingViews,
+  type OpeningView,
   foundationRebar,
   type VerticalBar,
   sceneModel,
@@ -116,18 +118,44 @@ function VerticalBars({
   );
 }
 
-function Fit({ radius }: { radius: number }) {
+function Fit({
+  radius,
+  opening,
+  center,
+  el,
+  side,
+}: {
+  radius: number;
+  opening: OpeningView | null;
+  center: XYZ;
+  el: number;
+  side: number;
+}) {
+  const x = opening ? opening.center.x + center[0] : 0,
+    y = opening ? (opening.z0 + opening.z1) / 2 - el + center[1] : 0,
+    z = opening ? opening.center.y + center[2] : 0;
   const { width, height } = useThree((s) => s.size);
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   useLayoutEffect(() => {
     const distance = radius * 2.85 * Math.max(1, height / Math.max(1, width));
     camera.position.set(1.12, 1.95, 1.72).setLength(distance);
-    camera.lookAt(0, 0, 0);
+    if (opening) {
+      const d =
+        1.85 *
+        Math.max((opening.widthMm * height) / Math.max(1, width), opening.z1 - opening.z0, 700);
+      camera.position.set(
+        x + side * d * opening.normal.x,
+        y + d * 0.06,
+        z + side * d * opening.normal.y,
+      );
+    }
+    camera.lookAt(x, y, z);
     invalidate();
-  }, [camera, invalidate, radius, width, height]);
+  }, [camera, invalidate, radius, width, height, opening, x, y, z, side]);
   return (
     <OrbitControls
+      target={[x, y, z]}
       makeDefault
       enableDamping={false}
       minPolarAngle={0.05}
@@ -233,6 +261,10 @@ export default function Model({
   const p = useProjectStore((s) => s.project);
   const [id, choose] = useState(initial);
   const { list } = useCables();
+  const opening = useMemo(() => {
+    const o = target && openingViews(p, id)(target);
+    return o && o.floorId === id ? o : null;
+  }, [p, id, target]);
   const building = useMemo(() => sceneModel(p, id), [p, id]);
   const report = useSpaceCheck(p, list);
   const [view, setView] = useState<'3d' | 'section'>('3d');
@@ -270,6 +302,7 @@ export default function Model({
       {view === 'section' ? (
         building.solids.length ? (
           <BuildingSection
+            opening={opening}
             frame={id}
             key={id + (focus?.key ?? '')}
             project={p}
@@ -287,6 +320,7 @@ export default function Model({
           id={id}
           building={building}
           report={report}
+          opening={opening}
           target={target}
           onLeave={onLeave}
         />
@@ -307,6 +341,7 @@ export default function Model({
   );
 }
 function Floor({
+  opening,
   id,
   building,
   report,
@@ -315,6 +350,7 @@ function Floor({
 }: {
   id: Id;
   building: BuildingModel;
+  opening: OpeningView | null;
   report: SpaceReport;
   target: Id | null;
   onLeave: () => void;
@@ -330,6 +366,7 @@ function Floor({
     return panel?.label || d?.label || (d ? (byCode.get(d.catalogCode)?.name ?? '?') : '?');
   };
   const [hidden, hide] = useState<Id[]>([]);
+  const [side, setSide] = useState(1);
   const [reset, setReset] = useState(0);
   const [selected, pick] = useState<Id | null>(() =>
     target && p.devices[target]?.floorId === id ? target : null,
@@ -338,7 +375,7 @@ function Floor({
   const [flags, toggle] = useState({
     roof: false,
     covering: !!target && !!p.roofs?.some((r) => r.id === target),
-    ghost: true,
+    ghost: !opening,
     devices: true,
     wires: true,
     routes: true,
@@ -584,12 +621,36 @@ function Floor({
               {t('model3.' + k)}
             </label>
           ))}
+        {opening && (
+          <>
+            <button
+              data-testid="focus-opening"
+              onClick={() => {
+                hide(hidden.filter((w) => w !== opening.wallId));
+                setSide(1);
+                setReset(reset + 1);
+              }}
+            >
+              {t('model3.opening', { w: opening.widthMm, h: opening.z1 - opening.z0 })}
+            </button>
+            <button
+              data-testid="reverse-opening"
+              onClick={() => {
+                hide(hidden.filter((w) => w !== opening.wallId));
+                setSide(side === -1 ? 1 : -1);
+              }}
+            >
+              {t('model3.reverse')}
+            </button>
+          </>
+        )}
         <button disabled={!hidden.length} onClick={() => hide([])}>
           {t('model3.restore', { n: hidden.length })}
         </button>
         <button
           onClick={() => {
             setReset(reset + 1);
+            setSide(0);
             hide([]);
             pick(null);
             toggle({
@@ -644,10 +705,37 @@ function Floor({
             gl.localClippingEnabled = true;
           }}
         >
-          <Fit key={reset} radius={r} />
+          <Fit
+            key={reset}
+            radius={r}
+            opening={side ? opening : null}
+            side={side}
+            center={model.center}
+            el={p.floors[id]!.elevationMm}
+          />
           <hemisphereLight args={['#ffffff', '#c2ceda', 1.8]} />
           <directionalLight position={[4, 9, 5]} intensity={1.9} />
           <group position={model.center}>
+            {opening && !!side && !hidden.includes(opening.wallId) && (
+              <mesh
+                position={[
+                  opening.center.x,
+                  (opening.z0 + opening.z1) / 2 - p.floors[id]!.elevationMm,
+                  opening.center.y,
+                ]}
+                rotation-y={Math.atan2(opening.normal.x, opening.normal.y)}
+              >
+                <boxGeometry
+                  args={[
+                    opening.widthMm,
+                    opening.z1 - opening.z0,
+                    p.walls[opening.wallId]!.thicknessMm + 6,
+                  ]}
+                />
+                <meshBasicMaterial transparent opacity={0.07} color="#00ad97" depthWrite={false} />
+                <Edges color="#008773" />
+              </mesh>
+            )}
             {flags.ifc && ifc && place && (
               <IfcModelMesh
                 mesh={ifc}
