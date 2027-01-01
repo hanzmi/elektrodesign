@@ -239,7 +239,7 @@ test('3D zobrazí rozvaděč bez výšky a po jejím nastavení přepočítá p�
   await page.getByLabel('Výška středu rozvaděče').fill('1400');
   await page.getByText('Uložit výšku').click();
   await expect(pin).not.toContainText('?');
-  await page.getByRole('dialog', { name: '3D náhled stavby' }).getByText('Zavřít').click();
+  await page.getByRole('region', { name: '3D náhled stavby' }).getByText('Zavřít').click();
   await expect(length).toContainText('5,1 m');
 });
 
@@ -251,7 +251,7 @@ test('3D skladba kontroluje hloubku a přepočítá délku kabelu', async ({ pag
   const length = page.getByTestId('cable-length-power');
   await expect(length).toContainText('2,2 m');
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const dialog = page.getByRole('region', { name: '3D náhled stavby' });
   await dialog.getByText(/Skladba podlahy a stropu/).click();
   await dialog.getByLabel(/Hloubka osy kabelu/).fill('80');
   const save = dialog.getByText('Uložit skladbu');

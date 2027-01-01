@@ -842,7 +842,7 @@ test('HST po změně z okna začíná u podlahy a starší otvor lze opravit ve 
   await sill.fill('900');
   await sill.press('Enter');
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const dialog = page.getByRole('region', { name: '3D náhled stavby' });
   const input = dialog.getByLabel('Výška od podlahy (mm)');
   await expect(input).toHaveValue('2400');
   await input.fill('2450');

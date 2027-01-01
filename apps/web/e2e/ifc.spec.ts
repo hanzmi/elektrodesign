@@ -111,7 +111,7 @@ test('IFC: celý model se vloží do 3D i s tvarem, který převzít nejde', asy
   await dialog.getByRole('button', { name: 'Zavřít' }).click();
   await ribbonTab(page, 'Půdorys');
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const view = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const view = page.getByRole('region', { name: '3D náhled stavby' });
   await expect(view.getByLabel('Model IFC')).toBeChecked();
   const types = view.getByTestId('ifc-types');
   await expect(types.getByRole('checkbox')).not.toHaveCount(0);

@@ -224,7 +224,7 @@ test('parapet je nad čistou podlahou, nezávisle na hloubce kabelu', async ({ p
   await setOpeningKind(page, 'window');
   await clickMm(page, 2100, 0);
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const model = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const model = page.getByRole('region', { name: '3D náhled stavby' });
   await model.getByText(/Skladba podlahy a stropu/).click();
   await model.getByLabel('Tloušťka skladby (mm)').first().fill('230');
   await model.getByLabel(/Hloubka osy kabelu/).fill('80');
@@ -268,7 +268,7 @@ test('garáž má vlastní skladbu a společná stěna nabízí obě strany', as
   await ceiling.press('Enter');
   await expect(field).toHaveValue('120');
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const model = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const model = page.getByRole('region', { name: '3D náhled stavby' });
   await model.getByText(/Skladba podlahy a stropu/).click();
   await model.getByLabel('Tloušťka skladby (mm)').first().fill('230');
   await model.getByLabel('Tloušťka skladby (mm)').last().fill('280');

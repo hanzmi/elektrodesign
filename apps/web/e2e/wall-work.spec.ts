@@ -148,12 +148,12 @@ test('od stěny ke skladbě podlaží i místnosti a do 3D a zpět', async ({ pa
 
   // 3D zvýrazní vybranou stěnu a zavření nechá výběr být
   await card.getByTestId('wall-model3').click();
-  const model = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const model = page.getByRole('region', { name: '3D náhled stavby' });
   await expect(model.getByTestId('model3-wall')).toContainText('vybraná stěna');
   await expect(model.locator('canvas')).toBeVisible();
-  // dlouhá nápověda se zalomí, okno se neposouvá do strany
+  // dlouhá nápověda se zalomí, pracovní plocha se neposouvá do strany
   await expect
-    .poll(() => model.locator('.ui-window-body').evaluate((e) => e.scrollWidth - e.clientWidth))
+    .poll(() => model.locator('.model-content').evaluate((e) => e.scrollWidth - e.clientWidth))
     .toBe(0);
   await page.waitForTimeout(500);
   await shot(page, '3d');

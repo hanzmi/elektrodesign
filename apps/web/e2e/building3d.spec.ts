@@ -16,7 +16,7 @@ test('3D náhled zobrazí podlaží a umožní skrýt stěnu', async ({ page }) 
   await page.getByTestId('room-design').click();
   await page.getByTestId('room-apply').click();
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const dialog = page.getByRole('region', { name: '3D náhled stavby' });
   const canvas = dialog.locator('canvas');
   await expect(canvas).toBeVisible();
   const bands = dialog.getByLabel('Instalační zóny');
@@ -53,7 +53,7 @@ test('3D náhled jde otevřít na celou obrazovku a Esc ho jen zmenší', async 
     true,
   );
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const dialog = page.getByRole('region', { name: '3D náhled stavby' });
   const canvas = dialog.locator('canvas');
   await expect(canvas).toBeVisible();
   const viewport = dialog.locator('.model-viewport');
@@ -110,7 +110,7 @@ test('řez, celá stavba, prostup potrubí se schválením a skok na místo', as
   await expect(page.getByTestId('route-capacity')).toHaveCount(0);
 
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const dialog = page.getByRole('region', { name: '3D náhled stavby' });
   await dialog.getByLabel('Celá stavba').check();
   await dialog.getByTestId('space-summary').click();
   const row = dialog.getByTestId('space-wall').first();
@@ -139,7 +139,7 @@ test('A1 – otočené patro s garáží v náhledu a řezu', async ({ page }) =
   await page.getByTestId('open-input').setInputFiles('../../fixtures/twin/house.edc');
   await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A1');
   await page.getByRole('button', { name: '3D', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  const dialog = page.getByRole('region', { name: '3D náhled stavby' });
   await dialog.getByLabel('Celá stavba').check();
   await expect(dialog.locator('canvas').first()).toBeVisible();
   await dialog.getByTestId('space-view-section').click();
@@ -164,7 +164,7 @@ test('A2 – vybraný otvor ve 3D a řezu po návratu', async ({ page }) => {
   await clickMm(page, 2500, 0);
   for (let i = 0; i < 5; i++) {
     await page.getByRole('button', { name: '3D', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+    const dialog = page.getByRole('region', { name: '3D náhled stavby' });
     await expect(dialog.getByTestId('focus-opening')).toBeVisible();
     await dialog.getByTestId('reverse-opening').click();
     await dialog.getByTestId('space-view-section').click();
@@ -174,4 +174,32 @@ test('A2 – vybraný otvor ve 3D a řezu po návratu', async ({ page }) => {
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   }
+});
+test('3D v pracovní ploše při šířce 360 px', async ({ page }) => {
+  await newProject(page);
+  await drawPolyline(
+    page,
+    [
+      [0, 0],
+      [4000, 0],
+      [4000, 3000],
+      [0, 3000],
+    ],
+    true,
+  );
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const view = page.getByRole('region', { name: '3D náhled stavby' });
+  await expect(view.locator('canvas')).toBeVisible();
+  await expect(page.getByTestId('editor')).not.toBeVisible();
+  if (process.env.SHOT3) await page.screenshot({ path: process.env.SHOT3 + '/mobile-model.png' });
+  await view.getByRole('button', { name: /Vrstvy/ }).click();
+  const layer = view.getByLabel('Průhledné stěny');
+  await layer.uncheck();
+  await layer.check();
+  await expect(layer).toBeChecked();
+  await expect(view.getByRole('button', { name: 'Zavřít' })).toBeInViewport();
+  await view.getByRole('button', { name: 'Zavřít' }).click();
+  await expect(page.getByTestId('editor')).toBeVisible();
 });

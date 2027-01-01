@@ -19,6 +19,7 @@ import {
   ShapeUtils,
   Vector2,
   Vector3,
+  Spherical,
 } from 'three';
 import type { Id, PathPoint, Opening } from '@ed/core';
 import {
@@ -137,6 +138,21 @@ function Fit({
   const { width, height } = useThree((s) => s.size);
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
+  const transition = useRef<{ start: number; end: Spherical } | null>(null);
+  const entered = useRef(false);
+  useFrame(() => {
+    const move = transition.current;
+    if (!move) return;
+    const t = Math.min(1, (performance.now() - move.start) / 420);
+    const progress = t * t * (3 - 2 * t);
+    const { radius: r, phi, theta } = move.end;
+    camera.position
+      .setFromSphericalCoords(r, 0.05 + (phi - 0.05) * progress, theta)
+      .add(new Vector3(x, y, z));
+    camera.lookAt(x, y, z);
+    if (t < 1) invalidate();
+    else transition.current = null;
+  });
   useLayoutEffect(() => {
     const distance = radius * 2.85 * Math.max(1, height / Math.max(1, width));
     camera.position.set(1.12, 1.95, 1.72).setLength(distance);
@@ -150,11 +166,25 @@ function Fit({
         z + side * d * opening.normal.y,
       );
     }
+    if (
+      !entered.current &&
+      width > 0 &&
+      height > 0 &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      const end = new Spherical().setFromVector3(camera.position.clone().sub(new Vector3(x, y, z)));
+      transition.current = { start: performance.now(), end };
+      camera.position.setFromSphericalCoords(end.radius, 0.05, end.theta).add(new Vector3(x, y, z));
+    } else if (entered.current) transition.current = null;
+    if (width > 0 && height > 0) entered.current = true;
     camera.lookAt(x, y, z);
     invalidate();
   }, [camera, invalidate, radius, width, height, opening, x, y, z, side]);
   return (
     <OrbitControls
+      onStart={() => {
+        transition.current = null;
+      }}
       target={[x, y, z]}
       makeDefault
       enableDamping={false}
@@ -296,6 +326,8 @@ export default function Model({
             {t(`space.view.${v}`)}
           </button>
         ))}
+      </div>
+      <div className="model-conduits">
         <ConduitLayers key={id} floor={p.floors[id]!} />
       </div>
       <SpaceIssues project={p} model={building} />
@@ -367,6 +399,7 @@ function Floor({
   };
   const [hidden, hide] = useState<Id[]>([]);
   const [side, setSide] = useState(1);
+  const [layers, setLayers] = useState(false);
   const [reset, setReset] = useState(0);
   const [selected, pick] = useState<Id | null>(() =>
     target && p.devices[target]?.floorId === id ? target : null,
@@ -604,7 +637,14 @@ function Floor({
         .map((o) => (
           <PortalHeight key={o.id} opening={o} />
         ))}
-      <div className="model-tools">
+      <button
+        className="model-layers-toggle"
+        aria-expanded={layers}
+        onClick={() => setLayers(!layers)}
+      >
+        {t('model3.layers')} {layers ? '▴' : '▾'}
+      </button>
+      <div className="model-tools" data-layers={layers}>
         {(Object.keys(flags) as (keyof typeof flags)[])
           .filter((k) => k !== 'bars' || model.bars.length + model.omitted > 0)
           .filter((k) => k !== 'ifc' || ifc)
