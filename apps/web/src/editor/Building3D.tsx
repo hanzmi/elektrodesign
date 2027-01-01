@@ -289,7 +289,11 @@ export default function Model({
   const { t } = useTranslation();
   const [ok] = useState(supported);
   const p = useProjectStore((s) => s.project);
-  const [id, choose] = useState(initial);
+  const [chosen, choose] = useState(initial);
+  const id = p.floors[chosen] ? chosen : initial;
+  useLayoutEffect(() => {
+    if (chosen !== id) choose(id);
+  }, [chosen, id]);
   const { list } = useCables();
   const opening = useMemo(() => {
     const o = target && openingViews(p, id)(target);
@@ -404,6 +408,12 @@ function Floor({
   const [selected, pick] = useState<Id | null>(() =>
     target && p.devices[target]?.floorId === id ? target : null,
   );
+  const [peek, reveal] = useState<Id | null>(null);
+  useLayoutEffect(() => {
+    if (selected && p.devices[selected]?.floorId !== id) pick(null);
+    if (hidden.some((w) => p.walls[w]?.floorId !== id))
+      hide(hidden.filter((w) => p.walls[w]?.floorId === id));
+  }, [p, id, selected, hidden]);
   const marked = target && p.walls[target]?.floorId === id ? p.walls[target] : null;
   const [flags, toggle] = useState({
     roof: false,
@@ -581,7 +591,11 @@ function Floor({
       bars,
       omitted: steel.omitted.length,
       solids,
-      covering: covering.map((f) => ({ id: f.id, geometry: roofGeometry(f, el) })),
+      covering: covering.map((f) => ({
+        id: f.id,
+        roofId: f.roofId,
+        geometry: roofGeometry(f, el),
+      })),
       pv: (p.energy?.pv ?? []).flatMap((field) => {
         const used = (pvLayout(p, field).layout?.slots ?? []).flatMap((s) => {
           const face = s.used && covering.find((f) => f.id === s.faceId);
@@ -627,9 +641,24 @@ function Floor({
       new Plane(new Vector3(0, -1, 0), floor.clearHeightMm - 1 + centerY),
     ];
   }, [flags.building, p.floors, id, centerY]);
+  const wallId = opening?.wallId ?? marked?.id;
+  const hiddenDevice = !flags.devices && selected && model?.devices.find((d) => d.id === selected);
+  const hiddenRoof =
+    !flags.covering && target && model?.covering.some((f) => f.roofId === target) ? target : null;
+  const candidate = hiddenDevice
+    ? hiddenDevice.id
+    : wallId && hidden.includes(wallId)
+      ? wallId
+      : hiddenRoof;
+  useLayoutEffect(() => {
+    if (peek !== candidate) reveal(null);
+  }, [peek, candidate]);
   if (!model) return <p>{t('model3.empty')}</p>;
   const { radius: r } = model;
   const active = model.devices.find((d) => d.id === selected);
+  const visibleDevices = flags.devices ? model.devices : model.devices.filter((d) => d.id === peek);
+  const isHidden = (wall: Id) => hidden.includes(wall) && peek !== wall;
+
   return (
     <>
       {Object.values(p.openings)
@@ -668,6 +697,7 @@ function Floor({
               onClick={() => {
                 hide(hidden.filter((w) => w !== opening.wallId));
                 setSide(1);
+                reveal(null);
                 setReset(reset + 1);
               }}
             >
@@ -689,6 +719,7 @@ function Floor({
         </button>
         <button
           onClick={() => {
+            reveal(null);
             setReset(reset + 1);
             setSide(0);
             hide([]);
@@ -712,6 +743,28 @@ function Floor({
           {t('model3.reset')}
         </button>
       </div>
+      {candidate && (
+        <div className="model-reveal" role="status">
+          <span>
+            {t(peek === candidate ? 'model3.visibleSelection' : 'model3.hiddenSelection', {
+              name: hiddenDevice
+                ? hiddenDevice.name
+                : hiddenRoof
+                  ? t('model3.covering')
+                  : opening
+                    ? t('model3.selectedOpening')
+                    : t('model3.selectedWall'),
+            })}
+          </span>
+          <button
+            data-testid="model3-reveal"
+            aria-pressed={peek === candidate}
+            onClick={() => reveal(peek === candidate ? null : candidate)}
+          >
+            {t(peek === candidate ? 'model3.hideAgain' : 'model3.reveal')}
+          </button>
+        </div>
+      )}
       {flags.ifc && ifc && <IfcTypes mesh={ifc} hidden={ifcHidden} onChange={hideIfc} />}
       {p.ifcModel && !ifc && <small>{t('model3.ifcMissing')}</small>}
       {flags.roof && model.customCeilings.length > 0 && (
@@ -756,7 +809,7 @@ function Floor({
           <hemisphereLight args={['#ffffff', '#c2ceda', 1.8]} />
           <directionalLight position={[4, 9, 5]} intensity={1.9} />
           <group position={model.center}>
-            {opening && !!side && !hidden.includes(opening.wallId) && (
+            {opening && !!side && !isHidden(opening.wallId) && (
               <mesh
                 position={[
                   opening.center.x,
@@ -807,7 +860,7 @@ function Floor({
                 !['floorLayer', 'baseSlab', 'baseLayer', 'footing', 'formBlock', 'stair'].includes(
                   s.kind,
                 );
-              if ((flat && !flags.roof) || (wall && hidden.includes(s.wallId))) return null;
+              if ((flat && !flags.roof) || (wall && isHidden(s.wallId))) return null;
               const clear = !wall || flags.ghost;
               return (
                 <mesh
@@ -819,7 +872,10 @@ function Floor({
                     if (flags.ghost && e.intersections.some((hit) => hit.object.name === 'device'))
                       return;
                     e.stopPropagation();
-                    if (e.delta < 4) hide([...hidden, s.wallId]);
+                    if (e.delta < 4) {
+                      if (peek === s.wallId) reveal(null);
+                      else hide([...hidden, s.wallId]);
+                    }
                   }}
                 >
                   <extrudeGeometry args={[s.shape, { depth: s.depth, bevelEnabled: false }]} />
@@ -837,8 +893,9 @@ function Floor({
                 </mesh>
               );
             })}
-            {flags.covering &&
-              model.covering.map((f) => (
+            {model.covering
+              .filter((f) => flags.covering || f.roofId === peek)
+              .map((f) => (
                 <mesh key={f.id} geometry={f.geometry} raycast={() => {}}>
                   <meshStandardMaterial
                     color={ROOF_COLOR}
@@ -874,7 +931,7 @@ function Floor({
             {model.walls.map((w) => (
               <group key={w.key} position={[w.a.x, 0, w.a.y]} rotation-y={w.angle}>
                 {flags.bands &&
-                  !hidden.includes(w.key) &&
+                  !isHidden(w.key) &&
                   w.blocks.map((b, i) => (
                     <group key={i} position={[b.x, b.y, 0]}>
                       {w.bands.map((band, j) => {
@@ -933,86 +990,84 @@ function Floor({
                   />
                 ),
             )}
-            {flags.devices &&
-              model.devices.map((d) =>
-                d.cabinet && d.panel ? (
+            {visibleDevices.map((d) =>
+              d.cabinet && d.panel ? (
+                <group
+                  key={d.id}
+                  position={d.pos}
+                  rotation-y={d.angle}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (e.delta < 4) pick(d.id);
+                  }}
+                >
                   <group
-                    key={d.id}
-                    position={d.pos}
-                    rotation-y={d.angle}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (e.delta < 4) pick(d.id);
-                    }}
+                    position-z={
+                      d.panel.enclosure.mounting === 'surface'
+                        ? d.cabinet.d / 2
+                        : 6 - d.cabinet.d / 2
+                    }
                   >
-                    <group
-                      position-z={
-                        d.panel.enclosure.mounting === 'surface'
-                          ? d.cabinet.d / 2
-                          : 6 - d.cabinet.d / 2
-                      }
-                    >
-                      <mesh name="device">
-                        <boxGeometry args={[d.cabinet.w, d.cabinet.h, d.cabinet.d]} />
-                        <meshStandardMaterial color="#43586b" />
-                        <Edges color="#132940" />
-                      </mesh>
-                      <mesh name="device" position-z={d.cabinet.d / 2 + 3}>
-                        <boxGeometry args={[d.cabinet.w * 0.93, d.cabinet.h * 0.94, 6]} />
-                        <meshStandardMaterial color={selected === d.id ? '#ffd27d' : '#f2f6fa'} />
-                        <Edges color="#27435a" />
-                      </mesh>
-                      <mesh name="device" position={[d.cabinet.w * 0.36, 0, d.cabinet.d / 2 + 9]}>
-                        <boxGeometry args={[d.cabinet.w * 0.045, d.cabinet.h * 0.19, 7]} />
-                        <meshBasicMaterial color="#24465a" />
-                      </mesh>
-                    </group>
-                    <Pin
-                      position={d.pos}
-                      center={model.center}
-                      offset={d.cabinet.h / 2}
-                      pins={pins}
-                      id={d.id}
-                    />
+                    <mesh name="device">
+                      <boxGeometry args={[d.cabinet.w, d.cabinet.h, d.cabinet.d]} />
+                      <meshStandardMaterial color="#43586b" />
+                      <Edges color="#132940" />
+                    </mesh>
+                    <mesh name="device" position-z={d.cabinet.d / 2 + 3}>
+                      <boxGeometry args={[d.cabinet.w * 0.93, d.cabinet.h * 0.94, 6]} />
+                      <meshStandardMaterial color={selected === d.id ? '#ffd27d' : '#f2f6fa'} />
+                      <Edges color="#27435a" />
+                    </mesh>
+                    <mesh name="device" position={[d.cabinet.w * 0.36, 0, d.cabinet.d / 2 + 9]}>
+                      <boxGeometry args={[d.cabinet.w * 0.045, d.cabinet.h * 0.19, 7]} />
+                      <meshBasicMaterial color="#24465a" />
+                    </mesh>
                   </group>
-                ) : (
-                  <mesh
-                    key={d.id}
-                    name="device"
+                  <Pin
                     position={d.pos}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (e.delta < 4) pick(d.id);
-                    }}
-                  >
-                    <sphereGeometry args={[selected === d.id ? 95 : 64, 16, 12]} />
-                    <meshBasicMaterial color={selected === d.id ? '#b1006c' : colors.devices} />
-                  </mesh>
-                ),
-              )}
+                    center={model.center}
+                    offset={d.cabinet.h / 2}
+                    pins={pins}
+                    id={d.id}
+                  />
+                </group>
+              ) : (
+                <mesh
+                  key={d.id}
+                  name="device"
+                  position={d.pos}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (e.delta < 4) pick(d.id);
+                  }}
+                >
+                  <sphereGeometry args={[selected === d.id ? 95 : 64, 16, 12]} />
+                  <meshBasicMaterial color={selected === d.id ? '#b1006c' : colors.devices} />
+                </mesh>
+              ),
+            )}
           </group>
         </Canvas>
-        {flags.devices &&
-          model.devices.map(
-            (d) =>
-              d.panel && (
-                <button
-                  key={d.id}
-                  ref={(node) => {
-                    if (node) pins.set(d.id, node);
-                    else pins.delete(d.id);
-                  }}
-                  className="cabinet-pin"
-                  data-testid="cabinet-pin"
-                  onClick={() => pick(d.id)}
-                >
-                  {d.panel.label || t('model3.panel')}
-                  {d.unknownHeight ? ' · ?' : ''}
-                </button>
-              ),
-          )}
+        {visibleDevices.map(
+          (d) =>
+            d.panel && (
+              <button
+                key={d.id}
+                ref={(node) => {
+                  if (node) pins.set(d.id, node);
+                  else pins.delete(d.id);
+                }}
+                className="cabinet-pin"
+                data-testid="cabinet-pin"
+                onClick={() => pick(d.id)}
+              >
+                {d.panel.label || t('model3.panel')}
+                {d.unknownHeight ? ' · ?' : ''}
+              </button>
+            ),
+        )}
       </div>
-      {active && flags.devices && (
+      {active && (flags.devices || peek === active.id) && (
         <div className="model-detail">
           <div>
             <strong>{active.name}</strong>{' '}

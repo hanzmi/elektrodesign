@@ -680,6 +680,21 @@ export function returnToPlan() {
 
 // Návrat jinou cestou (lišta, nález) místo opustí; jen vrátí filtr, který přechod změnil.
 useProjectStore.subscribe((s, before) => {
+  const model = useNavStore.getState().model3;
+  if (model && s.project !== before.project) {
+    const p = s.project,
+      id = model.focus;
+    if (p.id !== before.project.id || !p.floors[model.floorId])
+      useNavStore.setState({ model3: null });
+    else if (id) {
+      const floor =
+        p.walls[id]?.floorId ??
+        p.devices[id]?.floorId ??
+        p.walls[p.openings[id]?.wallId as Id]?.floorId ??
+        p.roofs?.find((r) => r.id === id)?.floorId;
+      if (floor !== model.floorId) useNavStore.setState({ model3: { ...model, focus: null } });
+    }
+  }
   if (s.project.id !== before.project.id)
     useNavStore.setState({
       fromView: null,

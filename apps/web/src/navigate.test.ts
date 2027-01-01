@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { type Command, type Id, type Project, createSeededIdGenerator, execute } from '@ed/core';
-import { addRoutePath, roomFinder } from '@ed/geometry';
+import { addRoutePath, roomFinder, removeDevice } from '@ed/geometry';
 import { emptyPorts, saveUnit } from '@ed/services';
 import { loadEdc } from '@ed/io';
 import { beforeEach, expect, it } from 'vitest';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import {
   openFound,
+  openModel3,
   openRelated,
   planCamera,
   returnToArea,
@@ -24,7 +25,7 @@ const store = () => useProjectStore.getState();
 
 beforeEach(() => {
   store().replace(p);
-  useNavStore.setState({ origin: null, target: null, lighting: null, camera: null });
+  useNavStore.setState({ origin: null, target: null, lighting: null, camera: null, model3: null });
 });
 
 it('každý odkaz vede na existující objekt a světlo do své místnosti', () => {
@@ -169,4 +170,19 @@ it('od zařízení s odpadem i od potrubí vede odkaz na sledování trasy v zá
   expect(useNavStore.getState().foundationTrace).toBe(edgeId);
   expect(store().project).toBe(q);
   useNavStore.setState({ foundationTrace: null });
+});
+
+it('3D po smazání prvku zruší zaměření i po obnovení prvku přes Zpět', () => {
+  const { floorId, id } = Object.values(p.devices).find((d) => !d.locked)!;
+  store().setFloor(floorId);
+  store().select({ kind: 'device', id });
+  openModel3();
+  expect(useNavStore.getState().model3).toEqual({ floorId, focus: id });
+  store().dispatch(removeDevice({ id }));
+  expect(store().project.devices[id]).toBeUndefined();
+  expect(store().selection).toBeNull();
+  expect(useNavStore.getState().model3).toEqual({ floorId, focus: null });
+  store().undo();
+  expect(store().project.devices[id]).toBeDefined();
+  expect(useNavStore.getState().model3?.focus).toBeNull();
 });
