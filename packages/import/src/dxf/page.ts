@@ -29,6 +29,24 @@ export interface DxfDrawing {
   farAway: number;
   /** Chybějící externí výkresy. */
   external: string[];
+  /** Vložené bloky, vnější před vnořenými. */
+  inserts: DxfInsert[];
+}
+
+/** Vložený blok (značka) na listu; souřadnice v bodech listu, y dolů. */
+export interface DxfInsert {
+  /** U dynamického bloku jméno předlohy, u bloku z připojeného výkresu bez jeho jména. */
+  block: string;
+  layer: string;
+  at: Pt;
+  /** Natočení na listu ve stupních, po směru hodin. */
+  angleDeg: number;
+  /** Obálka kresby; null, když blok nic nekreslí. */
+  box: DxfBox | null;
+  /** Atributy včetně neviditelných, podle názvu. */
+  attributes: Record<string, string>;
+  /** Blok, ve kterém je vložený (index v seznamu). */
+  parent: number | null;
 }
 
 /** mm na bod listu pro zvolenou jednotku výkresu. */
@@ -83,13 +101,25 @@ interface Context {
   weight: number;
   dash: number[];
   depth: number;
+  /** Index bloku v `inserts`, ve kterém entita leží. */
+  insert: number | null;
 }
+
+interface RawInsert extends Omit<DxfInsert, 'at' | 'angleDeg' | 'box'> {
+  m: Matrix;
+  base: Pt;
+  paths: [from: number, to: number];
+}
+
+/** soubor$0$blok a soubor|blok → blok */
+const ownName = (s: string) => s.split(/\$\d+\$|\|/).at(-1)!;
 
 class Builder {
   readonly paths: PdfPath[] = [];
   readonly texts: RawText[] = [];
   readonly unread = new Map<string, number>();
   readonly external = new Set<string>();
+  readonly inserts: RawInsert[] = [];
   private segments = 0;
   private readonly lineScale: number;
 
@@ -219,12 +249,47 @@ class Builder {
           num(r, 10) + cos * dx - sin * dy,
           num(r, 20) + sin * dx + cos * dy,
         ];
+        const m = multiply(multiply(base, place), [1, 0, 0, 1, -block.x, -block.y]);
+        const insert = this.record(block.name, attribs, ctx, m, block);
         this.run(block.entities, {
           ...ctx,
-          m: multiply(multiply(base, place), [1, 0, 0, 1, -block.x, -block.y]),
+          m,
           depth: ctx.depth + 1,
+          insert: insert ? this.inserts.length - 1 : ctx.insert,
         });
+        if (insert) insert.paths[1] = this.paths.length;
       }
+  }
+
+  private record(
+    name: string,
+    attribs: readonly DxfRecord[],
+    ctx: Context,
+    m: Matrix,
+    base: Pt,
+  ): RawInsert | null {
+    const block = ownName(this.file.dynamic.get(nameKey(name)) ?? name);
+    // tabulky a kóty mají vlastní bezejmenné bloky
+    if (/^\*[^U]/i.test(block)) return null;
+    const attributes: Record<string, string> = {};
+    for (const a of attribs) {
+      const tag = first(a, 2)?.trim();
+      const value = plainText(first(a, 1) ?? '', false)
+        .join(' ')
+        .trim();
+      if (tag && value) attributes[tag] = value;
+    }
+    const insert: RawInsert = {
+      block,
+      layer: this.file.layers.get(nameKey(ctx.layer))?.name ?? ctx.layer,
+      attributes,
+      parent: ctx.insert,
+      m,
+      base: { x: base.x, y: base.y },
+      paths: [this.paths.length, this.paths.length],
+    };
+    this.inserts.push(insert);
+    return insert;
   }
 
   /** Kóta nese hotovou kresbu v bloku, který leží rovnou na svém místě. */
@@ -290,7 +355,8 @@ class Builder {
   }
 }
 
-interface Box {
+/** Obdélník na listu. */
+export interface DxfBox {
   x0: number;
   y0: number;
   x1: number;
@@ -298,7 +364,7 @@ interface Box {
 }
 
 /** Obálka z krajních i řídicích bodů. */
-function boxOf(segments: readonly PdfSegment[]): Box {
+function boxOf(segments: readonly PdfSegment[]): DxfBox {
   const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
   for (const s of segments)
     for (const p of s.kind === 'line' ? [s.a, s.b] : [s.a, s.c1, s.c2, s.b]) {
@@ -314,7 +380,7 @@ function boxOf(segments: readonly PdfSegment[]): Box {
  * Okolí, ve kterém leží výkres: střed souboru podle 2. a 98. percentilu středů s rezervou jeho
  * velikosti. Zapomenutý objekt v počátku souřadnic by jinak list zvětšil na kilometry.
  */
-function mainArea(boxes: readonly Box[]): Box {
+function mainArea(boxes: readonly DxfBox[]): DxfBox {
   const range = (values: number[]): [number, number] => {
     values.sort((a, b) => a - b);
     // i z malého výkresu smí vypadnout aspoň jeden objekt na každé straně
@@ -347,12 +413,14 @@ export function dxfDrawing(bytes: Uint8Array): DxfDrawing {
     weight: DEFAULT_PEN_MM * PT_PER_MM,
     dash: [],
     depth: 0,
+    insert: null,
   });
   if (b.paths.length === 0) throw new DxfError('empty');
 
   const boxes = b.paths.map((p) => boxOf(p.segments));
   const area = mainArea([...boxes]);
-  const near = (x: Box) => x.x0 <= area.x1 && x.x1 >= area.x0 && x.y0 <= area.y1 && x.y1 >= area.y0;
+  const near = (x: DxfBox) =>
+    x.x0 <= area.x1 && x.x1 >= area.x0 && x.y0 <= area.y1 && x.y1 >= area.y0;
   const kept = b.paths.filter((_, i) => near(boxes[i]!));
   const keptTexts = b.texts.filter((t) => near({ x0: t.at.x, x1: t.at.x, y0: t.at.y, y1: t.at.y }));
   const all = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
@@ -400,5 +468,24 @@ export function dxfDrawing(bytes: Uint8Array): DxfDrawing {
       .sort((x, y) => y.count - x.count),
     farAway: b.paths.length - kept.length + b.texts.length - keptTexts.length,
     external: [...b.external],
+    inserts: b.inserts.map(({ m, base, paths, ...i }) => {
+      const origin = at(apply(m, base));
+      const along = at(apply(m, { x: base.x + 1, y: base.y }));
+      const own = boxes.slice(...paths);
+      const corners = own.flatMap((x) => [at({ x: x.x0, y: x.y0 }), at({ x: x.x1, y: x.y1 })]);
+      return {
+        ...i,
+        at: origin,
+        angleDeg: (Math.atan2(along.y - origin.y, along.x - origin.x) * 180) / Math.PI,
+        box: own.length
+          ? {
+              x0: Math.min(...corners.map((c) => c.x)),
+              y0: Math.min(...corners.map((c) => c.y)),
+              x1: Math.max(...corners.map((c) => c.x)),
+              y1: Math.max(...corners.map((c) => c.y)),
+            }
+          : null,
+      };
+    }),
   };
 }

@@ -16,6 +16,8 @@
 
 **Import půdorysu z DXF.** Domů → Importy → Půdorys nově bere i výkres DXF z CADu. Stěny, příčky, dveře a okna pozná podle názvů vrstev, rozměry převezme z jednotek souboru a místnosti pojmenuje podle textů ve výkresu. Před převzetím uvidíte náhled, třídy vrstev jde změnit a výkres zůstane jako podklad. Vypíše se, co se nenačetlo. DWG uložte v CADu jako DXF.
 
+**Prvky z výkresu DXF.** Domů → Importy → Prvky z DXF vloží zásuvky, vypínače, svítidla a další prvky podle značek ve výkresu elektroinstalace. Aplikace odhadne, která značka je co, vy to potvrdíte nebo opravíte a volba se pamatuje pro další výkresy. Výkres se sám zarovná se stěnami podlaží, nebo ho zarovnáte podle dvou rohů. Příkony svítidel doplní seznam v CSV nebo XLSX, třeba z DIALuxu. Prvky čekají ke kontrole a vrátí je jeden krok Zpět.
+
 **Celý model z IFC ve 3D.** Domů → Importy a Exporty → IFC umí vložit model od architekta do 3D jako podklad, i se střechou, schodištěm a tvary, které převzít nejdou. Posadí se podle převzatých podlaží nebo ho posunete ručně a jednotlivé typy prvků jde skrýt. Do výpočtů a rozpočtu nevstupuje. Projekt uložený touto verzí starší verze aplikace neotevře.
 
 **Ceník a cena práce.** Rozpočet umí načíst ceny z nabídky nebo ceníku v Excelu (XLSX) a CSV. Položky najde podle kódu a názvu, ostatní přiřadíte ručně, a uloží jen ceny, které zaškrtnete. Podklad k ocenění je Excel se všemi položkami, který dodavatel vyplní a vy ho načtete zpět. U ceny je datum a zdroj a filtr Zastaralé ukáže ceny starší než půl roku. V záložce Práce zadáte hodinovou sazbu a pracnost v minutách. Projekt uložený touto verzí starší verze aplikace neotevře.

@@ -180,7 +180,7 @@ Co ukázal rozbor výkresu domu (`d.1_04_pudorys.pdf`, export z Allplan 2026):
 
 Postup importu:
 
-1. **Nahrání.** PDF (vektorové i skenované), PNG, JPG a DXF ([import-dxf.md](plan/import-dxf.md)), DWG mimo rozsah. Výběr stránky a výřezu, protože vedle půdorysu bývají tabulky a razítko.
+1. **Nahrání.** PDF (vektorové i skenované), PNG, JPG a DXF ([import-dxf.md](plan/import-dxf.md), elektrické značky [prvky-z-dxf.md](plan/prvky-z-dxf.md)), DWG mimo rozsah. Výběr stránky a výřezu, protože vedle půdorysu bývají tabulky a razítko.
 2. **Měřítko automaticky.** Z rozměru listu v PDF a měřítka z razítka („1 : 50“) vyjde přepočet na mm. Ověření kótou: aplikace změří kótovací čáru a porovná ji s textem kóty. U rastru uživatel natáhne úsečku přes známý rozměr.
 3. **Třídění podle stylu.** Čáry a plochy se seskupí podle stylu (tloušťka, barva, čárkování, výplň, vrstva). Uživatel klikne na jednu stěnu, aplikace označí vše stejného stylu a uživatel přiřadí třídu: stěna, otvor, kóta, šrafa, nábytek, ignorovat. Přiřazení se uloží jako importní profil (např. „Allplan – projekce A“) a příště se použije samo.
 4. **Stěny.** Z obrysů se odvodí osy a tloušťky (párování rovnoběžných hran), spojí se rohy a T-styky. Tloušťky se přichytí na hodnoty z legendy materiálů (zde 125, 200, 250 a 300 + 140 mm).

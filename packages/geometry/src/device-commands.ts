@@ -72,13 +72,28 @@ export interface PlaceDevicePayload {
   confidence?: number | null;
   reason?: string | null;
   review?: ReviewState | null;
+  light?: Device['light'];
   id?: Id;
+}
+
+function checkLight(d: D, light: NonNullable<Device['light']>): void {
+  if (
+    ![light.watts, light.lumens, light.beamDeg].every((x) => Number.isFinite(x) && x > 0) ||
+    (light.warmShare !== undefined && !(light.warmShare >= 0 && light.warmShare <= 1)) ||
+    light.beamDeg < 5 ||
+    light.beamDeg > 180 ||
+    (light.diffuserPct !== undefined && !(light.diffuserPct >= 1 && light.diffuserPct <= 100))
+  )
+    throw new CommandError('Zadejte kladný příkon, světelný tok a úhel 5 až 180°.');
+  if (light.photometryId && !d.photometries[light.photometryId])
+    throw new CommandError('Křivka svítivosti neexistuje.');
 }
 
 function insertDevice(d: D, p: PlaceDevicePayload, ctx: CommandContext): Id {
   if (!d.floors[p.floorId]) throw new CommandError(`Podlaží ${p.floorId} neexistuje.`);
   if (p.catalogCode.trim() === '') throw new CommandError('Prvek potřebuje kód katalogu.');
   checkAnchor(d, p.floorId, p.placement);
+  if (p.light) checkLight(d, p.light);
   const id = p.id ?? ctx.ids.next();
   if (d.devices[id]) throw new CommandError(`Prvek ${id} už existuje.`);
   d.devices[id] = {
@@ -95,6 +110,7 @@ function insertDevice(d: D, p: PlaceDevicePayload, ctx: CommandContext): Id {
     confidence: p.confidence ?? null,
     reason: p.reason ?? null,
     review: p.review ?? null,
+    ...(p.light ? { light: structuredClone(p.light) } : {}),
   };
   return id;
 }
@@ -144,18 +160,7 @@ export const updateDevice = defineCommand<{
   ])
     if (x != null && !(x > 0))
       throw new CommandError('Spotřeba na metr i délka pásku musí být kladné číslo.');
-  if (
-    c.light &&
-    (![c.light.watts, c.light.lumens, c.light.beamDeg].every((x) => Number.isFinite(x) && x > 0) ||
-      (c.light.warmShare !== undefined && !(c.light.warmShare >= 0 && c.light.warmShare <= 1)) ||
-      c.light.beamDeg < 5 ||
-      c.light.beamDeg > 180 ||
-      (c.light.diffuserPct !== undefined &&
-        !(c.light.diffuserPct >= 1 && c.light.diffuserPct <= 100)))
-  )
-    throw new CommandError('Zadejte kladný příkon, světelný tok a úhel 5 až 180°.');
-  if (c.light?.photometryId && !d.photometries[c.light.photometryId])
-    throw new CommandError('Křivka svítivosti neexistuje.');
+  if (c.light) checkLight(d, c.light);
   if (c.supplyW != null && !(c.supplyW > 0))
     throw new CommandError('Výkon zdroje musí být kladné číslo.');
   if (c.cableEntry !== undefined && v.placement.kind === 'assembly') {
