@@ -18,6 +18,8 @@
 
 **Prvky z výkresu DXF.** Domů → Importy → Prvky z DXF vloží zásuvky, vypínače, svítidla a další prvky podle značek ve výkresu elektroinstalace. Aplikace odhadne, která značka je co, vy to potvrdíte nebo opravíte a volba se pamatuje pro další výkresy. Výkres se sám zarovná se stěnami podlaží, nebo ho zarovnáte podle dvou rohů. Příkony svítidel doplní seznam v CSV nebo XLSX, třeba z DIALuxu. Prvky čekají ke kontrole a vrátí je jeden krok Zpět.
 
+**Kopie místnosti i s obvody.** V pravém panelu místnosti přibylo Kopírovat do jiné místnosti. Prvky a rámečky se přenesou na odpovídající stěny a okna, i zrcadlově nebo otočeně a do jinak velké místnosti. U každého obvodu zvolíte nový vývod, stejný vývod, nebo kopii bez zapojení. Náhled ukáže, co se posune nebo vynechá, a všechno vrátí jeden krok Zpět. Trasy, skupinové adresy a scény se nekopírují.
+
 **Celý model z IFC ve 3D.** Domů → Importy a Exporty → IFC umí vložit model od architekta do 3D jako podklad, i se střechou, schodištěm a tvary, které převzít nejdou. Posadí se podle převzatých podlaží nebo ho posunete ručně a jednotlivé typy prvků jde skrýt. Do výpočtů a rozpočtu nevstupuje. Projekt uložený touto verzí starší verze aplikace neotevře.
 
 **Ceník a cena práce.** Rozpočet umí načíst ceny z nabídky nebo ceníku v Excelu (XLSX) a CSV. Položky najde podle kódu a názvu, ostatní přiřadíte ručně, a uloží jen ceny, které zaškrtnete. Podklad k ocenění je Excel se všemi položkami, který dodavatel vyplní a vy ho načtete zpět. U ceny je datum a zdroj a filtr Zastaralé ukáže ceny starší než půl roku. V záložce Práce zadáte hodinovou sazbu a pracnost v minutách. Projekt uložený touto verzí starší verze aplikace neotevře.

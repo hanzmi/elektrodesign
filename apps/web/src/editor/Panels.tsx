@@ -21,6 +21,7 @@ import { RoomPdf } from './RoomPdf';
 import { EquipmentPanel } from './EquipmentPanel';
 import { ProtectionPanel } from './ProtectionPanel';
 import { RoomAssistant } from './RoomAssistant';
+import { RoomCopy } from './RoomCopyDialog';
 import {
   type CableKind,
   type Id,
@@ -933,7 +934,12 @@ export function PropertiesPanel() {
       ),
       place: placeText(t(`roomType.${r.type}`), project.floors[r.floorId]?.name),
       pending: r.review === 'pending',
-      actions: <RoomAssistant key={id + r.type} id={id} />,
+      actions: (
+        <>
+          <RoomAssistant key={id + r.type} id={id} />
+          <RoomCopy key={'copy' + id} id={id} />
+        </>
+      ),
     };
     advanced = (
       <>
