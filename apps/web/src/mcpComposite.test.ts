@@ -2078,6 +2078,16 @@ describe('propojení přístrojů ve dvou racích', () => {
     session.approve(pending!);
     const [run] = (await view('pipeRuns')).items;
     const runId = run!['id'];
+    await edit([
+      command('pipework.saveRules', {
+        minRestMm: 400,
+        stock: [{ productId: project().pipework!.products[0]!.id, lengthMm: 390, count: 3 }],
+      }),
+    ]);
+    session.approve(pending!);
+    expect(await view('pipeCatalog')).toMatchObject({
+      stock: [{ count: 3, available: 3, assigned: 0, belowMinimum: true }],
+    });
     const matches = await view('pipeCatalog', {
       runId,
       on: null,

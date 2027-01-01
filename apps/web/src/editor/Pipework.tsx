@@ -449,6 +449,9 @@ function NewRun({
                   t('pipework.fill.cuts', { n: split.cuts }),
                   t('pipework.fill.bought', { m: fmt(split.boughtMm / 1000, 3) }),
                   t('pipework.fill.rest', { mm: fmt(split.restMm) }),
+                  ...(split.wasteMm > 0
+                    ? [t('pipework.fill.waste', { mm: fmt(split.wasteMm, 1) })]
+                    : []),
                   split.priceCzk === null
                     ? t('pipework.fill.noPrice')
                     : t('pipework.fill.price', { czk: fmt(split.priceCzk, 2) }),

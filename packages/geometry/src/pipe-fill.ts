@@ -8,7 +8,7 @@ import {
   effectiveRouteNodes,
   isPipeStick,
 } from '@ed/core';
-import { pipeLeftAfterCut } from './pipe-bill';
+import { pipeLeftAfterCut, pipeRestWaste, pipeStockBalance } from './pipe-bill';
 import {
   type PipePartInput,
   pipeExit,
@@ -48,6 +48,7 @@ export type PipeFillReason =
   | 'angle'
   | 'branch';
 interface Candidate {
+  wasteMm: number;
   goal: PipeFillGoal;
   parts: PipePartInput[];
   joints: number;
@@ -89,11 +90,11 @@ export function freePipeRests(
   const parts = work.runs.flatMap((r) => r.parts);
   const used = (kind: 'part' | 'stock', id: Id) =>
     parts.filter((x) => x.from?.kind === kind && x.from.id === id);
-  const stock = work.stock.map((s) => ({
+  const stock = pipeStockBalance(p).map((s) => ({
     from: { kind: 'stock' as const, id: s.id },
     productId: s.productId,
     lengthMm: s.lengthMm,
-    count: s.count - used('stock', s.id).length,
+    count: s.available,
   }));
   const offcuts = parts.flatMap((x) => {
     if (!x.trimMm || x.plainMm !== null) return [];
@@ -103,7 +104,9 @@ export function freePipeRests(
       { from: { kind: 'part' as const, id: x.id }, productId: x.productId, lengthMm, count: 1 },
     ];
   });
-  return [...stock, ...offcuts].filter((x) => x.count > 0 && x.lengthMm > 1);
+  return [...stock, ...offcuts].filter(
+    (x) => x.count > 0 && x.lengthMm > 1 && !pipeRestWaste(x.lengthMm, work.cut.minRestMm),
+  );
 }
 
 const STEP = 10;
@@ -318,15 +321,16 @@ const join = (goal: PipeFillGoal, kit: Kit, bits: (Straight | PipePartInput)[]):
   const prices = bits.map((x) =>
     'cost' in x ? x.price : kit.prices(kit.work.products.find((v) => v.id === x.productId)!),
   );
+  const parts = bits.flatMap((x) => ('cost' in x ? x.parts : [x]));
+  const rests = parts.map((part) => pipeLeftAfterCut(part.trimMm ?? 0, kit.work.cut.kerfMm));
   return {
     goal,
-    parts: bits.flatMap((x) => ('cost' in x ? x.parts : [x])),
+    parts,
     joints: sum((x) => x.joints, 1),
     cuts: sum((x) => x.cuts),
     boughtMm: sum((x) => x.bought),
-    restMm: sum((x) =>
-      x.parts.reduce((n, part) => n + pipeLeftAfterCut(part.trimMm ?? 0, kit.work.cut.kerfMm), 0),
-    ),
+    restMm: rests.reduce((n, v) => n + v, 0),
+    wasteMm: rests.reduce((n, v) => (pipeRestWaste(v, kit.work.cut.minRestMm) ? n + v : n), 0),
     priceCzk: prices.some((v) => v === null) ? null : prices.reduce<number>((s, v) => s + v!, 0),
   };
 };
@@ -492,6 +496,7 @@ function dogleg(
 }
 
 export interface PipeRouteSplit {
+  wasteMm: number;
   extension: { runId: Id; on: { partId: Id; end: number }; replaceEdges: Id[] } | null;
   boughtMm: number;
   restMm: number;
@@ -688,6 +693,7 @@ export function splitPipeRoute(
       estimatedEdgeIds,
       boughtMm: plan.boughtMm,
       restMm: plan.restMm,
+      wasteMm: plan.wasteMm,
     },
     extension:
       match && reached ? { runId: match.runId, on: match.on, replaceEdges: run.replaces } : null,

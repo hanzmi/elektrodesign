@@ -5,6 +5,24 @@ import { type PlacedPipe, pipeAssemblies } from './pipes';
 export const pipeLeftAfterCut = (rest: number, kerfMm: number) =>
   rest < 0.05 ? rest : Math.max(0, rest - kerfMm);
 
+export const pipeRestWaste = (mm: number, min: number | null) =>
+  mm > 0.05 && min !== null && mm < min;
+
+/** Všechny sestavy sdílejí zásobu včetně kusů přidělených ručně. */
+export function pipeStockBalance(p: Project) {
+  const used = new Map<Id, number>();
+  for (const run of p.pipework?.runs ?? [])
+    for (const { from } of run.parts) {
+      if (from?.kind === 'stock') used.set(from.id, (used.get(from.id) ?? 0) + 1);
+    }
+  return (p.pipework?.stock ?? []).map((s) => {
+    const assigned = used.get(s.id) ?? 0;
+    const available = Math.max(0, s.count - assigned);
+    const belowMinimum = pipeRestWaste(s.lengthMm, p.pipework!.cut.minRestMm);
+    return { ...s, assigned, available, belowMinimum };
+  });
+}
+
 export interface PipeCutUse {
   partId: Id;
   mark: string;
@@ -102,7 +120,7 @@ export function pipeBill(p: Project, runId?: Id): PipeBill {
     // poslední řez odpadá, když kus vyjde přesně do konce
     const cuts = rest !== null && rest < 0.05 ? uses.length - 1 : uses.length;
     const leftMm = rest === null ? null : pipeLeftAfterCut(rest, kerfMm);
-    const waste = leftMm !== null && leftMm > 0.05 && minRestMm !== null && leftMm < minRestMm;
+    const waste = leftMm !== null && pipeRestWaste(leftMm, minRestMm);
     return { ...{ key, source, id, product, lengthMm, uses, cuts, kerfMm }, leftMm, waste };
   };
   const pieces = everything.filter((v) => v.x.part.plainMm !== null);

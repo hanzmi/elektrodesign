@@ -5,6 +5,7 @@ import {
   type PlacedPipe,
   pipeAssemblies,
   pipeChoices,
+  pipeStockBalance,
   pipeBill,
   pipeClashes,
   pipeLocalEnds,
@@ -65,10 +66,10 @@ export function pipeView(
     items: rows.slice(offset, offset + limit),
   });
   if (view === 'pipeCatalog') {
-    const { profiles = [], stock = [], cut = null } = p.pipework ?? {};
+    const { profiles = [], cut = null } = p.pipework ?? {};
     return {
       profiles,
-      stock,
+      stock: pipeStockBalance(p),
       cut,
       ...page(
         pipeChoices(p, runId ? own[0] : undefined, query?.on ?? null, query?.catalog).map(
