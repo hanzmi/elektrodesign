@@ -57,3 +57,9 @@ Scénář `společný dům KG a radon` v `fixtures/pipework/house-kg.test.ts` sp
 - Zkrácení K1.4 o 500 mm po ose při spádu 2 % posunulo hrdla K1.4 až K1.6 včetně přechodu o 499,90 mm vodorovně a snížilo kóty dna o 9,998 mm. Odbočka K1.3 a boční větev K1.8 zůstaly na místě.
 - Na nákup vycházejí stále tři trubky 160 × 3000 mm. První se neřeže, dvě další mají každá vlastní hrdlo. Zbytek z K1.4 se prodloužil o 500 mm. Výsledek odvětrání se nezměnil.
 - Po odpojení druhého pole zůstalo připojené jedno ze dvou polí. Přerušená větev obsahovala jen R2.1. Sestava KG i nákup a nářez se zachovaly. Po uložení a načtení se projekt shodoval. Cesta k vyústění R1.6 sama nedokládá účinnost odvětrání.
+
+## Vývod a pruty ztraceného bednění
+
+V Domě A má druhá řada bednění podélné pruty P3 o průměru 12 mm. Test v Chromiu otevře uložený projekt a ověří značku i řadu u vývodu. U vodiče bez známých vnějších rozměrů očekává upozornění na kontrolu pouze po ose. Test MCP stejným postupem kontroluje první řadu před schválením, po schválení a po vrácení návrhu.
+
+Jde o místa k prověření. U známých poloh se porovnávají osy v rozsahu výšky řady, u podélných prutů celý půdorys vyztužené řady. Pro pásek se používá obal podle úhlopříčky průřezu. Kontrola nezná přesný tvar ohybů, vyčnívající kotvení ani vnější rozměr chráničky. Nepotvrzuje odstupy ani průchodnost dutin.

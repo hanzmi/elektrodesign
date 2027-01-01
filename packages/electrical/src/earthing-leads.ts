@@ -9,12 +9,16 @@ import {
 } from '@ed/core';
 import {
   foundationTakeoff,
+  betweenFloors,
+  foundationBlocks,
+  foundationRebar,
+  segmentIntersection,
   pointInPolygon,
   projectOnSegment,
   resolveDevice,
   stripPaths,
 } from '@ed/geometry';
-import { CONNECT_MM, type EarthPoint, earthingNetwork } from '@ed/services';
+import { CONNECT_MM, conductorProfile, type EarthPoint, earthingNetwork } from '@ed/services';
 
 /**
  * lost = konec vývodu už v síti není, noStart = cesta nevede k zemniči, noTarget = vývod nemá cíl,
@@ -31,6 +35,7 @@ export type EarthLeadIssue =
   | 'finish'
   | 'joint'
   | 'itemOut'
+  | 'rebarReview'
   | 'ground';
 export interface EarthLeadSection {
   routeId: Id;
@@ -60,7 +65,80 @@ export interface EarthLeadInfo {
   joints: Id[];
   /** Vývod prochází deskou v místě sítě; výztuž se sama nevyřezává. */
   meetsMesh: boolean;
+  /** Průchod oblastí prutů, nikoli potvrzená kolize s tělem prutu. */
+  rebarReview: {
+    wallId: Id;
+    groupId: Id;
+    mark: string;
+    row: number;
+    edgeId: Id;
+    diameterMm: number;
+    profileKnown: boolean;
+  }[];
   issues: EarthLeadIssue[];
+}
+
+// Oříznutí osy vývodu na výšku konkrétní řady před kontrolou půdorysu.
+// Přesná poloha podélných prutů v dutinách není součástí zadání.
+function rowSegment(a: EarthPoint, b: EarthPoint, z0: number, z1: number): [Point, Point] | null {
+  if (Math.max(a.zMm, b.zMm) < z0 || Math.min(a.zMm, b.zMm) > z1) return null;
+  if (a.zMm === b.zMm) return [a, b];
+  const at = (z: number) => {
+    const t = Math.max(0, Math.min(1, (z - a.zMm) / (b.zMm - a.zMm)));
+    return { x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) };
+  };
+  return [at(z0), at(z1)];
+}
+
+function touchesWall(a: Point, b: Point, poly: Point[], margin: number) {
+  return (
+    pointInPolygon(a, poly) ||
+    pointInPolygon(b, poly) ||
+    poly.some((c, i) => {
+      const d = poly[(i + 1) % poly.length]!;
+      return (
+        segmentIntersection(a, b, c, d) !== null ||
+        projectOnSegment(a, c, d).distance <= margin ||
+        projectOnSegment(b, c, d).distance <= margin ||
+        projectOnSegment(c, a, b).distance <= margin
+      );
+    })
+  );
+}
+
+function barZones(p: Project) {
+  if (!p.foundation?.bars.length || !p.foundation.blockWalls.length) return [];
+  const walls = foundationBlocks(p).walls;
+  return foundationRebar(p).items.flatMap(({ group, type, points }) =>
+    walls.flatMap(({ wall, shape, rows }) => {
+      if (
+        !shape ||
+        !group.targets.some((t) => t.kind === 'blocks' && (!t.wallId || t.wallId === wall.id))
+      )
+        return [];
+      const placing = group.placing;
+      const axes = points.filter(
+        (v) => v.floorId === shape.floorId && projectOnSegment(v, shape.a, shape.b).distance < 0.5,
+      );
+      if (points.length && !axes.length) return [];
+      return rows.flatMap(({ z0, z1 }, i) => {
+        if (placing.kind === 'along' && !placing.rows.some((r) => r.row === i + 1)) return [];
+        return [
+          {
+            shape,
+            axes,
+            z0,
+            z1,
+            wallId: wall.id,
+            groupId: group.id,
+            mark: group.mark,
+            row: i + 1,
+            diameterMm: type.diameterMm,
+          },
+        ];
+      });
+    }),
+  );
 }
 
 /** Dvě kóty bodu: nejbližší hrana a nejbližší hrana jiného směru. */
@@ -88,6 +166,7 @@ function dimsTo(polygons: readonly (readonly Point[])[], v: Point): EarthLeadInf
 export function earthLeads(p: Project): EarthLeadInfo[] {
   const leads = p.earthwork?.leads;
   if (!leads?.length) return [];
+  const zones = barZones(p);
   const net = earthingNetwork(p);
   const nodes = effectiveRouteNodes(p);
   const lengths = new Map(net.edges.map((e) => [e.id, e.lengthM * 1000]));
@@ -173,6 +252,37 @@ export function earthLeads(p: Project): EarthLeadInfo[] {
           : null;
     if (lead.heightFrom === 'ground' && base === null) issues.push('ground');
 
+    const rebarReview: EarthLeadInfo['rebarReview'] = [];
+    for (const { id: edgeId } of path?.edges ?? []) {
+      if (!zones.length) break;
+      const edge = p.routeEdges[edgeId]!;
+      const a = point(edge.a),
+        b = point(edge.b);
+      const profile = conductorProfile(p.routes[edge.routeId]!.material ?? null);
+      const radius = profile
+        ? (profile.shape === 'wire'
+            ? profile.widthMm
+            : Math.hypot(profile.widthMm, profile.heightMm)) / 2
+        : 0;
+      for (const { shape, axes, z0, z1, ...zone } of zones) {
+        const local = (v: EarthPoint) =>
+          v.floorId === shape.floorId
+            ? v
+            : { ...v, ...betweenFloors(p, v.floorId, shape.floorId, v) };
+        const segment = rowSegment(local(a), local(b), z0 - radius, z1 + radius);
+        if (!segment) continue;
+        const [u, v] = segment;
+        const margin = radius + zone.diameterMm / 2;
+        if (
+          axes.length
+            ? axes.some((axis) => projectOnSegment(axis, u, v).distance <= margin)
+            : shape.polygons.some((poly) => touchesWall(u, v, poly, margin))
+        ) {
+          rebarReview.push({ ...zone, edgeId, profileKnown: !!profile });
+        }
+      }
+    }
+    if (rebarReview.length) issues.push('rebarReview');
     const inMesh = (v: Point) =>
       f.polygons.some((poly) => pointInPolygon(v, poly)) &&
       !holes.some((x) => pointInPolygon(v, x.polygon));
@@ -202,6 +312,7 @@ export function earthLeads(p: Project): EarthLeadInfo[] {
       target,
       joints: joints.map((j) => j.nodeId),
       meetsMesh,
+      rebarReview,
       issues,
     };
   });
