@@ -104,6 +104,7 @@ import {
   buildingModel,
   buildingSection,
   placedBuildingModel,
+  buildingScene,
   masonryPlan,
   finishQuantities,
   foundationGaps,
@@ -966,7 +967,7 @@ const handlers: Handlers = {
       balance: rowBalance(plan, draft).filter((x) => !row || x.row === row),
     };
   },
-  space_check(p, _item, { collisionsOnly, section, offset, limit }, opts) {
+  space_check(p, _item, { collisionsOnly, scene, section, offset, limit }, opts) {
     const report = spaceCheck(p, routedFor(p, options(opts)).list);
     const model = buildingModel(p);
     const collisions = report.items.filter(isCollision);
@@ -976,6 +977,14 @@ const handlers: Handlers = {
       unused: report.unused,
       noDiameter: report.noDiameter,
       issues: model.issues,
+      ...(scene
+        ? {
+            scene: (() => {
+              const { nodes, ...meta } = buildingScene(p);
+              return { ...meta, ...page(nodes, { offset, limit }) };
+            })(),
+          }
+        : {}),
       ...(section
         ? {
             section: buildingSection(

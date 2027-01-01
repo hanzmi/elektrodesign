@@ -1,5 +1,5 @@
 import type { Floor, IfcModel, Project } from '@ed/core';
-import { applyPlacement } from './calibration';
+import { applyPlacement, projectToLocal } from './calibration';
 import type { Vec2 } from './vec2';
 
 type Box = { min: readonly number[]; max: readonly number[] };
@@ -44,5 +44,15 @@ export function placeIfc(
     zMm: floors.length ? lowest(Object.values(p.floors)) - lowest(floors) : 0,
     rotationDeg: 0,
     exact: false,
+  };
+}
+
+export function localIfc<T extends Place>(model: T, floor: Floor) {
+  const local = projectToLocal({ x: model.xMm, y: model.yMm }, floor.placement);
+  return {
+    ...model,
+    xMm: local.x,
+    yMm: local.y,
+    rotationDeg: model.rotationDeg - floor.placement.rotationDeg,
   };
 }

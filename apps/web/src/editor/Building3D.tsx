@@ -25,7 +25,9 @@ import {
   type BuildingModel,
   foundationRebar,
   type VerticalBar,
-  buildingModel,
+  sceneModel,
+  localIfc,
+  scenePoint,
   wallTopMm,
   updateDevice,
   floorWalls,
@@ -37,7 +39,7 @@ import {
   planeZ,
   type Vec2,
   pvLayout,
-  roofTakeoff,
+  sceneRoof,
 } from '@ed/geometry';
 import { useProjectStore } from '../store';
 import { useCatalog } from '../catalog';
@@ -231,7 +233,7 @@ export default function Model({
   const p = useProjectStore((s) => s.project);
   const [id, choose] = useState(initial);
   const { list } = useCables();
-  const building = useMemo(() => buildingModel(p), [p]);
+  const building = useMemo(() => sceneModel(p, id), [p, id]);
   const report = useSpaceCheck(p, list);
   const [view, setView] = useState<'3d' | 'section'>('3d');
   const [focus, setFocus] = useState<SpaceItem | null>(null);
@@ -268,7 +270,8 @@ export default function Model({
       {view === 'section' ? (
         building.solids.length ? (
           <BuildingSection
-            key={focus?.key ?? ''}
+            frame={id}
+            key={id + (focus?.key ?? '')}
             project={p}
             model={building}
             cables={list}
@@ -346,6 +349,7 @@ function Floor({
     ifc: true,
   });
   const ifc = useIfcMesh(useProjectStore((s) => s.assets[p.ifcModel?.assetId ?? '']));
+  const place = useMemo(() => (p.ifcModel ? localIfc(p.ifcModel, p.floors[id]!) : null), [p, id]);
   const [ifcHidden, hideIfc] = useState<string[]>([]);
   const [pins] = useState(() => new Map<Id, HTMLButtonElement>());
   const model = useMemo(() => {
@@ -380,8 +384,10 @@ function Floor({
           wallId: s.kind === 'lintel' ? p.openings[s.sourceId]!.wallId : s.sourceId,
         };
       });
-    const covering = roofTakeoff(p).faces.filter((f) => whole || f.floorId === id);
-    const marks = report.items.filter((x) => (whole || x.floorId === id) && isCollision(x));
+    const covering = sceneRoof(p, id).faces.filter((f) => whole || f.floorId === id);
+    const marks = report.items
+      .filter((x) => (whole || x.floorId === id) && isCollision(x))
+      .map((x) => ({ ...x, ...scenePoint(p, x.floorId, x, id) }));
     const customCeilings = zones.filter((z) => p.rooms[z.id]!.ceilingBuildUpMm != null);
     const walls = axes.map(({ id: key, a, b, thicknessMm }) => {
       const w = p.walls[key]!;
@@ -460,24 +466,33 @@ function Floor({
     for (const c of list)
       for (const part of c.sleeves ?? []) segment(part.start, part.end, 'sleeves');
     const steel = foundationRebar(p).verticalModel;
-    const bars = steel.bars.filter((b) => whole || b.floorId === id);
     // obálka cizího modelu; u jednoho podlaží jen v půdorysu, výšku ořežou roviny
-    const corners = flags.ifc && ifc && p.ifcModel ? ifcCorners(ifc, p.ifcModel) : [];
+    const corners = flags.ifc && ifc && place ? ifcCorners(ifc, place) : [];
+    const bars = steel.bars
+      .filter((b) => whole || b.floorId === id)
+      .map((b) => ({ ...b, ...scenePoint(p, b.floorId, b, id) }));
     const points = [
       ...corners.map((c) => ({ x: c[0], y: c[2] })),
       ...bars,
+      ...solids.flatMap((s) => s.polygon),
       ...axes.flatMap((w) => [w.a, w.b]),
       ...(flags.covering ? covering.flatMap((f) => f.polygon) : []),
       ...devices.map((d) => ({ x: d.pos[0], y: d.pos[2] })),
       ...lines.flatMap((l) => l.points.map((v) => ({ x: v[0], y: v[2] }))),
     ];
     if (!points.length) return null;
-    const xs = points.map((a) => a.x),
-      ys = points.map((a) => a.y);
-    const x = Math.min(...xs),
-      y = Math.min(...ys),
-      dx = Math.max(...xs) - x,
-      dy = Math.max(...ys) - y;
+    let x = Infinity,
+      y = Infinity,
+      xmax = -Infinity,
+      ymax = -Infinity;
+    for (const q of points) {
+      x = Math.min(x, q.x);
+      y = Math.min(y, q.y);
+      xmax = Math.max(xmax, q.x);
+      ymax = Math.max(ymax, q.y);
+    }
+    const dx = xmax - x,
+      dy = ymax - y;
     const bottom = Math.max(
       bars.reduce((m, b) => Math.max(m, el - b.z0), levels.base),
       ...solids.map((s) => -s.low),
@@ -500,7 +515,9 @@ function Floor({
       pv: (p.energy?.pv ?? []).flatMap((field) => {
         const used = (pvLayout(p, field).layout?.slots ?? []).flatMap((s) => {
           const face = s.used && covering.find((f) => f.id === s.faceId);
-          return face ? [{ face, corners: s.corners }] : [];
+          return face
+            ? [{ face, corners: s.corners.map((q) => scenePoint(p, face.floorId, q, id)) }]
+            : [];
         });
         return used.length ? [{ id: field.id, geometry: panelGeometry(used, el) }] : [];
       }),
@@ -527,6 +544,7 @@ function Floor({
     flags.covering,
     flags.ifc,
     ifc,
+    place,
   ]);
   const centerY = model?.center[1] ?? 0;
   /** Řez cizího modelu: od hrubé podlahy po strop podlaží; celá stavba se neřeže. */
@@ -630,10 +648,10 @@ function Floor({
           <hemisphereLight args={['#ffffff', '#c2ceda', 1.8]} />
           <directionalLight position={[4, 9, 5]} intensity={1.9} />
           <group position={model.center}>
-            {flags.ifc && ifc && p.ifcModel && (
+            {flags.ifc && ifc && place && (
               <IfcModelMesh
                 mesh={ifc}
-                place={p.ifcModel}
+                place={place}
                 floorMm={p.floors[id]!.elevationMm}
                 ghost={flags.ghost}
                 hidden={ifcHidden}

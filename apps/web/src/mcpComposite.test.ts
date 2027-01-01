@@ -935,6 +935,26 @@ describe('export dokumentace', () => {
     ).rejects.toThrow('nic nakresleného');
   });
 
+  it('A1 – společné souřadnice scény a řezu bez GUI', async () => {
+    const house = loadEdc(
+      readFileSync(new URL('../../../fixtures/twin/house.edc', import.meta.url)),
+    ).project;
+    store().replace(house);
+    reopen();
+    const r = await call('space_check', {
+      scene: true,
+      section: { projectCoordinates: true, from: { x: 1000, y: 1500 }, to: { x: 3000, y: 1500 } },
+    });
+    expect(r.scene.items).toContainEqual(
+      expect.objectContaining({
+        role: 'window',
+        opening: expect.objectContaining({ center: { x: 2000, y: 1500 } }),
+      }),
+    );
+    expect(r.section).toContainEqual(
+      expect.objectContaining({ floorId: house.floorOrder[1], z1: 3900 }),
+    );
+  });
   it('svislý dosah prutu v MCP, uložení a vrácení', async () => {
     const house = buildHouseA();
     store().replace(house);

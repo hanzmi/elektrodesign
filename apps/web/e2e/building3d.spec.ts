@@ -134,3 +134,14 @@ test('řez, celá stavba, prostup potrubí se schválením a skok na místo', as
   await expect(dialog).toBeHidden();
   if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-jump.png` });
 });
+test('A1 – otočené patro s garáží v náhledu a řezu', async ({ page }) => {
+  await newProject(page);
+  await page.getByTestId('open-input').setInputFiles('../../fixtures/twin/house.edc');
+  await expect(page.getByLabel('Název projektu')).toHaveValue('Dům A1');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: '3D náhled stavby' });
+  await dialog.getByLabel('Celá stavba').check();
+  await expect(dialog.locator('canvas').first()).toBeVisible();
+  await dialog.getByTestId('space-view-section').click();
+  await expect(dialog.getByTestId('section-roof').first()).toBeVisible();
+});
