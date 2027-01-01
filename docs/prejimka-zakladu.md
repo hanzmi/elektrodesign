@@ -22,4 +22,24 @@ Soubor `fixtures/foundation/house-v66.edc` vytvořil zapisovač z revize `f28a85
 - `pnpm exec vitest run fixtures/foundation apps/web/src/mcpComposite.test.ts`
 - Po sestavení v `apps/web` spustit `pnpm exec playwright test e2e/foundation.spec.ts -g 'EDC 66|sledovat odpad'`.
 
-Porovnání výkazů domů A a B vynechává úvodní list s identitou revize. Porovnává řádky ostatních listů, nikoli binární podobu souborů. Mobilní test používá emulaci Chromia. Zbývá uživatelská zkouška bez nápovědy, kombinace starších dat s LPS a oprávněními spolupracovníků a měření rozsáhlého výpočtu včetně zrušení ve Workeru.
+Porovnání výkazů domů A a B vynechává úvodní list s identitou revize. Porovnává řádky ostatních listů, nikoli binární podobu souborů. Mobilní test používá emulaci Chromia. Zbývá uživatelská zkouška bez nápovědy na skutečném zařízení.
+
+## Starší projekt s ochranou před bleskem
+
+Soubor `fixtures/foundation/house-lps-v66.edc` vytvořil stejný historický zapisovač jako Dům 66. Přidává vodorovný zemnič a jímací vedení po 5 m, jeden svod 3,8 m a zkušební svorku. Zkušební nastavení požaduje dva svody. Po načtení zůstává nález chybějícího svodu i nedoloženého zdroje LPS. Nejde o normové posouzení.
+
+| Oprávnění MCP | Očekávaný a ověřený výsledek |
+| --- | --- |
+| Stavba | Vidí svod. Změní šířku pasu. Samostatnou úpravu LPS i kombinovanou dávku aplikace odmítne. |
+| Elektro | Vidí pas. Upraví vstup LPS. Aplikace odmítne změnu šířky pasu. |
+| Stavba a Elektro | Aplikace po schválení provede obě úpravy společně. Jedno schválené vrácení obnoví projekt i oba výkazy. |
+
+Návrh z ukončené relace nelze dodatečně schválit. Test používá skutečný model návrhů a simulovanou IndexedDB.
+
+## Opakovatelnost pokládky sítí
+
+Na syntetické desce 24 × 18 m s tabulemi 3 × 2 m a přesahem dvou ok po 150 mm proběhly dva výpočty nad samostatnými kopiemi vstupu. Výsledek byl shodný včetně poloh dílů, 95 tabulí a 56 úplných kontrol variant v každém běhu. Časy 346 a 204 ms jsou lokální měření. Počet kontrol nezahrnuje pomocné mezistavy hledání a nedokládá globální minimum.
+
+- `pnpm exec vitest run fixtures/foundation/large-mesh.test.ts --reporter=verbose --disableConsoleIntercept` změří aktuální časy a úplné kontroly.
+- `pnpm exec vitest run apps/web/src/compute/foundation-plans.test.ts` ověří pozdní odpovědi a chyby zrušené úlohy pro síť i pásovinu.
+- V `apps/web` spusťte `pnpm exec playwright test e2e/foundation.spec.ts -g 'zrušení výpočtu sítě'`. V Chromiu se na Domě A zadrží načtení skriptu Workeru, výpočet se zruší a další návrh zahodí. Uložený plán čtyř tabulí i historie zůstaly beze změny. Tento test nečasuje přerušení uprostřed výpočtu na velké desce.
