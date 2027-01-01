@@ -935,6 +935,15 @@ describe('export dokumentace', () => {
     ).rejects.toThrow('nic nakresleného');
   });
 
+  it('počty pokusů pokládky přes MCP', async () => {
+    const house = buildHouseA();
+    store().replace(house);
+    reopen();
+    const result = await call('foundation_check', { layMesh: house.foundation!.meshes[0]!.id });
+    expect(result.meshProposal.search.patterns).toBeGreaterThan(0);
+    expect(result.meshProposal.search.checks).toBeGreaterThan(0);
+  });
+
   it('nákupní sešit základů vydá bez DOM a stejný jako aplikace', async () => {
     const house = buildHouseA();
     store().replace(house);

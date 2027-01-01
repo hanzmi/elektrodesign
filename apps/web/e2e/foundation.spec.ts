@@ -1100,6 +1100,8 @@ test('zrušení výpočtu sítě během práce na desce 24 × 18 m', async ({ pa
   await expect(base.getByTestId('mesh-variants')).toHaveCount(0);
   await start.click();
   await expect(base.getByTestId('mesh-variant').first()).toContainText('95 nových tabulí');
+  await base.getByText('Jak probíhal výpočet', { exact: true }).click();
+  await expect(base.getByText(/Úplné kontroly 56/)).toBeVisible();
   await base.getByRole('button', { name: 'Zahodit návrh', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Zpět', exact: true })).toBeDisabled();
 });

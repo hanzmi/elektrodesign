@@ -676,6 +676,10 @@ function Laying({ value: x, view, setView }: Shown) {
               ? t('foundation.mesh.proven')
               : t('foundation.mesh.best', { n: found.lowerBound })}
           </p>
+          <details className="hint">
+            <summary>{t('foundation.mesh.searchTitle')}</summary>
+            {t('foundation.mesh.searchFacts', found.search)}
+          </details>
           <div className="foundation-picks">
             <button
               type="button"

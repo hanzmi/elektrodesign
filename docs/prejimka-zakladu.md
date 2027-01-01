@@ -38,7 +38,7 @@ Návrh z ukončené relace nelze dodatečně schválit. Test používá skutečn
 
 ## Opakovatelnost pokládky sítí
 
-Na syntetické desce 24 × 18 m s tabulemi 3 × 2 m a přesahem dvou ok po 150 mm proběhly dva výpočty nad samostatnými kopiemi vstupu. Výsledek byl shodný včetně poloh dílů, 95 tabulí a 56 úplných kontrol variant v každém běhu. Časy 346 a 204 ms jsou lokální měření. Počet kontrol nezahrnuje pomocné mezistavy hledání a nedokládá globální minimum.
+Na syntetické desce 24 × 18 m s tabulemi 3 × 2 m a přesahem dvou ok po 150 mm proběhly dva výpočty nad samostatnými kopiemi vstupu. Výsledek byl shodný včetně poloh dílů, 95 tabulí a 56 úplných kontrol variant v každém běhu. Oba běhy prošly 64 vzorů, 24 rozložení a 72 pokusů o nářez. Časy 569 a 214 ms jsou lokální měření. Počty zahrnují opakování pro různé cíle a nedokládají globální minimum. Zobrazí je detail návrhu i MCP v `meshProposal.search`.
 
 - `pnpm exec vitest run fixtures/foundation/large-mesh.test.ts --reporter=verbose --disableConsoleIntercept` změří aktuální časy a úplné kontroly.
 - `pnpm exec vitest run apps/web/src/compute/foundation-plans.test.ts` ověří pozdní odpovědi a chyby zrušené úlohy pro síť i pásovinu.

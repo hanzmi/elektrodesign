@@ -1177,7 +1177,8 @@ const handlers: Handlers = {
         check: check && { ...check, joints: check.joints.length },
       })),
       ...(layMesh && {
-        meshProposal: (({ variants, lowerBound }) => ({
+        meshProposal: (({ variants, lowerBound, search }) => ({
+          search,
           lowerBound,
           variants: variants.map((v) => ({
             ...v,
