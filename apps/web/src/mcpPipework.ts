@@ -4,6 +4,7 @@ import {
   type PipePartInput,
   type PlacedPipe,
   pipeAssemblies,
+  pipeMountSteps,
   pipeChoices,
   pipeStockBalance,
   pipeBill,
@@ -23,6 +24,7 @@ const mm = (v: number) => Math.round(v * 100) / 100;
 const orNull = (v: number | null) => (v === null ? null : mm(v));
 const endRow = (e: PlacedPipe['ends'][number]) => ({
   end: e.index,
+  endNumber: e.index + 1,
   joint: e.spec.joint,
   profileId: e.spec.profileId,
   at: e.at.map(mm),
@@ -36,6 +38,7 @@ const partRow = (x: PlacedPipe) => ({
   id: x.part.id,
   mark: x.mark,
   product: x.product.name,
+  productCode: x.product.code,
   productId: x.product.id,
   family: x.product.family,
   lengthMm: orNull(x.lengthMm),
@@ -78,7 +81,13 @@ export function pipeView(
       ),
     };
   }
-  if (view === 'pipeParts') return page(own.flatMap((a) => a.parts.map(partRow)));
+  if (view === 'pipeParts')
+    return page(
+      pipeMountSteps(all, runId as Id | undefined).map(({ piece, installation }) => ({
+        ...partRow(piece),
+        installation,
+      })),
+    );
   if (view === 'pipeCuts') {
     const { rows, seals, cuts, issues, lengths } = pipeBill(p, runId as Id | undefined);
     return {

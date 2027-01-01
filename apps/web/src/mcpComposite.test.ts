@@ -2112,6 +2112,16 @@ describe('propojení přístrojů ve dvou racích', () => {
     await edit([command(add.type, add.payload)]);
     session.approve(pending!);
     const parts = (await view('pipeParts')).items;
+    expect(parts[0]).toMatchObject({
+      installation: { step: 1, parentMark: null, ownEndNumber: 1, runId },
+    });
+    expect(parts[1]).toMatchObject({
+      installation: { step: 2, parentMark: 'K1.1', parentEndNumber: 2, ownEndNumber: 1 },
+      ends: [
+        { end: 0, endNumber: 1, insertMm: 60 },
+        { end: 1, endNumber: 2 },
+      ],
+    });
     expect(parts.map((x) => [x['mark'], x['slopePct']])).toEqual([
       ['K1.1', 2],
       ['K1.2', 2],
@@ -2120,6 +2130,15 @@ describe('propojení přístrojů ve dvou racích', () => {
     expect((await view('pipeFindings')).items).toMatchObject([
       { kind: 'issue', code: 'open', mark: 'K1.3' },
     ]);
+    const exported = await content('export_document', { document: 'foundationOrder' });
+    const workbook = readXlsx(
+      Uint8Array.from(atob(exported.resource!.blob!), (c) => c.charCodeAt(0)),
+    );
+    expect(workbook.find((s) => s.name === 'Montáž potrubí')?.rows).toHaveLength(4);
+    expect(workbook.find((s) => s.name === 'Řezy potrubí')?.rows[1]).toEqual(
+      expect.arrayContaining([1000, 1]),
+    );
+    expect(workbook.find((s) => s.name === 'Řezy potrubí')?.rows[1]?.[5]).toContain('K1.3');
     const cuts = (await view('pipeCuts')) as unknown as { buy: object[] };
     expect(cuts.buy).toMatchObject([
       { name: 'Trubka 1000', count: 3, marks: ['K1.1', 'K1.2', 'K1.3'] },

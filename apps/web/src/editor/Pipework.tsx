@@ -5,6 +5,8 @@ import {
   addPipeParts,
   layPipeRun,
   pipeBill,
+  pipeAssemblies,
+  pipeMountSteps,
   pipeClashes,
   remainingPipeEdges,
   removePipeRun,
@@ -103,39 +105,80 @@ export function Pipework({
               testId="pipe-parts"
               summary={t('pipework.parts', { n: a.parts.length })}
             >
-              <ul className="foundation-runs">
-                {a.parts.map((x) => (
-                  <li key={x.part.id}>
-                    <button
-                      type="button"
-                      aria-pressed={x === part}
-                      data-testid="pipe-part"
-                      onClick={() =>
-                        setView({
-                          ...view,
-                          ...{ draft: null, spot: null },
-                          partId: x === part ? null : x.part.id,
-                        })
-                      }
-                    >
-                      <b>
-                        {x.mark} · {x.product.name}
-                      </b>
-                      <small>
-                        {[
-                          x.lengthMm !== null && `${fmt(x.lengthMm)} mm`,
-                          x.slopePct !== null &&
-                            t('pipework.build.slope', { pct: fmt(x.slopePct, 2) }),
-                          x.part.locked && t('pipework.part.locked'),
-                          x.part.origin === 'auto' && t('pipework.part.auto'),
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </small>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <p>
+                {t('pipework.run.from')} {t(`pipework.run.froms.${a.run.use}.${a.run.from}`)} ·{' '}
+                {t('pipework.mount.datum')}
+              </p>
+              <ol className="foundation-runs">
+                {pipeMountSteps(pipeAssemblies(p), a.run.id).map(
+                  ({ piece: x, installation: step }) => (
+                    <li key={x.part.id}>
+                      <button
+                        type="button"
+                        aria-pressed={x.part.id === view.partId}
+                        data-testid="pipe-part"
+                        onClick={() =>
+                          setView({
+                            ...view,
+                            ...{ draft: null, spot: null },
+                            partId: x.part.id === view.partId ? null : x.part.id,
+                          })
+                        }
+                      >
+                        <b>
+                          {x.mark} · {x.product.name}
+                          {x.product.code && ' · ' + x.product.code}
+                        </b>
+                        <small>
+                          {step.parentMark
+                            ? t('pipework.mount.parent', {
+                                mark: step.parentMark,
+                                n: step.parentEndNumber,
+                              })
+                            : t('pipework.mount.start')}
+                          {' → '}
+                          {t('pipework.part.end', { n: step.ownEndNumber })}
+                          {' · '}
+                          {x.ends[x.part.own]!.insertMm === null
+                            ? t('pipework.mount.unknown')
+                            : t('pipework.part.insertion', {
+                                mm: fmt(x.ends[x.part.own]!.insertMm!),
+                              })}
+                        </small>
+                        <small>
+                          {x.ends
+                            .map((e) =>
+                              t('pipework.mount.invert', {
+                                n: e.index + 1,
+                                z: e.invertMm === null ? '—' : fmt(e.invertMm),
+                              }),
+                            )
+                            .join(' · ')}
+                        </small>
+                        <small>
+                          {[
+                            x.part.plainMm !== null
+                              ? t('pipework.part.plainIs', { mm: fmt(x.part.plainMm) })
+                              : x.lengthMm !== null &&
+                                t('pipework.part.length', { mm: fmt(x.lengthMm) }),
+                            x.part.trimMm > 0 &&
+                              t('pipework.part.trimIs', { mm: fmt(x.part.trimMm) }),
+                            step.source?.kind === 'stock' && t('foundation.assembly.fromStock'),
+                            step.sourceMark &&
+                              t('pipework.mount.source', { mark: step.sourceMark }),
+                            x.slopePct !== null &&
+                              t('pipework.build.slope', { pct: fmt(x.slopePct, 2) }),
+                            x.part.locked && t('pipework.part.locked'),
+                            x.part.origin === 'auto' && t('pipework.part.auto'),
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </small>
+                      </button>
+                    </li>
+                  ),
+                )}
+              </ol>
             </Disclosure>
           )}
           <Disclosure
