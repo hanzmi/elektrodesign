@@ -1,3 +1,4 @@
+import { openingInfill } from './opening-infill';
 import { pointInPolygon } from './polygon';
 import type { Id, Project } from '@ed/core';
 import { buildingModel, placedBuildingModel, type Solid } from './building-model';
@@ -51,6 +52,18 @@ export function sceneRoof(p: Project, target?: Id) {
 
 /** Směr od středu otvoru ke kameře. Při nejasné straně zachováme pravou normálu. */
 export function openingViews(p: Project, target?: Id) {
+  const links = new Map<Id, Id[]>();
+  for (const d of Object.values(p.devices)) {
+    const anchor =
+      d.placement.kind === 'assembly'
+        ? p.assemblies[d.placement.assemblyId]?.placement
+        : d.placement;
+    if (anchor?.kind === 'opening') {
+      const ids = links.get(anchor.openingId) ?? [];
+      ids.push(d.id);
+      links.set(anchor.openingId, ids);
+    }
+  }
   const rooms = new Map<Id, ReturnType<typeof roomFloors>>();
   return (id: Id) => {
     const o = p.openings[id],
@@ -81,6 +94,15 @@ export function openingViews(p: Project, target?: Id) {
     const z0 =
       p.floors[w.floorId]!.elevationMm + o.sillMm + at(w, o.offsetMm, o.floorRoomId) - base;
     return {
+      id: o.id,
+      kind: o.kind,
+      swing: o.swing,
+      panels: o.panels,
+      blindCode: o.blindCode,
+      deviceIds: links.get(o.id) ?? [],
+      axis: { x: (v.x - u.x) / distance(u, v), y: (v.y - u.y) / distance(u, v) },
+      schematic: true,
+      parts: openingInfill(o, w.thicknessMm, Math.sign(k)),
       wallId: w.id,
       floorId: w.floorId,
       center: lerp(u, v, o.offsetMm / distance(a, b)),

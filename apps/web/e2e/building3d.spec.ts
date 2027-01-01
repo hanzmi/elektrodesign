@@ -166,6 +166,15 @@ test('A2 – vybraný otvor ve 3D a řezu po návratu', async ({ page }) => {
     await page.getByRole('button', { name: '3D', exact: true }).click();
     const dialog = page.getByRole('region', { name: '3D náhled stavby' });
     await expect(dialog.getByTestId('focus-opening')).toBeVisible();
+    const dims = dialog.getByTestId('opening-dimensions');
+    await dims.locator('summary').click();
+    const sill = dims.getByLabel('Parapet (mm)', { exact: true });
+    if (i === 0) {
+      await sill.fill('750');
+      await sill.press('Tab');
+      await dims.getByRole('button', { name: 'Použít rozměry' }).click();
+    }
+    await expect(sill).toHaveValue('750');
     await dialog.getByTestId('reverse-opening').click();
     await dialog.getByTestId('space-view-section').click();
     await expect(dialog.getByTestId('section-wall').first()).toBeVisible();

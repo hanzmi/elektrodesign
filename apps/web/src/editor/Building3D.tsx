@@ -1,3 +1,5 @@
+import { OpeningModels, OpeningDimensions } from './OpeningModel';
+import { useNavStore } from '../navigate';
 import { PortalHeight } from './PortalHeight';
 import { effectiveRouteNodes } from '@ed/core';
 import { ConduitLayers } from './ConduitLayers';
@@ -417,6 +419,7 @@ function Floor({
   const marked = target && p.walls[target]?.floorId === id ? p.walls[target] : null;
   const [flags, toggle] = useState({
     roof: false,
+    infill: true,
     covering: !!target && !!p.roofs?.some((r) => r.id === target),
     ghost: !opening,
     devices: true,
@@ -451,6 +454,12 @@ function Floor({
     const surfaces = levels.base ? [] : levels.outlines.map(makeShape);
     const el = p.floors[id]!.elevationMm;
     const whole = flags.building;
+    const projectOpening = openingViews(p, id);
+    const infills = Object.values(p.openings).flatMap((o) => {
+      if (!whole && p.walls[o.wallId]?.floorId !== id) return [];
+      const view = projectOpening(o.id);
+      return view && view.parts.length ? [view] : [];
+    });
     const solids = building.solids
       .filter((s) => whole || s.floorId === id)
       .map((s) => {
@@ -589,6 +598,7 @@ function Floor({
     return {
       walls,
       bars,
+      infills,
       omitted: steel.omitted.length,
       solids,
       covering: covering.map((f) => ({
@@ -726,6 +736,7 @@ function Floor({
             pick(null);
             toggle({
               roof: false,
+              infill: true,
               covering: false,
               ghost: true,
               devices: true,
@@ -743,6 +754,17 @@ function Floor({
           {t('model3.reset')}
         </button>
       </div>
+      {flags.infill && model.infills.length > 0 && (
+        <small className="infill-note">{t('model3.schematic')}</small>
+      )}
+      {opening && (
+        <OpeningDimensions
+          key={opening.id}
+          view={opening}
+          o={p.openings[opening.id]!}
+          names={opening.deviceIds.map(nameOf)}
+        />
+      )}
       {candidate && (
         <div className="model-reveal" role="status">
           <span>
@@ -809,6 +831,22 @@ function Floor({
           <hemisphereLight args={['#ffffff', '#c2ceda', 1.8]} />
           <directionalLight position={[4, 9, 5]} intensity={1.9} />
           <group position={model.center}>
+            {flags.infill && (
+              <OpeningModels
+                views={model.infills.filter((v) => !isHidden(v.wallId))}
+                el={p.floors[id]!.elevationMm}
+                ghost={flags.ghost}
+                onPick={(focus) => {
+                  const view = model.infills.find((v) => v.id === focus);
+                  if (view?.floorId !== id) return;
+                  pick(null);
+                  setSide(1);
+                  hide([]);
+                  toggle({ ...flags, ghost: false });
+                  useNavStore.setState({ model3: { floorId: id, focus } });
+                }}
+              />
+            )}
             {opening && !!side && !isHidden(opening.wallId) && (
               <mesh
                 position={[
