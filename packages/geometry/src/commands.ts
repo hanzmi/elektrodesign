@@ -18,6 +18,7 @@ import {
   type WallType,
   CommandError,
   defineCommand,
+  rememberLostWall,
 } from '@ed/core';
 import { type Draft, current } from 'immer';
 import { floorWalls } from './plan';
@@ -371,6 +372,7 @@ function mergeNodeInto(d: D, from: Id, to: Id): void {
     if (w.startNode === w.endNode || seen.has(key)) {
       releaseWallAnchors(d, w.id);
       for (const o of Object.values(d.openings)) if (o.wallId === w.id) delete d.openings[o.id];
+      rememberLostWall(d, w.id);
       delete d.walls[w.id];
     } else seen.add(key);
   }
@@ -423,6 +425,7 @@ export const removeWall = defineCommand<{ id: Id }>('wall.remove', (d, { id }) =
   const w = wallOf(d, id);
   releaseWallAnchors(d, id);
   for (const o of Object.values(d.openings)) if (o.wallId === id) delete d.openings[o.id];
+  rememberLostWall(d, id);
   delete d.walls[id];
   removeOrphanNodes(d, [w.startNode, w.endNode]);
 });

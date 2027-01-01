@@ -530,7 +530,7 @@ export function FoundationWorkspace() {
   const base = plan.floors.find((f) => f.floorId === level.floorId)!;
   const mapTool: MapTool | null = drawingAxes
     ? { kind: 'axis', onDone: addAxis }
-    : (part === 'slab' || part === 'mesh') && slabTool
+    : (part === 'slab' || part === 'mesh' || part === 'layers' || part === 'strips') && slabTool
       ? {
           kind: slabTool.kind,
           onDone: (v: Point | Point[]) => {

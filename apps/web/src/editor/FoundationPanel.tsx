@@ -6,6 +6,7 @@ import {
   type Id,
   type Point,
   type WallType,
+  adoptLostWall,
   cleanFoundationStrip,
   removeFoundationSegment,
   removeFoundationStrip,
@@ -34,6 +35,7 @@ import { EditTable } from './EditTable';
 import { FoundationReport } from './FoundationReport';
 import { FoundationOrders, LayerSupply } from './FoundationOrders';
 import { FoundationSlab, type SlabView } from './FoundationSlab';
+import { FoundationExcavation, LayerPlaces, RefineStrip } from './FoundationDig';
 import { BottomField, FormworkFields, FoundationRuns } from './FoundationRuns';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 import './services.css';
@@ -124,6 +126,7 @@ export function FoundationPanel({
       floor: floorId ? p.floors[floorId]!.name : '',
       feature: featureName(f?.features.find((v) => v.id === x.featureId)),
       area: fmt(x.areaM2 ?? 0),
+      layer: x.layer === undefined ? '' : (f?.layers[x.layer]?.name ?? ''),
     });
   const fix = (x: FoundationIssue) => {
     const { featureId } = x;
@@ -136,9 +139,50 @@ export function FoundationPanel({
     const { stripId, runId, wallIds = [] } = x;
     if (x.code === 'lostWall' && stripId)
       return (
-        <Action small onClick={() => dispatch(cleanFoundationStrip({ id: stripId }))}>
-          {t('foundation.fix.lostWall')}
-        </Action>
+        <>
+          {wallIds.map((wallId, i) => {
+            const kept = f?.lostWalls?.some((v) => v.wallId === wallId);
+            // nová stěna, pod kterou zatím žádný pas není
+            const free =
+              takeoff.issues
+                .find((v) => v.code === 'uncovered')
+                ?.wallIds?.filter((id) => !wallIds.includes(id)) ?? [];
+            return (
+              <span key={wallId} className="foundation-picks">
+                {wallIds.length > 1 && `${i + 1}.`}
+                {kept && (
+                  <Action
+                    small
+                    data-testid="lost-wall-adopt"
+                    onClick={() => dispatch(adoptLostWall({ id: stripId, wallId }))}
+                  >
+                    {t('foundation.fix.adopt')}
+                  </Action>
+                )}
+                {free.length > 0 && (
+                  <SelectField
+                    label={t('foundation.fix.rebind')}
+                    value=""
+                    testId="lost-wall-rebind"
+                    options={[
+                      ['', t('foundation.fix.choose')],
+                      ...free.map((id): [string, string] => {
+                        const w = walls.find((v) => v.id === id)!;
+                        return [id, `${t(`wallType.${w.type}`)} · ${fmt(w.lengthMm / 1000)} m`];
+                      }),
+                    ]}
+                    onChange={(v) =>
+                      v && dispatch(adoptLostWall({ id: stripId, wallId, toWallId: v as Id }))
+                    }
+                  />
+                )}
+              </span>
+            );
+          })}
+          <Action small onClick={() => dispatch(cleanFoundationStrip({ id: stripId }))}>
+            {t('foundation.fix.lostWall')}
+          </Action>
+        </>
       );
     if (x.code === 'uncovered')
       return (
@@ -337,6 +381,16 @@ export function FoundationPanel({
             <small>
               Od {fmt(l.z1)} do {fmt(l.z0)} mm · bez nakypření
             </small>
+            <LayerPlaces
+              layer={f!.layers[i]!}
+              index={i}
+              takeoff={l}
+              tool={slabView.tool}
+              setTool={slabView.setTool}
+              save={(next) =>
+                dispatch(setFoundation({ layers: f!.layers.map((x, k) => (k === i ? next : x)) }))
+              }
+            />
             <LayerSupply
               layer={f!.layers[i]!}
               volumeM3={l.volumeM3}
@@ -348,17 +402,7 @@ export function FoundationPanel({
         ))}
       </div>
       <div hidden={part !== 'strips'}>
-        <h4>{t('foundation.excavation')}</h4>
-        <div className="heat-fields">
-          <OptionalNumberField
-            label={t('foundation.field.groundMm')}
-            min={-50000}
-            value={f?.groundMm ?? null}
-            placeholder={t('foundation.noExcavation')}
-            testId="foundation-ground"
-            onCommit={(groundMm) => dispatch(setFoundation({ groundMm }))}
-          />
-        </div>
+        <FoundationExcavation tool={slabView.tool} setTool={slabView.setTool} />
       </div>
       <div hidden={part !== 'bill'}>
         <h4>{t('foundation.materials')}</h4>
@@ -620,6 +664,7 @@ function Strip({
         </details>
       )}
       <Blocks value={strip.blocks} save={(blocks) => save({ blocks })} />
+      {strip.blocks && x.runs.length > 0 && <RefineStrip strip={strip} />}
       <details open={!count || undefined}>
         <summary data-testid="strip-walls">{t('foundation.walls', { n: count })}</summary>
         <div className="foundation-picks">

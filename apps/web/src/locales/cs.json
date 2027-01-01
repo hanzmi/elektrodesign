@@ -6989,6 +6989,8 @@
         "removeSegment": "Odebrat úsek základového pasu",
         "resetWall": "Vrátit pas pod stěnou podle typu",
         "cleanStrip": "Odebrat z pasu smazané stěny",
+        "adoptLostWall": "Převzít tvar smazané stěny",
+        "refineStrip": "Upřesnit skladbu pasu",
         "saveFeature": "Změnit otvor nebo zesílení desky",
         "removeFeature": "Odebrat otvor nebo zesílení desky",
         "saveOrder": "Změnit objednávku betonu",
@@ -7958,7 +7960,8 @@
       "blockRules": "pravidla kladení tvárnic",
       "blockIssues": "nevyřešená místa v kladečském plánu",
       "blockFill": "výplň tvárnic",
-      "rebar": "nevyřešená místa ve výztuži"
+      "rebar": "nevyřešená místa ve výztuži",
+      "slope": "tvar svahů výkopu"
     },
     "underSlab": "pod deskou",
     "unset": "nezadáno",
@@ -7996,7 +7999,9 @@
       "outlineBroken": "Obrys desky se kříží nebo ho přesah zrušil. Deska a vrstvy se nepočítají.",
       "featureOutside": "{{feature}}: {{area}} m² leží mimo desku a nepočítá se.",
       "featureCross": "{{feature}}: tvar se kříží sám se sebou. Nakreslete ho znovu.",
-      "featureImpact": "{{feature}}: určete, zda otvor vynechá i vrstvy pod deskou a síť. Zatím se neodečítají."
+      "featureImpact": "{{feature}}: určete, zda otvor vynechá i vrstvy pod deskou a síť. Zatím se neodečítají.",
+      "zoneOverlap": "{{layer}}: místa s různou tloušťkou se překrývají, platí poslední z nich. Upravte jejich rozměry.",
+      "slopedPit": "Výkop se má svahovat, ale tvar svahu aplikace nepočítá. Množství platí jen pro svislé stěny."
     },
     "kind": {
       "concrete": "Beton základů",
@@ -8050,7 +8055,10 @@
       "skipped": "Stěny vědomě bez pasu: {{n}}",
       "unskip": "Znovu hlídat",
       "show": "Ukázat úsek",
-      "feature": "Ukázat"
+      "feature": "Ukázat",
+      "adopt": "Převzít poslední tvar",
+      "rebind": "Přivázat k jiné stěně",
+      "choose": "vyberte stěnu"
     },
     "outline": {
       "title": "Obrys",
@@ -8110,7 +8118,11 @@
       "gross": "{{v}} m³ celkem",
       "strips": "{{v}} m³ v pasech",
       "slab": "{{v}} m³ v zesílení desky",
-      "openings": "{{v}} m³ v otvorech"
+      "openings": "{{v}} m³ v otvorech",
+      "area": "Jen v části plochy",
+      "zones": "Místa s jinou tloušťkou",
+      "zoneThickness": "Tloušťka v místě (mm)",
+      "part": "{{area}} m² od {{top}} do {{bottom}} mm · {{v}} m³"
     },
     "supply": {
       "title": "Dovoz a tuny",
@@ -8142,7 +8154,8 @@
         "value": "Doplňte přepočet od dodavatele.",
         "density": "Bez hustoty sypaného materiálu nejde určit všechny údaje o dovozu.",
         "truck": "Počet jízd vyžaduje objem i nosnost vozu."
-      }
+      },
+      "stepM3": "Zaokrouhlit nahoru na (sypané m³)"
     },
     "orders": {
       "title": "Objednávky betonu",
@@ -9191,6 +9204,36 @@
       "follow": "Sledovat {{name}}",
       "short": "Sledovat",
       "hit": "v označeném místě tu něco je"
+    },
+    "dig": {
+      "leftMm": "Rozšířit rýhu vlevo (mm)",
+      "rightMm": "Rozšířit rýhu vpravo (mm)",
+      "slabMm": "Rozšířit kolem desky (mm)",
+      "sloped": "Stěny výkopu se mají svahovat",
+      "hint": "Vlevo a vpravo se bere ve směru osy pasu. Výkop se počítá se svislými stěnami.",
+      "grounds": "Jiná úroveň terénu v části plochy",
+      "level": "Úroveň terénu (mm)",
+      "pits": "Vlastní jáma",
+      "bottom": "Dno jámy (mm)",
+      "result": "Výkop celkem {{v}} m³",
+      "partial": "Výkop se svislými stěnami {{v}} m³, svahy chybí"
+    },
+    "refine": {
+      "title": "Upřesnit skladbu",
+      "hint": "Teď tvárnice nahrazují celý pas. Po převodu zůstanou na svém místě jako ztracené bednění s kladečským plánem a pod nimi vznikne litý pas. Horní hrana pak nesleduje desku, má pevnou kótu.",
+      "cast": "Výška litého pasu pod tvárnicemi (mm)",
+      "width": "Šířka tvárnice (mm)",
+      "apply": "Převést pas",
+      "unknown": "zatím nejde určit",
+      "before": "Teď",
+      "after": "Po převodu",
+      "missing": "Po převodu doplňte:",
+      "row": {
+        "cast": "Litý beton",
+        "fill": "Výplň tvárnic",
+        "blocks": "Tvárnice",
+        "excavation": "Výkop celých základů"
+      }
     }
   },
   "roof": {

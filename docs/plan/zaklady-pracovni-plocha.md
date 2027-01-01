@@ -73,10 +73,17 @@ zachová. Starší soubor dostane prázdné úseky a dá stejný výkaz.
 - Stupeň odkryje čelo obou úseků. Je-li zaškrtnutý začátek i konec, počítají se obě plochy.
 - Etapa je pořadí betonáže. Styk dvou etap se bední u té dřívější, společný objem se ohlásí.
 
-### Zbývá z #277, #279 a #280
+### Výkop, smazaná stěna a upřesnění skladby (verze 82)
 
-Převzetí posledního tvaru po smazání stěny (před smazáním jde úsek odpojit od stěny), pracovní
-rozšíření výkopu a místní kóty terénu, odečet prostupů a kapes (část 4), průvodce „Upřesnit skladbu“.
+- Výkop pasu jde rozšířit vlevo, vpravo a kolem desky. Překryté rýhy se počítají jednou, rozšíření se
+  vykáže ve výkopu i v zásypu. Svahovaný výkop se jen ohlásí: bez sklonu objem svahů neurčíme.
+- Místní terén a jámy jsou nakreslená místa s vlastní kótou. Kóty terénu se nesmějí překrývat.
+- Tvar stěny se při smazání nebo sloučení zapamatuje. Pas ji pak převezme jako vlastní osu, nebo se
+  naváže na jinou stěnu.
+- „Upřesnit skladbu“ rozdělí pas z tvarovek na litou část a řady tvarovek. Množství ukáže předem,
+  celková výška pasu se nemění.
+
+Limity: sklon svahu, pažení ani nakypření aplikace nenavrhuje.
 
 ## Část 3: sledování trasy přes úrovně (#294, #295)
 
@@ -127,8 +134,8 @@ nebo se dotýká jiného; výměry ho počítají.
 - Pořadí výpočtu: základ, rezerva, pevné navýšení, zaokrouhlení nahoru, mixy. Rezerva zůstává
   v objednávce, rozpočet počítá čistou výměru s vlastním prořezem.
 
-Verze 69 přidává prázdný seznam objednávek. Zbývá místní oblast vrstvy (například jen garáž) a
-zaokrouhlení štěrku na m³.
+Verze 69 přidává prázdný seznam objednávek. Verze 82 přidává místní oblast vrstvy (například jen
+garáž), místa s jinou tloušťkou a zaokrouhlení štěrku na m³.
 
 ## Část 5: síť do desky
 

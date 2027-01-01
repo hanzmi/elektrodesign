@@ -671,6 +671,8 @@ export const scenarios: Scenario[] = [
       'editor/FoundationRuns.tsx',
       'editor/FoundationSlab.tsx',
       'editor/FoundationOrders.tsx',
+      'editor/FoundationDig.tsx',
+      'editor/FoundationPlaces.tsx',
       'editor/FoundationMesh.tsx',
       'editor/FoundationMeshMap.tsx',
       'editor/FoundationBlocks.tsx',
