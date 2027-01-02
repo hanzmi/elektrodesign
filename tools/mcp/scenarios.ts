@@ -736,6 +736,17 @@ export const scenarios: Scenario[] = [
     ribbon: ['roof.title'],
   },
   {
+    name: 'Skladby konstrukcí',
+    files: [
+      'editor/ConstructionDialog.tsx',
+      'editor/ConstructionDrawing.tsx',
+      'editor/layer-looks.tsx',
+    ],
+    tools: ['construction_check', 'bill_of_materials'],
+    commands: ['construction.'],
+    ribbon: ['construction.title'],
+  },
+  {
     name: 'Schody',
     files: ['editor/StairsDialog.tsx', 'editor/StairLayer.tsx'],
     tools: ['stair_check', 'bill_of_materials', 'cost_report'],

@@ -54,7 +54,14 @@ import { IfcModelMesh, IfcTypes, ifcCorners, useIfcMesh } from './IfcModelMesh';
 import { BandLegend, installationBands } from './InstallationBands';
 import { useCables, useRoutingOptions } from './routing';
 import { type SpaceItem, type SpaceReport, isCollision } from '@ed/electrical';
-import { BuildingSection, ROOF_COLOR, SOLID_COLORS, SpaceIssues } from './BuildingSection';
+import {
+  BuildingSection,
+  ROOF_COLOR,
+  SOLID_COLORS,
+  SpaceIssues,
+  faceBands,
+} from './BuildingSection';
+import { LOOK_COLORS } from './layer-looks';
 import { SpaceCheck, useSpaceCheck } from './SpaceCheck';
 import './building3d.css';
 import { FormNumber } from '../ui/number-field';
@@ -266,9 +273,9 @@ function blocks(length: number, h: number, openings: Opening[], base: number) {
   return result;
 }
 /** Šikmá deska střechy: horní a spodní plocha a svislé boky, výšky od podlahy podlaží. */
-function roofGeometry(f: RoofFace, floorMm: number) {
+function roofGeometry(f: RoofFace, floorMm: number, low = 0, high = f.thickMm) {
   const n = f.polygon.length;
-  const points = [0, f.thickMm].flatMap((up) =>
+  const points = [low, high].flatMap((up) =>
     f.polygon.flatMap((q) => [q.x, planeZ(f.plane, q) + up - floorMm, q.y]),
   );
   const cap = ShapeUtils.triangulateShape(
@@ -647,11 +654,15 @@ function Floor({
       infills,
       omitted: steel.omitted.length,
       solids,
-      covering: covering.map((f) => ({
-        id: f.id,
-        roofId: f.roofId,
-        geometry: roofGeometry(f, el),
-      })),
+      covering: covering.flatMap((f) => {
+        const roof = p.roofs?.find((r) => r.id === f.roofId);
+        return (roof ? faceBands(p, f, roof) : []).map((b, i) => ({
+          id: `${f.id}:${i}`,
+          roofId: f.roofId,
+          look: 'look' in b ? b.look : undefined,
+          geometry: roofGeometry(f, el, b.low, b.high),
+        }));
+      }),
       pv: (p.energy?.pv ?? []).flatMap((field) => {
         const used = (pvLayout(p, field).layout?.slots ?? []).flatMap((s) => {
           const face = s.used && covering.find((f) => f.id === s.faceId);
@@ -967,7 +978,13 @@ function Floor({
                 >
                   <extrudeGeometry args={[s.shape, { depth: s.depth, bevelEnabled: false }]} />
                   <meshStandardMaterial
-                    color={wall && s.wallId === marked?.id ? '#f0a53a' : SOLID_COLORS[s.kind]}
+                    color={
+                      wall && s.wallId === marked?.id
+                        ? '#f0a53a'
+                        : s.look
+                          ? LOOK_COLORS[s.look]
+                          : SOLID_COLORS[s.kind]
+                    }
                     side={DoubleSide}
                     transparent={clear}
                     depthWrite={!clear}
@@ -985,7 +1002,7 @@ function Floor({
               .map((f) => (
                 <mesh key={f.id} geometry={f.geometry} raycast={() => {}}>
                   <meshStandardMaterial
-                    color={ROOF_COLOR}
+                    color={f.look ? LOOK_COLORS[f.look] : ROOF_COLOR}
                     side={DoubleSide}
                     transparent={flags.ghost}
                     depthWrite={!flags.ghost}

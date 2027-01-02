@@ -1070,6 +1070,18 @@ export const actions: Action[] = [
     'Střecha',
   ),
   a(
+    'construction.edit',
+    'Složit skladbu konstrukce, přiřadit ji na stavbu a vidět ji v řezu a ve 3D',
+    'Stavba → Skladby konstrukcí',
+    '',
+    {
+      'Ribbon.tsx': ['construction.title'],
+      'editor/ConstructionDialog.tsx': ['*'],
+    },
+    'construction',
+    'Skladby konstrukcí',
+  ),
+  a(
     'stairs.edit',
     'Vložit schodiště, posunout ho ve výkresu a spočítat stupně a materiál',
     'Stavba → Schody, schodiště ve výkresu',

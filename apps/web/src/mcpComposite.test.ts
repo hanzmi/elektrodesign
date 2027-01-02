@@ -3437,3 +3437,57 @@ it('základy bez GUI – společný řez, průběh zemniče a vrácení návrhu'
   store().undo();
   expect(project()).toEqual(before);
 });
+
+it('skladby bez GUI – uložení, přiřazení zateplení, podlaha a vrácení', async () => {
+  const before = project();
+  const first = (await call('construction_check')).targets;
+  const group = first.walls[0] as { ids: Id[]; thicknessMm: number };
+  const floorId = before.floorOrder[0]!;
+  await edit([
+    command('construction.save', {
+      id: 'dek-1',
+      name: 'Zateplení (smyšlené)',
+      kind: 'wall',
+      source: { name: 'Zkušební knihovna', url: 'https://example.com/1', date: '2027-01-02' },
+      layers: [
+        { name: 'Lepicí tmel', thicknessMm: 5, lambda: 0.8 },
+        { name: 'Deska EPS', thicknessMm: 150, lambda: 0.04 },
+        { name: 'Kotvy', thicknessMm: 0, look: 'metal' },
+      ],
+    }),
+    command('construction.save', {
+      id: 'podlaha',
+      name: 'Podlaha',
+      kind: 'floor',
+      layers: [{ name: 'Dlažba', thicknessMm: 10 }],
+    }),
+    command('construction.assign', {
+      constructionId: 'dek-1',
+      target: { kind: 'walls', ids: group.ids, role: 'outside' },
+      resize: true,
+    }),
+    command('construction.assign', {
+      constructionId: 'podlaha',
+      target: { kind: 'floors', ids: [floorId], surface: 'floor' },
+    }),
+  ]);
+  expect(project()).toBe(before);
+  session.approve(pending!);
+  const saved = project();
+  const { constructions, outdatedWalls } = await call('construction_check');
+  expect(outdatedWalls).toEqual([]);
+  expect(constructions).toMatchObject([
+    { id: 'dek-1', thicknessMm: 155, missingLambda: [], use: { walls: group.ids } },
+    { id: 'podlaha', u: null, missingLambda: ['Dlažba'], use: { floors: [floorId] } },
+  ]);
+  // 1 / (0,13 + 0,005/0,8 + 0,15/0,04 + 0,04)
+  expect(constructions[0].u).toBeCloseTo(0.2547, 3);
+  expect(constructions[0].layers[1].look).toBe('insulation');
+  expect(saved.walls[group.ids[0]!]!.layers.at(-1)).toEqual({
+    material: 'Deska EPS',
+    thicknessMm: 150,
+  });
+  expect(loadEdc(saveEdc(saved)).project.constructions).toEqual(saved.constructions);
+  store().undo();
+  expect(project()).toEqual(before);
+});

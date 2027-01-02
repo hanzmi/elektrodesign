@@ -101,6 +101,7 @@ const INPUTS = [
   'rooms',
   'foundation',
   'stairs',
+  'constructions',
   'roofs',
   'visual',
   'energy',

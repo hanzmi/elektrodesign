@@ -9,7 +9,14 @@ import {
   roomWallPieces,
 } from '@ed/geometry';
 import { z } from 'zod';
-import { type HeatSide, MAX_BOUND_RATIO, assemblyU, defaultOuter, modelLayers } from './u-value';
+import {
+  type HeatSide,
+  MAX_BOUND_RATIO,
+  assemblyU,
+  defaultOuter,
+  modelLayers,
+  surfaceLayers,
+} from './u-value';
 
 /** Tepelná kapacita vzduchu při 20 °C: 1,2 kg/m³ × 1005 J/kgK, přepočteno na Wh/m³K. */
 export const AIR_WH_M3K = (1.2 * 1005) / 3600;
@@ -176,9 +183,11 @@ export function heatLoss(p: Project): { rooms: RoomLoss[]; issues: HeatIssue[] }
       ] as const) {
         const key = `${side}:${floorId}`;
         const own = set.surfaces?.[key];
-        const assembly = set.assemblies?.[key];
+        const layers = surfaceLayers(p, key);
+        const given = set.assemblies?.[key];
+        const assembly = given ?? (layers.length ? { layers } : undefined);
         // strop mezi vytápěnými podlažími se počítá, jen když ho uživatel zadá
-        if (own || assembly || floorId === edge)
+        if (own || given || floorId === edge)
           add(key, area, null, own?.otherC ?? assembly?.otherC ?? outdoorC, assembly);
       }
       const sum = (list: (number | null)[]) =>

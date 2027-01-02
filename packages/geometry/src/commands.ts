@@ -411,7 +411,10 @@ export const updateWall = defineCommand<{
   if (c.heightMm !== undefined) w.heightMm = c.heightMm;
   if (c.type !== undefined) w.type = c.type;
   if (c.masonry) w.masonry = structuredClone(c.masonry);
-  if (c.layers !== undefined) w.layers = structuredClone(c.layers);
+  if (c.layers !== undefined) {
+    w.layers = structuredClone(c.layers);
+    delete w.buildUp;
+  }
   if (
     w.layers.length &&
     Math.abs(w.layers.reduce((s, l) => s + l.thicknessMm, 0) - w.thicknessMm) > 0.5

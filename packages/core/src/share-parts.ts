@@ -92,6 +92,7 @@ export const PART_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Sha
   drawings: 'plan',
   foundation: 'plan',
   roofs: 'plan',
+  constructions: 'plan',
   stairs: 'plan',
   diary: 'records',
   site: 'records',

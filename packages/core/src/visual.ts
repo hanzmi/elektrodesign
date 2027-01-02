@@ -212,11 +212,13 @@ export const assignSurface = defineCommand<z.infer<typeof assign>>(
         if (Object.keys(finish).length) room.finish = finish;
         else delete room.finish;
       } else if (target.kind === 'roof') {
-        const covering = d.roofs!.find((r) => r.id === target.roofId)!.layers[0];
+        const roof = d.roofs!.find((r) => r.id === target.roofId)!;
+        const covering = roof.layers[0];
         if (!covering)
           throw new CommandError('Střecha nemá skladbu. Zadejte nejdřív krytinu a její tloušťku.');
         if (!product) throw new CommandError('Vrstvu krytiny odeberte ve skladbě střechy.');
         covering.name = product;
+        delete roof.constructionId;
       } else if (target.kind === 'type' && target.type !== 'facade')
         throw new CommandError('Výrobek pro celý typ jde zadat jen u fasády.');
       else if (product) next.product = product;

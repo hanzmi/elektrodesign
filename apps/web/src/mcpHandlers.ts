@@ -91,6 +91,7 @@ import {
   energyYear,
   pvWiring,
   resolveEnergy,
+  constructionU,
   floorHeating,
   heatLoss,
   proposeFloorHeating,
@@ -103,6 +104,7 @@ import {
   radiatorReport,
   saveUnit,
   serviceReport,
+  wallKey,
 } from '@ed/services';
 import {
   masonryCorners,
@@ -187,6 +189,9 @@ import {
 } from '@ed/electrical';
 import type { z } from 'zod';
 import {
+  constructionMm,
+  constructionUse,
+  outdatedWalls,
   surfaceKey,
   costStatuses,
   editorCommands,
@@ -1337,6 +1342,42 @@ const handlers: Handlers = {
         return { key: l.key, name, unit, qty: l.qty };
       }),
       issues,
+    };
+  },
+  construction_check(p) {
+    const walls = new Map<string, { floorId: Id; type: string; thicknessMm: number; ids: Id[] }>();
+    for (const w of Object.values(p.walls)) {
+      const key = `${w.floorId}/${wallKey(w)}`;
+      const group = walls.get(key) ?? {
+        ...{ floorId: w.floorId, type: w.type, thicknessMm: w.thicknessMm },
+        ids: [],
+      };
+      group.ids.push(w.id);
+      walls.set(key, group);
+    }
+    return {
+      constructions: (p.constructions ?? []).map((c) => {
+        const { u, missing } = constructionU(p, c);
+        return {
+          ...c,
+          thicknessMm: constructionMm(c),
+          u,
+          missingLambda: missing,
+          use: constructionUse(p, c.id),
+        };
+      }),
+      outdatedWalls: outdatedWalls(p),
+      targets: {
+        walls: [...walls.values()],
+        floors: p.floorOrder.map((id) => ({
+          id,
+          name: p.floors[id]!.name,
+          floorMm: p.floors[id]!.conduitLayers?.floor.thicknessMm ?? 0,
+          ceilingMm: p.floors[id]!.conduitLayers?.ceiling.thicknessMm ?? 0,
+          ...p.floors[id]!.constructions,
+        })),
+        roofs: (p.roofs ?? []).map((r) => ({ id: r.id, name: r.name })),
+      },
     };
   },
   stair_check(p) {

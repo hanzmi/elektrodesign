@@ -13,6 +13,7 @@ import type { Georef, Plot } from './plot';
 import type { Radon } from './radon';
 import type { Foundation } from './foundation';
 import type { Roof } from './roof';
+import type { Construction, SurfaceBuildUp, WallBuildUp } from './construction';
 import type { Stair } from './stairs';
 import type { Tender } from './tenders';
 import type { DiaryEntry, Site } from './site';
@@ -32,7 +33,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 93;
+export const SCHEMA_VERSION = 94;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -71,6 +72,8 @@ export interface ConduitLayer {
   depthMm: number;
 }
 export interface Floor extends EntityBase {
+  /** Skladby podlahy a stropu společné podlaží. */
+  constructions?: SurfaceBuildUp;
   conduitLayers?: { floor: ConduitLayer; ceiling: ConduitLayer };
   name: string;
   /** Výška podlahy nad ±0, mm. */
@@ -141,6 +144,8 @@ export interface Wall extends EntityBase, Provenance {
   type: WallType;
   /** Vrstvy od vnitřního líce ven; součet = thicknessMm. Prázdné = homogenní stěna. */
   layers: WallLayer[];
+  /** Skladby, ze kterých vrstvy jsou; ruční úprava vrstev vazbu zruší. */
+  buildUp?: WallBuildUp;
 }
 
 /**
@@ -320,6 +325,8 @@ export interface RoomFinish extends Partial<Record<FinishSlot, string>> {
 
 export interface Room extends EntityBase, Provenance {
   finish?: RoomFinish;
+  /** Vlastní skladby místnosti; chybí = podle podlaží. */
+  constructions?: SurfaceBuildUp;
   heat?: RoomHeat;
   lighting?: RoomLight;
   lightScenes?: LightScene[];
@@ -1692,6 +1699,8 @@ export interface Project {
   foundation?: Foundation;
   /** Části střechy. */
   roofs?: Roof[];
+  /** Skladby konstrukcí použitelné v projektu. */
+  constructions?: Construction[];
   stairs?: Stair[];
   readonly id: Id;
   schemaVersion: number;

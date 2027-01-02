@@ -275,9 +275,39 @@ function keep(polygon: readonly Vec2[], f: (q: Vec2) => number): Vec2[] {
 }
 const real = (o: readonly Vec2[]) => o.length > 2 && area(o) > 100;
 
+export interface RoofBand {
+  name: string;
+  mm: number;
+  /** Výška krokví, mezi kterými vrstva je. */
+  rafters: boolean;
+}
+/**
+ * Skladba střechy zdola nahoru, kolmo k rovině. Vrstvy mezi krokvemi leží ve výšce krokví; bez
+ * zadaných krokví mají svou tloušťku.
+ */
+export function roofBands(roof: Pick<Roof, 'layers' | 'rafters'>): RoofBand[] {
+  const up = [...roof.layers].reverse();
+  const between = up.filter((l) => l.between);
+  const mm = between.reduce((s, l) => s + l.thicknessMm, 0);
+  const height = Math.max(roof.rafters?.heightMm ?? 0, mm);
+  const band = (l: Roof['layers'][number]) => ({
+    ...{ name: l.name, mm: l.thicknessMm, rafters: false },
+  });
+  const at = between.length ? up.indexOf(between[0]!) : 0;
+  return [
+    ...up.slice(0, at).map(band),
+    ...between.map((l) => ({ name: l.name, mm: l.thicknessMm, rafters: true })),
+    // mezera nad izolací, nebo krokve bez výplně
+    ...(height > mm ? [{ name: '', mm: height - mm, rafters: true }] : []),
+    ...up
+      .slice(at)
+      .filter((l) => !l.between)
+      .map(band),
+  ];
+}
+
 function partFaces(a: Part, index: number, parts: readonly Part[]): RoofFace[] {
-  const thick =
-    a.roof.layers.reduce((s, l) => s + l.thicknessMm, 0) + (a.roof.rafters?.heightMm ?? 0);
+  const thick = roofBands(a.roof).reduce((s, l) => s + l.mm, 0);
   return a.planes.flatMap(({ side, plane }) => {
     let own: Vec2[] = a.wide;
     for (const other of a.planes)

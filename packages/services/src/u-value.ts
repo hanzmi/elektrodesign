@@ -1,4 +1,13 @@
-import type { HeatAssembly, HeatLayer, HeatSettings, Project, Wall } from '@ed/core';
+import {
+  type Construction,
+  type HeatAssembly,
+  type HeatLayer,
+  type HeatSettings,
+  type Id,
+  type Project,
+  type Wall,
+  surfaceConstruction,
+} from '@ed/core';
 
 /**
  * Součinitel prostupu tepla ze skladby podle ČSN EN ISO 6946: vrstvy v řadě a odpory při přestupu,
@@ -91,6 +100,29 @@ export function modelLayers(w: Pick<Wall, 'layers' | 'masonry' | 'thicknessMm'>)
   return w.masonry?.name && Math.abs(w.masonry.depth - w.thicknessMm) < 1
     ? [{ material: w.masonry.name, thicknessMm: w.thicknessMm }]
     : [];
+}
+
+/** Skladba podlahy nebo stropu přiřazená podlaží (`floor:ID`, `ceiling:ID`). */
+export function surfaceLayers(p: Project, key: string): HeatLayer[] {
+  const [side, floorId] = key.split(':');
+  if (side !== 'floor' && side !== 'ceiling') return [];
+  return (surfaceConstruction(p, floorId as Id, side)?.layers ?? [])
+    .filter((l) => l.thicknessMm > 0)
+    .map((l) => ({ material: l.name, thicknessMm: l.thicknessMm }));
+}
+
+/** U samotné skladby projektu: bez kotev, krokví a dalších tepelných mostů. */
+export function constructionU(p: Project, c: Construction): AssemblyU {
+  return assemblyU(
+    {
+      layers: c.layers
+        .filter((l) => l.thicknessMm > 0)
+        .map((l) => ({ material: l.name, thicknessMm: l.thicknessMm })),
+    },
+    p.heat?.materials,
+    c.kind === 'roof' ? 'ceiling' : c.kind,
+    c.kind === 'floor' ? 'ground' : c.kind === 'ceiling' ? 'room' : 'air',
+  );
 }
 
 /** Co je za konstrukcí, když to uživatel neurčí. */

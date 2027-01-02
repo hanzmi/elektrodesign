@@ -151,6 +151,14 @@
   background: var(--ui-surface-soft);
   border-radius: 10px;
 }
+.section-view.zoomed {
+  overflow: auto;
+  max-height: 60vh;
+}
+.section-view.zoomed svg {
+  max-width: none;
+  max-height: none;
+}
 .model3 .model-floor button[aria-pressed='true'] {
   background: var(--ui-accent-soft);
   color: var(--ui-accent-strong);
@@ -268,4 +276,20 @@
   .model-stage .opening-size {
     order: -2;
   }
+}
+.section-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.section-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 1px solid #4b5f73;
+  vertical-align: -2px;
 }

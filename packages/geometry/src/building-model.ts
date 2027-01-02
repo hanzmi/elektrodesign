@@ -1,4 +1,12 @@
-import type { Id, Project, Wall } from '@ed/core';
+import {
+  type Construction,
+  type Id,
+  type LayerLook,
+  type Project,
+  type Wall,
+  layerLooks,
+  surfaceConstruction,
+} from '@ed/core';
 import { applyPlacement } from './calibration';
 import { foundationTakeoff } from './foundation';
 import { interiorPoint } from './interior';
@@ -43,6 +51,8 @@ export interface Solid {
   /** Stěna, otvor nebo místnost, ze které těleso vzniklo; u společné skladby podlaží. */
   sourceId: Id;
   name: string;
+  /** Druh materiálu vrstvy ze skladby; u ostatních těles chybí. */
+  look?: LayerLook;
   polygon: Vec2[];
   holes: Vec2[][];
   z0: number;
@@ -89,6 +99,7 @@ const INPUTS = [
   'rooms',
   'foundation',
   'stairs',
+  'constructions',
 ] as const;
 let last: { project: Project; model: BuildingModel } | undefined;
 export function buildingModel(p: Project): BuildingModel {
@@ -102,6 +113,7 @@ function build(p: Project): BuildingModel {
   const solids: Solid[] = [];
   const issues: SpaceIssue[] = [];
   const lintels = lintelObstacles(p);
+  const lookOf = layerLooks(p);
   for (const floorId of p.floorOrder) {
     const floor = p.floors[floorId];
     if (!floor) continue;
@@ -183,6 +195,7 @@ function build(p: Project): BuildingModel {
               floorId,
               sourceId: w.id,
               name: l.name,
+              ...(w.layers.length && { look: lookOf(l.name) }),
               polygon: quad(s0, s1, l.t0, l.t1),
               holes: [],
               z0: el + low,
@@ -226,34 +239,49 @@ function build(p: Project): BuildingModel {
           ? // deska je společná, čistá podlaha místnosti leží výš nebo níž
             { z0: el - levels.base, z1: el - levels.base + mm }
           : { z0: el + floor.clearHeightMm, z1: el + floor.clearHeightMm + mm };
+      const surface = kind === 'floorLayer' ? 'floor' : 'ceiling';
+      const shared = surfaceConstruction(p, floorId, surface);
+      /** Skladba rozdělí těleso na vrstvy, bez ní zůstane jedno. */
+      const push = (body: Solid, c: Construction | null) =>
+        solids.push(...(c ? surfaceLayers(body, c, kind === 'floorLayer') : [body]));
       levels.outlines.forEach((polygon, i) => {
         const own = zones.filter((z) => {
           const inside = interiorPoint(z.polygon);
-          return z[key] !== base && inside && pointInPolygon(inside, polygon);
+          return (
+            (z[key] !== base || surfaceConstruction(p, floorId, surface, z.id) !== shared) &&
+            inside &&
+            pointInPolygon(inside, polygon)
+          );
         });
         if (base > 0)
-          solids.push({
-            id: `${floorId}:${kind}:${i}`,
-            kind,
-            floorId,
-            sourceId: floorId,
-            name: '',
-            polygon,
-            holes: own.map((z) => z.polygon),
-            ...at(base),
-          });
-        for (const z of own)
-          if (z[key] > 0)
-            solids.push({
-              id: `${z.id}:${kind}`,
+          push(
+            {
+              id: `${floorId}:${kind}:${i}`,
               kind,
               floorId,
-              sourceId: z.id,
-              name: z.name,
-              polygon: z.polygon,
-              holes: [],
-              ...at(z[key]),
-            });
+              sourceId: floorId,
+              name: '',
+              polygon,
+              holes: own.map((z) => z.polygon),
+              ...at(base),
+            },
+            shared,
+          );
+        for (const z of own)
+          if (z[key] > 0)
+            push(
+              {
+                id: `${z.id}:${kind}`,
+                kind,
+                floorId,
+                sourceId: z.id,
+                name: z.name,
+                polygon: z.polygon,
+                holes: [],
+                ...at(z[key]),
+              },
+              surfaceConstruction(p, floorId, surface, z.id),
+            );
       });
     }
 
@@ -440,6 +468,33 @@ function foundationSolids(p: Project, solids: Solid[]) {
         });
       }
     });
+}
+
+/**
+ * Podlaha nebo strop po vrstvách od interiéru. Výšku drží výkres: co se do ní nevejde, chybí,
+ * a co zbude, zůstane jako vrstva beze jména.
+ */
+function surfaceLayers(body: Solid, c: Construction, down: boolean): Solid[] {
+  const out: Solid[] = [];
+  const height = body.z1 - body.z0;
+  let used = 0;
+  const add = (mm: number, extra: Partial<Solid>) => {
+    const from = used;
+    used = Math.min(height, used + mm);
+    if (used - from < 0.01) return;
+    out.push({
+      ...body,
+      id: `${body.id}:${out.length}`,
+      // otvory pro schody se do vrstev vyřezávají zvlášť
+      holes: [...body.holes],
+      ...extra,
+      z0: down ? body.z1 - used : body.z0 + from,
+      z1: down ? body.z1 - from : body.z0 + used,
+    });
+  };
+  for (const l of c.layers) add(l.thicknessMm, { name: l.name, look: l.look });
+  add(height - used, {});
+  return out;
 }
 
 /** Vrstvy stěny jako podíly tloušťky; 1 je líc na straně `right` (viz `roomFloors`). */

@@ -129,6 +129,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   drawings: 'building',
   foundation: 'building',
   roofs: 'building',
+  constructions: 'building',
   stairs: 'building',
   devices: 'devices',
   assemblies: 'devices',

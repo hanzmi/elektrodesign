@@ -6,6 +6,7 @@ import {
   assemblyU,
   defaultOuter,
   modelLayers,
+  surfaceLayers,
   wallKey,
 } from '@ed/services';
 import { useTranslation } from 'react-i18next';
@@ -23,7 +24,9 @@ export function assemblyFor(p: Project, key: string) {
     .filter((w) => wallKey(w) === key)
     .map(modelLayers);
   const mixed = sets.some((x) => !same(x, sets[0]));
-  const assembly: HeatAssembly = own ?? { layers: mixed ? [] : (sets[0] ?? []) };
+  const assembly: HeatAssembly = own ?? {
+    layers: mixed ? [] : (sets[0] ?? surfaceLayers(p, key)),
+  };
   const outer = assembly.outer ?? defaultOuter(p, key);
   return {
     assembly,

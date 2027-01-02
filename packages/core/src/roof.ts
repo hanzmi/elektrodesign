@@ -35,7 +35,16 @@ const fields = {
   /** Spodek střechy u vnějšího líce stěny; null = horní hrana nejvyšší stěny podlaží. */
   baseMm: z.number().min(-50_000).max(100_000).nullable(),
   /** Skladba shora dolů. */
-  layers: z.array(z.strictObject({ name: name.min(1), thicknessMm: mm })).max(20),
+  layers: z
+    .array(
+      z.strictObject({
+        name: name.min(1),
+        thicknessMm: mm,
+        /** Mezi krokvemi: tloušťka se nepřičítá ke krokvím. */
+        between: z.literal(true).optional(),
+      }),
+    )
+    .max(20),
   rafters: z.strictObject({ widthMm: mm, heightMm: mm, spacingMm: mm }).nullable(),
   timbers: z
     .array(
@@ -60,7 +69,12 @@ const fields = {
     .max(50),
   edges: z.partialRecord(z.enum(ROOF_EDGES), name.min(1)),
 };
-export const roofSchema = z.strictObject({ id, ...fields });
+export const roofSchema = z.strictObject({
+  id,
+  ...fields,
+  /** Skladba, ze které vrstvy jsou; ruční úprava vrstev vazbu zruší. */
+  constructionId: z.string().min(1).max(80).optional(),
+});
 export type Roof = z.infer<typeof roofSchema>;
 
 const saveInput = z.strictObject({ id: id.optional(), ...z.strictObject(fields).partial().shape });
@@ -89,6 +103,7 @@ export const saveRoof = defineCommand<z.infer<typeof saveInput>>(
     });
     if (!parsed.success) throw new CommandError('Zkontrolujte tvar, sklon a rozměry střechy.');
     const next = parsed.data;
+    if (changes.layers) delete next.constructionId;
     if (changes.floorId && !draft.floors[next.floorId])
       throw new CommandError('Podlaží neexistuje.');
     if (next.eaveSide >= next.outline.length) next.eaveSide = 0;
