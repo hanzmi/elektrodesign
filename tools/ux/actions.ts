@@ -2250,6 +2250,16 @@ export const actions: Action[] = [
     },
   ),
   a(
+    'check.reroute',
+    'Opravit trasy po posunutí prvků',
+    'Horní lišta → Kontroly → Navrhnout trasy znovu',
+    'Kontroly → Navrhnout trasy znovu',
+    { 'editor/FindingsPanel.tsx': ['findings-reroute'] },
+    'auto-routes',
+    CHECKS,
+    { when: 'Trasa z automatického návrhu neodpovídá současné poloze prvků.' },
+  ),
+  a(
     'check.limits',
     'Nastavit meze kontrol',
     'Horní lišta → Kontroly → Meze kontrol pro tuto relaci',

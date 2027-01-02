@@ -9,6 +9,7 @@ import {
   selectMode,
   toggleProposal,
   openView,
+  screen,
 } from './helpers';
 
 /** Místnost 4 × 3 m: rozvaděč a tři zásuvky zapojené návrhem. */
@@ -260,4 +261,56 @@ test('hromadné smazání přeskočí zamčenou trasu a Zpět vrátí ostatní',
   await page.getByRole('button', { name: 'Zpět', exact: true }).click();
   await expect(reset).toBeEnabled();
   await expect(total(page)).toHaveText(before!);
+});
+
+test('po posunutí prvku ohlásí neplatnou trasu a nabídne nový návrh i novou cestu zamčeného kabelu', async ({
+  page,
+}) => {
+  await setup(page);
+  await openPanel(page);
+  await page.getByTestId('auto-route-propose').click();
+  await page.getByTestId('auto-route-apply').click();
+  await expect(page.getByTestId('plan-stats')).toContainText(/Trasy: [1-9]/);
+  await ribbonTab(page, 'Elektro');
+  await page.getByTestId('auto-route-open').click();
+  await expect(page.getByTestId('auto-route-panel')).toHaveCount(0);
+  await selectMode(page);
+
+  const drag = async (from: [number, number], to: [number, number]) => {
+    const a = await screen(page, ...from);
+    const b = await screen(page, ...to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.mouse.move(b.x, b.y, { steps: 8 });
+    await page.mouse.up();
+  };
+  const panel = page.getByTestId('findings-panel');
+  const stale = panel.locator('[data-code=routeUnused]');
+  await page.getByTestId('findings-toggle').click();
+  await expect(panel).toBeVisible();
+  await expect(stale).toHaveCount(0);
+  await expect(page.getByTestId('findings-reroute')).toHaveCount(0);
+  await page.getByTestId('findings-close').click();
+
+  await clickMm(page, 600, 170);
+  await page.getByTestId('cable-lock-power').check();
+  await drag([600, 170], [2300, 170]);
+  await expect(page.getByTestId('cable-power')).toContainText('po zamčení kabelu posunuly');
+  if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] });
+  await page.getByTestId('cable-refreeze').click();
+  await expect(page.getByTestId('cable-refreeze')).toHaveCount(0);
+  await expect(page.getByTestId('cable-lock-power')).toBeChecked();
+  await page.getByTestId('cable-lock-power').uncheck();
+
+  await page.getByTestId('findings-toggle').click();
+  await expect(stale).toContainText('už nevede žádný kabel');
+  if (process.env['SHOT2']) await page.screenshot({ path: process.env['SHOT2'] });
+  await page.getByTestId('findings-reroute').click();
+  await expect(page.getByTestId('auto-route-panel')).toBeVisible();
+  await page.getByTestId('auto-route-propose').click();
+  await page.getByTestId('auto-route-apply').click();
+  await expect(page.getByTestId('auto-route-apply')).toHaveCount(0);
+  await page.getByTestId('findings-toggle').click();
+  await expect(panel).toBeVisible();
+  await expect(stale).toHaveCount(0);
 });

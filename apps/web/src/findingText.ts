@@ -9,6 +9,13 @@ export function findingText(code: string, params: Record<string, unknown>, cable
 
 export function remedy(code: string) {
   switch (code) {
+    case 'frozenMoved':
+      return 'U kabelu zvolte Uložit současnou cestu, nebo ho odemkněte.';
+    case 'farFromRoute':
+    case 'routeUnused':
+      return 'Spusťte návrh tras znovu, nebo úsek upravte ručně.';
+    case 'routeOffWall':
+      return 'Posuňte body trasy na stěnu, nebo úsek smažte.';
     case 'noRating':
       return 'Doplňte jmenovitý proud v rozvaděči po ověření dimenzování.';
     case 'reservesMissing':

@@ -1,4 +1,10 @@
-import { isPipe, canAutomationModify, conduitZ, effectiveRouteNodes } from '@ed/core';
+import {
+  DEFAULT_AUTO_ROUTE,
+  isPipe,
+  canAutomationModify,
+  conduitZ,
+  effectiveRouteNodes,
+} from '@ed/core';
 import type { CatalogItem } from '@ed/catalog';
 import type { CableKind, Id, PathPoint, Project, RouteLaying } from '@ed/core';
 import {
@@ -54,6 +60,10 @@ export type CableFinding =
   | 'directPlane'
   | 'reservesMissing'
   | 'frozenEdgeMissing'
+  /** Prvek nebo cíl se po zamčení posunul, uložená cesta a délka neplatí. */
+  | 'frozenMoved'
+  /** Prvek nebo cíl se odsunul od trasy, kterou pro něj vedl automatický návrh. */
+  | 'farFromRoute'
   | 'heightUnknown'
   | 'protectionRequired'
   | 'legacyProtectionRequired'
@@ -419,6 +429,32 @@ function endOf(
     zoneOk,
     heightUnknown,
   };
+}
+
+/** O kolik smí být prvek od trasy z návrhu dál než její odstup od stěny; delší odbočka je koridor. */
+export const MAX_SPUR_MM = 1000;
+const SAME_PLACE_MM = 50;
+
+/** Je konec uložené cesty jinde než prvek? */
+function endMoved(
+  p: Project,
+  g: Graph,
+  deviceId: Id,
+  saved: PathPoint | undefined,
+  opts: RoutingOptions,
+): boolean {
+  // prvek ve fasádě má konec cesty na vnitřním líci
+  const ends = [endOf(p, g, deviceId, opts), endOf(p, g, deviceId, opts, true)];
+  return (
+    !!saved &&
+    ends.every(
+      (e) =>
+        e &&
+        (e.floorId !== saved.floorId ||
+          distance(e, saved) > SAME_PLACE_MM ||
+          (!e.heightUnknown && Math.abs(e.z - saved.zMm) > SAME_PLACE_MM)),
+    )
+  );
 }
 
 // ---------------------------------------------------------------- hledání cesty
@@ -1031,6 +1067,11 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   if (cableType === null) findings.push('typeUnknown');
   if (entity?.frozen) {
     if (entity.frozen.edgeIds.some((e) => !p.routeEdges[e])) findings.push('frozenEdgeMissing');
+    if (
+      endMoved(p, g, spec.deviceId, entity.frozen.points[0], opts) ||
+      endMoved(p, g, spec.toDeviceId, entity.frozen.points.at(-1), opts)
+    )
+      findings.push('frozenMoved');
     return {
       ...base,
       status: 'frozen',
@@ -1200,6 +1241,16 @@ function computeCable(p: Project, g: Graph, spec: CableSpec, opts: RoutingOption
   };
   let path = pick(from, to);
   let aside: ReturnType<typeof detour> = {};
+  // návrh vede trasu až k prvku; delší přívod k ní znamená, že se prvek nebo trasa posunuly
+  const near = (p.autoRoute?.wallOffsetMm ?? DEFAULT_AUTO_ROUTE.wallOffsetMm) + MAX_SPUR_MM;
+  const far = (id: Id | undefined, end: End, q: PathPoint | undefined) =>
+    !!id && !!q && !!g.edges.get(id)?.auto && distance(end, q) > near;
+  if (path?.edgeIds.length)
+    if (
+      far(path.edgeIds[0], from, path.points[2]) ||
+      far(path.edgeIds.at(-1), to, path.points.at(-3))
+    )
+      findings.push('farFromRoute');
   if (path) {
     // Svislý přívod po stěně vede kanálem ve zdivu nebo vedle překladu. Napojení na trasu se
     // hledá až odtud, aby se kabel nevracel nad krabici.
