@@ -88,3 +88,46 @@
 | tři skříňky po 600 mm, kolize s dveřmi   | 1 800 mm, jeden krok, ID stejná | `equipment-check.test.ts`, stejný e2e |
 | 0,5 m na 10 m, opačný směr, nulová délka | 5 %, −5 %, svislý skok          | `plot.test.ts`, `plot.spec.ts`        |
 | 10 × 8 m s výřezem 2 × 3 m               | 74 m² v průmětu                 | `plot.test.ts`                        |
+
+## C1 · Umělé světlo (#352)
+
+- Svítivost, tok, příkon a skupiny jsou stejná data jako v okně Osvětlení, 3D je jen zobrazí. Mapa luxů
+  je přímé světlo ve výšce povrchu, stěny a strop ukazují osvětlenost své plochy.
+- Poměr kanálů CCT se dopočítá tak, aby směs měla zadanou teplotu. Bez zadané teploty se bere 2 700 K
+  a 6 500 K, u jednobarevného světla 4 000 K, a program to označí jako náhradu.
+- Mez výkonu platí pro celé světlo (`limitW`) a pro kanály (`channelLimitW`). Ubírá svit i příkon ve
+  stejném poměru, délky kabelů ani výkaz nemění.
+- Soubory svítidel: IES LM-63 typ C bez náklonu nebo s náklonem v souboru, a EULUMDAT se všemi pěti
+  souměrnostmi. Typ A a B, odkaz na cizí soubor náklonu a neúplná tabulka se odmítnou s důvodem,
+  nikdy se nenahradí obecnou křivkou.
+- Světlo neprochází do vedlejší místnosti a vložené modely GLB lampy neosvětlují.
+
+## C2 · Ovládání KNX (#353)
+
+- Panel ve 3D řídí stejnou simulaci jako Řízení → Simulace. Adresy, zpětnou vazbu a časování počítá
+  `knxSimulator`, zobrazení si nic nedomýšlí. Neznámý stav se vypíše.
+- Na sběrnici ani do projektu se nic neposílá. Po vypnutí je projekt, EDC i výpis pro ETS stejný.
+
+## C3 · Procházka (#354)
+
+- Postava má poloměr 220 mm, výšku 1 750 mm a překoná schod do 350 mm, oči jsou ve 1 650 mm. Jsou to
+  volby programu, ne normy.
+- Překážky jsou stejná tělesa jako v technickém 3D. Zavřené dveře a okna drží, otevření je stav
+  pohledu. Uložená kamera, která po změně stavby skončí ve stěně, se označí a nabídne nejbližší místo.
+
+## C4 · Skryté rozvody (#355)
+
+- Vrstvy a řez mění jen obraz. Počty, délky a ceny se odtud neberou, u dílu je napsané, odkud množství je.
+- Větev jde po společných uzlech a spojích. Stejné místo v jiné výšce nic nespojí.
+- Kolize přebírá prostorovou kontrolu, střety dílů potrubí a kontrolu prutů. Podlahové smyčky, sítě a
+  skupiny prutů bez polohy se jen sečtou v seznamu toho, co nejde nakreslit.
+- Řez rovinou umí jen WebGL.
+- Sdílená stavba bez části Plán rozvody vůbec neobsahuje. Právo po jednotlivých profesích sdílení nemá.
+
+| Přejímka                                     | Výsledek                          | Kde se hlídá                           |
+| -------------------------------------------- | --------------------------------- | -------------------------------------- |
+| dva pásky 2,5 m, 8 W/m, 800 lm/m             | 40 W a 4 000 lm, při 50 % půl     | `twinLight.test.ts`, `twin.spec.ts`    |
+| 100 cd ve 2 m                                | 25 lx                             | `light-color.test.ts`                  |
+| dva stisky KNX, vedlejší místnost            | svítí a nesvítí, vedle beze změny | `twinLight.test.ts`, `twin.spec.ts`    |
+| zavřené a otevřené dveře, schody oběma směry | stop na ID dveří, průchod         | `walk.test.ts`, `mcpComposite.test.ts` |
+| KG a radon, stejné X a Y, kolize prutů       | dvě větve, správná ID             | `hidden-lines.test.ts`                 |

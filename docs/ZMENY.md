@@ -8,6 +8,8 @@
 
 **Pozemek.** Stavba → Pozemek: hranice, výškové body, příjezd, terasa, trávník, sousední stavby, ploty a stromy. Spočítá sklony tras, plochy, výkop a násyp a okolí ukáže i se stíny ve vizualizaci. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Světlo, ovládání a procházka ve 3D.** Vizualizace umí rozsvítit navržená světla v barvě a síle z projektu, ukázat mapu luxů a ovládat dům tlačítky KNX bez připojení ke sběrnici. Domem jde projít z výšky očí po klávesnici, dotykem i myší, se zavřenými dveřmi a po schodech. Skryté rozvody ukážou potrubí, kabely, zemnič a výztuž v průhledné stavbě, v řezu a se zvýrazněnou kolizí. U světel přibyla barva a nejvyšší výkon. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 ## Prosinec 2026
 
 **ElektroDesign se mění na Stavonaut.** Aplikace má nový název, logo a barvy.

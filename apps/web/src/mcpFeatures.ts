@@ -8,6 +8,7 @@ import { BULK_FIELDS } from '../../../packages/electrical/src/bulk-fields';
 import { FLOOR_TRADES } from '../../../packages/electrical/src/plan/floor-trades';
 import { AUTO_PIPE_GROUPS } from '../../../packages/services/src/pipe-groups';
 import { SEARCH_KINDS } from '../../../packages/electrical/src/search-kinds';
+import { HIDDEN_LAYERS } from '../../../packages/electrical/src/hidden-layers';
 const channel = z.strictObject({ watts: z.number().positive(), lumens: z.number().positive() });
 export const stripInput = z.strictObject({
   name: z.string().trim().min(1).max(180),
@@ -846,6 +847,33 @@ export const features = {
       limit: z.int().min(1).max(200).default(50),
     }),
   },
+  walk_check: {
+    mode: 'read',
+    description:
+      'Průchod stavbou bez obrazovky, souřadnice projektu v mm (x, y výkresu po umístění podlaží, feetMm = výška chodidel nad ±0). view: path = chůze z from (chybí = před vchodem) přes body points po přímkách; open = ID otevřených dveří, ostatní jsou zavřené; reached = došel, stopped = číslo bodu a překážka (wall, closed, equipment, stair, object, step = schod nad 350 mm, drop = propad nad 350 mm) se sourceId. doors = dveře a okna ke dveřím s polohou. cameras = uložené kamery ležící po změně stavby uvnitř konstrukce (inside) a nejbližší volné místo (safe). Nic neukládá.',
+    schema: z.strictObject({
+      view: z.enum(['path', 'doors', 'cameras']).default('path'),
+      from: z.strictObject({ x: z.number(), y: z.number(), feetMm: z.number() }).optional(),
+      points: z
+        .array(z.strictObject({ x: z.number(), y: z.number() }))
+        .max(100)
+        .default([]),
+      open: z.array(id).max(200).default([]),
+    }),
+  },
+  hidden_lines: {
+    mode: 'read',
+    description:
+      'Rozvody a výztuž ukryté v konstrukcích, souřadnice projektu v mm a výšky osy nad ±0. view: summary = počet, délka a kolize po vrstvách (layer) a co nemá prostorový tvar (unsupported). parts = úseky: kind route/pipe/cable/bar, sourceId = úsek trasy, díl sestavy, prvek kabelu nebo skupina prutů, state confirmed = zamčeno, planned = zakresleno, estimate = odhad, quantity = odkud je množství ve výkazu, conflict = kolize. branchOf = key dílu, vrátí jen díly spojené uzly a spoji; stejné místo v jiné výšce nespojuje. Zobrazení množství nemění.',
+    schema: z.strictObject({
+      view: z.enum(['summary', 'parts']).default('summary'),
+      layer: z.enum(HIDDEN_LAYERS).optional(),
+      branchOf: z.string().max(200).optional(),
+      conflicts: z.boolean().default(false),
+      offset: z.int().nonnegative().default(0),
+      limit: z.int().min(1).max(200).default(50),
+    }),
+  },
   equipment_check: {
     mode: 'read',
     description:
@@ -896,7 +924,7 @@ export const features = {
   simulate_knx: {
     mode: 'read',
     description:
-      'Simulace ovládání KNX nad návrhem, bez zásahu do zařízení a bez uložení. Bez events vrátí ovladače (links s ID vazeb) a programy. events se přehrají od začátku: press {linkId}, sensor {deviceId, on}, schedule {functionId}, elapse (doběhnou žaluzie a zpožděná vypnutí). Každý krok ukáže telegramy tlačítko → adresa → aktor → spotřebič, stavy zpět a potíže. withoutStatus jsou prvky, jejichž aktor stav neposílá.',
+      'Simulace ovládání KNX nad návrhem, bez zásahu do zařízení a bez uložení. Bez events vrátí ovladače (links s ID vazeb) a programy. events se přehrají od začátku: press {linkId}, sensor {deviceId, on}, schedule {functionId}, elapse (doběhnou žaluzie a zpožděná vypnutí). Každý krok ukáže telegramy tlačítko → adresa → aktor → spotřebič, stavy zpět a potíže. withoutStatus jsou prvky, jejichž aktor stav neposílá. Výsledek má i rooms = světlo v místnostech (averageLux přímého světla, watts, lumens, lights) a blinds = poloha žaluzií u oken.',
     schema: z.strictObject({
       events: z
         .array(
@@ -939,7 +967,7 @@ export const features = {
   simulate_lighting: {
     mode: 'read',
     description:
-      'Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá. stripGroups jsou LED pásky, které svítí společně: state shared = jeden kanál, conflict = různé kanály, missing = části chybí přívod, none = bez přívodu; others a overlaps jsou pásky mimo skupinu na stejných kanálech. sceneId použije uloženou scénu místnosti místo settings (zapisuje se jako room lightScenes). uniformity je U₀ bez okrajového pásma borderMm. S reflections vrátí i ugr ve výšce očí eyeMm; bez svítící plochy ze souboru IES nebo LDT je null. yearly je roční spotřeba všech scén místnosti.',
+      'Orientační osvětlení místnosti. ID z list_geometry. reflections přičte odrazy od ploch a vybavení, daylight vrátí činitel denní osvětlenosti v % (zatažená obloha CIE, bez zástavby). Předpoklady ploch jsou v assumptions, mění je room lighting. Křivku IES nebo LDT vybírá uživatel v aplikaci, u světla ji určuje light.photometryId, up svítí ke stropu, diffuserPct je propustnost krytu. Volitelné levelPct pro skupinu, warmPct a coolPct pro společné CCT výstupy. Výchozí jas 100 %. Simulace se neukládá. stripGroups jsou LED pásky, které svítí společně: state shared = jeden kanál, conflict = různé kanály, missing = části chybí přívod, none = bez přívodu; others a overlaps jsou pásky mimo skupinu na stejných kanálech. sceneId použije uloženou scénu místnosti místo settings (zapisuje se jako room lightScenes). uniformity je U₀ bez okrajového pásma borderMm. S reflections vrátí i ugr ve výšce očí eyeMm; bez svítící plochy ze souboru IES nebo LDT je null. yearly je roční spotřeba všech scén místnosti. Meze výkonu a barvu světla má light: limitW, channelLimitW [teplý, studený] ve stejné jednotce jako watts, colorK, warmK, coolK; limited = mez teď ubírá svit.',
     schema: z.strictObject({
       roomId: id,
       reflections: z.boolean().optional(),

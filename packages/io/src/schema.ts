@@ -512,6 +512,11 @@ export const deviceSchema = z.strictObject({
       photometryId: id.optional(),
       up: z.boolean().optional(),
       diffuserPct: z.number().min(1).max(100).optional(),
+      colorK: z.number().min(1000).max(20000).optional(),
+      warmK: z.number().min(1000).max(20000).optional(),
+      coolK: z.number().min(1000).max(20000).optional(),
+      limitW: z.number().positive().optional(),
+      channelLimitW: z.array(z.number().positive()).length(2).optional(),
     })
     .optional(),
   led: z

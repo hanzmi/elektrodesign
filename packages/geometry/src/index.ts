@@ -79,4 +79,5 @@ export * from './ifc-placement';
 export * from './twin';
 export * from './triangulate';
 export * from './visual-scene';
+export * from './walk';
 export * from './sun';

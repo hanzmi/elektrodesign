@@ -799,6 +799,7 @@ export const scenarios: Scenario[] = [
       'editor/SunPanel.tsx',
       'editor/visual-three.ts',
       'editor/visual-state.ts',
+      'editor/visual-layers.tsx',
     ],
     tools: ['visual_check', 'preview_edit'],
     commands: ['visual.'],
@@ -815,6 +816,28 @@ export const scenarios: Scenario[] = [
     inputs: {
       'editor/VisualPanel.tsx': [{ what: 'obrázek vzorku', way: { except: LOCAL_FILE } }],
     },
+  },
+  {
+    name: 'Umělé světlo a ovládání domu ve 3D',
+    files: [
+      'editor/VisualLights.tsx',
+      'editor/VisualControl.tsx',
+      'editor/useTwinLight.ts',
+      'editor/sim-state.ts',
+      'editor/lux-scale.ts',
+      'compute/light.worker.ts',
+    ],
+    tools: ['simulate_lighting', 'simulate_knx'],
+  },
+  {
+    name: 'Procházka stavbou',
+    files: ['editor/WalkPanel.tsx', 'editor/walk-input.ts'],
+    tools: ['walk_check'],
+  },
+  {
+    name: 'Skryté rozvody ve 3D',
+    files: ['editor/HiddenPanel.tsx'],
+    tools: ['hidden_lines'],
   },
   {
     name: 'Výměna stavby přes IFC',

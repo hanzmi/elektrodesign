@@ -202,6 +202,11 @@ const shape40 = z.strictObject({
   photometryId: id.optional(),
   up: z.union([z.literal(false), z.literal(true)]).optional(),
   diffuserPct: z.number().optional(),
+  colorK: z.number().optional(),
+  warmK: z.number().optional(),
+  coolK: z.number().optional(),
+  limitW: z.number().optional(),
+  channelLimitW: z.array(z.number()).optional(),
 });
 const shape41 = z.strictObject({
   floorId: id,

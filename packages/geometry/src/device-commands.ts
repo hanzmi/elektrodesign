@@ -85,6 +85,16 @@ function checkLight(d: D, light: NonNullable<Device['light']>): void {
     (light.diffuserPct !== undefined && !(light.diffuserPct >= 1 && light.diffuserPct <= 100))
   )
     throw new CommandError('Zadejte kladný příkon, světelný tok a úhel 5 až 180°.');
+  for (const k of [light.colorK, light.warmK, light.coolK])
+    if (k !== undefined && !(k >= 1000 && k <= 20_000))
+      throw new CommandError('Teplota chromatičnosti musí být 1 000 až 20 000 K.');
+  if (light.warmK !== undefined && light.coolK !== undefined && light.warmK >= light.coolK)
+    throw new CommandError('Teplý kanál musí mít nižší teplotu než studený.');
+  if (light.channelLimitW && light.channelLimitW.length !== 2)
+    throw new CommandError('Zadejte mez teplého i studeného kanálu.');
+  for (const w of [light.limitW, ...(light.channelLimitW ?? [])])
+    if (w !== undefined && !(Number.isFinite(w) && w > 0))
+      throw new CommandError('Mez výkonu musí být kladná.');
   if (light.photometryId && !d.photometries[light.photometryId])
     throw new CommandError('Křivka svítivosti neexistuje.');
 }

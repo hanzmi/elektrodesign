@@ -1,4 +1,5 @@
 import { type Id, type Project, assignSurface, execute } from '@ed/core';
+import { hiddenBranch, hiddenLines, sectionRange } from '@ed/electrical';
 import {
   type ModelInstance,
   type VisualPatch,
@@ -17,16 +18,26 @@ import {
   type DirectionalLight,
   Matrix4,
   type InstancedMesh,
+  Plane,
   type PerspectiveCamera,
   type Texture,
   Vector3,
   type WebGLRenderer,
 } from 'three';
 import { useProjectStore } from '../store';
+import { HiddenPanel, shownParts } from './HiddenPanel';
+import { useSpaceCheck } from './SpaceCheck';
 import { SunPanel } from './SunPanel';
+import { VisualControl, useBlinds } from './VisualControl';
+import { VisualLights } from './VisualLights';
 import { type SurfaceDraft, VisualPanel } from './VisualPanel';
 import { VisualViews } from './VisualViews';
+import { WalkPad, WalkPanel, toggleDoor } from './WalkPanel';
 import { type ModelMesh, disposeMeshes, sceneMatrix, storedMeshes } from './model-three';
+import { useCables } from './routing';
+import { useSimState } from './sim-state';
+import { useKnxRun, useLightBakes, useLitRooms } from './useTwinLight';
+import { Blinds, HiddenMeshes, LitSurfaces, Markers, WalkRig } from './visual-layers';
 import { useVisualState } from './visual-state';
 import {
   type Batch,
@@ -96,34 +107,77 @@ export default function Visual3D({
   const scene = useMemo(() => visualScene(next), [next]);
   const models = useModels(scene, assets);
   const origin = useMemo(() => sceneCentre(scene), [scene]);
+  const walking = view.camera !== 'orbit';
+  const opened = useSimState((s) => s.open);
+  const { finishes } = view.hidden;
+  const furniture = view.furniture && view.hidden.furniture;
   const patches = useMemo(() => {
     const top = p.floors[floorId];
+    const open = new Set<string>(walking ? opened : []);
     return scene.patches.filter((x) => {
+      // otevřené křídlo se při procházce nekreslí
+      if (open.has(x.sourceId) && LEAVES.includes(x.type)) return false;
+      if (!finishes && FINISHES.includes(x.type)) return false;
       if (x.type === 'ceiling' && !view.ceilings) return false;
       if (x.key.startsWith('object:')) return view.around;
       if (x.key === 'terrain' || x.key.startsWith('area:')) return true;
-      if (x.type === 'furniture' && !view.furniture) return false;
+      if (x.type === 'furniture' && !furniture) return false;
       if (!view.open) return view.roof || !(x.type === 'roof' || x.type === 'pv');
       const f = p.floors[x.floorId];
       if (!f || !top || f.elevationMm > top.elevationMm) return false;
       if (x.type === 'roof' || x.type === 'pv' || x.key.startsWith('gable:')) return false;
       return !(f === top && (x.type === 'ceiling' || x.key.startsWith('structure:')));
     });
-  }, [scene, p.floors, floorId, view.open, view.roof, view.ceilings, view.around, view.furniture]);
+  }, [
+    ...[scene, p.floors, floorId, view.open, view.roof, view.ceilings, view.around],
+    ...[furniture, finishes, walking, opened],
+  ]);
   const instances = useMemo(() => {
     const top = p.floors[floorId];
     return scene.instances.filter(
       (x) =>
-        view.furniture &&
+        furniture &&
         (!view.open || p.floors[x.floorId]!.elevationMm <= (top?.elevationMm ?? Infinity)),
     );
-  }, [scene, p.floors, floorId, view.open, view.furniture]);
+  }, [scene, p.floors, floorId, view.open, furniture]);
   const list = useMemo(() => batches(patches, origin), [patches, origin]);
   useEffect(() => () => list.forEach((b) => b.geometry.dispose()), [list]);
   const textures = useTextures(next, assets);
   const missing = useMemo(() => missingTextures(next, (id) => !!assets[id]), [next, assets]);
   const sun = useMemo(() => projectSun(p, view.utcMs), [p, view.utcMs]);
   const selected = scene.patches.find((x) => x.key === picked) ?? null;
+  const run = useKnxRun(p);
+  const lamps = view.light !== 'day';
+  const litFloor = lamps || view.control ? floorId : null;
+  const lit = useLitRooms(p, litFloor, run.sim, run.running ? run.live.state : null);
+  const litIds = useMemo(() => lit.map((r) => r.id), [lit.map((r) => r.id).join()]);
+  const bakes = useLightBakes(next, litIds, lamps);
+  const blinds = useBlinds(p, run);
+  const markerFloors = useMemo(() => [floorId], [floorId]);
+  const { list: cables } = useCables();
+  const space = useSpaceCheck(p, cables);
+  const layered = view.hidden.layers.length > 0;
+  const lines = useMemo(
+    () => (layered ? hiddenLines(p, cables, space.items) : null),
+    [layered, p, cables, space],
+  );
+  const parts = useMemo(() => (lines ? shownParts(lines, view.hidden) : []), [lines, view.hidden]);
+  const branch = useMemo(
+    () =>
+      lines && view.hidden.picked
+        ? hiddenBranch(lines.parts, view.hidden.picked)
+        : new Set<string>(),
+    [lines, view.hidden.picked],
+  );
+  const range = useMemo(() => sectionRange(p), [p]);
+  // pohled na celek se po procházce vrátí, kde byl
+  const outside = useRef<Pose | null>(null);
+  const before = useRef(view.camera);
+  if (before.current !== view.camera) {
+    if (before.current === 'orbit') outside.current = pose.current;
+    else if (view.camera === 'orbit' && outside.current) pose.current = outside.current;
+    before.current = view.camera;
+  }
   const radius =
     Math.max(
       1,
@@ -249,6 +303,8 @@ export default function Visual3D({
           className="model-viewport"
           data-testid="visual-viewport"
           data-backend={info?.backend}
+          data-light={lamps && !bakes.busy && bakes.rooms.size ? view.light : undefined}
+          tabIndex={walking ? 0 : undefined}
           role="img"
           aria-label={t('visual.label', { name: p.name })}
         >
@@ -294,21 +350,59 @@ export default function Visual3D({
               }}
               fallback={<p role="alert">{t('visual.noGpu')}</p>}
             >
-              <Rig pose={pose} origin={origin} radius={radius} stage={stage} />
+              {walking && view.walker ? (
+                <WalkRig project={p} pose={pose} origin={origin} stage={stage} />
+              ) : (
+                <Rig pose={pose} origin={origin} radius={radius} stage={stage} />
+              )}
+              <Section
+                y={
+                  view.hidden.sectionMm === null
+                    ? null
+                    : (view.hidden.sectionMm - origin[1]) / METRE
+                }
+              />
               <Light
                 direction={sun.direction}
-                elevation={sun.elevationDeg}
+                elevation={lamps ? -20 : sun.elevationDeg}
+                lamps={lamps}
                 radius={radius}
                 shadows={!view.lowPower}
               />
               {list.map((b) => (
-                <Surface key={b.key} batch={b} textures={textures} onPick={pick} />
+                <Surface
+                  key={b.key}
+                  batch={b}
+                  textures={textures}
+                  ghost={view.hidden.opacity}
+                  onPick={(key) => {
+                    const at = scene.patches.find((x) => x.key === key);
+                    if (walking && at && LEAVES.includes(at.type)) toggleDoor(at.sourceId);
+                    pick(key);
+                  }}
+                />
               ))}
               <Models list={instances} models={models} origin={origin} />
+              {lamps && (
+                <LitSurfaces
+                  {...{ patches, origin, textures, rooms: lit, bakes: bakes.rooms }}
+                  map={view.light === 'lux'}
+                />
+              )}
+              <Blinds project={p} list={blinds} origin={origin} />
+              {view.control && (
+                <Markers {...{ project: p, rooms: lit, run, origin }} floorIds={markerFloors} />
+              )}
+              {parts.length > 0 && <HiddenMeshes parts={parts} branch={branch} origin={origin} />}
               {selected && <Highlight patch={selected} origin={origin} />}
-              <Ground z={(scene.groundMm - origin[1]) / METRE} radius={radius} />
+              <Ground
+                z={(scene.groundMm - origin[1]) / METRE}
+                radius={radius}
+                ghost={view.hidden.opacity}
+              />
             </Canvas>
           )}
+          {walking && <WalkPad fly={view.camera === 'fly'} />}
         </div>
         <aside className="visual-side">
           <VisualPanel
@@ -324,6 +418,10 @@ export default function Visual3D({
               onLeave();
             }}
           />
+          <WalkPanel project={p} onLeave={onLeave} />
+          <VisualLights rooms={lit} busy={bakes.busy} error={bakes.error} byKnx={run.running} />
+          <VisualControl project={p} run={run} />
+          <HiddenPanel project={p} lines={lines} range={range} onLeave={onLeave} />
           <SunPanel sun={sun} />
           <VisualViews
             stage={stage}
@@ -337,6 +435,25 @@ export default function Visual3D({
       <small>{t('visual.note')}</small>
     </div>
   );
+}
+
+const LEAVES: readonly string[] = ['leaf', 'gate', 'glass', 'hardware'];
+/** Co v hrubé stavbě ještě není. */
+const FINISHES: readonly string[] = [
+  ...['floor', 'ceiling', 'tile', 'sill', 'frame', 'furniture', 'pv'],
+  ...LEAVES,
+];
+/** Vodorovný řez celou scénou; jen obraz, prostupy ani geometrii nemění. */
+function Section({ y }: { y: number | null }) {
+  const { gl, invalidate } = useThree();
+  useEffect(() => {
+    (gl as WebGLRenderer).clippingPlanes = y === null ? [] : [new Plane(new Vector3(0, -1, 0), y)];
+    invalidate();
+    return () => {
+      (gl as WebGLRenderer).clippingPlanes = [];
+    };
+  }, [gl, y, invalidate]);
+  return null;
 }
 
 /** Každý model se připraví jednou; kusy se liší jen maticí. */
@@ -466,18 +583,23 @@ function useTextures(p: Project, assets: Record<string, Uint8Array>) {
 function Surface({
   batch,
   textures,
+  ghost,
   onPick,
 }: {
   batch: Batch;
   textures: ReadonlyMap<string, Texture>;
+  /** Krytí stavby při pohledu na skryté rozvody. */
+  ghost: number;
   onPick: (key: string) => void;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const own = JSON.stringify(batch.material);
-  const material = useMemo(
-    () => makeMaterial(batch.type, batch.material, textures),
-    [batch.type, own, textures],
-  );
+  const material = useMemo(() => {
+    const m = makeMaterial(batch.type, batch.material, textures);
+    if (ghost < 1)
+      Object.assign(m, { transparent: true, opacity: m.opacity * ghost, depthWrite: false });
+    return m;
+  }, [batch.type, own, textures, ghost]);
   useEffect(() => {
     invalidate();
     return () => disposeMaterial(material);
@@ -487,11 +609,11 @@ function Surface({
     <mesh
       geometry={batch.geometry}
       material={material}
-      castShadow={!glass && !batch.patches[0]!.noShadow}
-      receiveShadow={!glass}
+      castShadow={!glass && ghost === 1 && !batch.patches[0]!.noShadow}
+      receiveShadow={!glass && ghost === 1}
       dispose={null}
       onClick={(e) => {
-        if (glass || e.delta >= 4 || e.faceIndex == null) return;
+        if (glass || ghost < 0.5 || e.delta >= 4 || e.faceIndex == null) return;
         e.stopPropagation();
         const patch = patchAt(batch, e.faceIndex);
         if (patch) onPick(patch.key);
@@ -516,11 +638,18 @@ function Highlight({ patch, origin }: { patch: VisualPatch; origin: Xyz }) {
     </mesh>
   );
 }
-function Ground({ z, radius }: { z: number; radius: number }) {
+function Ground({ z, radius, ghost }: { z: number; radius: number; ghost: number }) {
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={z - 0.005} receiveShadow raycast={() => {}}>
       <circleGeometry args={[radius * 40, 64]} />
-      <meshStandardMaterial color="#8a9a70" roughness={1} />
+      <meshStandardMaterial
+        color="#8a9a70"
+        roughness={1}
+        key={ghost < 1 ? 'ghost' : 'solid'}
+        transparent={ghost < 1}
+        opacity={ghost}
+        depthWrite={ghost === 1}
+      />
     </mesh>
   );
 }
@@ -530,11 +659,14 @@ function Light({
   elevation,
   radius,
   shadows,
+  lamps,
 }: {
   direction: Xyz;
   elevation: number;
   radius: number;
   shadows: boolean;
+  /** Svítí jen svítidla, z oblohy zbývá nepatrný odlesk. */
+  lamps: boolean;
 }) {
   const light = useRef<DirectionalLight>(null);
   const { scene, invalidate, gl } = useThree();
@@ -543,13 +675,13 @@ function Light({
   useEffect(() => {
     // obloha, odrazy a expozice patří scéně, ne jednomu prvku
     scene.environment = sky;
-    scene.environmentIntensity = 0.55;
+    scene.environmentIntensity = lamps ? 0.25 : 0.55;
     invalidate();
     return () => {
       scene.environment = null;
       sky.dispose();
     };
-  }, [scene, sky, invalidate]);
+  }, [scene, sky, lamps, invalidate]);
   useEffect(() => {
     scene.background = background ? sky : null;
     invalidate();
@@ -630,6 +762,9 @@ function Rig({
     };
   };
   useLayoutEffect(() => {
+    const c = camera as PerspectiveCamera;
+    c.fov = 44;
+    c.updateProjectionMatrix();
     if (pose.current) go(pose.current);
     else {
       camera.position.set(1.12, 0.85, 1.72).setLength(radius * 2.9);

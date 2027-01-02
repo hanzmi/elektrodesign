@@ -103,6 +103,14 @@ import {
 import {
   masonryCorners,
   buildingModel,
+  WALK,
+  cameraInside,
+  floorUnder,
+  safeSpot,
+  standsFree,
+  startSpot,
+  walkTo,
+  walkWorld,
   buildingSection,
   placedBuildingModel,
   buildingScene,
@@ -165,6 +173,9 @@ import {
   ledChannelLoads,
   isCollision,
   spaceCheck,
+  HIDDEN_LAYERS,
+  hiddenBranch,
+  hiddenLines,
   stripReport,
 } from '@ed/electrical';
 import type { z } from 'zod';
@@ -1507,6 +1518,59 @@ const handlers: Handlers = {
           (data) => ({ action: 'create', entity: 'connection', data }) as const,
         ),
       ],
+    };
+  },
+  walk_check(p, _item, { view, from, points, open }) {
+    const world = walkWorld(p);
+    if (view === 'doors') return { view, doors: world.doors };
+    if (view === 'cameras')
+      return {
+        view,
+        cameras: (p.visual?.views ?? []).map((v) => {
+          const inside = cameraInside(p, v.position);
+          const feetMm = v.position.z - WALK.eyeMm;
+          return {
+            ...{ id: v.id, name: v.name, inside },
+            safe: inside ? safeSpot(world, v.position, feetMm) : null,
+          };
+        }),
+      };
+    const unknown = open.find((id) => !world.doors.some((d) => d.id === id));
+    if (unknown) throw Error('Neznámé dveře ' + unknown);
+    const start = from ?? startSpot(p);
+    if (!start) throw Error('V projektu není žádná podlaha.');
+    const doors = new Set(open);
+    const free = standsFree(world, start, doors);
+    const result = free ? walkTo(world, start, points, doors) : null;
+    return {
+      ...{ view, start: { x: start.x, y: start.y, feetMm: start.feetMm }, startFree: free },
+      ...(result ?? { reached: false, safe: safeSpot(world, start, start.feetMm, doors) }),
+      ...(result && { floorId: floorUnder(p, result.end.feetMm) }),
+      limits: WALK,
+    };
+  },
+  hidden_lines(p, _item, { view, layer, branchOf, conflicts, offset, limit }, opts) {
+    const cables = routedFor(p, options(opts)).list;
+    const { parts, unsupported } = hiddenLines(p, cables, spaceCheck(p, cables).items);
+    if (branchOf && !parts.some((x) => x.key === branchOf)) throw Error('Neznámý díl ' + branchOf);
+    const branch = branchOf ? hiddenBranch(parts, branchOf) : null;
+    const list = parts.filter(
+      (x) =>
+        (!layer || x.layer === layer) &&
+        (!branch || branch.has(x.key)) &&
+        (!conflicts || x.conflict),
+    );
+    if (view === 'parts') return { view, ...page(list, { offset, limit }) };
+    return {
+      view,
+      layers: HIDDEN_LAYERS.flatMap((id) => {
+        const own = list.filter((x) => x.layer === id);
+        if (!own.length) return [];
+        const lengthMm = own.reduce((n, x) => n + x.lengthMm, 0);
+        const conflictIds = [...new Set(own.filter((x) => x.conflict).map((x) => x.sourceId))];
+        return [{ layer: id, parts: own.length, lengthMm, conflictIds }];
+      }),
+      unsupported,
     };
   },
   simulate_lighting(

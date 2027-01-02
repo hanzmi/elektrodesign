@@ -1215,6 +1215,60 @@ describe('export dokumentace', () => {
     expect(project().plot).toBeUndefined();
   });
 
+  it('procházka a skryté rozvody: cesta, překážka, větev a délky bez změny projektu', async () => {
+    const bytes = readFileSync(new URL('../../../fixtures/twin/house.edc', import.meta.url));
+    store().replace(loadEdc(bytes).project);
+    const floorId = project().floorOrder[0]!;
+    for (const [zMm, discipline] of [
+      [-400, 'waste'],
+      [-700, 'water'],
+    ] as const)
+      store().dispatch(
+        addRoutePath({
+          ...{ floorId, laying: 'floorConduit', zMm },
+          points: [
+            { x: -3000, y: 1000, zMm },
+            { x: 0, y: 1000, zMm },
+            { x: 0, y: 5000, zMm },
+          ],
+          pipe: { discipline, diameterMm: 110 },
+        }),
+      );
+    reopen(['construction']);
+    const before = project();
+    const { doors } = await call('walk_check', { view: 'doors' });
+    const door = doors.find((x: { kind: string }) => x.kind === 'door');
+    const inside = { x: -1000, y: 4000 };
+    const path = { points: [door.center, inside] };
+    const closed = await call('walk_check', path);
+    expect(closed).toMatchObject({
+      reached: false,
+      stopped: { block: { reason: 'closed', sourceId: door.id } },
+    });
+    const through = await call('walk_check', { ...path, open: [door.id] });
+    expect(through).toMatchObject({ startFree: true, floorId });
+    expect(through.lengthMm).toBeGreaterThan(closed.lengthMm);
+    await expect(call('walk_check', { open: ['x'] })).rejects.toThrow('Neznámé dveře');
+    expect(await call('walk_check', { view: 'cameras' })).toEqual({ view: 'cameras', cameras: [] });
+
+    const sum = await call('hidden_lines', {});
+    expect(sum.layers).toEqual([
+      { layer: 'sewage', parts: 3, lengthMm: 10000, conflictIds: [] },
+      { layer: 'water', parts: 2, lengthMm: 7000, conflictIds: [] },
+    ]);
+    const { items } = await call('hidden_lines', { view: 'parts', layer: 'sewage' });
+    // třetí díl má dům už ve vzoru, s novou větví spojený není
+    const own = items.filter((x: { a: number[] }) => x.a[2] === -400);
+    expect(own).toHaveLength(2);
+    const branch = await call('hidden_lines', { view: 'parts', branchOf: own[0].key });
+    expect(branch.items.map((x: { sourceId: string }) => x.sourceId)).toEqual(
+      own.map((x: { sourceId: string }) => x.sourceId),
+    );
+    await expect(call('hidden_lines', { branchOf: 'x' })).rejects.toThrow('Neznámý díl');
+    expect(project()).toBe(before);
+    expect(pending).toBeNull();
+  });
+
   it('EDC 66 s LPS: oddělené profese čtou společný výkaz a mění jen svou část', async () => {
     const bytes = readFileSync(
       new URL('../../../fixtures/foundation/house-lps-v66.edc', import.meta.url),
@@ -1705,6 +1759,7 @@ describe('propojení přístrojů ve dvou racích', () => {
       events: [{ kind: 'press', linkId: ids.next() }, { kind: 'elapse' }],
     })) as { steps: { issues: { code: string }[] }[] };
     expect(r.steps.map((s) => s.issues.map((i) => i.code))).toEqual([['unknown'], []]);
+    expect(r).toMatchObject({ rooms: expect.any(Array), blinds: expect.any(Array) });
     expect(project()).toBe(before);
   });
 
