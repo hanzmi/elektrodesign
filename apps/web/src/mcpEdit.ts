@@ -1,3 +1,5 @@
+import { bomRow } from './bomView';
+import i18n from './i18n';
 import { portCaption } from './mcpNetwork';
 import { productItem, scopedOptions } from './mcpProducts';
 import { stripSettings } from './stripTypes';
@@ -1007,6 +1009,10 @@ export function impact(before: Project, after: Project, opts: E.RoutingOptions, 
     introduced,
     resolved,
     lengths,
+    purchase: E.purchaseDiff(before, after).map(({ key, line, before: a, after: b, ...x }) => ({
+      ...{ key, name: bomRow(after, line, i18n.t).name, unit: line.unit, before: a, after: b },
+      ...x,
+    })),
   };
 }
 

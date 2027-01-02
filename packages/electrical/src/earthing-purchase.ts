@@ -1,5 +1,5 @@
 import type { EarthLeadItemKind, Id, Project } from '@ed/core';
-import { type EarthJoint, earthingNetwork, protectionQty } from '@ed/services';
+import { type EarthJoint, earthingNetwork, protectionLayers, protectionUse } from '@ed/services';
 import { cutStock } from './cut-stock';
 
 /** Klíč řádku výkazu; pod ním je i cena. */
@@ -18,7 +18,7 @@ export interface EarthPurchaseLine {
   /** Počet spojů, na které položka jde. */
   joints: number;
   nodeIds: Id[];
-  /** Spotřeba podle spojů ve stejném pořadí jako nodeIds. */
+  /** Spotřeba podle spojů; stejný výrobek ve dvou vrstvách má na spoj dva kusy. */
   each: (number | null)[];
   /** Spotřeba; null = u některého detailu není zadaná. */
   qty: number | null;
@@ -50,7 +50,8 @@ export function earthingPurchase(p: Project): EarthPurchase {
   ) => {
     const key = JSON.stringify([row.kind, row.name, row.code, row.unit, row.packSize]);
     const old = rows.get(key) ?? { ...row, nodeIds: [], qty: 0, each: [] };
-    old.nodeIds.push(id);
+    // dvě vrstvy stejného výrobku jsou dva kusy na jednom spoji
+    if (old.nodeIds.at(-1) !== id) old.nodeIds.push(id);
     old.each.push({ id, qty });
     old.qty = old.qty === null || qty === null ? null : old.qty + qty;
     rows.set(key, old);
@@ -59,14 +60,14 @@ export function earthingPurchase(p: Project): EarthPurchase {
   for (const j of joints) {
     const c = counts.get(j.kind) ?? { count: 0, ready: 0 };
     counts.set(j.kind, { count: c.count + 1, ready: c.ready + (j.issues.length ? 0 : 1) });
-    const { clamp, protection } = j.detail ?? {};
+    const clamp = j.detail?.clamp;
     // objednává se to, co je v nákresu osazené; chybějící svorku hlásí spoj
     if (clamp) add({ kind: 'clamp', unit: 'ks', ...pick(clamp) }, j.nodeId, j.clamps.fitted);
-    if (protection?.kind === 'product')
+    for (const x of protectionLayers(j.detail))
       add(
-        { kind: 'protection', ...pick(protection), unit: protection.unit },
+        { kind: 'protection', ...pick(x), unit: x.unit },
         j.nodeId,
-        protectionQty(j.detail),
+        protectionUse(j.detail!, x)?.qty ?? null,
       );
   }
   return {
@@ -87,7 +88,7 @@ export function earthingPurchase(p: Project): EarthPurchase {
             : Math.ceil(row.qty / packSize - 1e-9);
         packs = { size: packSize, count, rest: count * packSize - row.qty };
       }
-      return { ...row, joints: each.length, each: each.map((x) => x.qty), packs, tooLong };
+      return { ...row, joints: row.nodeIds.length, each: each.map((x) => x.qty), packs, tooLong };
     }),
   };
 }

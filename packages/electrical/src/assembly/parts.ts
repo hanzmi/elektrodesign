@@ -22,7 +22,7 @@ import {
   radonReport,
   supplyOf,
 } from '@ed/geometry';
-import { type EarthPoint, earthingNetwork } from '@ed/services';
+import { type EarthPoint, earthingNetwork, protectionNames } from '@ed/services';
 import { earthMaterials, earthingCut } from '../earthing-cut';
 import { earthLeads } from '../earthing-leads';
 import { type FoundationMarks, foundationMarks, rebarPlaces } from '../foundation-marks';
@@ -1030,7 +1030,7 @@ function earthing({ p, f, t, tr, marks, open, ghost, plan }: Context): Step[] {
         : tr('earthwork.noClamp');
   const guard = (j: (typeof joints)[number]) =>
     j.detail?.protection.kind === 'product'
-      ? j.detail.protection.name
+      ? protectionNames(j.detail)
       : tr(`earthwork.protection.${j.detail?.protection.kind ?? 'unset'}`);
   const main = {
     id: 'earthing',

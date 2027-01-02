@@ -300,3 +300,82 @@ export function foundationProbe(plan: FoundationPlan, at: Point, toleranceMm = 0
     }),
   };
 }
+
+/** Obrys podlaží v souřadnicích projektu; null = bez stěn. */
+function extent(plan: FoundationPlan, floorId: Id) {
+  const points = plan.floors.find((f) => f.floorId === floorId)?.walls.flatMap((w) => w.polygon);
+  if (!points?.length) return null;
+  const [xs, ys] = [points.map((v) => v.x), points.map((v) => v.y)];
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
+}
+/**
+ * Podlaží, u kterých není jisté, že leží nad sebou: nikdo je vůči sobě neumístil a mají vlastní
+ * podklady, nebo se jejich obrysy z větší části nepřekrývají. Shoda polohy tam nic nedokazuje.
+ */
+export function unalignedFloors(p: Project, plan: FoundationPlan): Id[] {
+  const ids = plan.floors.map((f) => f.floorId).filter((id) => extent(plan, id));
+  const moved = (id: Id) => {
+    const { offsetMm, rotationDeg } = p.floors[id]!.placement;
+    return offsetMm.x !== 0 || offsetMm.y !== 0 || rotationDeg !== 0;
+  };
+  // levels jdou shora dolů, srovnává se s nejnižším podlažím se stěnami
+  const base = ids.at(-1);
+  if (!base) return [];
+  const own = extent(plan, base)!;
+  const size = (b: readonly number[]) => (b[2]! - b[0]!) * (b[3]! - b[1]!);
+  return ids.filter((id) => {
+    if (id === base || moved(id) || moved(base)) return false;
+    if (p.floors[id]!.underlay && p.floors[base]!.underlay) return true;
+    const e = extent(plan, id)!;
+    const w = Math.min(e[2], own[2]) - Math.max(e[0], own[0]);
+    const h = Math.min(e[3], own[3]) - Math.max(e[1], own[1]);
+    return w <= 0 || h <= 0 || w * h < Math.min(size(e), size(own)) / 2;
+  });
+}
+
+export interface LevelShape {
+  kind: 'wall' | 'strip' | 'blocks' | 'slab' | 'opening' | 'layer' | 'route' | 'earthing';
+  /** Uzavřený obrys, u trasy lomená čára; souřadnice projektu v mm. */
+  points: Point[];
+  label: string;
+}
+/** Co je vidět na jedné úrovni řezu domem, pro obrázek aktivní i referenční vrstvy. */
+export function levelShapes(plan: FoundationPlan, levelId: string): LevelShape[] {
+  const level = plan.levels.find((l) => l.id === levelId);
+  if (!level) return [];
+  const shape = (kind: LevelShape['kind'], points: Point[], label = ''): LevelShape => ({
+    ...{ kind, points, label },
+  });
+  const lines = (keep: (r: FoundationPlan['routes'][number]) => boolean) =>
+    plan.routes
+      .filter(keep)
+      .map((r) => shape(r.discipline === 'earthing' ? 'earthing' : 'route', [r.a, r.b], r.label));
+  switch (level.kind) {
+    case 'floor':
+      return (plan.floors.find((f) => f.floorId === level.floorId)?.walls ?? []).map((w) =>
+        shape('wall', w.polygon),
+      );
+    case 'slab':
+      return [
+        ...plan.polygons.map((v) => shape('slab', v)),
+        ...plan.features.map((x) =>
+          shape(x.kind === 'opening' ? 'opening' : 'layer', x.polygon, x.name),
+        ),
+      ];
+    case 'layers':
+      return [
+        ...plan.polygons.map((v) => shape('layer', v)),
+        ...plan.places
+          .filter((x) => x.level === 'layers')
+          .map((x) => shape('layer', x.polygon, x.name)),
+      ];
+    case 'services':
+      return lines((r) => r.below && r.discipline !== 'earthing' && !r.replaced);
+    case 'strips':
+      return [
+        ...plan.pieces.map((x) => shape('strip', x.polygon)),
+        ...plan.blockWalls.flatMap((x) => x.polygons.map((v) => shape('blocks', v, x.name))),
+        ...lines((r) => r.below && r.discipline === 'earthing'),
+      ];
+  }
+}

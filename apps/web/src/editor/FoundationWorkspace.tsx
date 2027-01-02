@@ -1,4 +1,11 @@
-import { type Id, PIPE_USES, type PipeUse, type Point, saveFoundationStrip, saveMeshLayer } from '@ed/core';
+import {
+  type Id,
+  PIPE_USES,
+  type PipeUse,
+  type Point,
+  saveFoundationStrip,
+  saveMeshLayer,
+} from '@ed/core';
 import {
   blockLayout,
   foundationBlocks,
@@ -16,6 +23,7 @@ import {
   type FoundationLevel,
   moveFoundationSide,
   outlineGaps,
+  unalignedFloors,
 } from '@ed/geometry';
 import {
   ChevronDownRegular,
@@ -245,6 +253,7 @@ export function FoundationWorkspace() {
   const { t } = useTranslation();
   const disabled = useModules((s) => s.disabled);
   const plan = useMemo(() => foundationPlan(p), [p]);
+  const unaligned = useMemo(() => unalignedFloors(p, plan), [p, plan]);
   const localGaps = useMemo(() => outlineGaps(p), [p]);
   const totals = foundationTakeoff(p);
   const [pipeDepth, setPipeDepth] = useState('');
@@ -875,6 +884,15 @@ export function FoundationWorkspace() {
               ? [...new Set(hitNames)].join(' · ')
               : 'Bez stěny, pasu či trasy v místě'}
             <small>Půdorysný průmět · osy tras do 25 mm</small>
+            {unaligned.length > 0 && (
+              <p role="note" data-testid="base-unaligned">
+                ⚠{' '}
+                {t('foundation.unaligned', {
+                  names: unaligned.map((id) => p.floors[id]!.name).join(', '),
+                })}{' '}
+                <button onClick={drawing}>{t('foundation.align')}</button>
+              </p>
+            )}
             {!trace &&
               underPin.map(([routeId, edgeId]) => (
                 <button key={routeId} data-testid="base-follow" onClick={() => follow(edgeId, pin)}>

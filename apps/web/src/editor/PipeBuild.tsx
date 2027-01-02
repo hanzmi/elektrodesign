@@ -4,9 +4,9 @@ import {
   type PipeEndState,
   type PipeFamily,
   type PipeProduct,
+  type Project,
   isPipeStick,
 } from '@ed/core';
-import { pipePrices } from '@ed/electrical';
 import {
   type PipeAssembly,
   type PipeFill,
@@ -20,11 +20,11 @@ import {
   pipeMateAt,
   pipeChoices,
   pipeTargetPoint,
-  proposePipeFill,
 } from '@ed/geometry';
 import type { TFunction } from 'i18next';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { type PipeFillAsk, startPipeFill } from '../compute/pipe-fill';
 import { useProjectStore } from '../store';
 import { Action } from '../ui/controls';
 import { PipeTargetPicker } from './PipeTarget';
@@ -505,17 +505,32 @@ function Fill({
     setAsked(false);
     if (found?.plans.some((plan) => view.draft === plan.parts)) setView({ ...view, draft: null });
   };
-  const found: PipeFill | null = useMemo(
-    () =>
-      asked && goal
-        ? proposePipeFill(
-            p,
-            { runId: a.run.id, on, target: goal, ...(allowed && { productIds: allowed }) },
-            pipePrices(p),
-          )
-        : null,
-    [asked, goal, p, a.run.id, on, allowed],
-  );
+  // výsledek patří jen zadání, ze kterého vznikl; po změně projektu se hledá znovu
+  const [result, setResult] = useState<{
+    p: Project;
+    ask: string;
+    fill?: PipeFill;
+    error?: string;
+  } | null>(null);
+  const ask =
+    asked && goal
+      ? JSON.stringify({
+          ...{ runId: a.run.id, on, target: goal },
+          ...(allowed && { productIds: allowed }),
+        })
+      : null;
+  const fresh = !!result && result.p === p && result.ask === ask;
+  const found = (fresh && result.fill) || null;
+  const busy = ask !== null && !fresh;
+  useEffect(() => {
+    if (ask === null) return;
+    return startPipeFill(
+      p,
+      JSON.parse(ask) as PipeFillAsk,
+      (fill) => setResult({ p, ask, fill }),
+      (error) => setResult({ p, ask, error }),
+    );
+  }, [ask, p]);
   const name = (id: Id) => p.pipework!.products.find((x) => x.id === id)?.name ?? '';
   return (
     <details open={!!goal}>
@@ -582,6 +597,15 @@ function Fill({
           {t('pipework.fill.propose')}
         </Action>
       )}
+      {busy && (
+        <p role="status">
+          {t('pipework.fill.busy')}{' '}
+          <Action small data-testid="pipe-fill-stop" onClick={() => setAsked(false)}>
+            {t('pipework.fill.stop')}
+          </Action>
+        </p>
+      )}
+      {fresh && result.error && <p role="alert">{result.error}</p>}
       {found?.reason && (
         <p role="alert" data-testid="pipe-fill-reason">
           {t(`pipework.fill.reason.${found.reason}`)}

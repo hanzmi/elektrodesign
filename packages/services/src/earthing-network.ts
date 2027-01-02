@@ -14,7 +14,7 @@ import {
   resolveDevice,
   segmentIntersection,
 } from '@ed/geometry';
-import { type EarthClampCheck, clampCheck, protectionQty } from './earth-clamps';
+import { type EarthClampCheck, clampCheck, protectionNames, protectionOpen } from './earth-clamps';
 import { type EarthRuleCheck, checkEarthRules, ruleEnvironment, ruleJoints } from './earth-rules';
 import { CONNECT_MM } from './network';
 
@@ -65,7 +65,8 @@ export interface EarthJoint {
  * vodič nebo prostředí neuvádí, unverified = u detailu chybí, pro co platí, protection = není
  * rozhodnuto o ochraně, amount = chybí spotřeba ochrany na spoj, noMaterial = úsek nemá vodič,
  * clampMissing = některá svorka není osazená, clampOut = tělo vyčnívá z přesahu, clampOverlap = těla
- * se překrývají, clampWide = vodič je širší, než svorka pojme, ruleUnder a ruleUnknown = závazný
+ * se překrývají, clampWide = vodič je širší, než svorka pojme, clampProfile =
+ * vodič je mimo rozsah profilů svorky, ruleUnder a ruleUnknown = závazný
  * požadavek není splněný nebo ho nejde ověřit, ruleConflict = podklady požadují různý počet,
  * stale = po zapsané kontrole se spoj změnil.
  */
@@ -82,6 +83,7 @@ export type EarthJointIssue =
   | 'clampOut'
   | 'clampOverlap'
   | 'clampWide'
+  | 'clampProfile'
   | 'ruleUnder'
   | 'ruleUnknown'
   | 'ruleConflict'
@@ -92,6 +94,7 @@ export const EARTH_JOINT_FATAL: readonly EarthJointIssue[] = [
   'clampOut',
   'clampOverlap',
   'clampWide',
+  'clampProfile',
   'ruleUnder',
   'ruleConflict',
 ];
@@ -112,6 +115,13 @@ export interface EarthLeadPath {
   /** Cesta začíná na zemniči. */
   earthed: boolean;
 }
+/** Oblouk místo zlomu. savedMm = o kolik je vodič kratší než lomená čára. */
+export interface EarthArc {
+  radiusMm: number;
+  savedMm: number;
+  /** Oblouk se mezi sousední uzly nevejde a délka zůstává podle lomené čáry. */
+  fits: boolean;
+}
 export interface EarthNetwork {
   edges: EarthEdge[];
   joints: EarthJoint[];
@@ -120,9 +130,15 @@ export interface EarthNetwork {
   /** Konce bez dalšího vodiče, prvku nebo tyče. */
   openEnds: { nodeId: Id; edgeId: Id; at: EarthPoint }[];
   /** Průběžné ohyby stejného vodiče; spoj na nich nevzniká. */
-  bends: { nodeId: Id; at: EarthPoint; deg: number }[];
+  bends: {
+    nodeId: Id;
+    at: EarthPoint;
+    deg: number;
+    /** Zakulacení podle podkladu vodiče; null = poloměr není zadaný a platí délka lomené čáry. */
+    arc: EarthArc | null;
+  }[];
   /** Vodiče, které uzlem procházejí vcelku. */
-  passes: { nodeId: Id; edgeIds: [Id, Id]; deg: number }[];
+  passes: { nodeId: Id; edgeIds: [Id, Id]; deg: number; arc: EarthArc | null }[];
   /** Cesty vývodů od zemniče ke konci; ztracený konec cestu nemá. */
   leads: EarthLeadPath[];
   /** Uzavřená smyčka: každý uzel zemniče má aspoň dvě větve, null = bez zemniče. */
@@ -318,7 +334,8 @@ function compute(p: Project): EarthNetwork {
     } else if (through.length === 1 && !left.length) {
       if (rods.has(nodeId)) kind = 'rod';
       else if (setting?.split) kind = 'splice';
-      else if (through[0]!.deg > 1) bends.push({ nodeId, at: here, deg: through[0]!.deg });
+      else if (through[0]!.deg > 1)
+        bends.push({ nodeId, at: here, deg: through[0]!.deg, arc: null });
     } else if (through.length === 1 && left.length === 1) kind = 'tee';
     else if (through.length === 2 && !left.length) kind = 'cross';
     else if (list.length === 2) kind = 'transition';
@@ -328,7 +345,7 @@ function compute(p: Project): EarthNetwork {
     if (test) kind = null;
     if (kind !== 'splice' && !test)
       for (const { pair, deg } of through)
-        passes.push({ nodeId, edgeIds: [pair[0].id, pair[1].id], deg });
+        passes.push({ nodeId, edgeIds: [pair[0].id, pair[1].id], deg, arc: null });
     if (!kind) continue;
     const ordered = [...through.flatMap((x) => x.pair), ...left];
     const materials = [...new Set(ordered.map((e) => e.material))];
@@ -348,14 +365,14 @@ function compute(p: Project): EarthNetwork {
       if (detail.environments.length && env && !detail.environments.includes(env))
         issues.push('environment');
       if (detail.protection.kind === 'unset') issues.push('protection');
-      if (detail.protection.kind === 'product' && protectionQty(detail) === null)
-        issues.push('amount');
+      if (protectionOpen(detail)) issues.push('amount');
     }
     const clamps = clampCheck(kind, detail ?? null, setting, materials);
     if (clamps.missing.length) issues.push('clampMissing');
     if (clamps.out.length) issues.push('clampOut');
     if (clamps.overlaps.length) issues.push('clampOverlap');
     if (clamps.wide.length) issues.push('clampWide');
+    if (clamps.outside.length) issues.push('clampProfile');
     const ends = ordered.map((e) => environment(point(e.a === nodeId ? e.b : e.a)));
     const rules = checkEarthRules(work?.rules ?? [], {
       joints: ruleJoints(kind, detail ?? null, ordered.at(-1)!.material),
@@ -391,6 +408,9 @@ function compute(p: Project): EarthNetwork {
       issues,
     });
   }
+
+  roundBends(p, edges, passes);
+  for (const x of bends) x.arc = passes.find((v) => v.nodeId === x.nodeId)?.arc ?? null;
 
   // ---- křížení bez spojení
   const crossings: EarthCrossing[] = [];
@@ -449,17 +469,50 @@ export function jointState(
     kind: j.kind,
     place: [j.rules.case.places, j.rules.case.lps],
     conductor: j.materials.map((m) => m && earthMaterialKey(m)),
-    product: clamp ? [clamp.name, clamp.code, clamp.lengthMm ?? null] : null,
+    product: clamp
+      ? [clamp.name, clamp.code, clamp.lengthMm ?? null, ...(clamp.profile ? [clamp.profile] : [])]
+      : null,
     geometry: [
       r(j.clamps.lapMm),
       j.clamps.bodies.map((x) => [x.mark, x.fitted, x.axisMm === null ? null : r(x.axisMm)]),
     ],
-    protection: protection?.kind === 'product' ? protection.name : (protection?.kind ?? null),
+    protection:
+      protection?.kind === 'product' ? protectionNames(j.detail) : (protection?.kind ?? null),
     rules: j.rules.results.map((x) => [x.origin, x.param, x.level, x.want]),
   };
   return Object.fromEntries(
     Object.entries(parts).map(([k, v]) => [k, JSON.stringify(v).slice(0, 4000)]),
   ) as Record<EarthJointAspect, string>;
+}
+
+/** Doložené zakulacení: z obou ramen ubude tečna a přibude polovina oblouku. */
+function roundBends(p: Project, edges: EarthEdge[], passes: EarthNetwork['passes']) {
+  const radius = new Map(
+    p.earthwork?.stock.flatMap((x) =>
+      x.bendRadiusMm ? [[earthMaterialKey(x.material), x.bendRadiusMm] as const] : [],
+    ),
+  );
+  if (!radius.size) return;
+  const byId = new Map(edges.map((e) => [e.id, e]));
+  const taken = new Map<Id, number>();
+  const bent = passes.flatMap((x) => {
+    const material = byId.get(x.edgeIds[0])!.material;
+    const r = material && radius.get(earthMaterialKey(material));
+    if (!r || x.deg <= 1) return [];
+    const rad = (x.deg * Math.PI) / 180;
+    // u obrácení směru o 180° tečna neexistuje
+    const tangent = x.deg > 179 ? Infinity : r * Math.tan(rad / 2);
+    for (const e of x.edgeIds) taken.set(e, (taken.get(e) ?? 0) + tangent);
+    return [{ pass: x, r, saved: 2 * tangent - r * rad }];
+  });
+  const room = new Map(
+    [...taken].map(([id, mm]) => [id, mm <= byId.get(id)!.lengthM * 1000 + 1e-6]),
+  );
+  for (const { pass, r, saved } of bent) {
+    const fits = pass.edgeIds.every((e) => room.get(e));
+    pass.arc = { radiusMm: r, savedMm: fits ? saved : 0, fits };
+    if (fits) for (const e of pass.edgeIds) byId.get(e)!.lengthM -= saved / 2000;
+  }
 }
 
 /** Shoda označení vodiče bez ohledu na mezery a znak násobení. */

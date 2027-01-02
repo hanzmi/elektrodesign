@@ -1,5 +1,5 @@
 import type { EarthRuleOrigin } from '@ed/core';
-import { type EarthJoint, earthingNetwork } from '@ed/services';
+import { type EarthJoint, earthingNetwork, protectionNames } from '@ed/services';
 import { type ClampRole, type ClampShape, clampDrawing, hatchLines } from '../earth-clamp-drawing';
 import type { DrawingStroke, DrawingTranslate } from '../panel/drawing';
 import type { Canvas } from './canvas';
@@ -37,6 +37,13 @@ export function clampFacts(j: EarthJoint, tr: DrawingTranslate): string[] {
       tr('earthwork.clamps.wide', {
         ...{ name: x.material, mm: num(x.widthMm, 1) },
         ...{ max: num(x.maxMm, 1), by: num(x.byMm, 1) },
+      }),
+    ),
+    ...c.outside.map((x) =>
+      tr(x.want ? `earthwork.clamps.outside.${x.what}` : 'earthwork.clamps.outside.none', {
+        ...{ name: x.material, mm: num(x.haveMm, 1) },
+        min: x.want?.min == null ? '–' : num(x.want.min, 1),
+        max: x.want?.max == null ? '–' : num(x.want.max, 1),
       }),
     ),
     ...(c.fits ? [tr('earthwork.clamps.fits')] : []),
@@ -152,7 +159,7 @@ export function clampSteps({ p, t, tr, marks }: Pick<Context, 'p' | 't' | 'tr' |
         ...(protection.kind === 'product'
           ? [
               {
-                text: `${tr('earthwork.clamps.role.protect')}: ${protection.name}`,
+                text: `${tr('earthwork.clamps.role.protect')}: ${protectionNames(j.detail)}`,
                 stroke: 'pe' as const,
               },
             ]

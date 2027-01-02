@@ -1,11 +1,13 @@
-import { type Project, setMaterialPrice, updateCostItem } from '@ed/core';
+import { type Project, movePrice, setMaterialPrice, updateCostItem } from '@ed/core';
 import {
+  type BomLine,
   type BomLineSource,
   type FoundationPart,
   type ReportRow,
   foundationMarks,
   foundationReport,
   netOf,
+  orphanPrices,
 } from '@ed/electrical';
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -146,10 +148,64 @@ export function FoundationReport({ onShow }: { onShow: (part: FoundationPart) =>
         </tbody>
       </table>
       {!rows.length && <p>{t('foundation.report.empty')}</p>}
+      <Orphans lines={report.rows.map((x) => x.line)} />
       <Order stage={picked} />
       <FoundationSheets stage={picked} />
       {stage && <p className="hint">{t('foundation.report.stageHint')}</p>}
     </div>
+  );
+}
+
+/** Ruční ceny, jejichž řádek po změně výrobku zmizel. */
+function Orphans({ lines }: { lines: BomLine[] }) {
+  const { t } = useTranslation();
+  const p = useProjectStore((s) => s.project);
+  const dispatch = useProjectStore((s) => s.dispatch);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const names = new Map(lines.map((l) => [l.key, bomRow(p, l, t).name]));
+  // potrubí mimo uzemnění v tomto výkazu není, jeho ceny sem nepatří
+  const list = orphanPrices(p, lines).filter((x) => !x.key.startsWith('pipe:') || x.to.length > 0);
+  if (!list.length) return null;
+  return (
+    <details data-testid="orphan-prices">
+      <summary>{t('foundation.report.orphans', { n: list.length })}</summary>
+      <p className="hint">{t('foundation.report.orphansHint')}</p>
+      {list.map((x) => {
+        const to = x.to.find((k) => k === picked[x.key]) ?? x.to[0];
+        return (
+          <div key={x.key} className="heat-fields">
+            <span>
+              {x.name || t('foundation.unset')} · {fmt(x.priceCzk)} Kč
+            </span>
+            {to && (
+              <>
+                <SelectField
+                  label={t('foundation.report.moveTo')}
+                  value={to}
+                  options={x.to.map((k): [string, string] => [k, names.get(k) ?? k])}
+                  onChange={(k) => setPicked({ ...picked, [x.key]: k })}
+                  testId="orphan-to"
+                />
+                <Action
+                  small
+                  data-testid="orphan-move"
+                  onClick={() => dispatch(movePrice({ from: x.key, to }))}
+                >
+                  {t('foundation.report.movePrice')}
+                </Action>
+              </>
+            )}
+            <Action
+              small
+              kind="danger"
+              onClick={() => dispatch(setMaterialPrice({ key: x.key, price: null }))}
+            >
+              {t('foundation.report.dropPrice')}
+            </Action>
+          </div>
+        );
+      })}
+    </details>
   );
 }
 

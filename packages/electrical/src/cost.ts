@@ -67,6 +67,9 @@ export function lineCost(
       (priceCents === null || markup === undefined
         ? null
         : Math.round(priceCents * (1 + markup / 100)) / 100));
+  // role a tyče z nářezu mají celkovou cenu přesně, ne přes zaokrouhlenou cenu za metr
+  const exact =
+    bought.source === 'plan' && amount === milli(buy!.qty) ? Math.round(buy!.czk! * 100) : null;
   const total = (cents: number | null) =>
     cents === null ? null : Math.round((amount * cents) / 1000);
   return {
@@ -78,7 +81,7 @@ export function lineCost(
     packQty,
     buyFrom: buy?.basis ?? (wastePct === null ? null : own === undefined ? 'group' : 'own'),
     buyQty: amount / 1000,
-    costCents: total(priceCents),
+    costCents: exact ?? total(priceCents),
     sale,
     ownSale: company && item?.salePriceCzk !== undefined,
     saleCents: total(sale === null ? null : Math.round(sale * 100)),

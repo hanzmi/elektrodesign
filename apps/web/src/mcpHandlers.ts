@@ -61,6 +61,7 @@ import {
   filterBom,
   planStripLinks,
   stripFeeds,
+  orphanPrices,
   projectCost,
   statusChanges,
 } from '@ed/electrical';
@@ -122,6 +123,7 @@ import {
   foundationLevels,
   foundationPlan,
   foundationProbe,
+  unalignedFloors,
   foundationTrace,
   faceTilt,
   pvSurfaces,
@@ -144,6 +146,7 @@ import {
   proposeEarthCut,
   earthingReport,
   foundationMarks,
+  foundationRevision,
   ruleFacts,
   dcBalance,
   ledChannelLoads,
@@ -632,6 +635,7 @@ const handlers: Handlers = {
       unpriced: cost.unpriced.length,
       ...(company ? { unsold: cost.unsold.length } : {}),
       incomplete: cost.incomplete,
+      orphanPrices: orphanPrices(p, lines),
       ...page(
         rows.map((r) => ({
           key: r.key,
@@ -1067,7 +1071,12 @@ const handlers: Handlers = {
         counts: earthingPurchase(p).counts,
       };
     }
-    if (layCut !== undefined) return { ...proposeEarthCut(p, layCut) };
+    if (layCut !== undefined)
+      return {
+        algorithm: 'earth-cut-1',
+        input: foundationRevision(p),
+        ...proposeEarthCut(p, layCut),
+      };
     if (view === 'leads') return page<object>(earthLeads(p), { offset, limit });
     if (view === 'clamps') {
       const marks = foundationMarks(p);
@@ -1158,10 +1167,14 @@ const handlers: Handlers = {
       year: energyYear(p),
     };
   },
-  foundation_check(p, _item, { probe, trace, installations, layMesh, blockPieces }) {
+  foundation_check(
+    p,
+    _item,
+    { probe, trace, installations, layMesh, blockPieces, section, search, offset, limit },
+  ) {
     const t = foundationTakeoff(p);
     const plan = probe || trace || installations ? foundationPlan(p) : null;
-    return {
+    const result = {
       foundation: p.foundation ?? null,
       lowestFloorId: t.floorId,
       levels: plan?.levels ?? foundationLevels(p),
@@ -1173,10 +1186,12 @@ const handlers: Handlers = {
       ...(probe &&
         plan && {
           probe: foundationProbe(plan, { x: probe.x, y: probe.y }, probe.toleranceMm),
+          unaligned: unalignedFloors(p, plan),
         }),
       ...(trace &&
         plan && {
           trace: foundationTrace(p, plan, trace as Id, probe && { x: probe.x, y: probe.y }),
+          unaligned: unalignedFloors(p, plan),
         }),
       strips: t.strips.map(({ strip, walls: _walls, ...x }) => ({ id: strip.id, ...x })),
       slab: t.slab,
@@ -1195,6 +1210,8 @@ const handlers: Handlers = {
       })),
       ...(layMesh && {
         meshProposal: (({ variants, lowerBound, search }) => ({
+          algorithm: 'mesh-2',
+          input: foundationRevision(p),
           search,
           lowerBound,
           variants: variants.map((v) => ({
@@ -1256,6 +1273,22 @@ const handlers: Handlers = {
       issues: t.issues,
       gaps: foundationGaps(p),
     };
+    if (section === undefined) return result;
+    // stejná data jako celá odpověď, jen jeden seznam po stránkách
+    const rows = section
+      .split('.')
+      .reduce<unknown>(
+        (v, k) =>
+          v !== null && typeof v === 'object' && Object.hasOwn(v, k)
+            ? (v as Record<string, unknown>)[k]
+            : undefined,
+        result,
+      );
+    if (!Array.isArray(rows))
+      throw new Error(`Část ${section} není seznam. Použijte cestu k poli, například rebar.items.`);
+    const wanted =
+      search === undefined ? rows : rows.filter((x) => JSON.stringify(x).includes(search));
+    return { section, ...page<unknown>(wanted, { offset, limit }) };
   },
   roof_check(p) {
     const { roofs, issues } = roofTakeoff(p);

@@ -25,6 +25,35 @@ export type EarthJointKind = (typeof EARTH_JOINT_KINDS)[number];
 export const EARTH_ENVIRONMENTS = ['concrete', 'soil', 'air'] as const;
 export type EarthEnvironment = (typeof EARTH_ENVIRONMENTS)[number];
 
+/**
+ * Ovinutí páskou. Spotřeba jde po šroubovici: každá otočka postoupí o šířku bez překrytí.
+ */
+const wrap = z
+  .strictObject({
+    /** Obvod ovíjeného spoje; null = podklad ještě chybí a spotřeba není známá. */
+    girthMm: size.nullable(),
+    widthMm: size.nullable(),
+    overlapMm: z.number().min(0).max(10_000).nullable(),
+    layers: z.int().min(1).max(20).nullable(),
+  })
+  .refine(
+    (v) => v.overlapMm === null || v.widthMm === null || v.overlapMm < v.widthMm,
+    'Překrytí musí být menší než šířka pásky.',
+  );
+const protectionFields = {
+  name: name.min(1),
+  unit: z.enum(['ks', 'g', 'm']),
+  /** Spotřeba na jeden spoj; null = nezadaná a nákup je neúplný. */
+  perJoint: amount.nullable(),
+  /** Kolik je v balení nebo roli. */
+  packSize: amount.nullable(),
+  /** Spotřeba na metr chráněné délky; použije se, když není zadaná spotřeba na spoj. */
+  perM: amount.optional(),
+  /** Spotřeba pásky z ovinutí; použije se, když chybí perJoint i perM. */
+  wrap: wrap.optional(),
+};
+export const earthProtectionLayerSchema = z.strictObject(protectionFields);
+export type EarthProtectionLayer = z.infer<typeof earthProtectionLayerSchema>;
 export const earthDetailFields = {
   name: name.min(1),
   /** Pro které druhy spojů detail je. */
@@ -41,6 +70,17 @@ export const earthDetailFields = {
       lengthMm: size.optional(),
       /** Nejširší vodič, který svorka podle výrobce pojme. */
       maxWidthMm: size.optional(),
+      /** Rozsah připojitelných profilů podle výrobce; bez hodnot se neověřuje. */
+      profile: z
+        .strictObject({
+          stripMinMm: size.optional(),
+          stripMaxMm: size.optional(),
+          thickMinMm: size.optional(),
+          thickMaxMm: size.optional(),
+          wireMinMm: size.optional(),
+          wireMaxMm: size.optional(),
+        })
+        .optional(),
       /** Šroubů na jedné svorce, jen pro montáž. */
       screws: z.int().min(1).max(20).optional(),
     })
@@ -52,14 +92,9 @@ export const earthDetailFields = {
     z.strictObject({ kind: z.literal('none') }),
     z.strictObject({
       kind: z.literal('product'),
-      name: name.min(1),
-      unit: z.enum(['ks', 'g', 'm']),
-      /** Spotřeba na jeden spoj; null = nezadaná a nákup je neúplný. */
-      perJoint: amount.nullable(),
-      /** Kolik je v balení nebo roli. */
-      packSize: amount.nullable(),
-      /** Spotřeba na metr chráněné délky; použije se, když není zadaná spotřeba na spoj. */
-      perM: amount.optional(),
+      ...protectionFields,
+      /** Další vrstvy ve stejné ochraně, například tmel pod páskou nebo kryt. */
+      layers: z.array(earthProtectionLayerSchema).max(10).optional(),
       /** O kolik ochrana přesahuje oba konce spoje. */
       overMm: z.number().min(0).max(10_000).optional(),
     }),
@@ -201,6 +236,9 @@ export const earthStockFields = {
   maxPieceMm: mm.nullable(),
   /** Větší ohyb se nahradí spojem; null = ohýbat jde vždy. */
   maxBendDeg: z.number().min(0).max(180).nullable(),
+  /** Poloměr ohybu osy vodiče podle podkladu; null nebo bez hodnoty = délka lomené čáry. */
+  bendRadiusMm: z.number().positive().max(10_000).nullable().optional(),
+  bendSource: text.optional(),
   /** Volná délka od ohybu nebo odbočky ke spoji. */
   clearMm: z.number().min(0).max(100_000),
   kgPerM: z.number().positive().max(1000).nullable(),

@@ -2,6 +2,7 @@ import {
   EARTH_ENVIRONMENTS,
   EARTH_JOINT_KINDS,
   type EarthDetail,
+  type EarthProtectionLayer,
   type EarthJointKind,
   type Id,
   removeEarthDetail,
@@ -163,10 +164,16 @@ export function EarthingJoints({
               testId="earth-bends"
               summary={t('earthwork.bends', { n: net.bends.length })}
             >
+              {net.bends.some((x) => !x.arc) && <p className="hint">{t('earthwork.arcHint')}</p>}
               <ul>
                 {net.bends.map((x) => (
                   <li key={x.nodeId}>
-                    {fmt(x.deg, 0)}° · X {fmt(x.at.x, 0)}, Y {fmt(x.at.y, 0)}{' '}
+                    {fmt(x.deg, 0)}° · X {fmt(x.at.x, 0)}, Y {fmt(x.at.y, 0)}
+                    {x.arc &&
+                      ` · ${t(x.arc.fits ? 'earthwork.arc' : 'earthwork.arcTight', {
+                        r: fmt(x.arc.radiusMm, 0),
+                        mm: fmt(x.arc.savedMm, 0),
+                      })}`}{' '}
                     <Action
                       small
                       data-testid="earth-split"
@@ -475,6 +482,93 @@ function Details() {
   );
 }
 
+const PROFILE_FIELDS = [
+  'stripMinMm',
+  'stripMaxMm',
+  'thickMinMm',
+  'thickMaxMm',
+  'wireMinMm',
+  'wireMaxMm',
+] as const;
+/** Jeden výrobek ochrany spoje a jeho spotřeba. */
+function Layer(props: {
+  value: EarthProtectionLayer;
+  testId: string;
+  onSave: (v: Partial<EarthProtectionLayer>) => void;
+  onClear: (k: 'perM' | 'wrap') => void;
+}) {
+  const { t } = useTranslation();
+  const { value: x, onSave } = props;
+  const id = (k: string) => `earth-${props.testId}${k}`;
+  return (
+    <>
+      <TextField
+        label={t('earthwork.field.product')}
+        value={x.name}
+        testId={id('protection-name')}
+        onCommit={(v) => v.trim() && onSave({ name: v.trim() })}
+      />
+      <SelectField
+        label={t('earthwork.field.unit')}
+        value={x.unit}
+        testId={id('unit')}
+        options={(['m', 'g', 'ks'] as const).map((k) => [k, k])}
+        // jiná jednotka jsou jiná čísla
+        onChange={(v) =>
+          onSave({ unit: v as EarthProtectionLayer['unit'], perJoint: null, packSize: null })
+        }
+      />
+      {(['perJoint', 'packSize'] as const).map((k) => (
+        <OptionalNumberField
+          key={k}
+          label={`${t(`earthwork.field.${k}`)} (${x.unit})`}
+          min={0.001}
+          value={x[k]}
+          placeholder={t('foundation.unset')}
+          testId={id(k)}
+          onCommit={(v) => onSave({ [k]: v })}
+        />
+      ))}
+      <OptionalNumberField
+        label={t('earthwork.field.perM')}
+        min={0}
+        value={x.perM ?? null}
+        placeholder={t('foundation.unset')}
+        testId={id('perM')}
+        onCommit={(v) => (v ? onSave({ perM: v }) : props.onClear('perM'))}
+      />
+      {x.unit === 'm' && (
+        <label>
+          <input
+            type="checkbox"
+            checked={!!x.wrap}
+            data-testid={id('wrap')}
+            onChange={(e) => {
+              if (!e.target.checked) props.onClear('wrap');
+              else
+                onSave({ wrap: { girthMm: null, widthMm: null, overlapMm: null, layers: null } });
+            }}
+          />
+          {t('earthwork.field.wrap')}
+        </label>
+      )}
+      {x.unit === 'm' &&
+        x.wrap &&
+        (['girthMm', 'widthMm', 'overlapMm', 'layers'] as const).map((k) => (
+          <OptionalNumberField
+            key={k}
+            label={t(`earthwork.field.wrap_${k}`)}
+            placeholder={t('foundation.unset')}
+            min={k === 'overlapMm' ? 0 : 1}
+            integer={k === 'layers'}
+            value={x.wrap![k]}
+            testId={id(`wrap-${k}`)}
+            onCommit={(v) => onSave({ wrap: { ...x.wrap!, [k]: v } })}
+          />
+        ))}
+    </>
+  );
+}
 function Detail({ value: x }: { value: EarthDetail }) {
   const { t } = useTranslation();
   const { project: p, dispatch } = useProjectStore();
@@ -545,6 +639,24 @@ function Detail({ value: x }: { value: EarthDetail }) {
                 }}
               />
             ))}
+            {PROFILE_FIELDS.map((k) => (
+              <OptionalNumberField
+                key={k}
+                label={t(`earthwork.field.${k}`)}
+                min={0.1}
+                value={clamp.profile?.[k] ?? null}
+                placeholder={t('foundation.unset')}
+                testId={`earth-profile-${k}`}
+                onCommit={(v) => {
+                  const profile = { ...clamp.profile };
+                  delete profile[k];
+                  if (v !== null) profile[k] = v;
+                  const rest = { ...clamp };
+                  delete rest.profile;
+                  save({ clamp: Object.keys(profile).length ? { ...rest, profile } : rest });
+                }}
+              />
+            ))}
           </>
         )}
         <OptionalNumberField
@@ -580,56 +692,86 @@ function Detail({ value: x }: { value: EarthDetail }) {
         />
         {protection.kind === 'product' && (
           <>
-            <TextField
-              label={t('earthwork.field.product')}
-              value={protection.name}
-              testId="earth-protection-name"
-              onCommit={(v) => v.trim() && save({ protection: { ...protection, name: v.trim() } })}
+            <Layer
+              value={protection}
+              testId=""
+              onSave={(v) => save({ protection: { ...protection, ...v } })}
+              onClear={(k) => {
+                const rest = { ...protection };
+                delete rest[k];
+                save({ protection: rest });
+              }}
             />
-            <SelectField
-              label={t('earthwork.field.unit')}
-              value={protection.unit}
-              options={(['m', 'g', 'ks'] as const).map((k) => [k, k])}
-              // jiná jednotka jsou jiná čísla
-              onChange={(v) =>
+            <OptionalNumberField
+              label={t('earthwork.field.overMm')}
+              min={0}
+              value={protection.overMm ?? null}
+              placeholder={t('foundation.unset')}
+              testId="earth-overMm"
+              onCommit={(v) => {
+                const rest = { ...protection };
+                delete rest.overMm;
+                save({ protection: v === null ? rest : { ...rest, overMm: v } });
+              }}
+            />
+            {(protection.layers ?? []).map((v, i) => {
+              const put = (next: EarthProtectionLayer) =>
                 save({
                   protection: {
                     ...protection,
-                    unit: v as 'm' | 'g' | 'ks',
-                    perJoint: null,
-                    packSize: null,
+                    layers: protection.layers!.map((old, n) => (n === i ? next : old)),
+                  },
+                });
+              return (
+                <fieldset key={i} data-testid="earth-layer">
+                  <legend>{t('earthwork.layer', { n: i + 2 })}</legend>
+                  <Layer
+                    value={v}
+                    testId={`${i + 2}-`}
+                    onSave={(c) => put({ ...v, ...c })}
+                    onClear={(k) => {
+                      const rest = { ...v };
+                      delete rest[k];
+                      put(rest);
+                    }}
+                  />
+                  <Action
+                    small
+                    kind="danger"
+                    onClick={() => {
+                      const { layers, ...rest } = protection;
+                      const left = layers!.filter((_, n) => n !== i);
+                      save({ protection: left.length ? { ...rest, layers: left } : rest });
+                    }}
+                  >
+                    {t('earthwork.removeLayer')}
+                  </Action>
+                </fieldset>
+              );
+            })}
+            <Action
+              small
+              data-testid="earth-layer-add"
+              disabled={(protection.layers?.length ?? 0) >= 10}
+              onClick={() =>
+                save({
+                  protection: {
+                    ...protection,
+                    layers: [
+                      ...(protection.layers ?? []),
+                      {
+                        name: t('earthwork.bom.protection'),
+                        unit: 'ks',
+                        perJoint: null,
+                        packSize: null,
+                      },
+                    ],
                   },
                 })
               }
-            />
-            {(['perJoint', 'packSize'] as const).map((k) => (
-              <OptionalNumberField
-                key={k}
-                label={`${t(`earthwork.field.${k}`)} (${protection.unit})`}
-                min={0.001}
-                value={protection[k]}
-                placeholder={t('foundation.unset')}
-                testId={`earth-${k}`}
-                onCommit={(v) => save({ protection: { ...protection, [k]: v } })}
-              />
-            ))}
-            {(['perM', 'overMm'] as const).map((k) => (
-              <OptionalNumberField
-                key={k}
-                label={t(`earthwork.field.${k}`)}
-                min={0}
-                value={protection[k] ?? null}
-                placeholder={t('foundation.unset')}
-                testId={`earth-${k}`}
-                onCommit={(v) => {
-                  const rest = { ...protection };
-                  delete rest[k];
-                  save({
-                    protection: v === null || (k === 'perM' && !v) ? rest : { ...rest, [k]: v },
-                  });
-                }}
-              />
-            ))}
+            >
+              {t('earthwork.addLayer')}
+            </Action>
           </>
         )}
         <TextField

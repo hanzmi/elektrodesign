@@ -36,8 +36,9 @@ export const baseTools = {
   },
   render_plan: {
     mode: 'read',
-    description: 'PNG půdorysu z modelu. Zadej floorId nebo roomId.',
-    inputSchema: obj({ floorId: str, roomId: str }),
+    description:
+      'PNG půdorysu z modelu. Zadej floorId nebo roomId, nebo level = id úrovně z foundation_check levels (slab, layers, services, strips nebo ID podlaží). reference = id další úrovně, kterou obrázek ukáže tence přerušovaně.',
+    inputSchema: obj({ floorId: str, roomId: str, level: str, reference: str }),
   },
   undo_proposal: {
     mode: 'proposal',

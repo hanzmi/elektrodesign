@@ -83,20 +83,24 @@ export interface FoundationReport {
   open: number;
 }
 
+/** Řádky výkazu základů, uzemnění a potrubí ze sestav. */
+export const foundationRows = (p: Project): BomLine[] => [
+  ...foundationLines(p),
+  ...earthingLines(p),
+  ...pipePartLines(p),
+];
 /** Jediný výkaz základů i uzemnění: čisté množství, nákup podle plánů a co ještě chybí. */
 export function foundationReport(p: Project): FoundationReport {
-  const rows = [...foundationLines(p), ...earthingLines(p), ...pipePartLines(p)].map(
-    (line): ReportRow => {
-      const cost = lineCost(p, line);
-      const { gaps, facts } = describe(p, line);
-      return {
-        line,
-        cost,
-        facts,
-        gaps: [...gaps, ...(cost.price === null ? (['price'] as const) : [])],
-      };
-    },
-  );
+  const rows = foundationRows(p).map((line): ReportRow => {
+    const cost = lineCost(p, line);
+    const { gaps, facts } = describe(p, line);
+    return {
+      line,
+      cost,
+      facts,
+      gaps: [...gaps, ...(cost.price === null ? (['price'] as const) : [])],
+    };
+  });
   const sum = (work: boolean) =>
     rows.reduce((n, x) => n + (x.cost.work === work ? (x.cost.costCents ?? 0) : 0), 0);
   const stages = rows.flatMap((x) => x.line.sources.flatMap((s) => s.part?.stage ?? []));

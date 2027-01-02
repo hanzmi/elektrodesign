@@ -4,6 +4,8 @@ export * from './placement';
 export * from './bom';
 export * from './bom-groups';
 export * from './project-bom';
+export * from './price-move';
+export * from './purchase-diff';
 export * from './foundation-marks';
 export * from './foundation-search';
 export * from './foundation-report';

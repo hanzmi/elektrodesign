@@ -6966,7 +6966,8 @@
         "removePayment": "Smazat platbu smlouvy"
       },
       "price": {
-        "set": "Uložit ceny položek"
+        "set": "Uložit ceny položek",
+        "move": "Převést cenu na jinou položku"
       },
       "finish": {
         "set": "Změnit povrchy místností"
@@ -7911,6 +7912,8 @@
   },
   "foundation": {
     "title": "Základy",
+    "unaligned": "Zarovnání podlaží není ověřené: {{names}}. Stejné místo nad sebou být nemusí.",
+    "align": "Zarovnat v půdorysu",
     "group": "Hrubá stavba",
     "hint": "Rozměry, beton a výztuž zadejte podle projektu statika. Aplikace počítá výměry, únosnost neposuzuje.",
     "show3d": "Ukázat ve 3D",
@@ -8793,6 +8796,11 @@
       "work": "práce {{sum}}",
       "unpriced": "Bez ceny je položek: {{n}}. V součtu nejsou.",
       "openRows": "Neúplných položek: {{n}}. Zatím to není hotová objednávka.",
+      "orphans": "Ceny bez položky: {{n}}",
+      "orphansHint": "Položka se po změně výrobku jmenuje jinak. Převeďte cenu, jen když jde o stejný výrobek.",
+      "moveTo": "Převést na",
+      "movePrice": "Převést cenu",
+      "dropPrice": "Smazat cenu",
       "net": "Čisté množství",
       "buy": "K nákupu",
       "noPrice": "bez ceny",
@@ -9806,6 +9814,12 @@
     "ownNote": "Výjimka jen pro tento spoj.",
     "split": "Rozdělit vodič v ohybu",
     "bends": "Ohyby: {{n}}",
+    "arc": "oblouk R {{r}} mm, vodič je o {{mm}} mm kratší",
+    "arcTight": "oblouk R {{r}} mm se mezi sousední body nevejde, platí délka lomené čáry",
+    "arcHint": "Bez poloměru ohybu se počítá délka lomené čáry, ne výrobní rozvin. Poloměr z podkladu vodiče zadáte v pravidlech dělení.",
+    "layer": "{{n}}. vrstva ochrany",
+    "addLayer": "Přidat vrstvu ochrany",
+    "removeLayer": "Odebrat vrstvu",
     "unsplit": "Zrušit rozdělení",
     "splitDone": "Vodič je tu rozdělený podélným spojem.",
     "issue": {
@@ -9821,6 +9835,7 @@
       "clampOut": "Svorka vyčnívá z přesahu vodičů.",
       "clampOverlap": "Svorky se překrývají.",
       "clampWide": "Vodič je širší, než svorka pojme.",
+      "clampProfile": "Vodič je mimo rozsah, který výrobce pro svorku uvádí.",
       "ruleUnder": "Závazný požadavek na spoj není splněný.",
       "ruleUnknown": "Závazný požadavek nejde ověřit, chybí rozměr.",
       "ruleConflict": "Podklady požadují různý počet svorek. Rozhodnutí patří odborníkovi.",
@@ -9852,7 +9867,18 @@
       "clampWidth": "Nejširší vodič pro svorku (mm)",
       "clampScrews": "Šroubů na svorce",
       "perM": "Spotřeba na metr délky",
-      "overMm": "Přesah ochrany za spoj (mm)"
+      "overMm": "Přesah ochrany za spoj (mm)",
+      "stripMinMm": "Pásek pro svorku: šířka od (mm)",
+      "stripMaxMm": "Pásek pro svorku: šířka do (mm)",
+      "thickMinMm": "Pásek pro svorku: tloušťka od (mm)",
+      "thickMaxMm": "Pásek pro svorku: tloušťka do (mm)",
+      "wireMinMm": "Drát pro svorku: průměr od (mm)",
+      "wireMaxMm": "Drát pro svorku: průměr do (mm)",
+      "wrap": "Spotřebu spočítat z ovinutí",
+      "wrap_girthMm": "Obvod spoje (mm)",
+      "wrap_widthMm": "Šířka pásky (mm)",
+      "wrap_overlapMm": "Překrytí závitů (mm)",
+      "wrap_layers": "Vrstev pásky"
     },
     "materialsHint": "oddělte středníkem",
     "noClamp": "beze svorky",
@@ -9903,6 +9929,8 @@
       "minPiece": "Nejkratší díl (m)",
       "maxPiece": "Nejdelší díl (m)",
       "maxBend": "Ohýbat nejvýš o (°)",
+      "bendRadius": "Poloměr ohybu v ose vodiče (mm)",
+      "bendSource": "Zdroj poloměru ohybu",
       "clear": "Spoj od ohybu a odbočky (mm)",
       "kgPerM": "Hmotnost (kg/m)",
       "noJoint": "Úseky bez spoje: {{n}}",
@@ -10061,11 +10089,23 @@
       },
       "overlap": "Svorky {{a}} a {{b}} se překrývají o {{mm}} mm",
       "wide": "{{name}}: šířka {{mm}} mm, svorka pojme {{max}} mm, chybí {{by}} mm",
+      "outside": {
+        "strip": "{{name}}: šířka {{mm}} mm, svorka je pro {{min}} až {{max}} mm",
+        "thick": "{{name}}: tloušťka {{mm}} mm, svorka je pro {{min}} až {{max}} mm",
+        "wire": "{{name}}: průměr {{mm}} mm, svorka je pro {{min}} až {{max}} mm",
+        "none": "{{name}}: výrobce svorku pro tento tvar vodiče neuvádí"
+      },
+      "guardFrom": {
+        "joint": "zadaná na spoj",
+        "metre": "z metru chráněné délky",
+        "wrap": "z ovinutí"
+      },
       "fits": "Geometrie se vejde",
       "unknown": {
         "lap": "Přesah není zadaný, vejde-li se, nejde ověřit",
         "axis": "Poloha některé svorky není zadaná",
-        "length": "Délka těla svorky není zadaná, krajní vzdálenosti nejde ověřit"
+        "length": "Délka těla svorky není zadaná, krajní vzdálenosti nejde ověřit",
+        "profile": "Průřez vodiče nejde z označení přečíst, rozsah svorky nejde ověřit"
       },
       "role": {
         "base": "průběžný nebo končící vodič",
@@ -10442,6 +10482,8 @@
       "target": "Kam větev vede",
       "gap": "Do cíle chybí {{along}} mm v ose, {{side}} mm stranou, {{up}} mm výškově.",
       "propose": "Navrhnout díly",
+      "busy": "Skládám díly…",
+      "stop": "Zastavit",
       "near": "Nejbližší délky z nových trubek bez skladových zbytků (orientačně)",
       "shortBy": "chybí {{mm}} mm",
       "overBy": "přesah {{mm}} mm",

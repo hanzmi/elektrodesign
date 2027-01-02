@@ -1,4 +1,10 @@
-import { type EarthDetail, type EarthJointKind, type EarthJointSetting, clampMark } from '@ed/core';
+import {
+  type EarthDetail,
+  type EarthJointKind,
+  type EarthJointSetting,
+  type EarthProtectionLayer,
+  clampMark,
+} from '@ed/core';
 
 /** Průřez vodiče přečtený z jeho označení. */
 export interface ConductorProfile {
@@ -49,13 +55,52 @@ export interface EarthClampCheck {
   overlaps: { a: string; b: string; byMm: number }[];
   /** Vodič širší, než svorka pojme. */
   wide: { material: string; widthMm: number; maxMm: number; byMm: number }[];
-  /** Co chybí, aby šla poloha ověřit. */
-  unknown: ('lap' | 'axis' | 'length')[];
+  /** Vodič mimo rozsah profilů svorky. want null = pro pásek nebo drát svorka není. */
+  outside: {
+    material: string;
+    what: 'strip' | 'thick' | 'wire';
+    haveMm: number;
+    want: { min: number | null; max: number | null } | null;
+  }[];
+  /** Co chybí, aby šlo provedení ověřit; profile = z označení vodiče nejde přečíst průřez. */
+  unknown: ('lap' | 'axis' | 'length' | 'profile')[];
   /** Těla se do přesahu vejdou; null = nejde ověřit. */
   fits: boolean | null;
 }
 
 const EPS = 1e-6;
+/** Vodiče mimo rozsah, který výrobce pro svorku uvádí. */
+function outsideProfile(
+  range: NonNullable<NonNullable<EarthDetail['clamp']>['profile']>,
+  materials: readonly (string | null)[],
+): EarthClampCheck['outside'] {
+  const list: EarthClampCheck['outside'] = [];
+  const { stripMinMm, stripMaxMm, thickMinMm, thickMaxMm, wireMinMm, wireMaxMm } = range;
+  const any = (...v: (number | undefined)[]) => v.some((x) => x !== undefined);
+  for (const material of new Set(materials)) {
+    const x = conductorProfile(material);
+    if (!material || !x) continue;
+    const check = (
+      what: 'strip' | 'thick' | 'wire',
+      haveMm: number,
+      min?: number,
+      max?: number,
+    ) => {
+      if (haveMm < (min ?? 0) - EPS || haveMm > (max ?? Infinity) + EPS)
+        list.push({ material, what, haveMm, want: { min: min ?? null, max: max ?? null } });
+    };
+    const strip = any(stripMinMm, stripMaxMm, thickMinMm, thickMaxMm);
+    const wire = any(wireMinMm, wireMaxMm);
+    if (x.shape === 'wire') {
+      if (wire) check('wire', x.widthMm, wireMinMm, wireMaxMm);
+      else if (strip) list.push({ material, what: 'wire', haveMm: x.widthMm, want: null });
+    } else if (strip) {
+      check('strip', x.widthMm, stripMinMm, stripMaxMm);
+      check('thick', x.heightMm, thickMinMm, thickMaxMm);
+    } else if (wire) list.push({ material, what: 'strip', haveMm: x.widthMm, want: null });
+  }
+  return list;
+}
 /** Přesah a svorky jednoho spoje: skutečné polohy, mezery a co se nevejde. */
 export function clampCheck(
   kind: EarthJointKind,
@@ -112,16 +157,19 @@ export function clampCheck(
       ? [{ material, widthMm, maxMm, byMm: widthMm - maxMm }]
       : [];
   });
+  const range = clamp?.profile;
+  const outside = range ? outsideProfile(range, materials) : [];
   const unknown: EarthClampCheck['unknown'] = [];
+  if (range && materials.some((m) => m && !conductorProfile(m))) unknown.push('profile');
   if (along && !lapMm) unknown.push('lap');
   if (along && on.some((x) => x.axisMm === null)) unknown.push('axis');
   if (along && on.length && lengthMm === null) unknown.push('length');
   return {
     ...{ layout, lapMm, planned: bodies.length, fitted: on.length, bodies, gaps },
     missing: bodies.filter((x) => !x.fitted).map((x) => x.mark),
-    ...{ out, overlaps, wide, unknown },
+    ...{ out, overlaps, wide, outside, unknown },
     fits:
-      out.length || overlaps.length || wide.length
+      out.length || overlaps.length || wide.length || outside.length
         ? false
         : !along || unknown.length || !on.length
           ? null
@@ -135,13 +183,37 @@ export function protectedMm(detail: EarthDetail | null): number | null {
   if (x?.kind !== 'product' || x.overMm === undefined || !detail!.lapMm) return null;
   return detail!.lapMm + 2 * x.overMm;
 }
-/** Spotřeba ochrany na jeden spoj: zadaná, nebo podle chráněné délky. */
-export function protectionQty(detail: EarthDetail | null): number | null {
+/** Všechny výrobky ochrany jednoho spoje: hlavní a další vrstvy. */
+export function protectionLayers(detail: EarthDetail | null | undefined): EarthProtectionLayer[] {
   const x = detail?.protection;
-  if (x?.kind !== 'product') return null;
-  if (x.perJoint !== null) return x.perJoint;
-  const mm = protectedMm(detail);
-  if (x.perM === undefined || mm === null) return null;
-  const qty = (x.perM * mm) / 1000;
-  return x.unit === 'ks' ? Math.ceil(qty - EPS) : Math.round(qty * 1e6) / 1e6;
+  return x?.kind === 'product' ? [x, ...(x.layers ?? [])] : [];
 }
+export const protectionNames = (detail: EarthDetail | null | undefined): string =>
+  protectionLayers(detail)
+    .map((x) => x.name)
+    .join(' + ');
+/** Odkud je spotřeba: zadaná na spoj, na metr chráněné délky, nebo z ovinutí. */
+export function protectionUse(
+  detail: EarthDetail,
+  x: EarthProtectionLayer,
+): { qty: number; from: 'joint' | 'metre' | 'wrap' } | null {
+  if (x.perJoint !== null) return { qty: x.perJoint, from: 'joint' };
+  const mm = protectedMm(detail);
+  if (mm === null) return null;
+  if (x.perM !== undefined) {
+    const qty = (x.perM * mm) / 1000;
+    return {
+      qty: x.unit === 'ks' ? Math.ceil(qty - EPS) : Math.round(qty * 1e6) / 1e6,
+      from: 'metre',
+    };
+  }
+  if (!x.wrap || x.unit !== 'm') return null;
+  const { girthMm, widthMm, overlapMm, layers } = x.wrap;
+  if (girthMm === null || widthMm === null || overlapMm === null || layers === null) return null;
+  const pitch = widthMm - overlapMm;
+  const tape = (layers * mm * Math.hypot(girthMm, pitch)) / pitch / 1000;
+  return { qty: Math.round(tape * 1e6) / 1e6, from: 'wrap' };
+}
+/** Chybí u některé vrstvy spotřeba? */
+export const protectionOpen = (detail: EarthDetail): boolean =>
+  protectionLayers(detail).some((x) => !protectionUse(detail, x));
