@@ -1198,3 +1198,78 @@ test('překrývající se svislé pruty v 3D a ve výkazu výztuže', async ({ p
   await base.getByTestId('bar-conflicts').getByRole('button', { name: 'V3' }).click();
   await expect(base.getByTestId('rebar-edit')).toContainText('V3');
 });
+test('pracovní plocha: prázdný projekt, mezery ve výkazu, klávesnice a malá obrazovka', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await newProject(page);
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const dialog = page.getByRole('region', { name: 'Základy' });
+  // bez stěn není co převzít
+  await expect(dialog.getByTestId('base-import')).toBeDisabled();
+  await dialog.getByRole('button', { name: 'Nakreslit obrys' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByTestId('open-input').setInputFiles({
+    name: 'Zaklady.edc',
+    mimeType: 'application/zip',
+    buffer: readFileSync('../../fixtures/foundation/house-lps-v66.edc'),
+  });
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  const gap = dialog.getByTestId('foundation-gaps').getByRole('button', { name: 'výztuž' });
+  await gap.focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog.locator('[data-testid=foundation-strip][data-current=true]')).toHaveCount(1);
+  await expect(dialog.getByTestId('strip-rebar')).toBeFocused();
+  await page.keyboard.type('12');
+  await page.keyboard.press('Enter');
+  await expect(gap).toHaveCount(0);
+
+  // přepnutí záložky nemění přiblížení plánu
+  const map = dialog.getByTestId('base-map');
+  await dialog.getByRole('button', { name: 'Přiblížit' }).click();
+  const box = await map.getAttribute('viewBox');
+  await dialog.getByTestId('base-blocks').click();
+  expect(await map.getAttribute('viewBox')).toBe(box);
+  await dialog.getByTestId('base-edit').click();
+  await expect(dialog.locator('[data-testid=foundation-strip][data-current=true]')).toHaveCount(1);
+
+  // Escape ukončí kreslení a nic nezapíše
+  await dialog.getByTestId('strip-draw').click();
+  await expect(dialog.getByTestId('strip-draw')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(dialog.getByTestId('strip-draw')).toHaveAttribute('aria-pressed', 'false');
+  await expect(dialog.getByTestId('foundation-strip')).toHaveCount(1);
+
+  // telefon a 200% zvětšení: nic nepřetéká a pole i záložky jdou použít
+  for (const [width, height] of [
+    [360, 740],
+    [640, 400],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    for (const tab of ['base-earth', 'base-blocks', 'base-rebar', 'base-bill', 'base-edit'])
+      await dialog.getByTestId(tab).click();
+    const field = dialog.getByTestId('strip-widthMm');
+    await field.fill(String(width));
+    await field.press('Enter');
+    await expect(dialog.getByTestId('strip-result')).toContainText('36 m');
+    await page.screenshot({ path: `/tmp/shots/g-${width}.png` });
+    await field.click({ trial: true });
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // bez Elektra zmizí uzemnění, základy zůstanou
+  await page.getByTestId('area-home').click();
+  await page.getByTestId('home-settings').click();
+  await page.getByTestId('module-wiring').uncheck();
+  await page.reload();
+  await page.getByTestId('area-plan').click();
+  await page.getByTestId('open-foundation').click();
+  await expect(dialog.getByTestId('base-blocks')).toBeVisible();
+  await expect(dialog.getByTestId('base-earth')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -15,6 +15,7 @@ import {
 } from '@ed/core';
 import type { FoundationPart } from '@ed/electrical';
 import {
+  type FoundationGap,
   type FoundationIssue,
   type StripTakeoff,
   distance,
@@ -25,7 +26,7 @@ import {
   foundationTakeoff,
   lowestFloorId,
 } from '@ed/geometry';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { runFunction } from '../functions';
 import { useProjectStore } from '../store';
@@ -46,6 +47,21 @@ const BEARING: WallType[] = ['exterior', 'loadBearing'];
 /** Skupiny stěn, které jde pasu přiřadit najednou. */
 const PICKS = ['exterior', 'loadBearing', 'both'] as const;
 type Pick = (typeof PICKS)[number];
+
+/** Políčko, kam se nezadaný údaj píše. */
+const gapInput = (part: string, field: FoundationGap['field']) =>
+  ({
+    concrete: part === 'slab' ? 'slab-concrete' : 'strip-concrete',
+    rebarKgPerM: 'strip-rebar',
+    concreteM3: 'strip-block-concrete',
+    groundMm: 'foundation-ground',
+    mesh: 'slab-mesh',
+    slope: 'dig-sloped',
+    blockRules: '',
+    blockIssues: '',
+    blockFill: '',
+    rebar: '',
+  })[field];
 
 /** Základové pasy, deska a vrstvy pod ní, výkop a výkaz materiálu. */
 interface Draft {
@@ -68,6 +84,7 @@ export function FoundationPanel({
   onRun,
   onClose,
   onShow,
+  onPanel,
   slab: slabView,
   ...drawn
 }: Draft & {
@@ -80,6 +97,8 @@ export function FoundationPanel({
   onClose: () => void;
   /** Ukáže část výkazu ve výkresu. */
   onShow: (part: FoundationPart) => void;
+  /** Otevře záložku, kde se chybějící údaj zadává. */
+  onPanel: (panel: 'blocks' | 'rebar') => void;
 }) {
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -211,12 +230,28 @@ export function FoundationPanel({
     return null;
   };
   // údaje téhož pasu na jednom řádku
-  const gaps = new Map<Id | null, string[]>();
+  const gaps = new Map<Id | null, FoundationGap['field'][]>();
   for (const g of foundationGaps(p)) {
     if (g.part !== part) continue;
     const key = g.stripId ?? null;
-    gaps.set(key, [...(gaps.get(key) ?? []), t(`foundation.gapField.${g.field}`)]);
+    gaps.set(key, [...(gaps.get(key) ?? []), g.field]);
   }
+  const toGap = (stripId: Id | null, field: FoundationGap['field']) => {
+    if (field === 'rebar') return onPanel('rebar');
+    if (field === 'blockRules' || field === 'blockIssues' || field === 'blockFill')
+      return onPanel('blocks');
+    if (stripId) onRun(stripId, null);
+    // pole vybraného pasu existuje až po vykreslení výběru
+    requestAnimationFrame(() => {
+      const scope = stripId
+        ? panel.current?.querySelector('[data-testid="foundation-strip"][data-current="true"]')
+        : panel.current;
+      const box = scope?.querySelector<HTMLElement>(`[data-testid="${gapInput(part, field)}"]`);
+      box?.closest('details')?.setAttribute('open', '');
+      box?.scrollIntoView({ block: 'center' });
+      box?.focus({ preventScroll: true });
+    });
+  };
   const slab = f?.slab ?? null;
   const setSlab = (c: Partial<NonNullable<Foundation['slab']>>) =>
     slab && dispatch(setFoundation({ slab: { ...slab, ...c } }));
@@ -241,7 +276,14 @@ export function FoundationPanel({
               {[...gaps].map(([id, fields]) => (
                 <li key={id}>
                   {id && `${names.get(id)}: `}
-                  {fields.join(', ')}
+                  {fields.map((x, i) => (
+                    <Fragment key={x}>
+                      {i > 0 && ', '}
+                      <button type="button" className="base-gap" onClick={() => toGap(id, x)}>
+                        {t(`foundation.gapField.${x}`)}
+                      </button>
+                    </Fragment>
+                  ))}
                 </li>
               ))}
             </ul>
@@ -264,7 +306,7 @@ export function FoundationPanel({
             {...drawn}
           />
         ))}
-        {floorId && <NewStrip picks={picks} picked={picked} {...drawn} />}
+        {floorId && <NewStrip empty={!walls.length} picks={picks} picked={picked} {...drawn} />}
         {skipped.length > 0 && (
           <p>
             {t('foundation.fix.skipped', { n: skipped.length })}{' '}
@@ -432,7 +474,15 @@ interface Groups {
   picked: (pick: Pick) => Id[];
 }
 
-function NewStrip({ picks, picked, draft, setDraft, drawing, setDrawing }: Groups & Draft) {
+function NewStrip({
+  empty,
+  picks,
+  picked,
+  draft,
+  setDraft,
+  drawing,
+  setDrawing,
+}: Groups & Draft & { empty: boolean }) {
   const { t } = useTranslation();
   const dispatch = useProjectStore((s) => s.dispatch);
   const [d, set] = useState({ name: '', widthMm: '', heightMm: '', pick: 'exterior' as Pick });
@@ -467,7 +517,8 @@ function NewStrip({ picks, picked, draft, setDraft, drawing, setDrawing }: Group
       <div className="base-pick">
         <button
           type="button"
-          className={draft === null ? 'primary' : ''}
+          className={draft === null && !empty ? 'primary' : ''}
+          disabled={draft === null && empty}
           data-testid="base-import"
           onClick={() => {
             if (draft !== null) {
@@ -758,6 +809,7 @@ function Blocks(props: {
           min={0.0001}
           value={value.concreteM3}
           placeholder={t('foundation.unset')}
+          testId="strip-block-concrete"
           onCommit={(concreteM3) => save({ ...value, concreteM3 })}
         />
         <Action
