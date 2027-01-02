@@ -4,6 +4,7 @@ import { type KnxSimEvent, isMotionSensor, knxSimulator } from '@ed/electrical';
 import type { z } from 'zod';
 import { knxSimTexts, simAssumptions, simIssue } from './knxSim';
 import type { features } from './mcpFeatures';
+import { controlledRoom, knxBlinds, knxControl, roomSceneOf } from './twinLight';
 
 /** Odpověď nástroje simulate_knx: stejné texty jako v aplikaci a strojový stav. */
 export function simulation(
@@ -40,6 +41,10 @@ export function simulation(
       issues: r.step.issues.map((code) => ({ code, text: simIssue(code) })),
     };
   });
+  const scenes = Object.values(p.rooms).flatMap((r) => {
+    const scene = roomSceneOf(p, r.id, itemOf);
+    return scene?.lights.length ? [{ roomId: r.id, scene }] : [];
+  });
   return {
     simulation: true,
     steps,
@@ -49,6 +54,19 @@ export function simulation(
         ? [{ deviceId: e.deviceId, output: text.place(e.target), text: text.state(s, e), ...s }]
         : [];
     }),
+    /** Světlo v místnostech po poslední události; jas světel mimo KNX zůstává 100 %. */
+    rooms: scenes.map(({ roomId, scene }) => {
+      const r = controlledRoom(scene, knxControl(sim, state, scene, { levels: {}, mix: {} }));
+      return {
+        ...{ roomId, averageLux: r.avg, watts: r.watts, lumens: r.flux },
+        lights: scene.lights.map((l) => {
+          const { ratio, watts, limited } = r.output.get(l.d.id)!;
+          return { deviceId: l.d.id, outputPct: ratio * 100, watts, limited };
+        }),
+      };
+    }),
+    /** Spuštění žaluzií u oken, 0 = nahoře, 100 = dole, null = poloha není známá. */
+    blinds: knxBlinds(p, sim, state),
     assumptions: simAssumptions,
   };
 }

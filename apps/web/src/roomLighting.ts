@@ -1,6 +1,7 @@
 import type { Project, Id, LightScene } from '@ed/core';
 import { resolveDevice, pointInPolygon, dirOf, type Vec2 } from '@ed/geometry';
 import {
+  channelDrive,
   deviceQuantities,
   grid,
   lightModel,
@@ -213,11 +214,22 @@ export function lightingResult(
   const output = new Map(
     lights.map((l) => {
       const master = (levels[groups.get(l.d.id) ?? l.d.id] ?? 100) / 100;
-      const warm = l.cct ? (mix[outputs.get(l.d.id) ?? l.d.id]?.[0] ?? 100) / 100 : 1;
-      const cool = l.cct ? (mix[outputs.get(l.d.id) ?? l.d.id]?.[1] ?? 100) / 100 : 1;
-      const ratio = master * (warm * l.warmShare + cool * (1 - l.warmShare));
-      const watts = l.length * master * (warm * l.channelW[0]! + cool * l.channelW[1]!);
-      return [l.d.id, { ratio, watts, flux: l.light.lumens * l.length * ratio }];
+      const own = l.cct ? mix[outputs.get(l.d.id) ?? l.d.id] : undefined;
+      const drive = channelDrive(
+        l.light,
+        l.cct ? [l.channelW[0]!, l.channelW[1]!] : [l.light.watts ?? l.channelW[0]!, 0],
+        [master * ((own?.[0] ?? 100) / 100), l.cct ? master * ((own?.[1] ?? 100) / 100) : 0],
+      );
+      const [warm, cool] = drive.levels;
+      const ratio = l.cct ? warm * l.warmShare + cool * (1 - l.warmShare) : warm;
+      return [
+        l.d.id,
+        {
+          ...{ ratio, limited: drive.limited, channels: drive.levels },
+          watts: l.length * drive.watts,
+          flux: l.light.lumens * l.length * ratio,
+        },
+      ];
     }),
   );
   const values = g.points.map((pt, i) =>

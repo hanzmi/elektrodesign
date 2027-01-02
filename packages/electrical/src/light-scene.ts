@@ -81,6 +81,7 @@ export function roomLightModel(p: Project, roomId: Id, poly: Vec2[]): LightRoom 
               w: e.widthMm,
               d: e.heightMm,
               h: Math.min(e.elevationMm, room.clearHeightMm - 1),
+              ...(e.baseMm ? { base: Math.min(e.baseMm, e.elevationMm - 1) } : {}),
             },
           ]
         : [],

@@ -115,6 +115,22 @@ export function openingViews(p: Project, target?: Id) {
   };
 }
 export type OpeningView = NonNullable<ReturnType<ReturnType<typeof openingViews>>>;
+/** Spuštěná žaluzie jako svislá deska u vnějšího líce. 0 = nahoře, 100 = dole. */
+export function blindBox(p: Project, v: OpeningView, positionPct: number) {
+  const drop = ((v.z1 - v.z0) * Math.min(100, Math.max(0, positionPct))) / 100;
+  if (drop < 1) return null;
+  const far = p.walls[v.wallId]!.thicknessMm / 2 - 20;
+  const at = (s: number, k: number) => ({
+    x: v.center.x + (v.axis.x * s * v.widthMm) / 2 + v.normal.x * k,
+    y: v.center.y + (v.axis.y * s * v.widthMm) / 2 + v.normal.y * k,
+  });
+  return {
+    openingId: v.id,
+    polygon: [at(-1, far - 30), at(1, far - 30), at(1, far), at(-1, far)],
+    z0: v.z1 - drop,
+    z1: v.z1,
+  };
+}
 interface SceneNode {
   key: string;
   sourceId: Id;

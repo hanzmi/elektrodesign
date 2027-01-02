@@ -2887,7 +2887,7 @@
     "cctEstimated": "Příkon po kanálech není úplný, odhad 50/50.",
     "powerNote": "Údaje světla se ukládají do projektu, používá je dimenzování i výkaz. Změna příkonu úměrně změní tok.",
     "preview": "Regulace pro náhled",
-    "previewNote": "Mění jen mapu a výsledky nad ní, dimenzování ne. Po zavření se jas i poměr bílé vrátí na 100 %. Natrvalo je uloží světelná scéna.",
+    "previewNote": "Mění jen mapu, výsledky nad ní a světlo ve 3D, dimenzování ne. Do projektu se neukládá, natrvalo jas uloží světelná scéna.",
     "allStrips": "Všechny LED pásky",
     "group": {
       "title": "Společné světlo a zapojení",
@@ -2923,7 +2923,17 @@
       "splitWire": "Kabeláž se nezmění.",
       "splitShared": "Úseky zůstanou na stejném kanálu, proto budou dál svítit společně. Oddělí je až jiné zapojení.",
       "splitApply": "Rozdělit"
-    }
+    },
+    "output": "Barva světla a meze výkonu",
+    "colorK": "Teplota chromatičnosti (K)",
+    "warmK": "Teplý kanál (K)",
+    "coolK": "Studený kanál (K)",
+    "limitW": "Nejvyšší výkon celkem ({{unit}})",
+    "warmLimit": "Mez teplého kanálu ({{unit}})",
+    "coolLimit": "Mez studeného kanálu ({{unit}})",
+    "outputNote": "Mez výkonu ubere svit ve výpočtu i obrazu, teplý a studený kanál stejným poměrem. Kabely a zdroje se dál počítají na plný příkon. Teplota chromatičnosti mění jen barvu obrazu.",
+    "changeOutput": "Změnit barvu a meze světla",
+    "limited": "Mez výkonu teď ubírá svit u světel: {{count}}."
   },
   "knxSim": {
     "title": "Simulace ovládání",
@@ -11088,7 +11098,9 @@
       "title": "Pohledy a snímky",
       "name": "Název pohledu",
       "save": "Uložit pohled",
-      "default": "Pohled {{n}}"
+      "default": "Pohled {{n}}",
+      "inside": "Kamera je po změně stavby uvnitř konstrukce.",
+      "noSafe": "Do 6 m od kamery není volné místo. Vyberte místnost v části Procházka."
     },
     "shot": {
       "size": "Velikost",
@@ -11126,7 +11138,132 @@
     },
     "around": "Okolní stavby a zeleň",
     "furniture": "Vybavení",
-    "missingModels": "Části vybavení chybí soubor modelu. Nahrajte ho znovu v nabídce Vybavení → Vlastní 3D modely."
+    "missingModels": "Části vybavení chybí soubor modelu. Nahrajte ho znovu v nabídce Vybavení → Vlastní 3D modely.",
+    "lights": {
+      "title": "Umělé světlo",
+      "day": "Denní světlo",
+      "lamps": "Svítidla",
+      "lux": "Mapa luxů",
+      "scale": "Stupnice osvětlenosti",
+      "empty": "Na tomto podlaží není v žádné místnosti platné svítidlo.",
+      "busy": "Počítám světlo na plochách…",
+      "failed": "Světlo nešlo spočítat: {{why}}",
+      "byKnx": "Jas teď určuje simulace KNX. Ručně půjde nastavit po jejím resetu.",
+      "sum": "{{w}} W · {{lm}} lm · průměr {{lx}} lx ve výšce {{mm}} mm",
+      "assumed": "Teplotu chromatičnosti nemá zadanou {{count}} světel, obraz bere 4 000 K, u CCT 2 700 a 6 500 K.",
+      "group": "Společné světlo",
+      "level": "Jas: {{name}}",
+      "cct": "Bílá {{warm}} až {{cool}} K",
+      "white": "Teplota bílé: {{name}}",
+      "detail": "Otevřít výpočet místnosti",
+      "note": "Průměr v luxech je přímé světlo jako v okně Osvětlení bez odrazů. Plochy v obrazu mají i odražené světlo, obraz je přibližný. Expozice se sama nemění, obrazy jdou porovnat. Světlo neprochází do vedlejší místnosti a nedopadá na vložené 3D modely."
+    },
+    "control": {
+      "title": "Ovládání domu",
+      "markers": "Ukázat ovladače a světla ve scéně",
+      "hint": "Modrá kostka je tlačítko, fialová čidlo. Klikněte na ni a ovládejte dům. Simulace běží jen v aplikaci, na sběrnici nic neposílá a projekt nemění.",
+      "all": "Ukázat všechny ovladače",
+      "noKnx": "Návrh zatím nemá prvky na KNX aktorech.",
+      "blind": "Žaluzie {{name}}: {{pct}} %",
+      "unknown": "polohu simulace nezná"
+    },
+    "walk": {
+      "title": "Procházka",
+      "orbit": "Pohled na dům",
+      "walk": "Očima",
+      "fly": "Volný průlet",
+      "stuck": "Stojíte uvnitř konstrukce. Použijte Volné místo.",
+      "openDoor": "Otevřít dveře",
+      "closeDoor": "Zavřít dveře",
+      "safe": "Volné místo",
+      "entry": "Ke vchodu",
+      "plan": "Ukázat místo v půdorysu",
+      "room": "Přejít do místnosti",
+      "pick": "Vyberte místnost",
+      "eye": "Výška očí (mm)",
+      "fov": "Zorné pole (°)",
+      "speed": "Rychlost (m/s)",
+      "heading": "Směr (°)",
+      "hint": "Pohyb: W A S D nebo šipky, rozhlížení tažením, E otevře nejbližší dveře. Pohyb se do historie neukládá.",
+      "flyHint": "Letí se ve směru pohledu a projde se vším. Page Up a Page Down mění výšku.",
+      "move": {
+        "forward": "Dopředu",
+        "back": "Dozadu",
+        "left": "Krok vlevo",
+        "right": "Krok vpravo",
+        "turnLeft": "Otočit vlevo",
+        "turnRight": "Otočit vpravo",
+        "up": "Nahoru",
+        "down": "Dolů"
+      },
+      "block": {
+        "wall": "cestu blokuje stěna",
+        "closed": "dveře nebo okno jsou zavřené",
+        "equipment": "cestu blokuje vybavení",
+        "stair": "nad hlavou jsou schody",
+        "object": "cestu blokuje objekt na pozemku",
+        "step": "schod je vyšší než 350 mm",
+        "drop": "dál je propad hlubší než 350 mm"
+      }
+    },
+    "hidden": {
+      "title": "Skryté rozvody",
+      "preset": {
+        "finished": "Dokončený dům",
+        "rough": "Hrubá stavba",
+        "installations": "Instalace"
+      },
+      "layer": {
+        "sewage": "Kanalizace",
+        "radon": "Radon",
+        "water": "Voda",
+        "heating": "Topení",
+        "ventilation": "Větrání",
+        "gas": "Plyn",
+        "earthing": "Uzemnění",
+        "conduit": "Trasy silnoproudu",
+        "cable": "Kabely",
+        "lowVoltage": "Trasy slaboproudu",
+        "rebar": "Svislá výztuž"
+      },
+      "finishes": "Povrchy, okna a dveře",
+      "opacity": "Krytí stavby {{pct}} %",
+      "section": "Vodorovný řez",
+      "sectionMm": "Výška řezu nad ±0 (mm)",
+      "count": "Zobrazené díly: {{count}}, v kolizi {{hits}}.",
+      "unsupported": {
+        "floorHeating": "Podlahové topení má jen délky, polohu smyček projekt nezná. Okruhů: {{count}}.",
+        "rebarGroups": "Položky výztuže bez polohy svislých prutů: {{count}}.",
+        "meshes": "Sítě v desce jsou jen v kladečském plánu základů. Vrstev: {{count}}.",
+        "noDiameter": "Díly bez průměru, kreslí se jen osa: {{count}}."
+      },
+      "noLabel": "bez označení",
+      "height": "Výška osy nad ±0",
+      "size": "Rozměr",
+      "noSize": "průměr není zadaný",
+      "joined": "Napojení",
+      "branch": "{{count}} spojených dílů, {{m}}",
+      "stateName": "Stav",
+      "quantityName": "Množství",
+      "state": {
+        "confirmed": "zamčeno uživatelem",
+        "planned": "zakresleno v návrhu",
+        "estimate": "odhad, cestu navrhl program nebo kabel nemá trasu"
+      },
+      "quantity": {
+        "route": "z délky trasy",
+        "assembly": "ze sestavy dílů",
+        "cable": "z kabelové tabulky",
+        "rebar": "z rozpisu výztuže"
+      },
+      "conflict": "Díl koliduje s jiným dílem nebo s konstrukcí.",
+      "isolate": "Jen tato větev",
+      "plan": "Ukázat zdroj",
+      "unpick": "Zrušit výběr",
+      "pick": "Klikněte na trubku, kabel nebo prut.",
+      "nextConflict": "Další kolize",
+      "note": "Jen zobrazení: nic nezakládá a výkaz ani cenu nemění. Světlejší barva je odhad, červená kolize."
+    }
   },
   "models": {
     "title": "Vlastní 3D modely ({{n}})",

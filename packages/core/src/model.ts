@@ -30,7 +30,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 86;
+export const SCHEMA_VERSION = 87;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -379,6 +379,14 @@ export interface Device extends EntityBase, Provenance {
     up?: boolean;
     /** Propustnost rozptylného krytu, %; chybí = bez krytu. */
     diffuserPct?: number;
+    /** Teplota chromatičnosti, K; u pásku CCT teplý a studený kanál. Jen pro obraz, lm nemění. */
+    colorK?: number;
+    warmK?: number;
+    coolK?: number;
+    /** Nejvyšší příkon kanálů dohromady, ve stejné jednotce jako `watts` (pásek W/m). */
+    limitW?: number;
+    /** Meze teplého a studeného kanálu zvlášť. */
+    channelLimitW?: number[];
   };
   /** LED pásek: spotřeba na metr a délka; nezadané null. */
   led?: {

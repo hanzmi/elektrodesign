@@ -1181,6 +1181,46 @@ export const actions: Action[] = [
   ),
 
   a(
+    'visual.light',
+    'Rozsvítit světla ve 3D',
+    'Stavba → 3D → Vizualizace → Umělé světlo',
+    '',
+    { 'editor/VisualLights.tsx': ['*'] },
+    'twin',
+    'Umělé světlo a ovládání domu ve 3D',
+  ),
+
+  a(
+    'visual.control',
+    'Ovládat dům ve 3D',
+    'Stavba → 3D → Vizualizace → Ovládání domu',
+    '',
+    { 'editor/VisualControl.tsx': ['*'] },
+    'twin',
+    'Umělé světlo a ovládání domu ve 3D',
+  ),
+
+  a(
+    'visual.walk',
+    'Projít stavbu očima',
+    'Stavba → 3D → Vizualizace → Procházka',
+    '',
+    { 'editor/WalkPanel.tsx': ['*'], 'editor/visual-layers.tsx': ['*'] },
+    'twin',
+    'Procházka stavbou',
+  ),
+
+  a(
+    'visual.hidden',
+    'Ukázat rozvody v konstrukcích',
+    'Stavba → 3D → Vizualizace → Skryté rozvody',
+    '',
+    { 'editor/HiddenPanel.tsx': ['*'] },
+    'twin',
+    'Skryté rozvody ve 3D',
+  ),
+
+  a(
     'plot.edit',
     'Zadat pozemek, terén, zpevněné plochy a okolí domu',
     'Stavba → Pozemek',

@@ -21,7 +21,7 @@ export interface SceneBox {
 }
 
 /** Podlaha pod vybavením podle místnosti, ve které stojí. */
-function floorUnder(p: Project, e: Equipment) {
+export function equipmentOnFloorMm(p: Project, e: Equipment) {
   const level = roomFloors(p, e.floorId);
   const room = equipmentRoomId(p, e);
   const mm = level.zones.find((z) => z.id === room)?.mm ?? level.base;
@@ -104,7 +104,7 @@ function legs(top: number, under = top) {
 }
 export function furnitureBoxes(p: Project, e: Equipment): SceneBox[] {
   const at = (q: Point) => applyPlacement(q, p.floors[e.floorId]!.placement);
-  const z = floorUnder(p, e) + (e.baseMm ?? 0);
+  const z = equipmentOnFloorMm(p, e) + (e.baseMm ?? 0);
   const height =
     e.elevationMm === undefined ? equipmentHeights[e.kind] : e.elevationMm - (e.baseMm ?? 0);
   return SHAPES[e.kind].map(([x0, x1, y0, y1, z0, z1]) => ({
@@ -124,7 +124,7 @@ export function modelInstance(p: Project, e: Equipment): ModelInstance | null {
   const at = (q: Point) => applyPlacement(q, p.floors[e.floorId]!.placement);
   return {
     ...{ equipmentId: e.id, floorId: e.floorId, modelId: m.id, assetId: m.assetId },
-    matrix: instanceMatrix(m, e, floorUnder(p, e), at),
+    matrix: instanceMatrix(m, e, equipmentOnFloorMm(p, e), at),
   };
 }
 

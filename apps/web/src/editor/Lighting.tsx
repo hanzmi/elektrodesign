@@ -21,7 +21,7 @@ import {
   roomDaylight,
   lightQuality,
 } from '../roomLighting';
-import { LightCurvePanel, RoomLightPanel } from './LightModelPanel';
+import { LightCurvePanel, LightOutputPanel, RoomLightPanel } from './LightModelPanel';
 import { LightGroup } from './LightGroup';
 import { LightScenes } from './LightScenes';
 import {
@@ -46,22 +46,11 @@ import { useCatalog } from '../catalog';
 import { NumberField } from './fields';
 import { visible } from '@ed/electrical';
 import './lighting.css';
+import { color, palette, scale } from './lux-scale';
+import { useSimState } from './sim-state';
 import { WindowHead } from '../ui/window';
 
 const fmt = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
-const palette = ['#142344', '#285a95', '#139bad', '#60c597', '#e7df75', '#ffac4e', '#ffebda'];
-const scale = [0, 50, 100, 200, 300, 500, 750];
-function color(lx: number) {
-  const i = scale.findIndex((n) => n > lx);
-  if (i < 1) return palette.at(-1)!;
-  const t = (lx - scale[i - 1]!) / (scale[i]! - scale[i - 1]!);
-  const channel = (k: number, j: number) => parseInt(palette[k]!.slice(j, j + 2), 16);
-  return (
-    'rgb(' +
-    [1, 3, 5].map((j) => Math.round(channel(i - 1, j) * (1 - t) + channel(i, j) * t)).join(',') +
-    ')'
-  );
-}
 /** `roomId` = místnost předaná z výkresu, `deviceId` = světlo, které má být vybrané. */
 export function Rooms({
   floor,
@@ -120,8 +109,12 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
   const floorId = room.floorId;
   const { byCode } = useCatalog();
   const [plane, setPlane] = useState(Math.min(800, room.clearHeightMm - 1));
-  const [levels, setLevels] = useState<Record<string, number>>({});
-  const [mix, setMix] = useState<Record<string, number[]>>({});
+  // stejný jas ukazuje i 3D; do projektu se neukládá
+  const { levels, mix, set: setSim } = useSimState();
+  // zkoušení jasu končí se zavřením okna
+  useEffect(() => () => setSim({ levels: {}, mix: {} }), [setSim]);
+  const setLevels = (v: Record<string, number>) => setSim({ levels: v });
+  const setMix = (v: Record<string, number[]>) => setSim({ mix: v });
   const [adding, setAdding] = useState(false);
   const [code, pick] = useState('');
   const [swapTo, setSwapTo] = useState('');
@@ -881,6 +874,13 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
               </button>
             ))}
           </div>
+          {lights.some((l) => output.get(l.d.id)!.limited) && (
+            <p role="status" data-testid="lux-limited">
+              {t('lux.limited', {
+                count: lights.filter((l) => output.get(l.d.id)!.limited).length,
+              })}
+            </p>
+          )}
           {lights.length === 0 && <p>V místnosti ještě nejsou svítidla.</p>}
           <div className="lux-rows">
             {lights.map(
@@ -1190,6 +1190,7 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
                   )}
                 </div>
                 <LightCurvePanel light={current} members={parts} />
+                <LightOutputPanel light={current} members={parts} />
                 <p>{t('lux.powerNote')}</p>
               </>
             )}

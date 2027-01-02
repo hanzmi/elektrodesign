@@ -86,3 +86,70 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.visual3d .model-viewport {
+  position: relative;
+}
+.visual3d .model-viewport:focus-visible {
+  outline: 2px solid var(--ui-accent-strong);
+}
+.walk-pad {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  gap: 6px;
+  touch-action: none;
+  user-select: none;
+}
+.walk-pad button {
+  min-width: 48px;
+  height: 48px;
+  padding: 0;
+  font-size: 18px;
+  opacity: 0.85;
+  touch-action: none;
+}
+.visual-light {
+  display: grid;
+  gap: 2px;
+}
+.visual-scale {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin: 6px 0;
+  font-size: 12px;
+}
+.visual-scale span {
+  flex: 1;
+  text-align: center;
+  padding: 2px 0;
+}
+.hidden-layers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 2px 8px;
+  margin: 8px 0;
+}
+.hidden-layers i {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin: 0 4px;
+}
+.visual-card dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+  margin: 6px 0;
+}
+.visual-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.visual-card .knx-sim-controls fieldset {
+  display: flex;
+  flex-wrap: wrap;
+}

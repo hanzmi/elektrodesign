@@ -35,7 +35,10 @@ export interface LightBox {
   y: number;
   w: number;
   d: number;
+  /** Horní hrana nad podlahou. */
   h: number;
+  /** Spodní hrana zavěšeného kusu; chybí = stojí na podlaze. */
+  base?: number;
 }
 export interface LightWindow {
   a: Vec2;
@@ -127,7 +130,7 @@ function samples(s: LightSource): V3[] {
 function hitsBox(a: V3, b: V3, q: LightBox): boolean {
   let from = 0;
   let to = 1;
-  const lo = [q.x, q.y, -1];
+  const lo = [q.x, q.y, q.base ?? -1];
   const hi = [q.x + q.w, q.y + q.d, q.h];
   for (let i = 0; i < 3; i++) {
     const d = b[i]! - a[i]!;
@@ -151,6 +154,8 @@ export interface LightModel {
   indirect(s: LightSource, points: readonly LightPoint[]): Float64Array;
   /** Činitel denní osvětlenosti v bodech, % (rovnoměrně zatažená obloha CIE). */
   daylight(points: readonly LightPoint[], opts: DaylightOptions): Float64Array;
+  /** Přímé i odražené světlo více zdrojů najednou; výměna mezi plochami se počítá jednou. */
+  total(list: readonly LightSource[], points: readonly LightPoint[]): Float64Array[];
   /** Tok pohlcený všemi plochami; v uzavřené místnosti se rovná toku zdroje. */
   absorbed(s: LightSource): number;
   /** Je mezi body volno (stěny i nábytek)? */
@@ -182,10 +187,14 @@ export function lightModel(room: LightRoom): LightModel {
     const w = poly[(i + 1) % poly.length]!;
     return sum + Math.hypot(w.x - v.x, w.y - v.y);
   }, 0);
-  const boxArea = boxes.reduce((s, q) => s + (q.w * q.d + 2 * (q.w + q.d) * q.h) / 1e6, 0);
+  const boxArea = boxes.reduce(
+    (s, q) => s + (q.w * q.d + 2 * (q.w + q.d) * (q.h - (q.base ?? 0))) / 1e6,
+    0,
+  );
   const total = 2 * floorArea + (perimeter * H) / 1e6 + boxArea;
   const cell = Math.max(250, Math.sqrt(total / MAX_PATCHES) * 1000);
   const patches: Patch[] = [];
+  const standing = boxes.filter((q) => !q.base);
   const plane = (z: number, up: 1 | -1, rho: number) => {
     const xs = poly.map((v) => v.x);
     const ys = poly.map((v) => v.y);
@@ -199,11 +208,11 @@ export function lightModel(room: LightRoom): LightModel {
         const y = y0 + ((j + 0.5) * (y1 - y0)) / ny;
         if (!pointInPolygon({ x, y }, poly)) continue;
         // podlahu pod nábytkem nahrazuje jeho horní plocha
-        if (up === 1 && boxes.some((q) => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.d))
+        if (up === 1 && standing.some((q) => x > q.x && x < q.x + q.w && y > q.y && y < q.y + q.d))
           continue;
         own.push([x, y, z]);
       }
-    const covered = up === 1 ? boxes.reduce((s, q) => s + (q.w * q.d) / 1e6, 0) : 0;
+    const covered = up === 1 ? standing.reduce((s, q) => s + (q.w * q.d) / 1e6, 0) : 0;
     const area = Math.max(0, floorArea - covered) / (own.length || 1);
     for (const p of own) patches.push({ p, n: [0, 0, up], area, rho });
   };
@@ -262,10 +271,10 @@ export function lightModel(room: LightRoom): LightModel {
       { x: q.x + q.w, y: q.y + q.d },
       { x: q.x, y: q.y + q.d },
     ] as const;
-    face(c[0], c[1], 0, q.h, [0, -1, 0], rho);
-    face(c[1], c[2], 0, q.h, [1, 0, 0], rho);
-    face(c[2], c[3], 0, q.h, [0, 1, 0], rho);
-    face(c[3], c[0], 0, q.h, [-1, 0, 0], rho);
+    face(c[0], c[1], q.base ?? 0, q.h, [0, -1, 0], rho);
+    face(c[1], c[2], q.base ?? 0, q.h, [1, 0, 0], rho);
+    face(c[2], c[3], q.base ?? 0, q.h, [0, 1, 0], rho);
+    face(c[3], c[0], q.base ?? 0, q.h, [-1, 0, 0], rho);
     const nx = Math.max(1, Math.round(q.w / cell));
     const ny = Math.max(1, Math.round(q.d / cell));
     for (let i = 0; i < nx; i++)
@@ -376,18 +385,22 @@ export function lightModel(room: LightRoom): LightModel {
     return e;
   };
   /** Světlo odražené plochami do bodů. */
-  const gather = (e: Float64Array, points: readonly LightPoint[]): Float64Array =>
-    Float64Array.from(points, (q) => {
-      let sum = 0;
+  const gatherAll = (list: readonly Float64Array[], points: readonly LightPoint[]) => {
+    const out = list.map(() => new Float64Array(points.length));
+    points.forEach((q, i) => {
       let weight = 0;
       for (let j = 0; j < N; j++) {
         const k = kernel([q.x, q.y, q.z], q.n, j, patches[j]!.area) * patches[j]!.area;
+        if (!k) continue;
         weight += k;
-        sum += k * patches[j]!.rho * e[j]!;
+        list.forEach((e, n) => (out[n]![i]! += k * patches[j]!.rho * e[j]!));
       }
       // plochy uzavírají celý poloprostor, součet úhlových podílů je proto 1
-      return weight > 0 ? sum / weight : 0;
+      for (const o of out) o[i] = weight > 0 ? o[i]! / weight : 0;
     });
+    return out;
+  };
+  const gather = (e: Float64Array, points: readonly LightPoint[]) => gatherAll([e], points)[0]!;
 
   /** Přímé světlo oblohy a terénu okny, podíl venkovní vodorovné osvětlenosti. */
   const sky = (points: readonly LightPoint[], opts: DaylightOptions): Float64Array => {
@@ -443,6 +456,10 @@ export function lightModel(room: LightRoom): LightModel {
     free,
     direct,
     indirect: (s, points) => gather(solved(s), points),
+    total(list, points) {
+      const rest = gatherAll(list.map(solved), points);
+      return list.map((s, n) => direct(s, points).map((v, i) => v + rest[n]![i]!));
+    },
     absorbed: (s) =>
       solved(s).reduce((v, e, i) => v + e * patches[i]!.area * (1 - patches[i]!.rho), 0),
     daylight(points, opts) {

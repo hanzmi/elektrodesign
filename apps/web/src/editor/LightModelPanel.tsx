@@ -13,7 +13,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { roomLighting } from '../roomLighting';
 import { useProjectStore } from '../store';
-import { NumberField } from './fields';
+import { NumberField, OptionalNumberField } from './fields';
 
 type Light = ReturnType<typeof roomLighting>['lights'][number];
 
@@ -214,5 +214,66 @@ export function LightCurvePanel({ light, members }: { light: Light; members: Lig
       )}
       {error && <p role="alert">{error}</p>}
     </div>
+  );
+}
+
+/** Barva světla a meze výkonu. Mez omezí jen svit, kabely se dál dimenzují na plný příkon. */
+export function LightOutputPanel({ light, members }: { light: Light; members: Light[] }) {
+  const { t } = useTranslation();
+  const { batch } = useProjectStore();
+  const own = light.d.light;
+  type Patch = {
+    [K in 'colorK' | 'warmK' | 'coolK' | 'limitW' | 'channelLimitW']?: number | number[] | null;
+  };
+  const change = (patch: Patch) =>
+    batch(
+      members.map((m) => {
+        const next = { ...m.light } as Record<string, unknown>;
+        for (const [k, v] of Object.entries(patch))
+          if (v === null) delete next[k];
+          else next[k] = v;
+        return updateDevice({ id: m.d.id, light: next as typeof m.light });
+      }),
+      t('lux.changeOutput'),
+    );
+  const unit = light.strip ? 'W/m' : 'W';
+  const field = (key: 'colorK' | 'warmK' | 'coolK') => (
+    <OptionalNumberField
+      key={key}
+      label={t(`lux.${key}`)}
+      testId={`lux-${key}`}
+      value={own?.[key] ?? null}
+      onCommit={(v) => change({ [key]: v })}
+    />
+  );
+  const limits = own?.channelLimitW;
+  const channel = (i: 0 | 1) => (
+    <OptionalNumberField
+      key={i}
+      label={t(i ? 'lux.coolLimit' : 'lux.warmLimit', { unit })}
+      value={limits?.[i] ?? null}
+      onCommit={(v) => {
+        // bez meze platí plný příkon kanálu
+        const full = light.channelW;
+        const next = [0, 1].map((k) => (k === i ? (v ?? full[k]!) : (limits?.[k] ?? full[k]!)));
+        change({ channelLimitW: next.every((w, k) => w >= full[k]!) ? null : next });
+      }}
+    />
+  );
+  return (
+    <details className="lux-output" data-testid="lux-output">
+      <summary>{t('lux.output')}</summary>
+      <div className="lux-fields">
+        {light.cct ? (['warmK', 'coolK'] as const).map(field) : field('colorK')}
+        <OptionalNumberField
+          label={t('lux.limitW', { unit })}
+          testId="lux-limitW"
+          value={own?.limitW ?? null}
+          onCommit={(v) => change({ limitW: v })}
+        />
+        {light.cct && ([0, 1] as const).map(channel)}
+      </div>
+      <p>{t('lux.outputNote')}</p>
+    </details>
   );
 }
