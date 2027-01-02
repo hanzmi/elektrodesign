@@ -166,6 +166,16 @@ export function disposeMaterial(m: Material) {
 // ---- obloha
 
 const mix = (a: Color, b: Color, t: number) => a.clone().lerp(b, Math.min(1, Math.max(0, t)));
+/** Přímé světlo podle výšky Slunce; pod obzorem není žádné. */
+export function sunLook(elevationDeg: number) {
+  const up = elevationDeg > 0;
+  const low = Math.min(1, Math.max(0, elevationDeg / 12));
+  return {
+    intensity: up ? 1.2 + 2.6 * low : 0,
+    color:
+      up && low < 1 ? `hsl(${28 + 14 * low}, ${80 - 45 * low}%, ${68 + 24 * low}%)` : '#fff6e8',
+  };
+}
 /** Jednoduchá obloha podle výšky Slunce: osvětlení z okolí, odrazy i pozadí. Je ilustrativní. */
 export function skyTexture(elevationDeg: number) {
   const day = Math.min(1, Math.max(0, (elevationDeg + 6) / 16));

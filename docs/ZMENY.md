@@ -14,6 +14,8 @@
 
 **Kvalitní obrázek domu.** U uložených pohledů ve 3D jde spočítat obrázek s odrazy světla, sklem, Sluncem a navrženými svítidly až do 4K. Počítá se na vašem zařízení, změna domu rozpracovaný obrázek zahodí a PNG v sobě nese revizi, čas a nastavení.
 
+**Prezentace domu.** U uložených pohledů ve 3D vytvoříte video od kreslení půdorysu přes výkresy a přechod do prostoru až po večerní dům s rozsvícenými světly. Scény jde přehodit, zkrátit, přidat procházku nebo stavbu po krocích a zvolit obraz na šířku i na výšku. Osobní údaje jsou ve výchozím nastavení skryté a video vzniká na vašem zařízení. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Stavba v čase.** Ve vizualizaci posouváte čas a vidíte dům po krocích od výkopu po dokončení. Aplikace připomene, co zkontrolovat před zakrytím, desku jde dočasně skrýt a termíny bere z harmonogramu. Pořadí kroků upravíte podle své stavby. Projekt uložený touto verzí starší verze aplikace neotevře.
 
 **Předání modelu domu.** Domů → Exporty → Předat model domu připraví IFC pro projektanta, GLB ve skutečné velikosti nebo balíček pro Blender s kamerami, světly a Sluncem. Umí přidat vybavení a rozvody, skrýt názvy a vypíše, co v souboru chybí.

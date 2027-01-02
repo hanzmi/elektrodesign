@@ -62,6 +62,7 @@ import {
   patchAt,
   sceneCentre,
   skyTexture,
+  sunLook,
   textureFrom,
 } from './visual-three';
 import './visual3d.css';
@@ -761,18 +762,14 @@ function Light({
     l.shadow.needsUpdate = true;
     invalidate();
   }, [reach, radius, direction, invalidate]);
-  const up = elevation > 0;
-  const low = Math.min(1, Math.max(0, elevation / 12));
+  const look = sunLook(elevation);
   return (
     <directionalLight
       ref={light}
       position={[direction[0] * radius * 5, direction[1] * radius * 5, direction[2] * radius * 5]}
-      // pod obzorem není přímé světlo
-      intensity={up ? 1.2 + 2.6 * low : 0}
-      color={
-        up && low < 1 ? `hsl(${28 + 14 * low}, ${80 - 45 * low}%, ${68 + 24 * low}%)` : '#fff6e8'
-      }
-      castShadow={shadows && up}
+      intensity={look.intensity}
+      color={look.color}
+      castShadow={shadows && look.intensity > 0}
       shadow-mapSize={[2048, 2048]}
       shadow-bias={-0.0004}
       shadow-normalBias={0.02}

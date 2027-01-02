@@ -7145,7 +7145,8 @@
         "removeSunPair": "Odebrání porovnání stínů",
         "setPlace": "Poloha stavby a sever",
         "saveModel": "Uložit 3D model",
-        "removeModel": "Odebrat 3D model"
+        "removeModel": "Odebrat 3D model",
+        "savePresentation": "Nastavení prezentace"
       },
       "plot": {
         "setBoundary": "Změnit hranici pozemku",
@@ -11792,5 +11793,51 @@
       "plane": "Terén není nakreslený, dům stojí na rovině 150 mm pod podlahou přízemí",
       "sky": "Obloha je jasná bez mraků, obraz nenahrazuje výpočet osvětlení"
     }
+  },
+  "presentation": {
+    "open": "Prezentace",
+    "title": "Prezentace domu",
+    "hint": "Klip od půdorysu po rozsvícený dům. Všechny scény jsou z jedné podoby projektu a počítají se na tomto zařízení, nic se neodesílá. Zvuk klip nemá.",
+    "preview": "Náhled snímku",
+    "timeline": "Scény na ose",
+    "time": "Čas klipu",
+    "play": "Přehrát",
+    "stop": "Zastavit",
+    "length": "{{at}} z {{seconds}} · {{frames}} snímků",
+    "format": "Tvar obrazu",
+    "wide": "na šířku 16 : 9",
+    "tall": "na výšku 9 : 16",
+    "size": "Rozlišení",
+    "fps": "Snímků za sekundu",
+    "anonymous": "Skrýt osobní údaje (název, adresu, jména místností, poznámky)",
+    "scenes": "Scény",
+    "what": "Scéna",
+    "seconds": "Délka (s)",
+    "caption": "Titulek",
+    "add": "Přidat scénu",
+    "remove": "Odebrat",
+    "reset": "Vrátit výchozí šablonu",
+    "scene": {
+      "plan": "Kreslení půdorysu",
+      "sheets": "Kóty a listy",
+      "rise": "Půdorys přechází do domu",
+      "build": "Stavba po krocích",
+      "orbit": "Oblet domu",
+      "walk": "Procházka místnostmi",
+      "dusk": "Soumrak a světla"
+    },
+    "video": "Uložit video MP4",
+    "frames": "Uložit jednotlivé snímky",
+    "exporting": "Hotovo {{done}} z {{total}} snímků.",
+    "cancel": "Zrušit export",
+    "cancelled": "Export je zrušený a paměť uvolněná. Projekt ani uložené pohledy se nezměnily.",
+    "noCodec": "Tento prohlížeč neumí zakódovat video. Uložte jednotlivé snímky a složte je ve střihovém programu.",
+    "info": "Video bude ve formátu {{codec}}, revize {{revision}}.",
+    "preparing": "Připravuji dům a světla: {{pct}} %",
+    "saved": "Uloženo: {{name}}",
+    "failed": "Prezentaci se nepodařilo spočítat: {{message}}",
+    "empty": "Projekt zatím nemá stěny. Nakreslete půdorys a prezentaci otevřete znovu.",
+    "stale": "Projekt se mezitím změnil. Klip je z revize {{revision}}.",
+    "again": "Spočítat znovu"
   }
 }

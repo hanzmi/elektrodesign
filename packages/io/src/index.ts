@@ -17,3 +17,4 @@ export * from './glb';
 export * from './house-model';
 export * from './model-package';
 export * from './png';
+export * from './mp4';

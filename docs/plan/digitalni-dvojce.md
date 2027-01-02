@@ -242,3 +242,27 @@ proto okno nabízí i balíček pro Blender. Vlastní výpočet nepotřebuje ins
 | přetáčení tam a zpět            | projekt beze změny, součet kroků = celý dům     | `build-timeline.test.ts`                           |
 | změna termínu, krok bez termínu | posune jen svou etapu, bez termínu nikdy hotový | `build-timeline.test.ts`                           |
 | kruh v návaznostech             | nejde uložit ani přes MCP                       | `build-plan.test.ts`, `mcpComposite.test.ts`       |
+
+## E2 · Prezentace domu (#361)
+
+- 3D → Uložené pohledy → Prezentace. Přes MCP `presentation`, nastavení příkazem `visual.savePresentation`.
+- Snímek je čistá funkce projektu, nastavení a pořadí (`packages/electrical/src/presentation.ts`). Náhled,
+  export i MCP volají totéž, proto se neliší.
+- Půdorys i dům kreslí jedna kamera. Kresba jsou čáry skutečného listu A101 v souřadnicích projektu, kóty
+  a ostatní listy jsou ze sady výkresů. Roh domu při přechodu do prostoru v obraze stojí.
+- Prezentace běží ve vlastním vlákně. Zrušení vlákno ukončí a tím uvolní plátna, kodér i snímky.
+- Video: kodér prohlížeče (WebCodecs), nejdřív H.264, jinak VP9. Kontejner MP4 zapisuje
+  `packages/io/src/mp4.ts` bez knihovny. Bez kodéru zbývají snímky JPEG v ZIP po 240 kusech.
+- Světlo svítidel se přičítá k dennímu ze stejného výpočtu jako mapa luxů. Večer se expozice zvedne
+  2,4krát; je to obrazová volba.
+- Procházka jde po uložených pohledech z procházky, jinak po třech největších místnostech. Kamera v místnosti
+  stojí a rozhlíží se, mezi místnostmi je střih, takže neprochází stěnou.
+- Skryté osobní údaje: název stavby, adresa, investor, autor, jména místností a poznámky ve výkresech.
+
+| Přejímka        | Výsledek                                         | Kde se hlídá                                   |
+| --------------- | ------------------------------------------------ | ---------------------------------------------- |
+| 36 s při 30 fps | 1 080 snímků, první i poslední hotový obraz      | `presentation.test.ts`, `presentation.spec.ts` |
+| titulky         | 5 % od stran, 8 % odspodu, i na výšku            | `presentation.test.ts`                         |
+| referenční roh  | stojí na 9 desetinných míst                      | `presentation.test.ts`                         |
+| posun okna      | jiná kresba, fasáda i revize, v klipu jediná     | `presentation.test.ts`                         |
+| zrušení exportu | nový export jde hned spustit, projekt beze změny | `presentation.spec.ts`                         |
