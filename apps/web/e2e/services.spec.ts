@@ -83,12 +83,13 @@ test('dimenzování: podklady, návrh průměru jedním krokem a tlak u výtoku'
   await page.getByTestId('route-tool-carries').selectOption('water/cold');
   await clickMm(page, 800, 1500);
   await clickMm(page, 3200, 1500);
+  await clickMm(page, 3200, 2500);
   await page.keyboard.press('Enter');
   await useTool(page, 'Zařízení TZB');
   await page.getByTestId('unit-kind').selectOption('waterInlet');
   await clickMm(page, 800, 1500);
   await page.getByTestId('unit-kind').selectOption('tap');
-  await clickMm(page, 3200, 1500);
+  await clickMm(page, 3200, 2500);
 
   await page.getByTestId('open-services').click();
   const dialog = page.getByRole('dialog', { name: 'Kontrola potrubních rozvodů' });
@@ -134,6 +135,17 @@ test('dimenzování: podklady, návrh průměru jedním krokem a tlak u výtoku'
   await page.getByTestId('open-services').click();
   await dialog.getByTestId('services-tab-sizing').click();
   await expect(row).toHaveAttribute('data-state', 'missing');
+
+  // místní odpory z výkresu: násobek nahradí poloměr kolena a výtok ukáže rozpis
+  await dialog.getByTestId('sizing-apply').click();
+  await dialog.getByTestId('sizing-water-local').selectOption('fittings');
+  await expect(dialog.getByTestId('sizing-water-localFactor')).toHaveCount(0);
+  await expect(dialog.getByTestId('sizing-water')).toContainText('chybí: poloměr kolena');
+  await fill('bendRatio', '0,5');
+  await expect(dialog.getByTestId('sizing-local')).toHaveText(/^koleno 1×: \d,\d+ kPa$/);
+  if (process.env['SHOT']) await page.screenshot({ path: `${process.env['SHOT']}-sizing3.png` });
+  await dialog.getByTestId('sizing-water-local').selectOption('factor');
+  await expect(dialog.getByTestId('sizing-water-localFactor')).toHaveValue('1,5');
 });
 
 test('návrh tras: voda a kanalizace jedním krokem s náhledem výsledku', async ({ page }) => {

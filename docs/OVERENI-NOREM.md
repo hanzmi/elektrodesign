@@ -67,7 +67,8 @@ Text ČSN 75 5455 ani ČSN EN 806-3 jsme neměli. Postup je z veřejných druhot
 - **Výpočtový průtok obytných budov** Qd = √Σ(QA² · n), tlaková ztráta s násobkem na místní odpory a rovnováha tlaků v přípojce, výšky, vodoměru, zařízení a potrubí: [ČVUT, Výpočet vodovodu](https://tzb.fsv.cvut.cz/files/vyuka/125tz01/cviceni/podklady/uloha_2/vodovod_vypocet_2023.pdf). Jiné vzorce pro ostatní budovy aplikace nemá.
 - **Tření:** Darcy–Weisbach a Colebrook–White. Test porovnává čtyři rozměry plastových trubek s [tabulkou ČVUT](https://users.fs.cvut.cz/~vavrirom/ZTI/NEW/007_SV_2.pdf) při 0,5 l/s, odchylka do 12 %. V tabulce jsou řádky podle rychlostí zřejmě posunuté o jeden rozměr, porovnáváme proto podle vnitřního průměru, kterému odpovídá uvedená rychlost.
 - **Přechodové proudění** (Re 2300–4000) bere vyšší z laminárního a turbulentního součinitele, to je naše volba.
-- **Rychlosti, drsnosti, násobky, tlaky a řady trubek** aplikace neobsahuje, zadává je uživatel se zdrojem.
+- **Kolena, odbočky a změny průměru** (volitelně místo násobku): vzorce Rennelse a Hudsona (Pipe Flow, 2012) a Crane TP-410 podle [dokumentace knihovny fluids](https://fluids.readthedocs.io/fluids.fittings.html), dohledáno 2. 1. 2027. Samotné knihy jsme neměli. Testy ověřují výsledky příkladů 7-35 a 7-36 z Crane a příkladu kolena, jak je dokumentace uvádí. Záporný součinitel bereme jako nulu a změnu průměru jako náhlou, to je naše volba. Nejde o postup z ČSN.
+- **Rychlosti, drsnosti, násobky, poloměry kolen, tlaky a řady trubek** aplikace neobsahuje, zadává je uživatel se zdrojem.
 
 ## Radiátory a roční potřeba tepla
 

@@ -193,6 +193,8 @@ export const pipeSizingSchema = z.strictObject({
   maxMs: z.number().positive().max(100).optional(),
   roughnessMm: z.number().nonnegative().max(10).optional(),
   localFactor: z.number().min(1).max(20).optional(),
+  local: z.literal('fittings').optional(),
+  bendRatio: z.number().min(0.5).max(20).optional(),
   supply: z.number().nonnegative().optional(),
   outlet: z.number().nonnegative().optional(),
   device: z.number().nonnegative().optional(),

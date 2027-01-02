@@ -42,6 +42,8 @@
 
 **Prvky z výkresu DXF.** Domů → Importy → Prvky z DXF vloží zásuvky, vypínače, svítidla a další prvky podle značek ve výkresu elektroinstalace. Aplikace odhadne, která značka je co, vy to potvrdíte nebo opravíte a volba se pamatuje pro další výkresy. Výkres se sám zarovná se stěnami podlaží, nebo ho zarovnáte podle dvou rohů. Příkony svítidel doplní seznam v CSV nebo XLSX, třeba z DIALuxu. Prvky čekají ke kontrole a vrátí je jeden krok Zpět.
 
+**Přesnější tlaková ztráta potrubí.** V Dimenzování jde u vody, závlahy i vzduchu zvolit Místní odpory: Z kolen a odboček ve výkresu. Aplikace pak místo jednoho násobku spočítá každé koleno, odbočku a změnu průměru na cestě a u výtoku ukáže jejich rozpis. Zadáte jen poloměr kolena. Dosavadní projekty počítají dál s násobkem. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Upozornění na trasy, které po posunutí neplatí.** Když posunete prvek, rozvaděč nebo stěnu, Kontroly ohlásí zamčený kabel se starou cestou, prvek daleko od trasy z automatického návrhu, úseky návrhu, které už nevede žádný kabel, a trasu, od které se odsunula stěna. Trasy jde rovnou navrhnout znovu a u zamčeného kabelu uložit současnou cestu. Samy od sebe se trasy nemění.
 
 **Kopie místnosti i s obvody.** V pravém panelu místnosti přibylo Kopírovat do jiné místnosti. Prvky a rámečky se přenesou na odpovídající stěny a okna, i zrcadlově nebo otočeně a do jinak velké místnosti. U každého obvodu zvolíte nový vývod, stejný vývod, nebo kopii bez zapojení. Náhled ukáže, co se posune nebo vynechá, a všechno vrátí jeden krok Zpět. Trasy, skupinové adresy a scény se nekopírují.

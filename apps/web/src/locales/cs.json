@@ -5041,6 +5041,7 @@
       "maxMs": "Nejvyšší rychlost (m/s)",
       "roughnessMm": "Drsnost stěny (mm)",
       "localFactor": "Násobek na místní odpory (≥ 1)",
+      "bendRatio": "Poloměr kolena ÷ vnitřní průměr (ostré 0,5)",
       "supply": "Přetlak v přípojce (kPa)",
       "supplyAir": "Externí tlak jednotky (Pa)",
       "outlet": "Přetlak před výtokem (kPa)",
@@ -5048,6 +5049,19 @@
       "device": "Ztráta ohřívače (kPa)",
       "deviceValve": "Ztráta ventilu (kPa)"
     },
+    "local": "Místní odpory",
+    "localKind": {
+      "factor": "Násobek tření",
+      "fittings": "Z kolen a odboček ve výkresu"
+    },
+    "localLoss": "Z toho místní",
+    "localPart": {
+      "elbow": "koleno",
+      "branch": "odbočka",
+      "run": "průchod kolem odbočky",
+      "reducer": "změna průměru"
+    },
+    "localRow": "{{name}} {{n}}×: {{loss}} {{unit}}",
     "source": "Zdroj hodnot",
     "routes": "Průměry tras",
     "current": "Nyní",
@@ -5085,11 +5099,12 @@
       "bore": "vnitřní průměr trasy",
       "roughnessMm": "drsnost",
       "localFactor": "násobek na místní odpory",
+      "bendRatio": "poloměr kolena",
       "supply": "přetlak v přípojce",
       "outlet": "přetlak před výtokem",
       "device": "ztráta ohřívače nebo ventilu"
     },
-    "scope": "Tření podle Darcyho a Colebrooka, studená voda 10 °C, teplá 55 °C, vzduch 20 °C. Trasa má jeden průměr, rozhoduje její nejvyšší průtok. Místní odpory zahrnuje jen zadaný násobek. Vodoměr a filtr odečtěte od přetlaku v přípojce. Cirkulaci, kanalizaci a hluk výpočet neřeší."
+    "scope": "Tření podle Darcyho a Colebrooka, studená voda 10 °C, teplá 55 °C, vzduch 20 °C. Trasa má jeden průměr, rozhoduje její nejvyšší průtok. Místní odpory určí zadaný násobek, nebo kolena, odbočky a změny průměru ve výkresu podle Rennelse a Crane. Ventily a další armatury v nich nejsou, odečtěte je od přetlaku. Stejně odečtěte vodoměr a filtr. Cirkulaci, kanalizaci a hluk výpočet neřeší."
   },
   "pipeRoutes": {
     "hint": "Spojí zařízení ve výkresu se zdrojem podél stěn. Ruční a zamčené potrubí zůstane a návrh na něj naváže, dřívější automatické nahradí. Průměry pak doplní Dimenzování.",
