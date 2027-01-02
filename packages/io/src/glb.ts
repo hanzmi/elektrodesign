@@ -43,9 +43,34 @@ export interface ModelImage {
   mime: 'image/png' | 'image/jpeg' | 'image/webp';
   bytes: Uint8Array;
 }
+/** Světlo podle KHR_lights_punctual: cd, u `directional` lx. Svítí ve směru −z uzlu. */
+export type ModelLight =
+  | { type: 'point' | 'directional'; color: [number, number, number]; intensity: number }
+  | {
+      type: 'spot';
+      color: [number, number, number];
+      intensity: number;
+      /** Poloviční úhly kužele, rad. */
+      inner: number;
+      outer: number;
+    };
+/** Uzel scény. Jeden díl může nést víc uzlů, geometrie se pak nekopíruje. */
+export interface ModelNode {
+  name: string;
+  extras?: Record<string, unknown>;
+  /** 4 × 4 po sloupcích. */
+  matrix?: number[];
+  /** Indexy do `parts`. */
+  part?: number[];
+  camera?: { yfov: number; znear: number; zfar: number };
+  light?: ModelLight;
+  children?: ModelNode[];
+}
 export interface ModelData {
   parts: ModelPart[];
   images: ModelImage[];
+  /** Strom scény; bez něj je každý díl samostatný uzel v počátku. */
+  nodes?: ModelNode[];
 }
 export interface ModelRead extends ModelData {
   triangles: number;
@@ -577,28 +602,73 @@ export function writeGlb(data: ModelData, extras: Record<string, unknown> = {}):
   }
   const meshes: Json[] = [];
   const nodes: Json[] = [];
-  for (const part of data.parts) {
-    if (!part.indices.length) continue;
-    meshes.push({
-      ...(part.name && { name: part.name }),
-      primitives: [
-        {
-          attributes: {
-            POSITION: accessor(part.positions, 'VEC3', true),
-            NORMAL: accessor(part.normals, 'VEC3'),
-            ...(part.uvs && { TEXCOORD_0: accessor(part.uvs, 'VEC2') }),
-          },
-          indices: accessor(part.indices, 'SCALAR'),
-          material: material(part.material),
+  const primitives = new Map<number, Json>();
+  function primitive(i: number): Json {
+    let done = primitives.get(i);
+    if (!done) {
+      const part = data.parts[i]!;
+      done = {
+        attributes: {
+          POSITION: accessor(part.positions, 'VEC3', true),
+          NORMAL: accessor(part.normals, 'VEC3'),
+          ...(part.uvs && { TEXCOORD_0: accessor(part.uvs, 'VEC2') }),
         },
-      ],
-    });
-    nodes.push({
-      mesh: meshes.length - 1,
-      ...(part.name && { name: part.name }),
-      ...(part.extras && { extras: part.extras }),
-    });
+        indices: accessor(part.indices, 'SCALAR'),
+        material: material(part.material),
+      };
+      primitives.set(i, done);
+    }
+    return done;
   }
+  const meshOf = new Map<string, number | null>();
+  function mesh(parts: readonly number[], name: string) {
+    const key = parts.join();
+    let i = meshOf.get(key);
+    if (i === undefined) {
+      const full = parts.filter((x) => data.parts[x]!.indices.length);
+      i = full.length
+        ? meshes.push({ ...(name && { name }), primitives: full.map(primitive) }) - 1
+        : null;
+      meshOf.set(key, i);
+    }
+    return i;
+  }
+  const cameras: Json[] = [];
+  const lights: Json[] = [];
+  function light(l: ModelLight) {
+    const { type, color, intensity } = l;
+    const spot = l.type === 'spot' && {
+      spot: { innerConeAngle: l.inner, outerConeAngle: l.outer },
+    };
+    return lights.push({ ...{ type, color, intensity }, ...spot }) - 1;
+  }
+  /** Zapíše uzel s potomky; prázdný vrátí null. */
+  function node(n: ModelNode): number | null {
+    const children = (n.children ?? []).flatMap((c) => node(c) ?? []);
+    const body = n.part ? mesh(n.part, n.name) : null;
+    if (body === null && !children.length && !n.camera && !n.light) return null;
+    const { matrix, camera } = n;
+    const index = cameras.length;
+    if (camera) cameras.push({ type: 'perspective', perspective: camera });
+    return (
+      nodes.push({
+        ...(body !== null && { mesh: body }),
+        ...(n.name && { name: n.name }),
+        ...(n.extras && { extras: n.extras }),
+        ...(matrix && { matrix }),
+        ...(camera && { camera: index }),
+        ...(n.light && { extensions: { KHR_lights_punctual: { light: light(n.light) } } }),
+        ...(children.length && { children }),
+      }) - 1
+    );
+  }
+  const tree: readonly ModelNode[] =
+    data.nodes ??
+    data.parts.map((x, i) => ({
+      ...{ name: x.name, part: [i] },
+      ...(x.extras && { extras: x.extras }),
+    }));
+  const roots = tree.flatMap((n) => node(n) ?? []);
   const webp = data.images.some((i) => i.mime === 'image/webp');
   const images = data.images.map((i) => ({ bufferView: view(i.bytes), mimeType: i.mime }));
   const json: Json = {
@@ -608,8 +678,10 @@ export function writeGlb(data: ModelData, extras: Record<string, unknown> = {}):
       ...(Object.keys(extras).length && { extras }),
     },
     scene: 0,
-    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    scenes: [{ nodes: roots }],
     ...{ nodes, meshes, materials, accessors, bufferViews },
+    ...(cameras.length && { cameras }),
+    ...(lights.length && { extensions: { KHR_lights_punctual: { lights } } }),
     ...(images.length && {
       images,
       samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }],
@@ -619,7 +691,13 @@ export function writeGlb(data: ModelData, extras: Record<string, unknown> = {}):
           : { sampler: 0, source },
       ),
     }),
-    ...(webp && { extensionsUsed: ['EXT_texture_webp'], extensionsRequired: ['EXT_texture_webp'] }),
+    ...((webp || lights.length) && {
+      extensionsUsed: [
+        ...(webp ? ['EXT_texture_webp'] : []),
+        ...(lights.length ? ['KHR_lights_punctual'] : []),
+      ],
+    }),
+    ...(webp && { extensionsRequired: ['EXT_texture_webp'] }),
     buffers: [{ byteLength: length }],
   };
   const text = strToU8(JSON.stringify(json));

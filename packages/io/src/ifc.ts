@@ -1,10 +1,21 @@
-import type { Floor, Id, Opening, Passage, Project, Room, Wall, WallNode } from '@ed/core';
+import type {
+  Equipment,
+  Floor,
+  Id,
+  Opening,
+  Passage,
+  Project,
+  Room,
+  Wall,
+  WallNode,
+} from '@ed/core';
 import {
   type BuildingData,
   type RoofFace,
   buildingModel,
   distance,
   floorWalls,
+  furnitureBoxes,
   hasLeafSide,
   pointInPolygon,
   resolveFloorRooms,
@@ -15,6 +26,7 @@ import {
   wallOutlines,
 } from '@ed/geometry';
 import type { z } from 'zod';
+import type { HouseTube } from './house-model';
 import { DIFF_GROUPS, type DiffGroup, GROUP_OF } from './backup';
 import {
   floorSchema,
@@ -82,6 +94,62 @@ export interface IfcExport {
   /** Skupiny projektu, které IFC nenese, a počet jejich položek. */
   lost: { group: DiffGroup; count: number }[];
 }
+/** Prvek na stěně, stropě nebo podlaze v souřadnicích podlaží; kvádr je značka, ne výrobek. */
+export interface IfcFitting {
+  id: Id;
+  floorId: Id;
+  name: string;
+  entity: IfcFittingType;
+  x: number;
+  y: number;
+  /** Výška nad podlahou podlaží. */
+  zMm: number;
+  rotationDeg: number;
+}
+/** Druh prvku v IFC a hodnota jeho výčtu. */
+export type IfcFittingType =
+  | 'IFCOUTLET.POWEROUTLET'
+  | 'IFCOUTLET.DATAOUTLET'
+  | 'IFCOUTLET.AUDIOVISUALOUTLET'
+  | 'IFCSWITCHINGDEVICE.TOGGLESWITCH'
+  | 'IFCSWITCHINGDEVICE.KEYPAD'
+  | 'IFCLIGHTFIXTURE.POINTSOURCE'
+  | 'IFCELECTRICDISTRIBUTIONBOARD.DISTRIBUTIONBOARD'
+  | 'IFCSENSOR.NOTDEFINED'
+  | 'IFCALARM.NOTDEFINED'
+  | 'IFCCOMMUNICATIONSAPPLIANCE.NOTDEFINED'
+  | 'IFCJUNCTIONBOX.POWER'
+  | 'IFCBUILDINGELEMENTPROXY.ELEMENT';
+export interface IfcOptions {
+  /** Potrubí, kabely a výztuž se skutečnou polohou. */
+  tubes?: readonly HouseTube[];
+  fittings?: readonly IfcFitting[];
+  furniture?: boolean;
+}
+const TUBES: Record<string, [string, string]> = {
+  ...Object.fromEntries(
+    ['sewage', 'radon', 'water', 'heating', 'gas'].map((k) => [
+      k,
+      ['IFCPIPESEGMENT', 'RIGIDSEGMENT'],
+    ]),
+  ),
+  ventilation: ['IFCDUCTSEGMENT', 'RIGIDSEGMENT'],
+  conduit: ['IFCCABLECARRIERSEGMENT', 'CONDUITSEGMENT'],
+  cable: ['IFCCABLESEGMENT', 'CABLESEGMENT'],
+  lowVoltage: ['IFCCABLESEGMENT', 'CABLESEGMENT'],
+  earthing: ['IFCCABLESEGMENT', 'CONDUCTORSEGMENT'],
+};
+const SANITARY: Partial<Record<Equipment['kind'], string>> = {
+  ...{ bath: 'BATH', shower: 'SHOWER', basin: 'WASHHANDBASIN', toilet: 'TOILETPAN' },
+};
+const APPLIANCE: Partial<Record<Equipment['kind'], string>> = {
+  ...{ fridge: 'REFRIGERATOR', cooker: 'ELECTRICCOOKER', dishwasher: 'DISHWASHER' },
+  washer: 'WASHINGMACHINE',
+};
+const FURNITURE: Partial<Record<Equipment['kind'], string>> = {
+  ...{ bed: 'BED', sofa: 'SOFA', table: 'TABLE', desk: 'DESK', chair: 'CHAIR' },
+  ...{ cabinet: 'FILECABINET', wallCabinet: 'SHELF' },
+};
 const CARRIED = new Set([
   'floors',
   'floorOrder',
@@ -90,14 +158,26 @@ const CARRIED = new Set([
   'openings',
   'rooms',
   'passages',
+  // vzhled a výkresy mají vlastní předání, v IFC by nedávaly smysl
+  'visual',
+  'drawings',
+  'foundation',
+  'roofs',
+  'stairs',
 ]);
 
-export function lostInIfc(p: Project): IfcExport['lost'] {
+export function lostInIfc(p: Project, o: IfcOptions = {}): IfcExport['lost'] {
+  const carried = new Set([
+    ...CARRIED,
+    ...(o.furniture ? ['equipment'] : []),
+    ...(o.fittings ? ['devices'] : []),
+    ...(o.tubes ? ['routes', 'routeNodes', 'routeEdges', 'cables', 'pipework', 'radon'] : []),
+  ]);
   const counts = new Map<DiffGroup, number>();
   for (const [key, group] of Object.entries(GROUP_OF)) {
     const v = p[key as keyof Project];
     // nastavení má i prázdný projekt, vypisují se jen obsahové skupiny
-    if (CARRIED.has(key) || group === 'settings' || !v || typeof v !== 'object') continue;
+    if (carried.has(key) || group === 'settings' || !v || typeof v !== 'object') continue;
     const n = Object.keys(v).length;
     if (n) counts.set(group, (counts.get(group) ?? 0) + n);
   }
@@ -114,7 +194,7 @@ const IFC_STAIR = {
 type P2 = [number, number];
 type P3 = [number, number, number];
 
-export function writeIfc(p: Project, at: string): IfcExport {
+export function writeIfc(p: Project, at: string, o: IfcOptions = {}): IfcExport {
   const f = new StepWriter();
   const written: Record<string, number> = {};
   const e = (name: string): StepValue => ({ enum: name });
@@ -256,6 +336,7 @@ export function writeIfc(p: Project, at: string): IfcExport {
   const slabs = solids.filter((s) => s.kind === 'slab' || s.kind === 'baseSlab');
   const roofFaces = roofTakeoff(p).faces;
   const footings = solids.filter((s) => s.kind === 'footing');
+  const beams = solids.filter((s) => s.kind === 'ring');
   const storeys: StepRef[] = [];
   for (const floorId of p.floorOrder) {
     const floor = p.floors[floorId]!;
@@ -480,6 +561,85 @@ export function writeIfc(p: Project, at: string): IfcExport {
         data(guid, footing, { computed: true });
         inside.push(footing);
       });
+    /** Dopočítaný nebo značkový prvek: import ho vynechá, aby se nepřevzal podruhé. */
+    const extra = (
+      ...[type, guid, name, body, kind]: [string, string, string | null, StepRef[], string]
+    ) => {
+      const ref = root(
+        ...([type, guid, name, null, place(storeyPlace, [0, 0, 0]), shape(body)] as const),
+        null,
+        e(kind),
+      );
+      data(guid, ref, { computed: true });
+      inside.push(ref);
+    };
+    const column = (polygon: readonly { x: number; y: number }[], z0: number, z1: number) =>
+      solid(profile(polygon.map((q): P2 => [q.x, -q.y])), axes([0, 0, z0]), z1 - z0);
+    for (const s of beams)
+      if (s.floorId === floorId) {
+        const body = column(s.polygon, s.z0 - floor.elevationMm, s.z1 - floor.elevationMm);
+        extra('IFCBEAM', derivedGuid(s.id), s.name, [body], 'BEAM');
+      }
+    // rozvody a vybavení jsou v souřadnicích projektu, podlaží je může mít posunuté a natočené
+    const back = (q: { x: number; y: number }) => {
+      const [x, y] = [q.x - offsetMm.x, q.y - offsetMm.y];
+      const a = (floor.placement.rotationDeg * Math.PI) / 180;
+      return { x: x * Math.cos(a) + y * Math.sin(a), y: y * Math.cos(a) - x * Math.sin(a) };
+    };
+    if (o.furniture)
+      for (const x of Object.values(p.equipment)) {
+        if (x.floorId !== floorId) continue;
+        const body = furnitureBoxes(p, x).map((b) =>
+          column(b.polygon.map(back), b.z0 - floor.elevationMm, b.z1 - floor.elevationMm),
+        );
+        const [type, kind] = SANITARY[x.kind]
+          ? ['IFCSANITARYTERMINAL', SANITARY[x.kind]!]
+          : APPLIANCE[x.kind]
+            ? ['IFCELECTRICAPPLIANCE', APPLIANCE[x.kind]!]
+            : ['IFCFURNITURE', FURNITURE[x.kind] ?? 'NOTDEFINED'];
+        extra(type, idToGuid(x.id), x.name ?? null, body, kind);
+      }
+    for (const x of o.fittings ?? []) {
+      if (x.floorId !== floorId) continue;
+      const a = (-x.rotationDeg * Math.PI) / 180;
+      const turn: P3 = [Math.cos(a), Math.sin(a), 0];
+      const body = solid(rect(80, 80), axes([x.x, -x.y, x.zMm - 40], turn, [0, 0, 1]), 80);
+      const [type, kind] = x.entity.split('.') as [string, string];
+      extra(type, idToGuid(x.id), x.name || null, [body], kind);
+    }
+    const runs = new Map<string, HouseTube[]>();
+    for (const x of o.tubes ?? []) {
+      if (x.floorId !== floorId) continue;
+      const key = x.layer + ':' + x.sourceId;
+      runs.set(key, [...(runs.get(key) ?? []), x]);
+    }
+    for (const [key, list] of runs) {
+      const body = list.flatMap((x) => {
+        const [a, b] = [x.a, x.b].map(([px, py, z]): P3 => {
+          const q = back({ x: px, y: py });
+          return [q.x, -q.y, z - floor.elevationMm];
+        }) as [P3, P3];
+        const d = b.map((v, i) => v - a[i]!) as P3;
+        const l = Math.hypot(...d);
+        if (l < 1) return [];
+        const n = d.map((v) => v / l) as P3;
+        // libovolný směr kolmý na osu trubky
+        const side: P3 = Math.abs(n[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1];
+        const k = side[0] * n[0] + side[1] * n[1] + side[2] * n[2];
+        const u = side.map((v, i) => v - k * n[i]!) as P3;
+        const m = Math.hypot(...u);
+        const circle = f.add(
+          'IFCCIRCLEPROFILEDEF',
+          e('AREA'),
+          null,
+          at2(),
+          (x.diameterMm ?? 10) / 2,
+        );
+        return [solid(circle, axes(a, u.map((v) => v / m) as P3, n), l)];
+      });
+      const [type, kind] = TUBES[list[0]!.layer] ?? ['IFCBUILDINGELEMENTPROXY', 'ELEMENT'];
+      if (body.length) extra(type, derivedGuid(key), list[0]!.layer, body, kind);
+    }
     for (const stair of p.stairs ?? []) {
       const parts = solids.filter((s) => s.kind === 'stair' && s.sourceId === stair.id);
       if (stair.floorId !== floorId || !parts.length) continue;
@@ -563,7 +723,7 @@ export function writeIfc(p: Project, at: string): IfcExport {
     if (spaces.length) rel('IFCRELAGGREGATES', floorId, storey, spaces);
   }
   if (storeys.length) rel('IFCRELAGGREGATES', p.id + 'storeys', building, storeys);
-  return { text: f.toString('IFC4', p.name, at), written, lost: lostInIfc(p) };
+  return { text: f.toString('IFC4', p.name, at), written, lost: lostInIfc(p, o) };
 }
 
 // ---- čtení

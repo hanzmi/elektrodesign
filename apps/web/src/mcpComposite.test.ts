@@ -857,6 +857,15 @@ describe('export dokumentace', () => {
     expect(set.data.sheets).toEqual(expect.arrayContaining(['A101', 'E101']));
     expect(set.data.omitted.join()).toContain('Nevybraný list A401');
     expect(set.resource!.text).not.toContain(reference.name);
+    const house = { document: 'building', layers: ['conduit'], lights: true };
+    const ifc = await content('export_document', { ...house, format: 'ifc', lights: undefined });
+    expect(ifc.resource!.text).toContain('IFCCABLECARRIERSEGMENT');
+    const glb = await content('export_document', { ...house, format: 'glb' });
+    expect(glb.data).toMatchObject({ mimeType: 'model/gltf-binary', parts: 1 });
+    expect(glb.data.omitted.join()).toContain('Vybavení není vybrané');
+    const utc = '2026-06-21T12:00:00Z';
+    const pack = await content('export_document', { ...house, format: 'zip', utc });
+    expect(pack.data.mimeType).toBe('application/zip');
     await expect(call('export_document', { document: 'drawings', sheets: ['Z9'] })).rejects.toThrow(
       'Z9',
     );

@@ -27,7 +27,7 @@ import {
 } from 'three';
 import { useCatalog } from '../catalog';
 import { type RoomBake, litColours } from '../twinLight';
-import { LAYER_COLORS } from './HiddenPanel';
+import { LAYER_COLORS } from './layer-colors';
 import type { Stage } from './Visual3D';
 import { placed, toggleDoor, nearestDoor, openSet } from './WalkPanel';
 import { luxRgb } from './lux-scale';

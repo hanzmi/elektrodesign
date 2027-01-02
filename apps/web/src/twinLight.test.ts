@@ -18,8 +18,11 @@ import {
   placeDevice,
   updateDevice,
 } from '@ed/geometry';
+import type { ModelNode } from '@ed/io';
 import { beforeEach, expect, test } from 'vitest';
 import { buildKnxHouse } from '../../../fixtures/knx/house';
+import { houseLamps, houseScene } from './export/house-model';
+import i18n from './i18n';
 import {
   bakeRoom,
   blindOpening,
@@ -185,4 +188,26 @@ test('žaluzie patří k oknu na stejné stěně a zakryje jeho horní část', 
   expect(knxBlinds(p, sim, state)).toEqual([
     { openingId: o.id, deviceId: id, position: 30, moving: null },
   ]);
+});
+
+test('předání modelu: LED pásek 2,5 m nese do souboru celých 2 000 lm po bodech v jeho délce', () => {
+  const id = place('GEN-LED24-CCT', 700, 1500);
+  run(
+    updateDevice({
+      id,
+      light: { watts: 8, lumens: 800, beamDeg: 120, warmShare: 0.5, warmK: 2700, coolK: 6500 },
+      led: { lengthM: 2.5, wattsPerM: 8, colorWattsPerM: [4, 4] },
+    }),
+  );
+  const [lamp] = houseLamps(p, itemOf, 'Svítidlo');
+  expect(lamp).toMatchObject({ id, lumens: 2000, beamDeg: 120 });
+  expect(Math.hypot(lamp!.b[0] - lamp!.a[0], lamp!.b[1] - lamp!.a[1])).toBeCloseTo(2500, 0);
+  const scene = houseScene(p, { lights: true }, { asset: () => null, itemOf, cables: [] }, i18n.t);
+  const all = (n: ModelNode): ModelNode[] => [n, ...(n.children ?? []).flatMap(all)];
+  const points = scene.data.nodes!.flatMap(all).filter((n) => n.light);
+  expect(points.length).toBeGreaterThanOrEqual(9);
+  // svítivost kužele 120° je tok děleno jeho prostorovým úhlem
+  const solid = 2 * Math.PI * (1 - Math.cos(Math.PI / 3));
+  const candela = points.reduce((sum, n) => sum + n.light!.intensity, 0);
+  expect(candela * solid).toBeCloseTo(2000, 0);
 });

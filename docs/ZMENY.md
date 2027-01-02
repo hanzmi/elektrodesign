@@ -12,6 +12,8 @@
 
 **Sada stavebních výkresů.** Stavba → Výkresy nakreslí z návrhu půdorysy, střechu, řezy, čtyři pohledy a výpis oken a dveří s kótami a razítkem. Kliknutím na značku se dostanete k prvku v návrhu, můžete k němu přidat poznámku a vydat revizi, po změně návrhu aplikace označí dotčené listy. Sadu stáhnete jako PDF v měřítku nebo jako jeden soubor DXF, kde má každý list vlastní rozvržení. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Předání modelu domu.** Domů → Exporty → Předat model domu připraví IFC pro projektanta, GLB ve skutečné velikosti nebo balíček pro Blender s kamerami, světly a Sluncem. Umí přidat vybavení a rozvody, skrýt názvy a vypíše, co v souboru chybí.
+
 ## Prosinec 2026
 
 **ElektroDesign se mění na Stavonaut.** Aplikace má nový název, logo a barvy.

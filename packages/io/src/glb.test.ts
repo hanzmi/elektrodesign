@@ -20,6 +20,7 @@ import { expect, test, vi } from 'vitest';
 import { loadEdc, saveEdc } from './edc';
 import { usedAssets } from './backup';
 import { type ModelData, readModel, writeGlb } from './glb';
+import { houseModel } from './house-model';
 
 const PNG = Uint8Array.from(
   atob(
@@ -243,4 +244,22 @@ test('výměna modelu drží ID a bod vložení; ručně upravený rozměr zůst
   expect(
     restrictedModels({ visual: { ...r.visual!, models: [{ ...next, shareable: false }] } }),
   ).toHaveLength(1);
+});
+
+test('dům s dvaceti židlemi: geometrie v GLB jednou, kusy ve skutečné velikosti', () => {
+  const { p, bytes, model } = chairs();
+  const house = houseModel(p, {
+    asset: (id) => (id === model.assetId ? bytes : null),
+    name: (type) => type,
+    furniture: true,
+  });
+  expect(house.gaps).toEqual([]);
+  const glb = writeGlb(house.data);
+  const n = new DataView(glb.buffer).getUint32(12, true);
+  const json = JSON.parse(new TextDecoder().decode(glb.subarray(20, 20 + n)));
+  const nodes = json.nodes.filter((x: { mesh?: number }) => x.mesh !== undefined);
+  expect([nodes.length, json.meshes.length]).toEqual([20, 1]);
+  const r = readModel('dum.glb', glb);
+  expect(r.max[1] - r.min[1]).toBeCloseTo(0.9, 5);
+  expect(r.max[0] - r.min[0]).toBeCloseTo((19 * 600 + 500) / 1000, 4);
 });

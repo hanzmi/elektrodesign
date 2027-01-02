@@ -1,3 +1,4 @@
+import { LAYER_COLORS } from './layer-colors';
 import type { Id, Project } from '@ed/core';
 import {
   HIDDEN_LAYERS,
@@ -13,19 +14,6 @@ import { useProjectStore } from '../store';
 import { NumberInput } from '../ui/number-field';
 import { FINISHED, type HiddenView, useVisualState } from './visual-state';
 
-export const LAYER_COLORS: Record<(typeof HIDDEN_LAYERS)[number], string> = {
-  sewage: '#8a5a2b',
-  radon: '#b04ac0',
-  water: '#1f78d1',
-  heating: '#d1452b',
-  ventilation: '#4fa3a5',
-  gas: '#d9b400',
-  earthing: '#3c8f3c',
-  conduit: '#7a7f87',
-  cable: '#df490b',
-  lowVoltage: '#5b62d6',
-  rebar: '#4b5563',
-};
 const num = (v: number) => v.toLocaleString('cs-CZ', { maximumFractionDigits: 0 });
 const metres = (mm: number) =>
   (mm / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' m';

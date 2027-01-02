@@ -1164,6 +1164,15 @@ export const actions: Action[] = [
     'ifc',
     'Výměna stavby přes IFC',
   ),
+  a(
+    'houseModel.export',
+    'Předat model domu projektantovi nebo do Blenderu',
+    'Domů → Exporty → Předat model domu',
+    '',
+    { 'editor/HandoverDialog.tsx': ['*'], 'editor/HandoverButton.tsx': ['*'] },
+    'house-model',
+    'Předání modelu domu',
+  ),
 
   a(
     'visual.view',

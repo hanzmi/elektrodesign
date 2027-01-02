@@ -11592,5 +11592,73 @@
     "omittedTrade": "{{trade}}: v návrhu nic není",
     "nothing": "Není vybraný žádný list.",
     "omitted": "V souboru není nebo není úplné:"
+  },
+  "houseModel": {
+    "title": "Předat model domu",
+    "open": "Předat model domu…",
+    "for": "Pro koho",
+    "format": {
+      "ifc": "Projektant: IFC4 pro BIM programy",
+      "glb": "Prohlížení a hry: GLB",
+      "blender": "Blender: balíček s kamerami a světly"
+    },
+    "hint": {
+      "ifc": "Stěny, otvory, místnosti, desky, základy, střecha a schodiště ve skutečných rozměrech. Každý prvek si mezi revizemi drží stejné označení.",
+      "glb": "Jeden soubor s plochami, materiály a texturami v metrech. Otevřete ho bez připojení k internetu.",
+      "blender": "ZIP s modelem, uloženými kamerami, světly, Sluncem podle času ve Vizualizaci a protokolem. Žádné skripty neobsahuje."
+    },
+    "option": {
+      "furniture": "Přidat vybavení",
+      "surroundings": "Přidat pozemek a okolí",
+      "lights": "Přidat navržená svítidla",
+      "anonymous": "Skrýt název stavby, místností a vybavení"
+    },
+    "layers": "Přidat rozvody",
+    "running": "Skládám soubor…",
+    "failed": "Soubor se nepodařilo vytvořit: {{message}}",
+    "written": "V souboru je",
+    "object": {
+      "pipe": "Rozvod",
+      "instance": "Vybavení",
+      "lamp": "Svítidlo"
+    },
+    "count": {
+      "objects": "Objekty",
+      "triangles": "Trojúhelníky",
+      "images": "Textury"
+    },
+    "anonymous": {
+      "house": "Dům",
+      "room": "Místnost",
+      "passage": "Prostup",
+      "stair": "Schodiště",
+      "roof": "Střecha",
+      "equipment": "Vybavení"
+    },
+    "omitted": {
+      "layers": "Rozvody, které nejsou vybrané nebo v návrhu chybí: {{list}}",
+      "furniture": "Vybavení není vybrané",
+      "surroundings": "Pozemek a okolí nejsou vybrané",
+      "lights": "Svítidla nejsou vybraná, v modelu chybí i jejich světlo",
+      "cameras": "Kamery: ve Vizualizaci není uložený žádný pohled",
+      "rooms": "Místnosti jako objekty: GLB je nezná, jsou v IFC",
+      "devices": "Zásuvky, vypínače a svítidla se přidají s vybranými rozvody",
+      "unplaced": "Prvky bez platné polohy: {{n}}",
+      "ifcShapes": "Vlastní 3D modely vybavení, povrchy a textury: IFC má jen tvary a skladby, modely jsou v GLB",
+      "group": "{{name}}: {{n}}"
+    },
+    "gap": {
+      "missingTexture": "Chybí obrázek textury {{what}}, plocha má jen barvu",
+      "missingModel": "Chybí soubor 3D modelu {{what}}",
+      "excludedModel": "Model {{what}} se nepřenesl, licence nedovoluje předání",
+      "brokenModel": "Model {{what}} nejde přečíst",
+      "noDiameter": "Rozvody bez zadaného průměru kreslené jako osa 10 mm ({{what}}): {{n}}",
+      "schematic": "Zjednodušený tvar jen pro obraz: {{what}}"
+    },
+    "protocol": {
+      "title": "Protokol předání modelu, {{date}}",
+      "omitted": "Chybí nebo je zjednodušené"
+    },
+    "readme": "Model domu pro Blender\n\n1. V Blenderu zvolte File > Import > glTF 2.0 a vyberte dum.glb. Nic dalšího k importu není potřeba, textury jsou uvnitř.\n2. Jednotky jsou metry. Blender otočí osu nahoru sám, dům není zrcadlený.\n3. Kamery a světla se načtou s modelem. Kameru vyberte a stiskněte Ctrl + Num 0. Poměr stran nastavte v Output.\n4. Slunce je v modelu jako směrové světlo. Oblohu doplňte sami: World > Color > Sky Texture, výšku a azimut najdete v scena.json.\n5. Každý objekt má v Custom Properties údaj id, který odpovídá prvku ve Stavonautu. Po nové verzi domu podle něj najdete stejný prvek.\n6. Pro sklo nastavte podle potřeby vlastní materiál, model má jen průhlednou barvu.\n\nCo v modelu chybí, je v souboru protokol.txt. Balíček neobsahuje žádné skripty ani odkazy na soubory ve vašem počítači."
   }
 }

@@ -578,12 +578,12 @@ function Download(props: { sheets: SetSheet[]; current: string | undefined; disa
       )}
       {state.kind === 'done' && (
         <div role="status" data-testid="export-state">
-          <p>{t('drawingSet.saved', { n: state.sheets })}</p>
-          {state.omitted.length > 0 && (
+          <p>{t('drawingSet.saved', { n: state.file.sheets.length })}</p>
+          {state.file.omitted.length > 0 && (
             <>
               <p>{t('drawingSet.omitted')}</p>
               <ul>
-                {state.omitted.map((x) => (
+                {state.file.omitted.map((x) => (
                   <li key={x}>{x}</li>
                 ))}
               </ul>
