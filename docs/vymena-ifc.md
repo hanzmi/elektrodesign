@@ -4,14 +4,18 @@ Tlačítko **IFC** je na záložce Domů. Export zapisuje IFC4 v milimetrech, im
 
 ## Podporované entity
 
-| Projekt     | IFC                                      | Poznámka                                                     |
-| ----------- | ---------------------------------------- | ------------------------------------------------------------ |
-| Podlaží     | IfcBuildingStorey                        | výška, posun a natočení podlaží                              |
-| Stěna       | IfcWall (čte i IfcWallStandardCase)      | svislé tažení obrysu, osa, vrstvy materiálů, Pset_WallCommon |
-| Otvor       | IfcOpeningElement + IfcDoor, IfcWindow   | rozměry a parapet z tvaru otvoru                             |
-| Místnost    | IfcSpace                                 | obrys a světlá výška                                         |
-| Prostup     | IfcBuildingElementProxy PROVISIONFORVOID | kruh i obdélník, stěna i strop                               |
-| Nosná deska | IfcSlab                                  | jen export, projekt ji dopočítá z podlaží                    |
+| Projekt                         | IFC                                                                           | Poznámka                                                     |
+| ------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Podlaží                         | IfcBuildingStorey                                                             | výška, posun a natočení podlaží                              |
+| Stěna                           | IfcWall (čte i IfcWallStandardCase)                                           | svislé tažení obrysu, osa, vrstvy materiálů, Pset_WallCommon |
+| Otvor                           | IfcOpeningElement + IfcDoor, IfcWindow                                        | rozměry a parapet z tvaru otvoru                             |
+| Místnost                        | IfcSpace                                                                      | obrys a světlá výška                                         |
+| Prostup                         | IfcBuildingElementProxy PROVISIONFORVOID                                      | kruh i obdélník, stěna i strop                               |
+| Nosná deska                     | IfcSlab                                                                       | jen export, projekt ji dopočítá z podlaží                    |
+| Základy, věnec, schody, střecha | IfcFooting, IfcBeam, IfcStair, IfcRoof                                        | jen export                                                   |
+| Vybavení                        | IfcSanitaryTerminal, IfcElectricAppliance, IfcFurniture                       | jen export, zjednodušený tvar                                |
+| Prvky elektro                   | IfcOutlet, IfcSwitchingDevice, IfcLightFixture, IfcElectricDistributionBoard… | jen export, značka 80 mm v místě prvku                       |
+| Rozvody                         | IfcPipeSegment, IfcDuctSegment, IfcCableCarrierSegment, IfcCableSegment       | jen export, tělesa se zadaným průměrem                       |
 
 Projekt má osu y dolů, IFC nahoru. Převod ji obrací, takže stavba není zrcadlená.
 
@@ -27,7 +31,7 @@ Import ukáže nové, změněné a zamčené prvky a seznam toho, co se nepřene
 
 ## Co se ztratí
 
-- **Při exportu:** prvky, rozvaděče, zapojení, KNX, trasy a kabely, síť, zařízení TZB, katalog, deník. Dialog vypíše jejich počty. Schválení prostupů, zámky a skladby podlah a stropů jako tělesa.
+- **Při exportu:** přístroje v rozvaděčích, zapojení, KNX, síť, katalog, deník. Prvky, rozvody a vybavení jen po výběru v okně Předat model domu. Podkladní vrstvy, překlady a bednicí tvárnice se nezapisují. Dialog vypíše jejich počty. Schválení prostupů, zámky a skladby podlah a stropů jako tělesa.
 - **Při importu:** jiné typy prvků (střechy, sloupy, schodiště, obklady), obloukové a šikmo seříznuté stěny, tvary jiné než tažený obrys (BRep, sítě, mapované tvary), cizí sady vlastností. Každá položka je v seznamu s typem a důvodem.
 - Směr otevírání dveří z jiného programu se nečte a je potřeba ho nastavit.
 

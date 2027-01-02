@@ -873,6 +873,19 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'Předání modelu domu',
+    files: ['editor/HandoverDialog.tsx', 'editor/HandoverButton.tsx', 'export/house-model.ts'],
+    tools: ['export_document'],
+    outputs: {
+      'editor/HandoverDialog.tsx': [
+        {
+          what: 'IFC, GLB a balíček pro Blender',
+          way: { mcp: ['export_document'], note: 'Dokument building, formáty ifc, glb a zip.' },
+        },
+      ],
+    },
+  },
+  {
     name: 'Zabezpečení (EZS)',
     files: ['editor/AlarmView.tsx', 'editor/AlarmCheck.tsx'],
     tools: ['alarm_system', 'alarm_check', 'preview_alarm'],

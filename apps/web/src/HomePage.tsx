@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useCatalog } from './catalog';
 import { downloadBom } from './bom-export';
 import { CableExport } from './editor/CableExport';
+import { HandoverButton } from './editor/HandoverButton';
 import { IfcExport } from './editor/IfcExport';
 import { KnxExports } from './editor/KnxExports';
 import { PanelCircuitExports, PanelFrontExports, PanelSchemaExports } from './editor/PanelDiagram';
@@ -473,6 +474,7 @@ function Exports({ onSave }: { onSave: () => void }) {
         </Item>
         <Item id="ifc" reason={project.floorOrder.length ? null : t('home.need.floor')}>
           <IfcExport />
+          <HandoverButton />
         </Item>
         <Item id="budget">
           <select

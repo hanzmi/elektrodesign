@@ -14,3 +14,5 @@ export * from './knxprod';
 export * from './photometric-file';
 export * from './ifc';
 export * from './glb';
+export * from './house-model';
+export * from './model-package';

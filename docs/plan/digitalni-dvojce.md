@@ -161,3 +161,26 @@
 | jeden DXF, úsečka 10 m, zpětné čtení | 6 rozvržení, 10 000 mm               | `building-set-dxf.test.ts` |
 | PDF 1:100                            | úsečka 100,000 mm, text vyhledatelný | měřeno v PyMuPDF           |
 | zrušený export, revize, zdroj prvku  | nic se nestáhne                      | `drawings.spec.ts`         |
+
+## D3 · Předání modelu (#358)
+
+- Domů → Exporty → Předat model domu: IFC4, GLB, nebo balíček pro Blender. Přes MCP `export_document`
+  s dokumentem `building` a formáty `ifc`, `glb`, `zip`.
+- GLB je v metrech v osách glTF: x doprava, y nahoru, z podle osy y výkresu. Počátek je posunutý na celé
+  metry ke středu domu, posun je v souboru. Objekt nese ID prvku, druh a podlaží.
+- Modely nábytku jsou v souboru jednou, kusy na ně odkazují. Model, který licence nedovoluje předat, a
+  chybějící textury jsou v protokolu.
+- Svítidla mají tok a barvu z návrhu. LED pásek se rozdělí na body po nejvýš 300 mm se stejným součtem.
+- Osvětlenost Sluncem je obrazová: jasný den podle vztahu IES 127,5 klx · e^(−0,21 / sin h). Do výpočtů
+  nevstupuje. Oblohu si v Blenderu uživatel nastaví sám, balíček žádný skript neobsahuje.
+- Skrytí údajů nahradí název stavby, místností, prostupů, vybavení, střech a schodišť a z JPEG odstraní
+  EXIF. Názvy podlaží, kódy výrobků a materiály zůstávají. Metadata v PNG a WebP se neodstraňují.
+- Sdílená stavba předá jen části, které v ní jsou. Samostatné právo po profesích sdílení nemá.
+
+| Přejímka                                   | Výsledek                                  | Kde se hlídá                              |
+| ------------------------------------------ | ----------------------------------------- | ----------------------------------------- |
+| stěna 5 000 mm, orientace                  | 5,000 m, strany jako na výkresu           | `house-model.test.ts`                     |
+| GLB v Blenderu 5.3.1                       | dům 9,800 × 8,300 × 8,6 m, kamera, Slunce | zkouška 2. 1. 2027                        |
+| IFC v IfcOpenShell, pravidla schématu      | 0 chyb, všechny tvary, dvě podlaží        | zkouška 2. 1. 2027                        |
+| posun okna o 300 mm                        | všechna GlobalId stejná                   | `house-model.test.ts`                     |
+| bez sítě, licence, chybějící textura, EXIF | soubor vznikne, protokol je uvádí         | `house-model.test.ts`, `handover.spec.ts` |

@@ -19,6 +19,7 @@ import { allPanelDrawings, loadFonts, safe } from './export/panel-drawing';
 import { patchListOf, rackSheets } from './export/rack-docs';
 import i18n from './i18n';
 import type { features } from './mcpFeatures';
+import { useProjectStore } from './store';
 
 /** Dokumenty přes MCP. Listy skládají stejné funkce jako tlačítka exportu v aplikaci. */
 type Input = z.infer<(typeof features)['export_document']['schema']>;
@@ -30,6 +31,7 @@ const MIME = {
   ifc: 'application/x-step',
   glb: 'model/gltf-binary',
   xlsx: XLSX_MIME,
+  zip: 'application/zip',
 } as const;
 type Format = keyof typeof MIME;
 
@@ -67,7 +69,10 @@ const RULES: Record<
   { formats: readonly Format[]; allows: readonly (keyof Input)[] }
 > = {
   floor: { formats: ['pdf', 'svg', 'dxf'], allows: ['floorId', 'scale', 'paper', 'trade'] },
-  building: { formats: ['ifc'], allows: [] },
+  building: {
+    formats: ['ifc', 'glb', 'zip'],
+    allows: ['layers', 'furniture', 'surroundings', 'lights', 'utc', 'anonymous'],
+  },
   panelSchema: { formats: ['pdf', 'svg'], allows: ['panelId'] },
   panelDocs: { formats: ['pdf', 'svg'], allows: ['panelId'] },
   panelModel: { formats: ['glb'], allows: ['panelId'] },
@@ -143,9 +148,24 @@ async function content(
     }
     case 'building': {
       if (!p.floorOrder.length) throw Error('Projekt nemá podlaží.');
-      const { writeIfc } = await import('@ed/io');
-      const { text } = writeIfc(p, new Date().toISOString().slice(0, 19));
-      return { title: p.name, bytes: new TextEncoder().encode(text) };
+      const { houseHandover } = await import('./export/house-model');
+      const { layers, furniture, surroundings, lights, anonymous, utc } = input;
+      const { assets } = useProjectStore.getState();
+      const { title, bytes, omitted } = houseHandover(
+        p,
+        {
+          ...{ format: format === 'zip' ? 'blender' : (format as 'ifc' | 'glb') },
+          ...{ layers, furniture, surroundings, lights, anonymous },
+          utcMs: utc ? Date.parse(utc) : undefined,
+        },
+        {
+          asset: (id) => assets[id] ?? null,
+          itemOf: opts.itemOf,
+          cables: layers?.length ? routedFor(p, opts).list : [],
+        },
+        t,
+      );
+      return { title, bytes, omitted };
     }
     case 'panelSchema': {
       requirePanels();
@@ -260,6 +280,11 @@ async function create(
         'trades',
         'mono',
         'anonymous',
+        'layers',
+        'furniture',
+        'surroundings',
+        'lights',
+        'utc',
       ] as const
     )
       .filter((k) => input[k] !== undefined)
@@ -338,7 +363,8 @@ export async function exportDocument(
         bytes: doc.bytes.length,
         part,
         parts,
-        ...(doc.sheetNumbers && { sheets: doc.sheetNumbers, omitted: doc.omitted }),
+        ...(doc.sheetNumbers && { sheets: doc.sheetNumbers }),
+        ...(doc.omitted && { omitted: doc.omitted }),
       }),
     },
     {
