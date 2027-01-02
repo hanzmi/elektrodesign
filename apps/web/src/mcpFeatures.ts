@@ -1,3 +1,4 @@
+import { viewImageSchema } from '../../../packages/core/src/view-image';
 import { WIFI_BAND_NAMES, newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
 import { ASSEMBLY_GROUPS } from '../../../packages/electrical/src/assembly/groups';
@@ -154,12 +155,13 @@ export const features = {
   export_document: {
     mode: 'read',
     description:
-      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc, glb, zip; celá stavba: ifc = IFC4 v mm se stálým označením prvků, glb = plochy a materiály v metrech, zip = balíček pro Blender s kamerami, světly, Sluncem v čase utc a protokolem; layers přidá rozvody, furniture vybavení, surroundings okolí, lights svítidla, anonymous skryje názvy; odpověď má omitted = co v souboru chybí), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationSheets (pdf, svg; montážní listy základů pro stavbu: plány a řezy pasů, výztuž, tvárnice po řadách s čísly a dořezy, vrstvy, deska, síť, zemnič s kontrolou před zakrytím; stage vybere etapu, foundationPart část, paper A4 (výchozí) nebo A3, landscape na šířku; neplatná pokládka sítě se nekreslí), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno), drawings (pdf, svg, dxf; sada stavebních výkresů, dxf je jeden soubor AC1015 s modelem 1:1 v mm a rozvržením pro každý list; sheets vybere listy podle čísla z drawing_set, trades přidá půdorysy profesí, mono = černobíle, anonymous skryje údaje v razítku; odpověď má omitted = co v souboru chybí). scale, paper (A3, A2) a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc, glb, zip; celá stavba: ifc = IFC4 v mm se stálým označením prvků, glb = plochy a materiály v metrech, zip = balíček pro Blender s kamerami, světly, Sluncem v čase utc a protokolem; layers přidá rozvody, furniture vybavení, surroundings okolí, lights svítidla, anonymous skryje názvy; odpověď má omitted = co v souboru chybí), image (png; kvalitní obrázek z uloženého pohledu viewId, spočítaný po paprscích; image mění width, height, samples = paprsků na bod, bounces = odrazy, denoise, ev = expozice nebo null podle obrazu, utc čas, lights svítidla; výchozí je nastavení uložené u pohledu, jinak 960 × 540 a 16 paprsků; odpověď má image = údaje a revizi, omitted = odlišnosti od zadaných materiálů; luxy z obrazu nečti, ty dává osvětlení; velký obrázek trvá minuty), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationSheets (pdf, svg; montážní listy základů pro stavbu: plány a řezy pasů, výztuž, tvárnice po řadách s čísly a dořezy, vrstvy, deska, síť, zemnič s kontrolou před zakrytím; stage vybere etapu, foundationPart část, paper A4 (výchozí) nebo A3, landscape na šířku; neplatná pokládka sítě se nekreslí), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno), drawings (pdf, svg, dxf; sada stavebních výkresů, dxf je jeden soubor AC1015 s modelem 1:1 v mm a rozvržením pro každý list; sheets vybere listy podle čísla z drawing_set, trades přidá půdorysy profesí, mono = černobíle, anonymous skryje údaje v razítku; odpověď má omitted = co v souboru chybí). scale, paper (A3, A2) a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
     schema: z.strictObject({
       document: z
         .enum([
           'floor',
           'building',
+          'image',
           'panelSchema',
           'panelDocs',
           'panelModel',
@@ -171,7 +173,7 @@ export const features = {
           'drawings',
         ])
         .optional(),
-      format: z.enum(['pdf', 'svg', 'dxf', 'glb', 'ifc', 'xlsx', 'zip']).optional(),
+      format: z.enum(['pdf', 'svg', 'dxf', 'glb', 'ifc', 'xlsx', 'zip', 'png']).optional(),
       floorId: id.optional(),
       panelId: id.optional(),
       roomId: id.optional(),
@@ -194,6 +196,8 @@ export const features = {
       surroundings: z.boolean().optional(),
       lights: z.boolean().optional(),
       utc: z.iso.datetime().optional(),
+      viewId: id.optional(),
+      image: viewImageSchema.omit({ at: true, lights: true }).partial().optional(),
       documentId: id.optional(),
       part: z.int().positive().optional(),
     }),

@@ -16,3 +16,4 @@ export * from './ifc';
 export * from './glb';
 export * from './house-model';
 export * from './model-package';
+export * from './png';

@@ -866,6 +866,9 @@ describe('export dokumentace', () => {
     const utc = '2026-06-21T12:00:00Z';
     const pack = await content('export_document', { ...house, format: 'zip', utc });
     expect(pack.data.mimeType).toBe('application/zip');
+    await expect(call('export_document', { document: 'image', format: 'png' })).rejects.toThrow(
+      'viewId',
+    );
     await expect(call('export_document', { document: 'drawings', sheets: ['Z9'] })).rejects.toThrow(
       'Z9',
     );

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import { type Id, isId } from './ids';
 import type { FinishSlot, Project } from './model';
+import { viewImageSchema } from './view-image';
 import { modelAssetIds, visualModelSchema } from './models';
 
 /**
@@ -91,6 +92,7 @@ const surfaceSchema = z.strictObject({
 export type VisualSurface = z.infer<typeof surfaceSchema>;
 
 const coord = z.number().min(-1e8).max(1e8);
+const instant = z.iso.datetime();
 const point3 = z.strictObject({ x: coord, y: coord, z: coord });
 export const visualViewSchema = z.strictObject({
   id: key,
@@ -103,10 +105,10 @@ export const visualViewSchema = z.strictObject({
   /** Podlaží, ke kterému pohled patří; null = celá stavba. */
   floorId: entityId.nullable(),
   exposure: z.number().min(0.05).max(20).optional(),
+  image: viewImageSchema.optional(),
 });
 export type VisualView = z.infer<typeof visualViewSchema>;
 
-const instant = z.iso.datetime();
 /** Dva časy ve stejné expozici. Ukládá se absolutní okamžik, ne místní hodiny. */
 export const sunPairSchema = z.strictObject({
   id: key,

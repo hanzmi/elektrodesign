@@ -12,6 +12,8 @@
 
 **Sada stavebních výkresů.** Stavba → Výkresy nakreslí z návrhu půdorysy, střechu, řezy, čtyři pohledy a výpis oken a dveří s kótami a razítkem. Kliknutím na značku se dostanete k prvku v návrhu, můžete k němu přidat poznámku a vydat revizi, po změně návrhu aplikace označí dotčené listy. Sadu stáhnete jako PDF v měřítku nebo jako jeden soubor DXF, kde má každý list vlastní rozvržení. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Kvalitní obrázek domu.** U uložených pohledů ve 3D jde spočítat obrázek s odrazy světla, sklem, Sluncem a navrženými svítidly až do 4K. Počítá se na vašem zařízení, změna domu rozpracovaný obrázek zahodí a PNG v sobě nese revizi, čas a nastavení.
+
 **Předání modelu domu.** Domů → Exporty → Předat model domu připraví IFC pro projektanta, GLB ve skutečné velikosti nebo balíček pro Blender s kamerami, světly a Sluncem. Umí přidat vybavení a rozvody, skrýt názvy a vypíše, co v souboru chybí.
 
 ## Prosinec 2026
