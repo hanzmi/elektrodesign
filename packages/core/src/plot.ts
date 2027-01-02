@@ -79,6 +79,13 @@ export type Plot = z.infer<typeof plotSchema>;
 export const emptyPlot = (): Plot => ({
   ...{ boundary: [], points: [], breaks: [], areas: [], profiles: [], objects: [] },
 });
+/** Poloha počátku projektu v S-JTSK (m) a pravý azimut horního okraje výkresu, 0 = sever. */
+export const georefSchema = z.strictObject({
+  y: z.number().min(400_000).max(910_000),
+  x: z.number().min(930_000).max(1_235_000),
+  topAzimuthDeg: z.number().min(0).max(360),
+});
+export type Georef = z.infer<typeof georefSchema>;
 function tidy(d: Project) {
   if (d.plot && Object.values(d.plot).every((x) => !x.length)) delete d.plot;
 }

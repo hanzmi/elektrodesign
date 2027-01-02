@@ -126,3 +126,70 @@ test('pozemek na úzké obrazovce nemá vodorovný posuv', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.screenshot({ path: '/tmp/shots/plot-360.png' });
 });
+
+/** Dlaždice s okrajem, na snímku je vidět natočení i spáry. */
+const TILE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><path d="M0 0h256v256H0z" fill="#dfe9d5" stroke="#789"/><path d="M128 0v256" stroke="#fff" stroke-width="20"/></svg>';
+test('pozemek ze souřadnic: výměra, mapa pod ním, posun domu a zpět', async ({ page }) => {
+  const asked: string[] = [];
+  let referer: string | undefined;
+  for (const host of ['https://tile.openstreetmap.org/**', 'https://ags.cuzk.gov.cz/**'])
+    await page.route(host, async (route) => {
+      asked.push(route.request().url());
+      if (host.includes('openstreetmap'))
+        referer ??= (await route.request().allHeaders())['referer'];
+      await route.fulfill({ contentType: 'image/svg+xml', body: TILE });
+    });
+  await openPlot(page);
+  await page.getByTestId('plot-survey-open').click();
+  const text = page.getByTestId('plot-survey-text');
+  const status = page.getByTestId('plot-survey-status');
+  await text.fill('1 743120,00 1043210,00\n2 743085,00 1043210,00\nx 12 13');
+  await expect(status).toContainText('Řádkům 3 nerozumím');
+  await expect(page.getByTestId('plot-survey-draw')).toBeDisabled();
+  // smyšlený obdélník 35 × 30 m
+  await text.fill(
+    'bod Y X\n1 743120,00 1043210,00\n2 743085,00 1043210,00\n3 743085,00 1043240,00\n4 743120,00 1043240,00',
+  );
+  await expect(status).toContainText('Přečteno 4 bodů (S-JTSK)');
+  await expect(status).toContainText(/1.050 m²/);
+  await page.getByTestId('plot-survey-draw').click();
+  await expect(page.getByTestId('plot-boundary')).toContainText(/1.050/);
+  // bez výběru mapy se nikam nic neposílá
+  expect(asked).toEqual([]);
+
+  const base = page.getByTestId('plot-base-select');
+  await base.selectOption('osm');
+  await expect(page.getByTestId('plot-base').locator('img').first()).toBeAttached();
+  await expect(page.getByTestId('plot-base-source')).toContainText('OpenStreetMap');
+  await expect.poll(() => referer).toMatch(/^http:\/\/[^/]+\/$/);
+  if (process.env['SHOT']) await page.screenshot({ path: process.env['SHOT'] });
+  await base.selectOption('photo');
+  await expect(page.getByTestId('plot-base-source')).toContainText('ČÚZK');
+  await expect.poll(() => asked.some((u) => u.includes('ORTOFOTO_WM'))).toBe(true);
+
+  // tažení domu: dům se na obrazovce posune, hranice zůstane
+  const house = page.getByTestId('plot-house');
+  const line = page.locator('[data-plot-list="boundary"]');
+  await page.getByTestId('plot-tool-house').click();
+  const [h, b] = [(await house.boundingBox())!, (await line.boundingBox())!];
+  const middle = { x: h.x + h.width / 2, y: h.y + h.height / 2 };
+  await page.mouse.move(middle.x, middle.y);
+  await page.mouse.down();
+  await page.mouse.move(middle.x + 40, middle.y + 15, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await house.boundingBox())!.x - h.x).toBeGreaterThan(38);
+  const after = (await line.boundingBox())!;
+  expect(Math.abs(after.x - b.x)).toBeLessThan(1.5);
+  expect(Math.abs(after.y - b.y)).toBeLessThan(1.5);
+  // souřadnice hranice se posunem domu nezměnily
+  await expect(text).toHaveValue(/1 743120\.00 1043210\.00/);
+
+  await fill(page, 'plot-azimuth', 30);
+  await expect(text).toHaveValue(/1 743120\.00 1043210\.00/);
+  await page.getByTestId('plot-azimuth-share').click();
+  await expect(page.getByTestId('plot-azimuth-share')).toHaveCount(0);
+  for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Zpět', exact: true }).click();
+  await expect(page.getByTestId('plot-boundary')).toHaveCount(0);
+  await expect(page.getByTestId('plot-tool-house')).toHaveCount(0);
+});

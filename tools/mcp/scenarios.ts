@@ -228,9 +228,9 @@ export const scenarios: Scenario[] = [
   },
   {
     name: 'Pozemek a terén',
-    files: ['editor/PlotWorkspace.tsx'],
-    tools: ['plot_check', 'preview_edit'],
-    commands: ['plot.'],
+    files: ['editor/PlotWorkspace.tsx', 'editor/PlotSurvey.tsx', 'editor/plot-base.tsx'],
+    tools: ['plot_check', 'read_private_section', 'preview_edit'],
+    commands: ['plot.', 'georef.'],
   },
   {
     name: 'Sada stavebních výkresů',

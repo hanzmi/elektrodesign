@@ -1,4 +1,5 @@
 import {
+  type Georef,
   type Id,
   PLOT_AREAS,
   PLOT_LISTS,
@@ -16,22 +17,17 @@ import {
   savePlotRow,
   setPlotBoundary,
 } from '@ed/core';
-import {
-  applyPlacement,
-  centroid,
-  floorWalls,
-  openingViews,
-  plotReport,
-  wallOutlines,
-} from '@ed/geometry';
+import { bbox, centroid, houseOutlines, moveHouse, openingViews, plotReport } from '@ed/geometry';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
 import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
+import { PlotSurvey } from './PlotSurvey';
+import { BASES, type Base, PlotBase } from './plot-base';
 import { type View, fitView, toWorld, zoomAt } from './view';
 import './plot-workspace.css';
 
-type Tool = 'select' | 'boundary' | PlotList;
+type Tool = 'select' | 'boundary' | 'house' | PlotList;
 type Spot = Point & { zMm: number };
 type Picked = { list: PlotList; id: string } | { list: 'boundary'; id: 'boundary' };
 const fmt = (n: number, digits = 2) => n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
@@ -39,6 +35,10 @@ const COLORS: Record<PlotArea['kind'], string> = {
   ...{ drive: '#a9a49a', path: '#c3bdb0', terrace: '#cfa97d', lawn: '#a9c58e' },
   ...{ planting: '#7fa36b', pool: '#7cc0dc' },
 };
+/** Zvolený podklad vydrží do zavření aplikace; bez volby se na mapový server nic neposílá. */
+let lastBase: Base = 'none';
+/** Oddálení až na okolí obce, px na mm. */
+const MIN_SCALE = 0.0001;
 const closed = (t: Tool) => t === 'boundary' || t === 'areas';
 
 /** Pozemek: hranice, terén, zpevněné plochy, trasy a okolí domu. */
@@ -59,17 +59,20 @@ export function PlotWorkspace() {
   const [note, setNote] = useState<string | null>(null);
   const needsZ = tool === 'points' || tool === 'breaks' || tool === 'profiles';
 
-  const house = useMemo(() => {
-    const floorId = p.floorOrder[0];
-    if (!floorId) return [];
-    const at = (q: Point) => applyPlacement(q, p.floors[floorId]!.placement);
-    return [...wallOutlines(floorWalls(p, floorId)).values()].map((o) => o.map(at));
-  }, [p.floors, p.floorOrder, p.walls, p.wallNodes]);
+  const [survey, setSurvey] = useState(false);
+  const [base, setBaseState] = useState<Base>(lastBase);
+  const setBase = (next: Base) => setBaseState((lastBase = next));
+  /** Po nakreslení ze souřadnic se ukáže celý pozemek. */
+  const [fit, setFit] = useState(0);
+
+  const house = useMemo(() => houseOutlines(p), [p.floors, p.floorOrder, p.walls, p.wallNodes]);
   const choose = (next: Tool) => {
     setTool(next);
     setDraft([]);
     setNote(null);
   };
+  // krok zpět mohl polohu domu zrušit
+  const active = tool === 'house' && !p.georef ? 'select' : tool;
   const number = (list: PlotList) => plot[list].length + 1;
   const save = (row: Parameters<typeof savePlotRow>[0]) => {
     dispatch(savePlotRow(row));
@@ -155,6 +158,22 @@ export function PlotWorkspace() {
               {t('plot.tool.' + x)}
             </button>
           ))}
+          {p.georef && house.length > 0 && (
+            <button
+              data-testid="plot-tool-house"
+              aria-pressed={active === 'house'}
+              onClick={() => choose('house')}
+            >
+              {t('plot.tool.house')}
+            </button>
+          )}
+          <button
+            data-testid="plot-survey-open"
+            aria-expanded={survey}
+            onClick={() => setSurvey(!survey)}
+          >
+            {t('plot.survey.open')}
+          </button>
           {(tool === 'points' || tool === 'breaks') && (
             <SelectField
               label=""
@@ -210,11 +229,24 @@ export function PlotWorkspace() {
           )}
         </div>
         {note && <p role="alert">{note}</p>}
+        {active === 'house' && <p className="plot-note">{t('plot.houseHint')}</p>}
         <PlotMap
           plot={plot}
           house={house}
           draft={draft}
-          drawing={tool !== 'select'}
+          geo={p.georef}
+          base={base}
+          onBase={(next) => {
+            setBase(next);
+            if (next !== 'none' && !p.georef) setSurvey(true);
+          }}
+          fit={fit}
+          moving={active === 'house'}
+          onMove={(dxMm, dyMm) => {
+            dispatch(moveHouse({ dxMm, dyMm, topAzimuthDeg: p.georef!.topAzimuthDeg }));
+            return !useProjectStore.getState().commandError;
+          }}
+          drawing={active !== 'select' && active !== 'house'}
           closed={closed(tool)}
           picked={picked}
           onPick={pick}
@@ -225,6 +257,7 @@ export function PlotWorkspace() {
       <aside className="plot-side">
         {error && <p role="alert">{t('editor.commandRejected', { message: error })}</p>}
         <p className="hint">{t('plot.hint')}</p>
+        {survey && <PlotSurvey onDrawn={() => setFit(fit + 1)} />}
         {picked && (
           <RowForm
             key={picked.list + picked.id}
@@ -376,6 +409,14 @@ function PlotMap(props: {
   plot: Plot;
   house: Point[][];
   draft: Spot[];
+  geo: Georef | undefined;
+  base: Base;
+  onBase: (b: Base) => void;
+  /** Změna čísla vrátí výřez na celý pozemek. */
+  fit: number;
+  /** Tažením domu se mění jeho místo na pozemku. */
+  moving: boolean;
+  onMove: (dxMm: number, dyMm: number) => boolean;
   drawing: boolean;
   closed: boolean;
   picked: Picked | null;
@@ -384,12 +425,20 @@ function PlotMap(props: {
   empty: string;
 }) {
   const { t } = useTranslation();
-  const { plot, house, draft, drawing, picked } = props;
+  const { plot, house, draft, drawing, picked, geo, base } = props;
   const svg = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 800, height: 500 });
   const [manual, setManual] = useState<View | null>(null);
   const [cursor, setCursor] = useState<Point | null>(null);
-  const drag = useRef<{ x: number; y: number; view: View; moved: boolean } | null>(null);
+  const [shift, setShift] = useState<Point | null>(null);
+  const drag = useRef<{
+    x: number;
+    y: number;
+    view: View;
+    moved: boolean;
+    house: boolean;
+  } | null>(null);
+  useEffect(() => setManual(null), [props.fit]);
   useLayoutEffect(() => {
     const el = svg.current!;
     const o = new ResizeObserver(() =>
@@ -429,12 +478,13 @@ function PlotMap(props: {
     const wheel = (e: WheelEvent) => {
       if (e.ctrlKey || e.metaKey || !e.deltaY) return;
       e.preventDefault();
-      setManual((v) => zoomAt(v ?? view, at(e), e.deltaY < 0 ? 1.15 : 1 / 1.15));
+      setManual((v) => zoomAt(v ?? view, at(e), e.deltaY < 0 ? 1.15 : 1 / 1.15, MIN_SCALE));
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
   });
-  const zoom = (k: number) => setManual(zoomAt(view, { x: size.width / 2, y: size.height / 2 }, k));
+  const zoom = (k: number) =>
+    setManual(zoomAt(view, { x: size.width / 2, y: size.height / 2 }, k, MIN_SCALE));
   const line = (r: readonly Point[]) => r.map((q) => `${q.x},${q.y}`).join(' ');
   const on = (x: Picked) => ({
     'data-plot-id': x.id,
@@ -442,16 +492,25 @@ function PlotMap(props: {
     opacity: picked && picked.id !== x.id ? 0.65 : 1,
   });
   const first = draft[0];
+  const online = geo && base !== 'none';
+  const onHouse = (q: Point) => {
+    if (!props.moving || !house.length) return false;
+    const b = bbox(house.flat());
+    const w = toWorld(view, q);
+    return w.x >= b.minX && w.x <= b.maxX && w.y >= b.minY && w.y <= b.maxY;
+  };
   return (
     <div className="plot-map">
+      {online && <PlotBase geo={geo} base={base} view={view} {...size} />}
       <svg
         ref={svg}
         aria-label={t('plot.map')}
         data-testid="plot-map"
-        className={drawing ? 'pick' : ''}
+        className={drawing ? 'pick' : props.moving ? 'move' : ''}
         onPointerDown={(e) => {
           if (e.button !== 0 || !e.isPrimary) return;
-          drag.current = { ...at(e), view, moved: false };
+          const q = at(e);
+          drag.current = { ...q, view, moved: false, house: onHouse(q) };
           e.currentTarget.setPointerCapture(e.pointerId);
         }}
         onPointerMove={(e) => {
@@ -463,12 +522,22 @@ function PlotMap(props: {
           }
           if (!d.moved && Math.hypot(q.x - d.x, q.y - d.y) < 5) return;
           d.moved = true;
+          if (d.house)
+            return setShift({ x: (q.x - d.x) / d.view.scale, y: (q.y - d.y) / d.view.scale });
           setManual({ ...d.view, x: d.view.x + q.x - d.x, y: d.view.y + q.y - d.y });
         }}
         onPointerUp={(e) => {
           const d = drag.current;
           drag.current = null;
-          if (!d || d.moved) return;
+          if (d?.house && d.moved && shift) {
+            const by = { x: Math.round(shift.x), y: Math.round(shift.y) };
+            setShift(null);
+            // pozemek zůstane na obrazovce na místě, posune se jen dům
+            if (props.onMove(by.x, by.y))
+              setManual({ ...view, x: view.x + by.x * view.scale, y: view.y + by.y * view.scale });
+            return;
+          }
+          if (!d || d.moved || props.moving) return;
           const q = toWorld(view, at(e));
           if (drawing) {
             // při kreslení se výřez nesmí pod rukou pohnout
@@ -483,7 +552,10 @@ function PlotMap(props: {
             el ? ({ list: el.dataset['plotList'], id: el.dataset['plotId'] } as Picked) : null,
           );
         }}
-        onPointerCancel={() => (drag.current = null)}
+        onPointerCancel={() => {
+          drag.current = null;
+          setShift(null);
+        }}
       >
         <g transform={`translate(${view.x} ${view.y}) scale(${view.scale})`}>
           {plot.boundary.length > 2 && (
@@ -491,6 +563,7 @@ function PlotMap(props: {
               {...on({ list: 'boundary', id: 'boundary' })}
               points={line(plot.boundary)}
               fill="#eef4e8"
+              fillOpacity={online ? 0.25 : 1}
               stroke="#b4232a"
               strokeWidth={px * 2}
               strokeDasharray={`${px * 12} ${px * 4} ${px * 2} ${px * 4}`}
@@ -540,9 +613,19 @@ function PlotMap(props: {
               />
             ),
           )}
-          {house.map((o, i) => (
-            <polygon key={i} points={line(o)} fill="#8a98a5" pointerEvents="none" />
-          ))}
+          <g
+            data-testid="plot-house"
+            transform={shift ? `translate(${shift.x} ${shift.y})` : undefined}
+            pointerEvents="none"
+          >
+            {house.map((o, i) => (
+              <polygon
+                key={i}
+                points={line(o)}
+                fill={props.moving ? '#087fc2' : online ? '#1f3a5f' : '#8a98a5'}
+              />
+            ))}
+          </g>
           {plot.breaks.map((b) => (
             <polyline
               key={b.id}
@@ -609,6 +692,19 @@ function PlotMap(props: {
       {!house.length && !plot.boundary.length && !draft.length && (
         <p className="base-empty">{props.empty}</p>
       )}
+      <div className="plot-base-pick">
+        <SelectField
+          label=""
+          ariaLabel={t('plot.online.label')}
+          testId="plot-base-select"
+          value={base}
+          options={BASES.map((b) => [b, t('plot.online.' + b)])}
+          onChange={(v) => props.onBase(v as Base)}
+        />
+        {base !== 'none' && (
+          <small role="status">{t(geo ? 'plot.online.sent' : 'plot.online.needPlace')}</small>
+        )}
+      </div>
       <div className="plot-zoom">
         <button aria-label={t('plot.zoomOut')} onClick={() => zoom(0.8)}>
           −

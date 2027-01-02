@@ -1262,7 +1262,12 @@ export const actions: Action[] = [
     'Zadat pozemek, terén, zpevněné plochy a okolí domu',
     'Stavba → Pozemek',
     '',
-    { 'Ribbon.tsx': ['plot.title'], 'editor/PlotWorkspace.tsx': ['*'] },
+    {
+      'Ribbon.tsx': ['plot.title'],
+      'editor/PlotWorkspace.tsx': ['*'],
+      'editor/PlotSurvey.tsx': ['*'],
+      'editor/plot-base.tsx': ['*'],
+    },
     'plot',
     'Pozemek a terén',
   ),

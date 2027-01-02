@@ -760,6 +760,7 @@ const projectFields = {
   schemaVersion: false,
   diary: false,
   site: false,
+  georef: false,
   inspections: false,
   siteCosts: false,
   siteStages: false,
@@ -862,6 +863,13 @@ function changes(before: Project, after: Project, undoing = false) {
       id: before.id,
       before: before.site?.log.length ?? 0,
       after: after.site?.log.length ?? 0,
+    });
+  if (before.georef !== after.georef)
+    diff.push({
+      entity: 'georef',
+      id: before.id,
+      before: before.georef ?? null,
+      after: after.georef ?? null,
     });
   for (const key of [
     'diary',

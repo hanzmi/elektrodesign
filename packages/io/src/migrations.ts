@@ -684,6 +684,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
   90: (raw) => ({ ...raw, schemaVersion: 91 }),
   // v92: místní odpory potrubí z tvarovek jsou nepovinné, bez nich platí násobek
   91: (raw) => ({ ...raw, schemaVersion: 92 }),
+  // v93: poloha pozemku na mapě je nepovinná
+  92: (raw) => ({ ...raw, schemaVersion: 93 }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

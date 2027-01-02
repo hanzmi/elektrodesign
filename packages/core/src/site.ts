@@ -10,6 +10,7 @@ export const PRIVATE_FIELDS = [
   'diary',
   'invoices',
   'site',
+  'georef',
   'inspections',
   'siteCosts',
   'siteStages',

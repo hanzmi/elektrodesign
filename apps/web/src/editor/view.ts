@@ -16,8 +16,8 @@ export const toWorld = (v: View, px: Point): Point => ({
 });
 
 /** Zoom kolem bodu (kolečko myši, pinch). */
-export function zoomAt(v: View, px: Point, factor: number): View {
-  const scale = Math.min(5, Math.max(0.005, v.scale * factor));
+export function zoomAt(v: View, px: Point, factor: number, min = 0.005): View {
+  const scale = Math.min(5, Math.max(min, v.scale * factor));
   const w = toWorld(v, px);
   return { scale, x: px.x - w.x * scale, y: px.y - w.y * scale };
 }
