@@ -6,7 +6,7 @@ import {
   type SurfaceType,
   surfaceLooks,
 } from '@ed/core';
-import type { Solid } from './building-model';
+import type { Solid, SolidKind } from './building-model';
 import { applyPlacement } from './calibration';
 import { type WallFace, finishQuantities } from './finishes';
 import { pointInPolygon, signedArea } from './polygon';
@@ -41,6 +41,8 @@ export interface VisualPatch {
   /** Nejkonkrétnější plocha, které jde přiřadit materiál; u skla a panelů chybí. */
   target: SurfaceTarget | null;
   look: SurfaceLook;
+  /** Těleso, ze kterého plocha vznikla; jen u základů a stropů. */
+  solid?: SolidKind;
   /** Tvar doplněný jen pro obraz, třeba štít pod střechou. */
   schematic?: true;
   /** Okolí, které nemá vrhat stín na dům. */
@@ -120,6 +122,7 @@ interface Meta {
   type: VisualType;
   /** Od nejkonkrétnějšího přiřazení k typu. */
   chain: SurfaceTarget[];
+  solid?: SolidKind;
   schematic?: true;
   noShadow?: true;
 }
@@ -138,6 +141,7 @@ function build(p: Project): VisualScene {
         type: m.type,
         target: m.chain[0] ?? null,
         look: look(m.chain),
+        ...(m.solid && { solid: m.solid }),
         ...(m.schematic && { schematic: true as const }),
         ...(m.noShadow && { noShadow: true as const }),
         positions: [],
@@ -179,7 +183,8 @@ function build(p: Project): VisualScene {
       const sides = s.kind !== 'floorLayer';
       const row = patch({
         ...meta,
-        key: 'structure:' + s.floorId,
+        key: `structure:${s.kind}:${s.floorId}`,
+        solid: s.kind,
         sourceId: s.floorId,
         type: 'facade',
         chain: [typeTarget('facade')],
@@ -189,7 +194,10 @@ function build(p: Project): VisualScene {
     }
     const type = s.kind === 'stair' ? 'stair' : 'foundation';
     prism(
-      patch({ ...meta, key: `${type}:${s.sourceId}`, type, chain: [typeTarget(type)] }),
+      patch({
+        ...{ ...meta, key: `${s.kind}:${s.sourceId}`, type, solid: s.kind },
+        chain: [typeTarget(type)],
+      }),
       s.polygon,
       s.holes,
       s.z0,

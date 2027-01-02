@@ -1,5 +1,5 @@
-import type { Id } from '@ed/core';
-import type { HiddenLayer } from '@ed/electrical';
+import type { BuildPart, Id } from '@ed/core';
+import type { BuildMoment, HiddenLayer } from '@ed/electrical';
 import { WALK, type WalkBlock, absoluteTime } from '@ed/geometry';
 import { create } from 'zustand';
 import { useProjectStore } from '../store';
@@ -35,6 +35,11 @@ export const FINISHED: HiddenView = {
   ...{ layers: [], opacity: 1, finishes: true, furniture: true },
   ...{ sectionMm: null, picked: null, isolate: false },
 };
+/** Místo v čase stavby a části, které jsou dočasně odkryté. */
+export interface BuildSel {
+  at: BuildMoment;
+  lifted: readonly BuildPart[];
+}
 export interface VisualState {
   /** day = slunce a obloha, lamps = jen svítidla, lux = mapa osvětlenosti na plochách. */
   light: 'day' | 'lamps' | 'lux';
@@ -49,6 +54,8 @@ export interface VisualState {
   /** Ovladač vybraný kliknutím ve scéně. */
   controller: Id | null;
   hidden: HiddenView;
+  /** null = hotový dům. */
+  build: BuildSel | null;
   /** Okamžik scény. Neukládá se do projektu, takže nemění historii ani výkaz. */
   utcMs: number;
   exposure: number;
@@ -73,7 +80,7 @@ const start = () =>
 export const useVisualState = create<VisualState>()((set) => ({
   ...{ light: 'day', camera: 'orbit', walker: null, walkBlock: null },
   ...{ eyeMm: WALK.eyeMm, fovDeg: 70, speedMs: 1.4 },
-  ...{ control: false, controller: null, hidden: FINISHED },
+  ...{ control: false, controller: null, hidden: FINISHED, build: null },
   utcMs: start(),
   exposure: 1,
   backend: 'webgl',
@@ -92,5 +99,6 @@ useProjectStore.subscribe((s, before) => {
   if (s.project.id !== before.project.id)
     useVisualState.setState({
       ...{ camera: 'orbit', walker: null, walkBlock: null, controller: null, hidden: FINISHED },
+      build: null,
     });
 });

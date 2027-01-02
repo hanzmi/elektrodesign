@@ -173,3 +173,27 @@
   padding: 0;
   margin: 0;
 }
+.visual-card .build-steps {
+  margin: 8px 0;
+  padding: 0 0 0 22px;
+}
+.visual-card .build-steps li {
+  display: list-item;
+}
+.build-steps small {
+  display: block;
+}
+.build-steps li[data-built='false'] {
+  opacity: 0.7;
+}
+.build-plan-step {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  min-width: 0;
+}
+.build-plan-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 4px 12px;
+}

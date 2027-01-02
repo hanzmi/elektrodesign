@@ -94,6 +94,7 @@ const SETTINGS: Record<Exclude<keyof Project, Maps | 'catalogItems'>, BomTrade |
   stairs: 'construction',
   ifcModel: 'construction',
   visual: 'construction',
+  buildPlan: 'construction',
   plot: 'construction',
   drawings: 'construction',
   energy: 'electrical',

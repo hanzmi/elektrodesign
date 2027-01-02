@@ -888,6 +888,20 @@ export const features = {
       limit: z.int().min(1).max(200).default(50),
     }),
   },
+  build_timeline: {
+    mode: 'read',
+    description:
+      'Stavba v čase: kroky od terénu po dokončení, co v kterém vznikne a co zkontrolovat před zakrytím. Nic neukládá, součet total je v každém okamžiku stejný. at = okamžik: step = po dokončení kroku s pořadím index (−1 = před začátkem), day = konec dne podle termínů, actual = jen kroky označené za hotové. Bez at jen přehled. built = hotové kroky, current = probíhající nebo poslední hotový, check = kroky, které další zakryje, undated = bez termínu, nikdy se neberou za hotové. state documented = hotovo se zápisem v deníku, done = označeno bez zápisu, active, planned, undated. amount a total: pieces ks, lengthM m, volumeM3 m³. unassigned = prvky mimo kroky. conflicts = termíny proti pořadí. Termíny a stav se vrátí jen se souhlasem k deníku (schedule true). Mění příkaz build.savePlan { plan: { steps, moves } | null } přes preview_edit, null vrátí výchozí; termíny patří etapám.',
+    schema: z.strictObject({
+      at: z
+        .discriminatedUnion('kind', [
+          z.strictObject({ kind: z.literal('step'), index: z.int().min(-1).max(59) }),
+          z.strictObject({ kind: z.literal('day'), day: z.iso.date() }),
+          z.strictObject({ kind: z.literal('actual') }),
+        ])
+        .optional(),
+    }),
+  },
   equipment_check: {
     mode: 'read',
     description:
