@@ -1,6 +1,8 @@
 import { type Id, type Project, assignSurface, execute } from '@ed/core';
 import {
+  type ModelInstance,
   type VisualPatch,
+  type VisualScene,
   type Xyz,
   missingTextures,
   projectSun,
@@ -13,6 +15,8 @@ import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { useTranslation } from 'react-i18next';
 import {
   type DirectionalLight,
+  Matrix4,
+  type InstancedMesh,
   type PerspectiveCamera,
   type Texture,
   Vector3,
@@ -22,6 +26,7 @@ import { useProjectStore } from '../store';
 import { SunPanel } from './SunPanel';
 import { type SurfaceDraft, VisualPanel } from './VisualPanel';
 import { VisualViews } from './VisualViews';
+import { type ModelMesh, disposeMeshes, sceneMatrix, storedMeshes } from './model-three';
 import { useVisualState } from './visual-state';
 import {
   type Batch,
@@ -89,18 +94,30 @@ export default function Visual3D({
   const stage = useRef<Stage | null>(null);
   const next = useMemo(() => withDraft(p, draft), [p, draft]);
   const scene = useMemo(() => visualScene(next), [next]);
+  const models = useModels(scene, assets);
   const origin = useMemo(() => sceneCentre(scene), [scene]);
   const patches = useMemo(() => {
     const top = p.floors[floorId];
     return scene.patches.filter((x) => {
       if (x.type === 'ceiling' && !view.ceilings) return false;
+      if (x.key.startsWith('object:')) return view.around;
+      if (x.key === 'terrain' || x.key.startsWith('area:')) return true;
+      if (x.type === 'furniture' && !view.furniture) return false;
       if (!view.open) return view.roof || !(x.type === 'roof' || x.type === 'pv');
       const f = p.floors[x.floorId];
       if (!f || !top || f.elevationMm > top.elevationMm) return false;
       if (x.type === 'roof' || x.type === 'pv' || x.key.startsWith('gable:')) return false;
       return !(f === top && (x.type === 'ceiling' || x.key.startsWith('structure:')));
     });
-  }, [scene, p.floors, floorId, view.open, view.roof, view.ceilings]);
+  }, [scene, p.floors, floorId, view.open, view.roof, view.ceilings, view.around, view.furniture]);
+  const instances = useMemo(() => {
+    const top = p.floors[floorId];
+    return scene.instances.filter(
+      (x) =>
+        view.furniture &&
+        (!view.open || p.floors[x.floorId]!.elevationMm <= (top?.elevationMm ?? Infinity)),
+    );
+  }, [scene, p.floors, floorId, view.open, view.furniture]);
   const list = useMemo(() => batches(patches, origin), [patches, origin]);
   useEffect(() => () => list.forEach((b) => b.geometry.dispose()), [list]);
   const textures = useTextures(next, assets);
@@ -136,6 +153,28 @@ export default function Visual3D({
           />
           {t('visual.roof')}
         </label>
+        {(p.plot?.objects.length ?? 0) > 0 && (
+          <label>
+            <input
+              type="checkbox"
+              data-testid="visual-around"
+              checked={view.around}
+              onChange={() => view.set({ around: !view.around })}
+            />
+            {t('visual.around')}
+          </label>
+        )}
+        {Object.keys(p.equipment).length > 0 && (
+          <label>
+            <input
+              type="checkbox"
+              data-testid="visual-furniture"
+              checked={view.furniture}
+              onChange={() => view.set({ furniture: !view.furniture })}
+            />
+            {t('visual.furniture')}
+          </label>
+        )}
         <label>
           <input
             type="checkbox"
@@ -190,6 +229,11 @@ export default function Visual3D({
           {t('visual.missingTextures', {
             list: missing.map((m) => `${m.material} (${m.texture})`).join(', '),
           })}
+        </p>
+      )}
+      {scene.instances.some((x) => !assets[x.assetId]) && (
+        <p role="status" data-testid="visual-missing-models">
+          {t('visual.missingModels')}
         </p>
       )}
       {error && (
@@ -260,6 +304,7 @@ export default function Visual3D({
               {list.map((b) => (
                 <Surface key={b.key} batch={b} textures={textures} onPick={pick} />
               ))}
+              <Models list={instances} models={models} origin={origin} />
               {selected && <Highlight patch={selected} origin={origin} />}
               <Ground z={(scene.groundMm - origin[1]) / METRE} radius={radius} />
             </Canvas>
@@ -291,6 +336,91 @@ export default function Visual3D({
       </div>
       <small>{t('visual.note')}</small>
     </div>
+  );
+}
+
+/** Každý model se připraví jednou; kusy se liší jen maticí. */
+function useModels(scene: VisualScene, assets: Record<string, Uint8Array>) {
+  const [ready, setReady] = useState<ReadonlyMap<string, ModelMesh[] | null>>(() => new Map());
+  const key = [...new Set(scene.instances.map((x) => x.assetId))]
+    .filter((id) => assets[id])
+    .sort()
+    .join('|');
+  useEffect(() => {
+    let live = true;
+    const made: ModelMesh[][] = [];
+    void Promise.all(
+      (key ? key.split('|') : []).map(async (id) => {
+        const list = await storedMeshes(assets[id]!);
+        if (list) {
+          if (live) made.push(list);
+          else disposeMeshes(list);
+        }
+        return [id, list] as const;
+      }),
+    ).then((rows) => live && setReady(new Map(rows)));
+    return () => {
+      live = false;
+      made.forEach(disposeMeshes);
+    };
+  }, [key]);
+  return ready;
+}
+function Models({
+  list,
+  models,
+  origin,
+}: {
+  list: readonly ModelInstance[];
+  models: ReadonlyMap<string, ModelMesh[] | null>;
+  origin: Xyz;
+}) {
+  const groups = new Map<string, ModelInstance[]>();
+  for (const x of list) {
+    const key = x.assetId + (isMirrored(x) ? ':z' : '');
+    groups.set(key, [...(groups.get(key) ?? []), x]);
+  }
+  return [...groups].flatMap(([id, rows]) =>
+    (models.get(rows[0]!.assetId) ?? []).map((m, i) => (
+      <Instances key={`${id}:${i}:${rows.length}`} mesh={m} rows={rows} origin={origin} />
+    )),
+  );
+}
+const FLIP = new Matrix4().makeScale(-1, 1, 1);
+const isMirrored = (x: ModelInstance) => new Matrix4().fromArray(x.matrix).determinant() < 0;
+function Instances({
+  mesh,
+  rows,
+  origin,
+}: {
+  mesh: ModelMesh;
+  rows: readonly ModelInstance[];
+  origin: Xyz;
+}) {
+  const ref = useRef<InstancedMesh>(null);
+  const flip = isMirrored(rows[0]!);
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    const m = ref.current;
+    if (!m) return;
+    rows.forEach((x, i) => {
+      const at = sceneMatrix(x.matrix, origin);
+      // zrcadlení nese celá síť, aby líce trojúhelníků zůstaly venku
+      m.setMatrixAt(i, flip ? FLIP.clone().multiply(at) : at);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    m.computeBoundingSphere();
+    invalidate();
+  });
+  return (
+    <instancedMesh
+      ref={ref}
+      args={[mesh.geometry, mesh.material, rows.length]}
+      scale={flip ? [-1, 1, 1] : 1}
+      castShadow
+      receiveShadow
+      dispose={null}
+    />
   );
 }
 
@@ -357,7 +487,7 @@ function Surface({
     <mesh
       geometry={batch.geometry}
       material={material}
-      castShadow={!glass}
+      castShadow={!glass && !batch.patches[0]!.noShadow}
       receiveShadow={!glass}
       dispose={null}
       onClick={(e) => {

@@ -3882,13 +3882,54 @@
     "cabinet": "Skříň",
     "bed": "Postel",
     "sofa": "Pohovka",
-    "elevation": "Výška nad podlahou pro stínění (mm)",
+    "elevation": "Horní hrana nad podlahou (mm)",
     "table": "Stůl",
     "rotate": "Otočit o 90°",
     "gap": "Odstup po všech stranách (mm)",
     "note": "Zóna je samostatná. Při přesunu nebo smazání vybavení zůstane na místě. Odstup ověřte podle projektu.",
     "zone": "Vytvořit ochrannou zónu",
-    "hint": "Vyberte typ v katalogu a kliknutím vložte jeden kus. Další kus stejného typu vložíte jen přes Ctrl + klik na volné místo."
+    "hint": "Vyberte typ v katalogu a kliknutím vložte jeden kus. Další kus stejného typu vložíte jen přes Ctrl + klik na volné místo.",
+    "chair": "Židle",
+    "desk": "Psací stůl",
+    "wallCabinet": "Horní skříňka",
+    "fridge": "Lednice",
+    "cooker": "Sporák",
+    "dishwasher": "Myčka",
+    "washer": "Pračka",
+    "toilet": "WC",
+    "appliances": "Spotřebiče",
+    "base": "Spodní hrana nad podlahou (mm)",
+    "onFloor": "na podlaze",
+    "name": "Název",
+    "kind": "Druh",
+    "model": "3D model",
+    "noModel": "Bez modelu",
+    "product": "Výrobek do rozpočtu",
+    "budgeted": "Kus je ve výkazu a rozpočtu.",
+    "visualOnly": "Jen ve výkresu a 3D. Do rozpočtu ho zařadíte zadáním výrobku.",
+    "room": "Místnost: {{name}}",
+    "noRoom": "Mimo místnosti",
+    "mirror": "Zrcadlit",
+    "group": "Spojit do sestavy",
+    "ungroup": "Rozpojit sestavu",
+    "links": "Přípojky a spotřebiče ({{n}})",
+    "linksHint": "Zaškrtněte, co k vybavení patří. Nový vývod ani spotřebič tím nevznikne.",
+    "issues_one": "{{count}} místo ke kontrole",
+    "issues_few": "{{count}} místa ke kontrole",
+    "issues_other": "{{count}} míst ke kontrole",
+    "noIssues": "Vybavení nikde nepřekáží.",
+    "issue": {
+      "overlap": "{{name}} zasahuje do: {{other}}",
+      "wall": "{{name}} zasahuje do stěny",
+      "door": "{{name}} brání otevření dveří {{other}}",
+      "zone": "{{name}} stojí v servisním odstupu {{other}}",
+      "socket": "{{name}} zakrývá zásuvku {{other}}"
+    },
+    "shape": {
+      "model": "podle obrysu modelu",
+      "box": "podle obálky"
+    },
+    "heightUnknown": "bez výšky, počítá se až ke stropu"
   },
   "floorDrawing": {
     "dialogTitle": "Výkres podlaží",
@@ -6589,7 +6630,8 @@
         "finishes": "omítka malba malování obklad dlažba podlaha sokl sádrokarton podhled strop povrchy výměry",
         "foundation": "základový pas deska beton výkop ztracené bednění síť štěrk základovka",
         "roof": "krov krokve krytina tašky hřeben okap štít sedlová valbová pultová plochá sklon úžlabí",
-        "stairs": "schodiště stupně stupnice podstupnice podesta zábradlí rameno výstup"
+        "stairs": "schodiště stupně stupnice podstupnice podesta zábradlí rameno výstup",
+        "plot": "terén hranice příjezd chodník terasa zahrada sousední stavba plot stromy sklon"
       },
       "wiring": {
         "topology": "schéma strom napájení",
@@ -6751,7 +6793,12 @@
       "equipment": {
         "paste": "Vložit kopii vybavení",
         "remove": "Smazat vybavení",
-        "save": "Uložit vybavení"
+        "save": "Uložit vybavení",
+        "move": "Posunout vybavení",
+        "turn": "Otočit vybavení",
+        "mirror": "Zrcadlit vybavení",
+        "group": "Změnit sestavu vybavení",
+        "link": "Propojit vybavení s přípojkami"
       },
       "floor": {
         "add": "Přidat podlaží",
@@ -7085,7 +7132,14 @@
         "removeView": "Odebrání pohledu",
         "saveSunPair": "Porovnání stínů",
         "removeSunPair": "Odebrání porovnání stínů",
-        "setPlace": "Poloha stavby a sever"
+        "setPlace": "Poloha stavby a sever",
+        "saveModel": "Uložit 3D model",
+        "removeModel": "Odebrat 3D model"
+      },
+      "plot": {
+        "setBoundary": "Změnit hranici pozemku",
+        "save": "Upravit pozemek",
+        "remove": "Odebrat prvek pozemku"
       }
     }
   },
@@ -7831,7 +7885,9 @@
       "tile": "Obklad",
       "paint": "Malba",
       "facade": "Fasáda",
-      "drywall": "Sádrokartonová příčka"
+      "drywall": "Sádrokartonová příčka",
+      "furniture": "Vybavení",
+      "outdoor": "Venkovní plochy a okolí"
     },
     "work": {
       "floor": "Pokládka podlahy",
@@ -11005,7 +11061,12 @@
       "ground": "Terén",
       "glass": "Sklo",
       "hardware": "Kování",
-      "pv": "Fotovoltaický panel"
+      "pv": "Fotovoltaický panel",
+      "paving": "Zpevněné a zelené plochy",
+      "furniture": "Vybavení",
+      "neighbour": "Okolní stavba",
+      "fence": "Plot nebo zeď",
+      "plant": "Zeleň"
     },
     "form": {
       "name": "Název",
@@ -11062,6 +11123,157 @@
       "marked": "První čas {{time}}. Nastavte druhý a porovnání uložte.",
       "savePair": "Uložit porovnání",
       "note": "Stíny jsou obrazové. Posouzení oslunění a denního osvětlení nenahrazují."
+    },
+    "around": "Okolní stavby a zeleň",
+    "furniture": "Vybavení",
+    "missingModels": "Části vybavení chybí soubor modelu. Nahrajte ho znovu v nabídce Vybavení → Vlastní 3D modely."
+  },
+  "models": {
+    "title": "Vlastní 3D modely ({{n}})",
+    "hint": "Nahrajte GLB, glTF s přílohami nebo ZIP. Nic se nestahuje z internetu, chybějící přílohy se vypíšou.",
+    "add": "Nahrát model",
+    "replace": "Vyměnit soubor",
+    "reading": "Načítám model…",
+    "failed": "Model se nepodařilo načíst.",
+    "inProject": "Ve stavbě",
+    "own": "Osobní knihovna v tomto prohlížeči",
+    "uses_one": "{{count}} kus",
+    "uses_few": "{{count}} kusy",
+    "uses_other": "{{count}} kusů",
+    "noFile": "Soubor modelu chybí, kusy se kreslí náhradním tvarem. Nahrajte ho znovu.",
+    "private": "Licence nedovoluje předání: do souboru stavby se nepřibalí, zůstane v osobní knihovně.",
+    "missing": "Chybí přílohy: {{list}}",
+    "place": "Vložit do výkresu",
+    "remove": "Odebrat ze stavby",
+    "use": "Použít ve stavbě",
+    "forget": "Smazat z knihovny",
+    "noName": "Zadejte název modelu.",
+    "noSpace": "V prohlížeči není místo na uložení modelu. Uvolněte ho, nebo model označte jako sdílitelný.",
+    "unit": "Jednotka souboru",
+    "units": {
+      "m": "metr (podle normy glTF)",
+      "cm": "centimetr",
+      "mm": "milimetr",
+      "in": "palec"
+    },
+    "up": "Osa nahoru",
+    "turn": "Otočit předek o 90° (teď {{deg}}°)",
+    "anchor": "Bod vložení",
+    "anchors": {
+      "centre": "Střed spodní hrany",
+      "back": "Střed zadní hrany",
+      "origin": "Počátek souboru"
+    },
+    "name": "Název",
+    "source": "Zdroj",
+    "licence": "Licence",
+    "shareable": "Licence dovoluje předat model dál v souboru stavby",
+    "triangles": "{{n}} trojúhelníků",
+    "affected_one": "Výměna změní {{count}} kus",
+    "affected_few": "Výměna změní {{count}} kusy",
+    "affected_other": "Výměna změní {{count}} kusů",
+    "save": "Uložit model",
+    "confirmReplace": "Vyměnit",
+    "preview": "Náhled modelu ve skutečném měřítku",
+    "previewNote": "Mřížka po 1 m. Modře obálka, červeně bod vložení, zelená šipka je předek.",
+    "notPacked": "Do souboru se kvůli licenci nepřibalily modely: {{list}}.",
+    "as": "Vložit jako"
+  },
+  "plot": {
+    "title": "Pozemek",
+    "tools": "Kreslení pozemku",
+    "map": "Situace pozemku",
+    "empty": "Začněte hranicí pozemku, nebo body terénu. Dům sem přijde z půdorysu.",
+    "hint": "Výšky se zadávají v milimetrech vůči ±0 domu. Terén se dopočítá jen mezi zadanými body, mimo ně se nic neodhaduje.",
+    "needHeight": "Nejdřív zadejte výšku bodu, pak klikněte do výkresu.",
+    "height": "Výška bodu (mm od ±0)",
+    "heightPlaceholder": "třeba −300",
+    "finish": "Dokončit",
+    "back": "Zpět o bod",
+    "edit": "Upravit",
+    "close": "Zavřít",
+    "fit": "Celý pozemek",
+    "zoomIn": "Přiblížit",
+    "zoomOut": "Oddálit",
+    "state": "Terén",
+    "states": {
+      "existing": "Stávající",
+      "designed": "Navržený"
+    },
+    "kind": "Druh",
+    "tool": {
+      "select": "Vybrat",
+      "boundary": "Hranice",
+      "points": "Výškový bod",
+      "breaks": "Terénní hrana",
+      "areas": "Plocha",
+      "profiles": "Trasa se sklonem",
+      "objects": "Okolí"
+    },
+    "new": {
+      "breaks": "Hrana {{n}}",
+      "profiles": "Trasa {{n}}"
+    },
+    "area": {
+      "drive": "Příjezd",
+      "path": "Chodník",
+      "terrace": "Terasa",
+      "lawn": "Trávník",
+      "planting": "Záhon",
+      "pool": "Bazén"
+    },
+    "object": {
+      "building": "Sousední stavba",
+      "wall": "Zeď",
+      "fence": "Plot",
+      "hedge": "Živý plot",
+      "tree": "Strom"
+    },
+    "warnings": "Co zkontrolovat",
+    "boundaryArea": "Pozemek v obryse {{m2}} m².",
+    "areas": "Plochy bez domu a překryvů",
+    "name": "Název",
+    "projected": "V průmětu",
+    "sloped": "Po svahu",
+    "noTerrain": "terén jen pod {{pct}} %",
+    "earth": "Proti stávajícímu terénu: výkop {{cut}} m³, násyp {{fill}} m³ na {{m2}} m² mimo dům.",
+    "profiles": "Trasy po úsecích",
+    "noSlope": "svislý skok {{mm}} mm",
+    "points": "Body ({{n}})",
+    "coord": {
+      "x": "X (mm)",
+      "y": "Y (mm)",
+      "zMm": "Výška (mm)"
+    },
+    "threshold": "Trasa končí u",
+    "noThreshold": "Bez návaznosti",
+    "door": "{{name}}, {{m}} m od konce",
+    "unnamedDoor": "dveře bez označení",
+    "product": "Výrobek do nákupu",
+    "productHint": "bez něj se do rozpočtu nepočítá",
+    "cut": "Vyříznout z terénu",
+    "layers": "Vrstvy",
+    "layerName": "Název vrstvy",
+    "layerMm": "Tloušťka (mm)",
+    "addLayer": "Přidat vrstvu",
+    "areaHint": "Objem vrstvy je plocha v průmětu krát svislá tloušťka.",
+    "objectHeight": "Výška (mm)",
+    "crown": "Průměr koruny (mm)",
+    "thickness": "Tloušťka (mm)",
+    "base": "Pata (mm od ±0)",
+    "baseUnknown": "chybí terén",
+    "baseTerrain": "z terénu {{mm}}",
+    "castShadow": "Vrhá stín",
+    "centre": "Střed X {{x}} m, Y {{y}} m",
+    "issue": {
+      "fewPoints": "{{state}} terén: je potřeba aspoň tři body, které neleží v přímce.",
+      "duplicate": "{{state}} terén: na stejném místě jsou různé výšky ({{n}}×).",
+      "breaksCross": "{{state}} terén: terénní hrany se kříží v různé výšce ({{n}}×).",
+      "noBase": "{{name}}: pod objektem není terén, zadejte patu.",
+      "thresholdUp": "{{name}}: práh je o {{mm}} mm výš než konec trasy.",
+      "thresholdDown": "{{name}}: práh je o {{mm}} mm níž než konec trasy.",
+      "above": "{{name}}, bod {{n}}: trasa je {{mm}} mm nad terénem.",
+      "below": "{{name}}, bod {{n}}: trasa je {{mm}} mm pod terénem."
     }
   }
 }

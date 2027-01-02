@@ -41,6 +41,9 @@ import {
   pipeBill,
   type PipePrices,
   pvLayout,
+  plotReport,
+  equipmentRoomId,
+  distance,
   roofTakeoff,
   stairTakeoff,
   masonryQuantities,
@@ -77,7 +80,16 @@ export type BomTrade =
 export type LedPart = 'profile' | 'diffuser' | 'cap' | 'joint' | 'connector';
 
 /** Druh dokončovacího materiálu. Omítka i malba se pro stěny a strop kupuje společně. */
-export const FINISH_KINDS = ['floor', 'skirting', 'base', 'tile', 'paint', 'facade'] as const;
+export const FINISH_KINDS = [
+  'floor',
+  'skirting',
+  'base',
+  'tile',
+  'paint',
+  'facade',
+  'furniture',
+  'outdoor',
+] as const;
 export type FinishKind = (typeof FINISH_KINDS)[number];
 export const FINISH_KIND_OF: Record<FinishSlot | 'facade', FinishKind> = {
   facade: 'facade',
@@ -1183,6 +1195,41 @@ export function finishLines(p: Project): BomLine[] {
       : { id: roomId!, at: { kind: 'room', id: roomId! }, roomId, qty };
     add('finish:' + JSON.stringify([kind, name]), { group: 'finish', kind, name }, unit, source);
     add('work:finish:' + slot, { group: 'work', job: 'finish', slot }, unit, source);
+  }
+  // vybavení a venkovní plochy jen s výrobkem, který uživatel zařadil
+  const own = (
+    kind: FinishKind,
+    name: string,
+    unit: BomLine['unit'],
+    source: Omit<BomLineSource, 'missing'>,
+  ) => add('finish:' + JSON.stringify([kind, name]), { group: 'finish', kind, name }, unit, source);
+  for (const e of Object.values(p.equipment)) {
+    if (!e.product) continue;
+    const roomId = equipmentRoomId(p, e);
+    own('furniture', e.product, 'ks', {
+      ...{ id: e.id, roomId, qty: 1 },
+      at: roomId ? { kind: 'room', id: roomId } : { kind: 'floor', id: e.floorId },
+    });
+  }
+  const ground = p.floorOrder[0];
+  const report = plotReport(p);
+  if (ground && report && p.plot) {
+    const at = { kind: 'floor', id: ground } as const;
+    for (const a of p.plot.areas) {
+      const row = report.areas.find((x) => x.id === a.id);
+      if (!a.product || !row) continue;
+      const source = { id: a.id as Id, at, roomId: null };
+      own('outdoor', a.product, 'm²', { ...source, qty: row.slopedM2 ?? row.projectedM2 });
+      for (const l of row.layers) own('outdoor', l.name, 'm³', { ...source, qty: l.m3 });
+    }
+    for (const x of p.plot.objects) {
+      if (!x.product) continue;
+      const line = x.kind === 'fence' || x.kind === 'hedge' || x.kind === 'wall';
+      const m = x.points.slice(1).reduce((s, q, i) => s + distance(x.points[i]!, q), 0) / 1000;
+      own('outdoor', x.product, line ? 'm' : 'ks', {
+        ...{ id: x.id as Id, at, roomId: null, qty: line ? m : 1 },
+      });
+    }
   }
   const built = new Set<Id>();
   for (const { wallId, material, thickness, qty } of drywall) {

@@ -386,6 +386,8 @@ function ViewActions(props: { view: MainView }) {
 }
 
 const setProfession = (active: Profession) => useModules.setState({ active });
+/** Pohledy, které patří pod Stavbu. */
+const GROUND_VIEWS: MainView[] = ['ring', 'foundation', 'plot'];
 const ROUTING_VIEWS: MainView[] = ['topology', 'knx'];
 const ELECTRO_VIEWS: MainView[] = [
   'topology',
@@ -510,7 +512,7 @@ export function Ribbon(props: {
       mainView !== 'plan' &&
       (mainView === 'site'
         ? !siteOn
-        : disabled.includes(mainView === 'ring' || mainView === 'foundation' ? 'plan' : 'wiring'))
+        : disabled.includes(GROUND_VIEWS.includes(mainView) ? 'plan' : 'wiring'))
     ) {
       useProjectStore.setState({ mainView: 'plan', pick: null });
     }
@@ -536,7 +538,7 @@ export function Ribbon(props: {
   const area =
     mainView === 'plan'
       ? profession
-      : mainView === 'ring' || mainView === 'foundation'
+      : GROUND_VIEWS.includes(mainView)
         ? 'plan'
         : mainView === 'site'
           ? null
@@ -749,17 +751,16 @@ export function Ribbon(props: {
               homeViews
             ) : (
               <>
-                {building &&
-                  (!props.simple || mainView === 'ring' || mainView === 'foundation') && (
-                    <button
-                      type="button"
-                      data-testid="plan-plan"
-                      aria-pressed={plan}
-                      onClick={() => openArea('plan')}
-                    >
-                      {t('ribbon.draw')}
-                    </button>
-                  )}
+                {building && (!props.simple || GROUND_VIEWS.includes(mainView)) && (
+                  <button
+                    type="button"
+                    data-testid="plan-plan"
+                    aria-pressed={plan}
+                    onClick={() => openArea('plan')}
+                  >
+                    {t('ribbon.draw')}
+                  </button>
+                )}
                 {electro && !props.simple && (
                   <>
                     <button
@@ -799,6 +800,17 @@ export function Ribbon(props: {
                     onClick={() => runFunction('plan.foundation')}
                   >
                     {t('foundation.title')}
+                  </button>
+                )}
+                {building && (
+                  <button
+                    type="button"
+                    data-testid="open-plot"
+                    disabled={props.disabled}
+                    aria-pressed={mainView === 'plot'}
+                    onClick={() => runFunction('plan.plot')}
+                  >
+                    {t('plot.title')}
                   </button>
                 )}
                 {building && (

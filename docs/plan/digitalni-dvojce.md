@@ -55,3 +55,36 @@
 - Šířku a natočení výkresu sdílí s fotovoltaikou, délka a pásmo přibyly. Bez nich je výsledek označená
   ukázka. Poloha se nikam neposílá.
 - Stíny jsou obrazové, nejsou posouzením oslunění.
+
+## B3 · Vlastní 3D modely (#349)
+
+- Vstup je GLB, glTF s přílohami nebo ZIP. Vzdálené odkazy se nestahují, jen se vypíšou jako chybějící.
+  Soubor se přeuloží do jednoho GLB a uloží podle obsahu (SHA-256), stejný model je ve stavbě jednou.
+- Jednotka, osa nahoru, natočení předku a bod vložení se opravují v náhledu. Náhradní tvar má vždy
+  rozměr modelu, takže chybějící soubor výkres ani kontrolu nerozbije.
+- Model bez práva na předání zůstává v osobní knihovně prohlížeče. Do `.edc` ani do sdílené stavby
+  se nepřibalí a program to řekne.
+- Čteme vlastní čtečkou (`packages/io/src/glb.ts`) bez nové knihovny. Komprese Draco a Meshopt,
+  animace a kosti podporované nejsou, soubor se odmítne nebo se to vypíše.
+
+## B4 · Vybavení (#350)
+
+- Kus má místnost podle polohy, výšku paty, zrcadlení, sestavu a vazby na prvky. Přesun sestavy je
+  jeden krok a ID zůstávají.
+- Kontrola hlásí průnik kusů, stěnu, dráhu dveří, zónu a zakrytou zásuvku. U každého nálezu je, jestli
+  vychází z obrysu modelu, nebo jen z obálky. Kus bez výšky se bere až ke stropu. Nic se neposouvá samo.
+- Do rozpočtu jde jen kus, který má zadaný výrobek.
+
+## B5 · Pozemek (#351)
+
+- Obrazovka Stavba → Pozemek. Výšky jsou vůči ±0 domu, terén se počítá jen mezi zadanými body.
+- Navržený terén nahrazuje stávající uvnitř svého obrysu, stávající body drží okolí.
+- Plochy se počítají v průmětu po odečtení domu, výřezů a zpevněných ploch, šikmá plocha zvlášť a jen
+  když terén plochu celou pokrývá. Objem vrstev je průmět krát svislá tloušťka.
+
+| Přejímka                                 | Výsledek                        | Kde se hlídá                          |
+| ---------------------------------------- | ------------------------------- | ------------------------------------- |
+| 20 židlí, model 1 m                      | jedna síť, 20 poloh, 1 000 mm   | `glb.test.ts`, `furniture.spec.ts`    |
+| tři skříňky po 600 mm, kolize s dveřmi   | 1 800 mm, jeden krok, ID stejná | `equipment-check.test.ts`, stejný e2e |
+| 0,5 m na 10 m, opačný směr, nulová délka | 5 %, −5 %, svislý skok          | `plot.test.ts`, `plot.spec.ts`        |
+| 10 × 8 m s výřezem 2 × 3 m               | 74 m² v průmětu                 | `plot.test.ts`                        |

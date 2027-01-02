@@ -16,7 +16,7 @@ import { openPlanMenu } from './ObjectMenu';
 import { useBulkStore } from '../bulkEdit';
 import { openPlanDetail, planActions, removeObjects, selectedTargets } from '../objectActions';
 import { Clearances, EquipmentHandles, alignEdges, clearanceAreas } from './EquipmentHandles';
-import type { Equipment } from '@ed/core';
+import { type Equipment, moveEquipment, withGroups } from '@ed/core';
 import { Furniture } from './Furniture';
 import {
   type AnchorPlacement,
@@ -44,6 +44,9 @@ import {
   translatedEquipment,
   alignEquipment,
   equipmentCollisions,
+  equipmentIssues,
+  equipmentOutline,
+  doorSwings,
   saveEquipment,
   saveProtection,
   addRoom,
@@ -236,6 +239,7 @@ export function Editor(props: {
     repeatDevice,
     equipmentKind,
     placingEquipment,
+    placingModel,
     placementTool,
     equipmentIds,
     zoneShape,
@@ -494,13 +498,31 @@ export function Editor(props: {
         : equipmentCollisions(project, movingItem)
       : null;
   const [equipmentDraft, setEquipmentDraft] = useState<Equipment | null>(null);
+  const found = useMemo(
+    () =>
+      tool === 'equipment' && floorId
+        ? equipmentIssues(project, floorId, (d) => byCode.get(d.catalogCode)?.category === 'socket')
+        : [],
+    [tool, floorId, project, byCode],
+  );
   function alignBox(box: Point & Pick<Equipment, 'widthMm' | 'heightMm'>, shift: boolean) {
     return settings.snapping && !shift
       ? alignEdges(box, project, floorId, Math.min(150, tolMm))
       : { x: box.x, y: box.y, lockX: false, lockY: false };
   }
+  /** Obrys vkládaného kusu; model se staví svým bodem vložení. */
+  function stamp(pt: Point, byAnchor = false) {
+    const m = placingModel && project.visual?.models?.find((x) => x.id === placingModel);
+    if (!m) return footprint(equipmentKind, pt);
+    const at = byAnchor ? m.anchorMm : { x: m.widthMm / 2, y: m.depthMm / 2 };
+    return {
+      ...{ kind: equipmentKind, widthMm: m.widthMm, heightMm: m.depthMm },
+      ...{ x: pt.x - at.x, y: pt.y - at.y, modelId: m.id, elevationMm: m.heightMm },
+      name: m.name.slice(0, 80),
+    };
+  }
   function equipmentCenter(pt: Point, shift: boolean) {
-    const box = footprint(equipmentKind, pt);
+    const box = stamp(pt, true);
     const pos = alignBox(box, shift);
     return { x: pos.x + box.widthMm / 2, y: pos.y + box.heightMm / 2 };
   }
@@ -1668,7 +1690,7 @@ export function Editor(props: {
         dispatch(
           saveEquipment({
             floorId,
-            ...footprint(equipmentKind, equipmentCenter(pt, e.evt.shiftKey)),
+            ...stamp(equipmentCenter(pt, e.evt.shiftKey)),
           }),
         );
         if (!useProjectStore.getState().commandError)
@@ -2330,7 +2352,9 @@ export function Editor(props: {
                     if (selectable) setTool('equipment');
                     useProjectStore.setState({
                       placingEquipment: false,
-                      equipmentIds: equipmentIds.includes(e.id) ? equipmentIds : [e.id],
+                      equipmentIds: equipmentIds.includes(e.id)
+                        ? equipmentIds
+                        : withGroups(project, [e.id]),
                     });
                     openPlanMenu({ x: ev.evt.clientX, y: ev.evt.clientY });
                   }}
@@ -2345,13 +2369,15 @@ export function Editor(props: {
                         ? equipmentIds.includes(e.id)
                           ? equipmentIds.filter((id) => id !== e.id)
                           : [...equipmentIds, e.id]
-                        : [e.id],
+                        : withGroups(project, [e.id]),
                     });
                   }}
                   onDragStart={() =>
                     useProjectStore.setState({
                       placingEquipment: false,
-                      equipmentIds: equipmentIds.includes(e.id) ? equipmentIds : [e.id],
+                      equipmentIds: equipmentIds.includes(e.id)
+                        ? equipmentIds
+                        : withGroups(project, [e.id]),
                       commandError: null,
                     })
                   }
@@ -2390,18 +2416,45 @@ export function Editor(props: {
                       setCommandError(t('equipment.collisionRejected'));
                       return;
                     }
-                    if (items.length > 1)
-                      batch(
-                        items.map((item) => saveEquipment(item)),
-                        t('equipment.moveGroup'),
-                      );
-                    else dispatch(saveEquipment(next));
+                    dispatch(
+                      moveEquipment({
+                        ids: items.map((item) => item.id),
+                        dx: next.x - e.x,
+                        dy: next.y - e.y,
+                      }),
+                    );
                     if (useProjectStore.getState().commandError)
                       ev.target.position({ x: e.x, y: e.y });
                   }}
                 >
                   <Rect width={e.widthMm} height={e.heightMm} fill="transparent" />
-                  <Furniture kind={e.kind} w={e.widthMm} h={e.heightMm} turns={e.turns ?? 0} />
+                  <Furniture
+                    kind={e.kind}
+                    w={e.widthMm}
+                    h={e.heightMm}
+                    turns={e.turns ?? 0}
+                    mirrored={!!e.mirrored}
+                  />
+                  {e.modelId && (
+                    <Line
+                      listening={false}
+                      closed
+                      points={equipmentOutline(project, e).flatMap((q) => [q.x - e.x, q.y - e.y])}
+                      stroke="#087fc2"
+                      strokeWidth={px(1)}
+                      dash={[px(5), px(3)]}
+                    />
+                  )}
+                  {found.some((i) => i.equipmentId === e.id || i.otherId === e.id) && (
+                    <Rect
+                      listening={false}
+                      width={e.widthMm}
+                      height={e.heightMm}
+                      stroke="#d1342f"
+                      strokeWidth={px(2.5)}
+                      fill="#d1342f1f"
+                    />
+                  )}
                   {equipmentIds.includes(e.id) && tool === 'equipment' && (
                     <Rect
                       listening={false}
@@ -2422,6 +2475,21 @@ export function Editor(props: {
                   )}
                 </Group>
               ))}
+            {found
+              .filter((i) => i.kind === 'door')
+              .flatMap((i) =>
+                doorSwings(project, project.openings[i.otherId]!).map((s, k) => (
+                  <Line
+                    key={i.equipmentId + i.otherId + k}
+                    listening={false}
+                    closed
+                    points={s.polygon.flatMap((q) => [q.x, q.y])}
+                    stroke="#d1342f"
+                    strokeWidth={px(1.5)}
+                    fill="#d1342f26"
+                  />
+                )),
+              )}
             {equipmentDraft && selectedEquipment === equipmentDraft.id && tool === 'equipment' && (
               <Group listening={false} x={equipmentDraft.x} y={equipmentDraft.y}>
                 <Furniture
@@ -2448,16 +2516,11 @@ export function Editor(props: {
               placingEquipment &&
               cursor &&
               !(selectedEquipment && project.equipment[selectedEquipment]?.floorId === floorId) && (
-                <Group
-                  listening={false}
-                  opacity={0.65}
-                  x={footprint(equipmentKind, cursor).x}
-                  y={footprint(equipmentKind, cursor).y}
-                >
+                <Group listening={false} opacity={0.65} x={stamp(cursor).x} y={stamp(cursor).y}>
                   <Furniture
                     kind={equipmentKind}
-                    w={footprint(equipmentKind, cursor).widthMm}
-                    h={footprint(equipmentKind, cursor).heightMm}
+                    w={stamp(cursor).widthMm}
+                    h={stamp(cursor).heightMm}
                   />
                 </Group>
               )}

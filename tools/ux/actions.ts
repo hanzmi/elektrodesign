@@ -1180,7 +1180,26 @@ export const actions: Action[] = [
     'Vizualizace, materiály a slunce',
   ),
 
+  a(
+    'plot.edit',
+    'Zadat pozemek, terén, zpevněné plochy a okolí domu',
+    'Stavba → Pozemek',
+    '',
+    { 'Ribbon.tsx': ['plot.title'], 'editor/PlotWorkspace.tsx': ['*'] },
+    'plot',
+    'Pozemek a terén',
+  ),
+
   // Vybavení a zóny
+  a(
+    'equipment.model',
+    'Nahrát vlastní 3D model a vložit ho do výkresu',
+    'Stavba → Vybavení → Vlastní 3D modely',
+    'Půdorys → Vybavení → Vlastní 3D modely',
+    { 'editor/ModelLibrary.tsx': ['*'] },
+    'furniture',
+    GEAR,
+  ),
   a(
     'equipment.add',
     'Vložit vybavení a nábytek',

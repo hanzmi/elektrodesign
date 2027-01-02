@@ -830,9 +830,11 @@ export const features = {
   visual_check: {
     mode: 'read',
     description:
-      'Vizualizace stavby bez ovládání obrazovky. view: surfaces = plochy scény s materiálem, odkud ho mají (from: face = líc stěny, roof = jedna střecha, room = místnost, type = typ plochy, null = výchozí barva), target pro příkaz visual.assign a areaM2 obrazu; faces = líce stěn s čistou plochou bez otvorů a ostění (roomId null = fasáda) a výrobkem; materials = materiály, přiřazení a jejich textury; views = uložené kamery a porovnání stínů; scene = revize, rozměry a počet trojúhelníků; sun = poloha Slunce pro at (ISO s pásmem) nebo date a time v místním čase stavby. Sun vrací i vstupy setup, sample = údaje nahrazené ukázkou, note gap a twice u změny času, direction je směr ke Slunci v osách x doprava, y nahoru, z dolů po výkresu a shadowMm délka stínu tyče poleMm na rovině; nejde o posouzení oslunění. Materiál je jen vzhled a výkaz nemění, výkaz mění product ve visual.assign. Dopad na cenu před uložením vrací preview_edit v impact.purchase. Poloha a sever: visual.setPlace.',
+      'Vizualizace stavby bez ovládání obrazovky. view: surfaces = plochy scény s materiálem, odkud ho mají (from: face = líc stěny, roof = jedna střecha, room = místnost, type = typ plochy, null = výchozí barva), target pro příkaz visual.assign a areaM2 obrazu; faces = líce stěn s čistou plochou bez otvorů a ostění (roomId null = fasáda) a výrobkem; materials = materiály, přiřazení a jejich textury; models = vlastní 3D modely s rozměry v mm, zdrojem, licencí, chybějícími přílohami a kusy, které je používají; views = uložené kamery a porovnání stínů; scene = revize, rozměry a počet trojúhelníků; sun = poloha Slunce pro at (ISO s pásmem) nebo date a time v místním čase stavby. Sun vrací i vstupy setup, sample = údaje nahrazené ukázkou, note gap a twice u změny času, direction je směr ke Slunci v osách x doprava, y nahoru, z dolů po výkresu a shadowMm délka stínu tyče poleMm na rovině; nejde o posouzení oslunění. Materiál je jen vzhled a výkaz nemění, výkaz mění product ve visual.assign. Dopad na cenu před uložením vrací preview_edit v impact.purchase. Poloha a sever: visual.setPlace.',
     schema: z.strictObject({
-      view: z.enum(['surfaces', 'faces', 'materials', 'views', 'scene', 'sun']).default('surfaces'),
+      view: z
+        .enum(['surfaces', 'faces', 'materials', 'models', 'views', 'scene', 'sun'])
+        .default('surfaces'),
       at: z.iso.datetime({ offset: true }).optional(),
       date: z.iso.date().optional(),
       time: z
@@ -840,6 +842,29 @@ export const features = {
         .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
         .optional(),
       poleMm: z.number().positive().max(1_000_000).default(2000),
+      offset: z.int().nonnegative().default(0),
+      limit: z.int().min(1).max(200).default(50),
+    }),
+  },
+  equipment_check: {
+    mode: 'read',
+    description:
+      'Vybavení a nábytek. view: issues = nálezy, nic neposouvají: overlap = překryv dvou kusů, wall = zásah do stěny, door = kus v dráze dveří, zone = zásah do zóny vany nebo sprchy, socket = kus zakrývá zásuvku; otherId = druhý prvek, shape = model (obrys modelu) nebo box (jen obálka, skutečný tvar může být menší), heightUnknown = chybí výška, proto se počítá celý prostor nad podlahou. items = kusy s místností, obrysem v mm podlaží a tvarem. Souřadnice x, y jsou levý horní roh obálky v mm, baseMm pata a elevationMm horní hrana nad podlahou. Mění příkazy equipment.save, move (ids, dx, dy), turn, mirror, group (group null zruší sestavu), link (linkedIds spojí kus se zařízením, prvkem nebo zásuvkou) a remove přes preview_edit. Do nákupu jde jen kus s výrobkem product.',
+    schema: z.strictObject({
+      view: z.enum(['issues', 'items']).default('issues'),
+      floorId: z.string().max(40).optional(),
+      offset: z.int().nonnegative().default(0),
+      limit: z.int().min(1).max(200).default(50),
+    }),
+  },
+  plot_check: {
+    mode: 'read',
+    description:
+      'Pozemek a terén, souřadnice v mm projektu a výšky vůči ±0. view: report = plocha pozemku, areas = plochy po odečtení domu, výřezů a zpevněných ploch (projectedM2 v průmětu, slopedM2 po svahu nebo null, když terén plochu celou nepokrývá, coveredPct = podíl na terénu, layers = objem vrstev z průmětu a svislé tloušťky), earth = výkop a násyp mezi stávajícím a navrženým terénem mimo dům, profiles = sklony úseků v % ve směru trasy, thresholdMm = o kolik je práh výš než konec trasy, steps = body, kde trasa nesedí s terénem, objects = pata objektů, issues = nejednoznačný terén; inputs = zadané hodnoty; terrain = trojúhelníky terénu state po stránkách a výška v bodě at (null mimo zadané body). Mění příkazy plot.setBoundary, plot.save a plot.remove přes preview_edit. Do nákupu jde jen plocha a objekt s výrobkem product.',
+    schema: z.strictObject({
+      view: z.enum(['report', 'inputs', 'terrain']).default('report'),
+      state: z.enum(['existing', 'designed', 'surface']).default('surface'),
+      at: z.strictObject({ x: z.number(), y: z.number() }).optional(),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
     }),

@@ -4,6 +4,10 @@
 
 **Vizualizace domu.** Stavba → 3D → Vizualizace ukáže dům s materiály, oblohou a stíny. Kliknutím na stěnu, podlahu nebo střechu změníte vzhled nebo výrobek a rozdíl v ceně uvidíte dřív, než změnu použijete. Vzorek má skutečný rozměr a ukládá se do souboru stavby. Posuvníkem nastavíte datum a hodinu a porovnáte stíny ve dvou časech. Pohled jde uložit a stáhnout jako PNG. Obraz je ilustrativní a neposuzuje oslunění. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Vlastní nábytek ve 3D.** Stavba → Vybavení → Vlastní 3D modely načte soubor GLB, glTF nebo ZIP ve skutečných rozměrech. Kusy jde spojit do sestavy, zrcadlit a přejmenovat a přibyly spotřebiče, židle, stůl a toaleta. Aplikace ukáže, co brání dveřím, zasahuje do stěny nebo zakrývá zásuvku.
+
+**Pozemek.** Stavba → Pozemek: hranice, výškové body, příjezd, terasa, trávník, sousední stavby, ploty a stromy. Spočítá sklony tras, plochy, výkop a násyp a okolí ukáže i se stíny ve vizualizaci. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 ## Prosinec 2026
 
 **ElektroDesign se mění na Stavonaut.** Aplikace má nový název, logo a barvy.

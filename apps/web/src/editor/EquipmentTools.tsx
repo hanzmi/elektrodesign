@@ -6,9 +6,9 @@ import {
   DeleteRegular,
   SquareMultipleRegular,
   ArrowRotateClockwiseRegular,
+  FlipHorizontalRegular,
 } from '@fluentui/react-icons';
 import type { Point } from '@ed/core';
-import { useProjectStore } from '../store';
 import { equipmentAction } from './equipmentActions';
 import { type Box, placeToolbar } from './toolbarPlacement';
 
@@ -30,7 +30,6 @@ export function EquipmentTools({
   height: number;
 }) {
   const { t } = useTranslation();
-  const equipmentIds = useProjectStore((s) => s.equipmentIds);
   const commands = device
     ? [
         ...(!device.single
@@ -53,10 +52,11 @@ export function EquipmentTools({
       ]
     : [
         { key: 'rotate', label: t('equipment.rotate'), icon: ArrowRotateClockwiseRegular },
+        { key: 'mirror', label: t('equipment.mirror'), icon: FlipHorizontalRegular },
         { key: 'c', label: t('equipment.copy'), icon: CopyRegular },
         { key: 'd', label: t('equipment.duplicate'), icon: SquareMultipleRegular },
         { key: 'delete', label: t('action.delete'), icon: DeleteRegular },
-      ].filter((cmd) => cmd.key !== 'rotate' || equipmentIds.length === 1);
+      ];
   const xs = points.map((p) => p.x),
     ys = points.map((p) => p.y);
   const left = Math.min(...xs),

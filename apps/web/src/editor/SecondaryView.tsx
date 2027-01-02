@@ -10,6 +10,7 @@ const foundations = lazy(() =>
 const views = {
   foundation: foundations,
   earthing: foundations,
+  plot: lazy(() => import('./PlotWorkspace').then((m) => ({ default: m.PlotWorkspace }))),
   ring: lazy(() => import('./RingReport').then((m) => ({ default: m.RingReport }))),
   topology: lazy(() => import('./Topology').then((m) => ({ default: m.Topology }))),
   circuits: lazy(() => import('./CircuitsView').then((m) => ({ default: m.CircuitsView }))),
@@ -57,4 +58,5 @@ export const AlarmView = () => <SecondaryView view="alarm" />;
 export const FoundationView = ({ view }: { view: 'foundation' | 'earthing' }) => (
   <SecondaryView view={view} />
 );
+export const PlotView = () => <SecondaryView view="plot" />;
 export const RingView = () => <SecondaryView view="ring" />;

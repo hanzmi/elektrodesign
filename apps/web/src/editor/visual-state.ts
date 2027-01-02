@@ -18,6 +18,9 @@ export interface VisualState {
   background: boolean;
   roof: boolean;
   ceilings: boolean;
+  /** Okolní stavby, ploty a zeleň; jen obraz a stín. */
+  around: boolean;
+  furniture: boolean;
   /** Odkrýt zvolené podlaží shora. */
   open: boolean;
   stats: VisualStats | null;
@@ -36,6 +39,8 @@ export const useVisualState = create<VisualState>()((set) => ({
   background: true,
   roof: true,
   ceilings: true,
+  around: true,
+  furniture: true,
   open: false,
   stats: null,
   set: (v) => set(v),

@@ -45,3 +45,6 @@ export { type MergeConflict, type Merged, mergeProjects } from './merge';
 export * from './share-parts';
 export * from './ifc-model';
 export * from './visual';
+export * from './models';
+export * from './plot';
+export * from './equipment';

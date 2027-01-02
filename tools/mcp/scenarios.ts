@@ -215,9 +215,22 @@ export const scenarios: Scenario[] = [
       'editor/EquipmentHandles.tsx',
       'editor/EquipmentTools.tsx',
       'editor/Furniture.tsx',
+      'editor/ModelLibrary.tsx',
+      'editor/ModelPreview.tsx',
+      'editor/model-three.ts',
+      'modelStore.ts',
     ],
-    tools: ['read_project_section'],
+    tools: ['read_project_section', 'equipment_check', 'visual_check', 'preview_edit'],
     commands: ['equipment.'],
+    inputs: {
+      'editor/ModelLibrary.tsx': [{ what: 'soubor 3D modelu', way: { except: LOCAL_FILE } }],
+    },
+  },
+  {
+    name: 'Pozemek a terén',
+    files: ['editor/PlotWorkspace.tsx'],
+    tools: ['plot_check', 'preview_edit'],
+    commands: ['plot.'],
   },
   {
     name: 'Hromosvod a ochranná pásma',
