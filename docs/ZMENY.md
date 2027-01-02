@@ -8,6 +8,8 @@
 
 **Pozemek.** Stavba → Pozemek: hranice, výškové body, příjezd, terasa, trávník, sousední stavby, ploty a stromy. Spočítá sklony tras, plochy, výkop a násyp a okolí ukáže i se stíny ve vizualizaci. Projekt uložený touto verzí starší verze aplikace neotevře.
 
+**Pozemek ze souřadnic nad mapou.** Stavba → Pozemek → Ze souřadnic nakreslí hranici z lomových bodů v S-JTSK nebo GPS a ukáže výměru a obvod. Pod pozemek jde zapnout OpenStreetMap, základní mapa nebo letecký snímek ČÚZK. Dům po pozemku přetáhnete a natočíte, hranice a terén zůstanou na místě. Převod na mapu má přesnost kolem 1 m, k vytyčení stavby neslouží. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 **Světlo, ovládání a procházka ve 3D.** Vizualizace umí rozsvítit navržená světla v barvě a síle z projektu, ukázat mapu luxů a ovládat dům tlačítky KNX bez připojení ke sběrnici. Domem jde projít z výšky očí po klávesnici, dotykem i myší, se zavřenými dveřmi a po schodech. Skryté rozvody ukážou potrubí, kabely, zemnič a výztuž v průhledné stavbě, v řezu a se zvýrazněnou kolizí. U světel přibyla barva a nejvyšší výkon. Projekt uložený touto verzí starší verze aplikace neotevře.
 
 **Sada stavebních výkresů.** Stavba → Výkresy nakreslí z návrhu půdorysy, střechu, řezy, čtyři pohledy a výpis oken a dveří s kótami a razítkem. Kliknutím na značku se dostanete k prvku v návrhu, můžete k němu přidat poznámku a vydat revizi, po změně návrhu aplikace označí dotčené listy. Sadu stáhnete jako PDF v měřítku nebo jako jeden soubor DXF, kde má každý list vlastní rozvržení. Projekt uložený touto verzí starší verze aplikace neotevře.

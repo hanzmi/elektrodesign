@@ -52,12 +52,70 @@
 .plot-map svg.pick {
   cursor: crosshair;
 }
+.plot-map svg.move {
+  cursor: move;
+}
+.plot-note {
+  margin: 8px 12px;
+}
+.plot-base {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.plot-base img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* o půl bodu větší dlaždice zakryje spáry po natočení */
+  width: 256.5px;
+  height: 256.5px;
+  max-width: none;
+  transform-origin: 0 0;
+}
+.plot-base-source,
+.plot-base-pick small {
+  padding: 2px 6px;
+  background: rgb(255 255 255 / 85%);
+  color: #26323b;
+}
+.plot-base-source {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.plot-base-source a {
+  color: inherit;
+}
+.plot-base-pick {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.plot-base-pick .field {
+  width: 210px;
+}
+.plot-form textarea {
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+}
 .plot-zoom {
   position: absolute;
   right: 12px;
   bottom: 12px;
   display: flex;
   gap: 4px;
+}
+/* uvedení zdroje mapy musí zůstat vidět */
+.plot-base-source ~ .plot-zoom {
+  bottom: 32px;
 }
 .plot-side {
   overflow: auto;

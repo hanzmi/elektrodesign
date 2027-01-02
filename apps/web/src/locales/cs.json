@@ -7185,6 +7185,12 @@
         "save": "Upravit pozemek",
         "remove": "Odebrat prvek pozemku"
       },
+      "georef": {
+        "setBoundary": "Nakreslit pozemek ze souřadnic",
+        "setPlace": "Umístit dům na mapu",
+        "moveHouse": "Posunout dům na pozemku",
+        "remove": "Zrušit umístění na mapě"
+      },
       "drawing": {
         "setOptions": "Upravit nastavení výkresů",
         "saveSection": "Upravit řez ve výkresech",
@@ -11449,6 +11455,43 @@
   "plot": {
     "title": "Pozemek",
     "tools": "Kreslení pozemku",
+    "houseHint": "Chyťte dům a přetáhněte ho na správné místo. Pozemek, terén i plochy zůstanou, kde jsou.",
+    "online": {
+      "label": "Mapa pod pozemkem",
+      "none": "Bez mapy",
+      "osm": "OpenStreetMap",
+      "map": "Základní mapa ČÚZK",
+      "photo": "Letecký snímek ČÚZK",
+      "sent": "Prohlížený výřez se posílá provozovateli mapy.",
+      "needPlace": "Nejdřív zadejte souřadnice pozemku vpravo.",
+      "osmSource": "© přispěvatelé OpenStreetMap",
+      "cuzkSource": "Podklad: ČÚZK – on-line"
+    },
+    "survey": {
+      "open": "Ze souřadnic",
+      "title": "Pozemek ze souřadnic",
+      "label": "Lomové body, každý na vlastní řádek",
+      "hint": "Zadejte body v pořadí po obvodu. Umí S-JTSK (Y a X v metrech, třeba z geometrického plánu) i GPS ve stupních, číslo bodu na začátku řádku nevadí.",
+      "bad": "Řádkům {{lines}} nerozumím. Má tam být dvojice souřadnic S-JTSK nebo GPS na území Česka.",
+      "few": "Zadejte aspoň tři body.",
+      "read": "Přečteno {{n}} bodů ({{system}}): výměra {{m2}} m², obvod {{m}} m.",
+      "system": {
+        "sjtsk": "S-JTSK",
+        "wgs": "GPS"
+      },
+      "draw": "Nakreslit pozemek",
+      "redraw": "Překreslit hranici",
+      "placeHint": "Nemáte souřadnice? Dům jde posadit na místo vybrané v kartě stavby a hranici nakreslit nad mapou.",
+      "place": "Použít místo stavby",
+      "house": "Dům na pozemku",
+      "houseHint": "Dům se poprvé posadí doprostřed pozemku. Na správné místo ho přetáhnete nástrojem Posunout dům.",
+      "azimuth": "Kam míří horní okraj výkresu (°, 0 = sever, 90 = východ)",
+      "noNorth": "Slunce, výkresy a fotovoltaika světovou stranu zatím neznají.",
+      "otherNorth": "Slunce, výkresy a fotovoltaika počítají s {{deg}}°.",
+      "shareNorth": "Použít natočení i tam",
+      "forget": "Zrušit umístění na mapě",
+      "accuracy": "Převod na mapu má přesnost kolem 1 m a mapa sama se může lišit. Rozměry a výměra pozemku vycházejí přímo ze souřadnic. K vytyčení stavby neslouží."
+    },
     "map": "Situace pozemku",
     "empty": "Začněte hranicí pozemku, nebo body terénu. Dům sem přijde z půdorysu.",
     "hint": "Výšky se zadávají v milimetrech vůči ±0 domu. Terén se dopočítá jen mezi zadanými body, mimo ně se nic neodhaduje.",
@@ -11471,6 +11514,7 @@
     "tool": {
       "select": "Vybrat",
       "boundary": "Hranice",
+      "house": "Posunout dům",
       "points": "Výškový bod",
       "breaks": "Terénní hrana",
       "areas": "Plocha",

@@ -343,6 +343,27 @@ describe('schvalování', () => {
 });
 
 describe('soukromá data a konec relace', () => {
+  it('poloha domu na mapě potřebuje souhlas', async () => {
+    session.dispose();
+    open(true);
+    session.allowRecords(true);
+    // poloha domu na mapě je soukromá stejně jako adresa stavby
+    const points = [
+      { y: 743120, x: 1043210 },
+      { y: 743085, x: 1043210 },
+      { y: 743085, x: 1043240 },
+    ];
+    await expect(edit([command('georef.setBoundary', { points })])).rejects.toThrow('souhlas');
+    await expect(call('read_project_section', { section: 'georef' }, true)).rejects.toThrow(
+      'Nedostupná',
+    );
+    await edit([command('georef.setBoundary', { points })], true);
+    session.approve(pending!);
+    const geo = await call('read_private_section', { section: 'georef' }, true);
+    expect(JSON.stringify(geo)).toContain('topAzimuthDeg');
+    expect(project().plot!.boundary).toHaveLength(3);
+  });
+
   it('deník vyžaduje třetí odkaz i zaškrtnutý souhlas, také pro vrácení', async () => {
     session.dispose();
     open(true);
