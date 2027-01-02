@@ -8,6 +8,7 @@ import type { Earthwork } from './earthwork';
 import type { Pipework } from './pipework';
 import type { IfcModel } from './ifc-model';
 import type { VisualSettings } from './visual';
+import type { Plot } from './plot';
 import type { Radon } from './radon';
 import type { Foundation } from './foundation';
 import type { Roof } from './roof';
@@ -29,7 +30,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 85;
+export const SCHEMA_VERSION = 86;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1494,9 +1495,30 @@ export const EQUIPMENT_TYPES = [
   'bed',
   'sofa',
   'table',
+  'chair',
+  'desk',
+  'wallCabinet',
+  'fridge',
+  'cooker',
+  'dishwasher',
+  'washer',
+  'toilet',
 ] as const;
 export type EquipmentType = (typeof EQUIPMENT_TYPES)[number];
 export interface Equipment extends EntityBase {
+  name?: string;
+  /** 3D model z knihovny stavby; rozměry zůstávají na vybavení. */
+  modelId?: string;
+  /** Zrcadlení zleva doprava před natočením. */
+  mirrored?: true;
+  /** Sestava, která se vybírá a posouvá jako celek. */
+  groupId?: string;
+  /** Spodní hrana nad podlahou, mm; bez ní stojí na podlaze. */
+  baseMm?: number;
+  /** Výrobek do rozpočtu; bez něj je vybavení jen ve výkresu a 3D. */
+  product?: string;
+  /** Přípojky a spotřebiče, které s vybavením spojil uživatel. */
+  linkedIds?: Id[];
   /** Výška nad podlahou, mm; bez ní vybavení ve výpočtu světla nestíní. */
   elevationMm?: number;
   turns?: number;
@@ -1645,6 +1667,8 @@ export interface Project {
   ifcModel?: IfcModel;
   /** Materiály ploch, uložené pohledy a porovnání slunce. */
   visual?: VisualSettings;
+  /** Pozemek a okolí domu. */
+  plot?: Plot;
   foundation?: Foundation;
   /** Části střechy. */
   roofs?: Roof[];

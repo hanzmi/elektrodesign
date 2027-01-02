@@ -140,6 +140,8 @@ interface ProjectStore {
   equipmentIds: Id[];
   repeatDevice: boolean;
   placingEquipment: boolean;
+  /** Model z knihovny, který se právě vkládá. */
+  placingModel: string | null;
   equipmentClipboard: EquipmentClipboard | null;
   equipmentKind: EquipmentType;
   setEquipmentKind: (equipmentKind: EquipmentType) => void;
@@ -240,6 +242,7 @@ export type MainView =
   | 'ring'
   | 'foundation'
   | 'earthing'
+  | 'plot'
   | 'topology'
   | 'circuits'
   | 'knx'
@@ -338,11 +341,18 @@ export const useProjectStore = create<ProjectStore>((set, get) => {
     equipmentIds: [],
     repeatDevice: false,
     placementTool: null,
+    placingModel: null,
     placingEquipment: false,
     equipmentClipboard: null,
     equipmentKind: 'bath',
     setEquipmentKind: (equipmentKind) =>
-      set({ placementTool: 'equipment', equipmentKind, equipmentIds: [], placingEquipment: true }),
+      set({
+        placementTool: 'equipment',
+        equipmentKind,
+        placingModel: null,
+        equipmentIds: [],
+        placingEquipment: true,
+      }),
     zoneShape: 'rect',
     setZoneShape: (zoneShape) => set({ zoneShape }),
     wallDrawing: false,

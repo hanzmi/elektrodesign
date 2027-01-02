@@ -1149,6 +1149,72 @@ describe('export dokumentace', () => {
     expect(project().visual).toBeUndefined();
   });
 
+  it('pozemek a vybavení: návrh, čtení bez změny projektu a jeden krok zpět', async () => {
+    const bytes = readFileSync(new URL('../../../fixtures/twin/house.edc', import.meta.url));
+    store().replace(loadEdc(bytes).project);
+    reopen(['construction']);
+    const before = project();
+    expect(await call('plot_check', {})).toEqual({ plot: null });
+    const spot = (id: string, x: number, y: number, zMm: number) =>
+      command('plot.save', { list: 'points', row: { id, state: 'existing', x, y, zMm } });
+    await edit([
+      spot('a', -20_000, -20_000, -500),
+      spot('b', 30_000, -20_000, -500),
+      spot('c', 30_000, 30_000, -500),
+      spot('d', -20_000, 30_000, -500),
+      command('plot.save', {
+        list: 'profiles',
+        row: {
+          ...{ id: 'p', name: 'Příjezd' },
+          points: [
+            { x: 0, y: 25_000, zMm: -500 },
+            { x: 10_000, y: 25_000, zMm: 0 },
+          ],
+        },
+      }),
+      command('plot.save', {
+        list: 'areas',
+        row: {
+          ...{ id: 'l', name: 'Trávník', kind: 'lawn', cut: false, layers: [] },
+          polygon: [
+            { x: 15_000, y: 20_000 },
+            { x: 25_000, y: 20_000 },
+            { x: 25_000, y: 28_000 },
+            { x: 15_000, y: 28_000 },
+          ],
+        },
+      }),
+    ]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    const report = await call('plot_check', {});
+    expect(report.profiles[0].segments[0].pct).toBe(5);
+    expect(report.profiles[0].steps).toEqual([{ index: 1, mm: 500 }]);
+    expect(report.areas[0]).toMatchObject({ projectedM2: 80, slopedM2: 80 });
+    const terrain = await call('plot_check', { view: 'terrain', at: { x: 0, y: 25_000 } });
+    expect(terrain.at.zMm).toBeCloseTo(-500, 6);
+    expect((await call('plot_check', { view: 'inputs' })).points).toHaveLength(4);
+
+    const floorId = project().floorOrder[0]!;
+    const box = { floorId, kind: 'cabinet', y: 3000, widthMm: 600, heightMm: 600 };
+    await edit([
+      command('equipment.save', { ...box, x: -3000 }),
+      command('equipment.save', { ...box, x: -2800, elevationMm: 850 }),
+    ]);
+    session.approve(pending!);
+    const { items } = await call('equipment_check', { view: 'items' });
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ shape: 'box', widthMm: 600 });
+    const issues = await call('equipment_check', { floorId });
+    expect(issues.items[0]).toMatchObject({ kind: 'overlap', shape: 'box', heightUnknown: true });
+    await expect(call('equipment_check', { floorId: 'x' })).rejects.toThrow('Neznámé podlaží');
+    expect(await call('visual_check', { view: 'models' })).toEqual({ models: [] });
+    store().undo();
+    expect(Object.keys(project().equipment)).toHaveLength(0);
+    store().undo();
+    expect(project().plot).toBeUndefined();
+  });
+
   it('EDC 66 s LPS: oddělené profese čtou společný výkaz a mění jen svou část', async () => {
     const bytes = readFileSync(
       new URL('../../../fixtures/foundation/house-lps-v66.edc', import.meta.url),

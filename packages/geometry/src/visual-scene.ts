@@ -14,8 +14,15 @@ import { pvLayout } from './pv-layout';
 import { roomFloors } from './resolve';
 import { type RoofFace, planeZ } from './roof';
 import { stairTakeoff } from './stairs';
+import { type TerrainTriangle, drapedArea, isHardArea, plotReport } from './plot';
 import { triangulate } from './triangulate';
-import { type OpeningView, openingViews, sceneModel, sceneRoof } from './twin';
+import { openingViews, sceneModel, sceneRoof } from './twin';
+import {
+  type ModelInstance,
+  furnitureBoxes,
+  modelInstance,
+  plotObjectBoxes,
+} from './visual-extras';
 import { type Vec2, distance, dot, lerp, sub } from './vec2';
 
 /**
@@ -23,7 +30,8 @@ import { type Vec2, distance, dot, lerp, sub } from './vec2';
  * mají materiál a souřadnice vzorku ve skutečných milimetrech. Slouží jen k zobrazení, do výkazu
  * z ní nic nejde. Osy jsou jako v zobrazení: x doprava, y nahoru, z podle osy y výkresu.
  */
-export type VisualType = SurfaceType | 'glass' | 'hardware' | 'pv';
+export type VisualType =
+  SurfaceType | 'glass' | 'hardware' | 'pv' | 'furniture' | 'neighbour' | 'fence' | 'plant';
 export type Xyz = [number, number, number];
 export interface VisualPatch {
   key: string;
@@ -35,6 +43,8 @@ export interface VisualPatch {
   look: SurfaceLook;
   /** Tvar doplněný jen pro obraz, třeba štít pod střechou. */
   schematic?: true;
+  /** Okolí, které nemá vrhat stín na dům. */
+  noShadow?: true;
   positions: number[];
   normals: number[];
   /** Souřadnice vzorku v mm. */
@@ -42,10 +52,14 @@ export interface VisualPatch {
 }
 export interface VisualScene {
   patches: VisualPatch[];
+  /** Vybavení s modelem; geometrie každého modelu je v příloze jednou. */
+  instances: ModelInstance[];
   min: Xyz;
   max: Xyz;
-  /** Výška terénu pod domem; bez zadaného terénu dolní hrana stěn. */
+  /** Výška země pod domem; bez zadaného terénu dolní hrana stěn. */
   groundMm: number;
+  /** Zadaný terén pozemku je součástí scény. */
+  terrain: boolean;
 }
 
 /** Barvy ploch bez přiřazeného materiálu. Jsou jen ilustrativní, nejde o výrobky. */
@@ -69,6 +83,11 @@ export const DEFAULT_LOOKS: Record<
   glass: { color: '#dcecf2', roughness: 0.04, metalness: 0, opacity: 0.28 },
   hardware: { color: '#c9cdd2', roughness: 0.3, metalness: 0.9 },
   pv: { color: '#1b2a41', roughness: 0.18, metalness: 0.3 },
+  paving: { color: '#a9a49a', roughness: 0.9, metalness: 0 },
+  furniture: { color: '#c9b79c', roughness: 0.65, metalness: 0 },
+  neighbour: { color: '#b9bcc0', roughness: 0.95, metalness: 0 },
+  fence: { color: '#7d7469', roughness: 0.85, metalness: 0 },
+  plant: { color: '#5d7f4a', roughness: 1, metalness: 0 },
 };
 
 const INPUTS = [
@@ -83,6 +102,8 @@ const INPUTS = [
   'roofs',
   'visual',
   'energy',
+  'equipment',
+  'plot',
 ] as const;
 let last: { project: Project; scene: VisualScene } | undefined;
 export function visualScene(p: Project): VisualScene {
@@ -100,6 +121,7 @@ interface Meta {
   /** Od nejkonkrétnějšího přiřazení k typu. */
   chain: SurfaceTarget[];
   schematic?: true;
+  noShadow?: true;
 }
 const typeTarget = (type: SurfaceType): SurfaceTarget => ({ kind: 'type', type });
 
@@ -117,6 +139,7 @@ function build(p: Project): VisualScene {
         target: m.chain[0] ?? null,
         look: look(m.chain),
         ...(m.schematic && { schematic: true as const }),
+        ...(m.noShadow && { noShadow: true as const }),
         positions: [],
         normals: [],
         uvs: [],
@@ -333,10 +356,15 @@ function build(p: Project): VisualScene {
 
   // ---- otvory
   const view = openingViews(p);
-  const ROLE: Record<OpeningView['parts'][number]['role'], VisualType> = {
-    ...{ frame: 'frame', glass: 'glass', leaf: 'leaf', sill: 'sill' },
-    ...{ hardware: 'hardware', pocket: 'wall', gate: 'gate' },
-  };
+  const ROLE = {
+    frame: 'frame',
+    glass: 'glass',
+    leaf: 'leaf',
+    sill: 'sill',
+    hardware: 'hardware',
+    pocket: 'wall',
+    gate: 'gate',
+  } as const;
   for (const id of Object.keys(p.openings) as Id[]) {
     const o = view(id);
     if (!o) continue;
@@ -344,7 +372,7 @@ function build(p: Project): VisualScene {
       const type = ROLE[part.role];
       const row = patch({
         ...{ key: `${type}:${id}`, sourceId: id, floorId: o.floorId, type },
-        chain: type === 'glass' || type === 'hardware' || type === 'pv' ? [] : [typeTarget(type)],
+        chain: type === 'glass' || type === 'hardware' ? [] : [typeTarget(type)],
         schematic: true,
       });
       const at = (du: number, dv: number): Vec2 => ({
@@ -394,7 +422,79 @@ function build(p: Project): VisualScene {
       );
     }
 
-  const rows = [...patches.values()].filter((x) => x.positions.length);
+  // ---- vybavení
+  const instances: ModelInstance[] = [];
+  for (const e of Object.values(p.equipment)) {
+    if (!p.floors[e.floorId]) continue;
+    const own = modelInstance(p, e);
+    if (own) {
+      instances.push(own);
+      continue;
+    }
+    const row = patch({
+      ...{ key: 'furniture:' + e.id, sourceId: e.id, floorId: e.floorId, type: 'furniture' },
+      chain: [],
+      schematic: true,
+    });
+    for (const b of furnitureBoxes(p, e)) prism(row, b.polygon, [], b.z0, b.z1, true);
+  }
+
+  // ---- pozemek a okolí
+  const bottoms = model.solids.flatMap((s) =>
+    s.kind === 'wall' && s.floorId === p.floorOrder[0] ? [s.z0] : [],
+  );
+  const houseMm = bottoms.length ? Math.min(...bottoms) : 0;
+  const plot = plotReport(p);
+  const lowest = p.floorOrder[0];
+  const outside: VisualPatch[] = [];
+  if (plot && p.plot && lowest) {
+    const meta = { sourceId: lowest, floorId: lowest };
+    const slab = (row: VisualPatch, list: readonly TerrainTriangle[], lift: number) => {
+      for (const t of list) spotTriangle(row, t, lift);
+      outside.push(row);
+    };
+    if (plot.surface.length)
+      slab(
+        patch({ ...meta, key: 'terrain', type: 'ground', chain: [typeTarget('ground')] }),
+        plot.surface,
+        0,
+      );
+    for (const a of p.plot.areas) {
+      if (a.cut) continue;
+      const list = drapedArea(p, a);
+      const type = isHardArea(a) ? 'paving' : 'ground';
+      const row = patch({
+        ...{ ...meta, key: 'area:' + a.id, type, chain: [typeTarget(type)] },
+      });
+      // plocha leží na terénu, zvednutí jen brání problikávání
+      if (list) slab(row, list, type === 'paving' ? 12 : 6);
+      else {
+        flat(row, a.polygon, [], houseMm + 12, true);
+        outside.push(row);
+      }
+    }
+    const bases = new Map(plot.objects.map((x) => [x.id, x.baseMm]));
+    for (const x of p.plot.objects) {
+      const type =
+        x.kind === 'building'
+          ? 'neighbour'
+          : x.kind === 'hedge' || x.kind === 'tree'
+            ? 'plant'
+            : 'fence';
+      const row = patch({
+        ...{ ...meta, key: 'object:' + x.id, type, chain: [], schematic: true },
+        ...(!x.shadow && { noShadow: true }),
+      });
+      for (const b of plotObjectBoxes(x, bases.get(x.id) ?? houseMm))
+        prism(row, b.polygon, [], b.z0, b.z1, true);
+      outside.push(row);
+    }
+  }
+
+  const all = [...patches.values()].filter((x) => x.positions.length);
+  // kamera se řídí domem, ne velikostí pozemku
+  const house = all.filter((x) => !outside.includes(x));
+  const rows = house.length ? house : all;
   const min: Xyz = [Infinity, Infinity, Infinity];
   const max: Xyz = [-Infinity, -Infinity, -Infinity];
   for (const r of rows)
@@ -402,13 +502,13 @@ function build(p: Project): VisualScene {
       min[i % 3] = Math.min(min[i % 3]!, v);
       max[i % 3] = Math.max(max[i % 3]!, v);
     });
-  const bottoms = model.solids.flatMap((s) =>
-    s.kind === 'wall' && s.floorId === p.floorOrder[0] ? [s.z0] : [],
-  );
+  const low = plot?.surface.length
+    ? Math.min(...plot.surface.flatMap((t) => t.map((q) => q.zMm))) - 20
+    : houseMm;
   return {
-    patches: rows,
+    ...{ patches: all, instances, terrain: !!plot?.surface.length },
     ...(rows.length ? { min, max } : { min: [0, 0, 0], max: [0, 0, 0] }),
-    groundMm: bottoms.length ? Math.min(...bottoms) : 0,
+    groundMm: low,
   };
 }
 
@@ -579,6 +679,23 @@ function prism(
     const turned = [...h].reverse();
     h.forEach((a, i) => wallQuad(row, a, h[(i + 1) % h.length]!, z0, z1, turned));
   }
+}
+/** Kousek terénu; vzorek leží v půdorysu. */
+function spotTriangle(row: VisualPatch, t: TerrainTriangle, lift: number) {
+  const pts = t.map((q): Xyz => [q.x, q.zMm + lift, q.y]);
+  const [a, b, c] = pts as [Xyz, Xyz, Xyz];
+  const e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+  const f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
+  const n: Xyz = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+  const k = Math.hypot(...n) * (n[1] < 0 ? -1 : 1);
+  if (!k) return;
+  triangles(
+    row,
+    [n[0] / k, n[1] / k, n[2] / k],
+    pts,
+    t.map((q): [number, number] => [q.x, -q.y]),
+    [[0, 1, 2]],
+  );
 }
 /** Rovina střechy; vzorek jde po spádu ve skutečné délce. */
 function sloped(

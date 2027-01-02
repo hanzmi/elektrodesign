@@ -64,6 +64,20 @@ const symbols: Record<EquipmentType, string> = {
       .map((x) => ring(x, 17, 12) + ring(x, 17, 8) + ring(x, 63, 12) + ring(x, 63, 8))
       .join('') +
     ring(70, 40, 9),
+  chair: box(2, 4, 41, 44, 6, wood) + box(4, 1, 37, 7, 3, fabric),
+  desk: box(1, 1, 138, 68, 2, wood) + box(45, 8, 50, 6, 1, '#ced4d8') + box(40, 24, 60, 20, 2),
+  wallCabinet: box(1, 1, 58, 33, 1, wood) + line('M1 1L59 34M59 1L1 34'),
+  fridge: box(1, 1, 58, 63, 3) + line('M1 56H59M30 12V44M16 20L44 36M44 20L16 36'),
+  cooker:
+    box(1, 1, 58, 58, 2, '#ced4d8') +
+    ring(17, 16, 8) +
+    ring(43, 16, 10) +
+    ring(17, 42, 10) +
+    ring(43, 42, 7),
+  dishwasher:
+    box(1, 1, 58, 58, 2) + line('M1 52H59') + ring(30, 26, 17) + line('M30 9V43M13 26H47'),
+  washer: box(1, 1, 58, 58, 2) + ring(30, 28, 20) + ring(30, 28, 13) + line('M1 53H59'),
+  toilet: box(1, 1, 36, 17, 3) + box(3, 18, 32, 37, 15, porcelain) + box(9, 24, 20, 25, 10),
 };
 function source(kind: EquipmentType) {
   const [w, h] = equipmentSizes[kind];
@@ -92,11 +106,13 @@ export function Furniture({
   w,
   h,
   turns = 0,
+  mirrored = false,
 }: {
   kind: EquipmentType;
   w: number;
   h: number;
   turns?: number;
+  mirrored?: boolean;
 }) {
   const img = picture(kind);
   const [loaded, setLoaded] = useState(img.complete ? img : null);
@@ -117,6 +133,7 @@ export function Furniture({
       offsetX={width / 2}
       offsetY={height / 2}
       rotation={90 * turns}
+      scaleX={mirrored ? -1 : 1}
       width={width}
       height={height}
     />

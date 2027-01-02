@@ -7,6 +7,7 @@ import type { ProjectCard } from './autosave';
 import type { Comparison } from './mcpCompare';
 import type { Share } from './share';
 import type { DiaryDraft } from './editor/diaryDraft';
+import type { OwnModel } from './modelStore';
 
 /** Automatické ukládání do IndexedDB (SPEC: obnovení po pádu prohlížeče). Mimo prohlížeč jde jen sdílená stavba, a to zašifrovaná (share.ts). */
 export interface AutosaveRow {
@@ -64,6 +65,8 @@ class EdDb extends Dexie {
   /** Projekt zálohy jako .edc bez podkladů. */
   backupData!: Table<Uint8Array, string>;
   backupAssets!: Table<Uint8Array, string>;
+  /** Osobní knihovna 3D modelů. */
+  models!: Table<OwnModel, string>;
   constructor() {
     super('elektrodesign');
     this.version(1).stores({ autosave: 'key' });
@@ -74,6 +77,7 @@ class EdDb extends Dexie {
     this.version(6).stores({ proposals: 'proposalId,projectId' });
     this.version(7).stores({ diaryDrafts: 'projectId' });
     this.version(8).stores({ shares: 'projectId' });
+    this.version(9).stores({ models: 'assetId,savedAt' });
   }
 }
 

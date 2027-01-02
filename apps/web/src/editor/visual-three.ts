@@ -53,7 +53,9 @@ export interface Batch {
 export function batches(patches: readonly VisualPatch[], origin: Xyz): Batch[] {
   const groups = new Map<string, VisualPatch[]>();
   for (const x of patches) {
-    const key = x.look.material ? 'm:' + x.look.material.id + ':' + (x.type === 'glass') : x.type;
+    const key =
+      (x.noShadow ? 'n:' : '') +
+      (x.look.material ? 'm:' + x.look.material.id + ':' + (x.type === 'glass') : x.type);
     const list = groups.get(key);
     if (list) list.push(x);
     else groups.set(key, [x]);

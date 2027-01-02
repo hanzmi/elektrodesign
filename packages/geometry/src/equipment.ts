@@ -11,6 +11,7 @@ import {
   type Point,
 } from '@ed/core';
 import { saveProtection } from './protection';
+import { heightRange, equipmentOutline, convexOverlap } from './equipment-shape';
 
 // Výchozí velikosti symbolů pro vložení, v mm. Uživatel je upřesní podle výrobku.
 export const equipmentSizes: Record<EquipmentType, [number, number]> = {
@@ -22,6 +23,14 @@ export const equipmentSizes: Record<EquipmentType, [number, number]> = {
   bed: [1600, 2000],
   sofa: [2000, 900],
   table: [1400, 800],
+  chair: [450, 500],
+  desk: [1400, 700],
+  wallCabinet: [600, 350],
+  fridge: [600, 650],
+  cooker: [600, 600],
+  dishwasher: [600, 600],
+  washer: [600, 600],
+  toilet: [380, 560],
 };
 export function footprint(kind: EquipmentType, center: Point) {
   const [widthMm, heightMm] = equipmentSizes[kind];
@@ -32,7 +41,13 @@ export const saveEquipment = defineCommand<
     floorId: Id;
     id?: Id;
     turns?: number;
-    elevationMm?: number | undefined;
+    /** Vynechané pole nechá dosavadní hodnotu, null ji zruší. */
+    elevationMm?: number | null | undefined;
+    baseMm?: number | null | undefined;
+    name?: string | null;
+    modelId?: string | null;
+    mirrored?: boolean;
+    product?: string | null;
   }
 >('equipment.save', (p, d, ctx) => {
   const old = d.id ? p.equipment[d.id] : null;
@@ -42,23 +57,36 @@ export const saveEquipment = defineCommand<
     ![d.x, d.y, d.widthMm, d.heightMm].every(Number.isFinite) ||
     d.widthMm <= 0 ||
     d.heightMm <= 0 ||
-    (d.elevationMm !== undefined && !(d.elevationMm > 0))
+    (d.elevationMm != null && !(d.elevationMm > 0)) ||
+    (d.baseMm != null && !(d.baseMm >= 0 && d.baseMm < 100_000))
   )
     throw new CommandError('Zkontrolujte polohu a kladné rozměry vybavení.');
+  if (d.modelId && !p.visual?.models?.some((m) => m.id === d.modelId))
+    throw new CommandError('Model v projektu není.');
   const id = d.id ?? ctx.ids.next();
   for (const z of Object.values(p.protectionZones)) {
     if (z.link?.equipmentId !== id) continue;
     if (z.locked) throw new CommandError('Propojená zóna je zamčená.');
     Object.assign(z, expandedBounds(d, z.link.gapMm));
   }
-  const { elevationMm, ...box } = d;
-  p.equipment[id] = {
-    ...box,
-    ...(elevationMm ? { elevationMm } : {}),
-    id,
-    origin: 'manual',
-    locked: false,
+  const { floorId, kind, x, y, widthMm, heightMm } = d;
+  const next: Equipment = {
+    ...old,
+    ...{ id, floorId, kind, x, y, widthMm, heightMm, origin: 'manual', locked: false },
+    ...(d.turns !== undefined && { turns: d.turns }),
   };
+  const put = <K extends 'elevationMm' | 'baseMm' | 'name' | 'modelId' | 'product'>(k: K) => {
+    if (!(k in d)) return;
+    const v = typeof d[k] === 'string' ? d[k].trim() : d[k];
+    if (v) Object.assign(next, { [k]: v });
+    else delete next[k];
+  };
+  (['elevationMm', 'baseMm', 'name', 'modelId', 'product'] as const).forEach(put);
+  if (d.mirrored === true) next.mirrored = true;
+  if (d.mirrored === false) delete next.mirrored;
+  if (next.elevationMm !== undefined && next.elevationMm <= (next.baseMm ?? 0))
+    throw new CommandError('Horní hrana musí být výš než spodní.');
+  p.equipment[id] = next;
 });
 export const removeEquipment = defineCommand<{ id: Id }>('equipment.remove', (p, { id }) => {
   if (!p.equipment[id] || p.equipment[id].locked) throw new CommandError('Vybavení nelze odebrat.');
@@ -137,9 +165,14 @@ export function equipmentClearances(
   return { left, right, top, bottom, spans };
 }
 
-/** Průnik půdorysů. Pouhý dotyk hran je povolený i u šikmé stěny. */
+/**
+ * Průnik ve výkresu i na výšku. Pouhý dotyk hran je povolený i u šikmé stěny. Kusy s modelem se
+ * porovnají podle jeho obrysu, ostatní podle obdélníku.
+ */
 export function equipmentCollisions(project: Project, item: Equipment) {
   const { x, y, widthMm: w, heightMm: h } = item;
+  const own = equipmentOutline(project, item);
+  const [low, high] = heightRange(item);
   const equipment = Object.values(project.equipment).filter(
     (e) =>
       e.id !== item.id &&
@@ -147,7 +180,10 @@ export function equipmentCollisions(project: Project, item: Equipment) {
       e.x < x + w &&
       e.x + e.widthMm > x &&
       e.y < y + h &&
-      e.y + e.heightMm > y,
+      e.y + e.heightMm > y &&
+      heightRange(e)[0] < high &&
+      heightRange(e)[1] > low &&
+      convexOverlap(own, equipmentOutline(project, e)),
   );
   const walls = [];
   for (const wall of Object.values(project.walls)) {
@@ -173,6 +209,13 @@ export function equipmentCollisions(project: Project, item: Equipment) {
       Math.abs(cy * u - cx * v) + eps >= r + (w * Math.abs(v) + h * Math.abs(u)) / 2
     )
       continue;
+    const band = [
+      { x: a.x - v * r, y: a.y + u * r },
+      { x: b.x - v * r, y: b.y + u * r },
+      { x: b.x + v * r, y: b.y - u * r },
+      { x: a.x + v * r, y: a.y - u * r },
+    ];
+    if (item.modelId && !convexOverlap(own, band)) continue;
     walls.push({
       id: wall.id,
       points: [
@@ -285,6 +328,9 @@ export const pasteEquipment = defineCommand<{ clip: EquipmentClipboard; floorId:
       Math.min(...clip.items.map((e) => e.y)) +
       100;
     const ids = new Map(clip.items.map((e) => [e.id, ctx.ids.next()]));
+    const groups = new Map(
+      clip.items.flatMap((e) => (e.groupId ? [[e.groupId, ctx.ids.next()] as const] : [])),
+    );
     const offsets: Point[] = [];
     if (clip.items[0]!.floorId !== floorId) offsets.push({ x: 0, y: 0 });
     for (let i = 1; i <= 8; i++)
@@ -299,13 +345,19 @@ export const pasteEquipment = defineCommand<{ clip: EquipmentClipboard; floorId:
         ...e,
         id: ids.get(e.id)!,
         floorId,
+        ...(e.groupId && { groupId: groups.get(e.groupId)! }),
         x: e.x + offset.x,
         y: e.y + offset.y,
         locked: false,
         origin: 'manual' as const,
       }));
       if (copies.some((e) => equipmentCollisions(p, e).blocked)) continue;
-      for (const e of copies) p.equipment[e.id] = e;
+      for (const e of copies) {
+        // kopie nepřevezme přípojky originálu
+        delete e.linkedIds;
+        if (e.modelId && !p.visual?.models?.some((m) => m.id === e.modelId)) delete e.modelId;
+        p.equipment[e.id] = e;
+      }
       const names = new Set(Object.values(p.protectionZones).map((z) => z.name));
       for (const z of clip.zones) {
         if (!z.link) continue;

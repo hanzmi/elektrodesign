@@ -10,6 +10,7 @@ import {
   emptyPart,
   joinParts,
   mergeParts,
+  restrictedModels,
   splitPart,
 } from '@ed/core';
 import { loadEdc, parseProject, saveEdc, stableStringify, usedAssets } from '@ed/io';
@@ -386,8 +387,10 @@ export async function syncShare(
         assets[path] = await code.unseal(name, await bytes(r));
       }
       const files: Record<string, string> = {};
+      // model bez práva na předání se ostatním neposílá, ve stavbě po něm zůstane obálka
+      const own = new Set(restrictedModels(next.project).map((m) => m.assetId));
       for (const [path, data] of Object.entries(usedAssets(next.project, assets)))
-        files[path] = await code.nameOf(path, data);
+        if (!own.has(path)) files[path] = await code.nameOf(path, data);
       merged[part] = { ...next, files };
       if (canWrite && (!theirs || !samePart(next, theirs))) toSend.push(part);
     }

@@ -1,30 +1,64 @@
-import { equipmentAction, rotateItem } from './equipmentActions';
+import { equipmentAction } from './equipmentActions';
 import { Thumbnail } from './Furniture';
-import { EQUIPMENT_TYPES, type Equipment } from '@ed/core';
+import {
+  EQUIPMENT_TYPES,
+  type Device,
+  type Equipment,
+  type EquipmentType,
+  type Id,
+  groupEquipment,
+  linkEquipment,
+} from '@ed/core';
 import {
   arrangeEquipment,
   type EquipmentLayout,
   equipmentZone,
   saveEquipment,
   equipmentSizes,
+  equipmentIssues,
+  equipmentRoomId,
+  pointInPolygon,
+  resolveDevice,
+  roomFloors,
 } from '@ed/geometry';
 import { useTranslation } from 'react-i18next';
 import { RemoveButton } from './RemoveButton';
 import { useState, useEffect } from 'react';
 import { useProjectStore } from '../store';
-import { NumberField, OptionalNumberField } from './fields';
+import { useCatalog } from '../catalog';
+import { ModelLibrary } from './ModelLibrary';
+import { NumberField, OptionalNumberField, SelectField, TextField } from './fields';
 
 function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
   const { t } = useTranslation();
   const { dispatch, requestFocus, setTool, project } = useProjectStore();
   const [linked, setLinked] = useState(false);
   const [gap, setGap] = useState(0);
-  const name = t('equipment.' + e.kind);
+  const name = e.name ?? t('equipment.' + e.kind);
+  const room = equipmentRoomId(project, e);
+  const models = project.visual?.models ?? [];
   return (
     <details open={active} data-testid="equipment-item">
       <summary {...(active && { 'data-detail': true })}>
         {name} · {e.widthMm} × {e.heightMm} mm
       </summary>
+      <p data-testid="equipment-room">
+        {room
+          ? t('equipment.room', { name: project.rooms[room]!.name || project.rooms[room]!.number })
+          : t('equipment.noRoom')}
+      </p>
+      <TextField
+        label={t('equipment.name')}
+        testId="equipment-name"
+        value={e.name ?? ''}
+        onCommit={(v) => dispatch(saveEquipment({ ...e, name: v }))}
+      />
+      <SelectField
+        label={t('equipment.kind')}
+        value={e.kind}
+        options={EQUIPMENT_TYPES.map((k) => [k, t('equipment.' + k)])}
+        onChange={(kind) => dispatch(saveEquipment({ ...e, kind: kind as EquipmentType }))}
+      />
       {(['x', 'y', 'widthMm', 'heightMm'] as const).map((k) => (
         <NumberField
           key={k}
@@ -37,12 +71,54 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
         label={t('equipment.elevation')}
         testId="equipment-elevation"
         value={e.elevationMm ?? null}
-        onCommit={(v) => dispatch(saveEquipment({ ...e, elevationMm: v ?? undefined }))}
+        onCommit={(v) => dispatch(saveEquipment({ ...e, elevationMm: v }))}
       />
+      <OptionalNumberField
+        label={t('equipment.base')}
+        testId="equipment-base"
+        min={0}
+        value={e.baseMm ?? null}
+        placeholder={t('equipment.onFloor')}
+        onCommit={(v) => dispatch(saveEquipment({ ...e, baseMm: v }))}
+      />
+      {models.length > 0 && (
+        <SelectField
+          label={t('equipment.model')}
+          testId="equipment-model"
+          value={e.modelId ?? ''}
+          options={[
+            ['', t('equipment.noModel')],
+            ...models.map((m): [string, string] => [m.id, m.name]),
+          ]}
+          onChange={(modelId) => {
+            const m = models.find((x) => x.id === modelId);
+            if (!m) return dispatch(saveEquipment({ ...e, modelId: null }));
+            const side = (e.turns ?? 0) % 2;
+            dispatch(
+              saveEquipment({
+                ...{ ...e, modelId, elevationMm: (e.baseMm ?? 0) + m.heightMm },
+                widthMm: side ? m.depthMm : m.widthMm,
+                heightMm: side ? m.widthMm : m.depthMm,
+              }),
+            );
+          }}
+        />
+      )}
+      <TextField
+        label={t('equipment.product')}
+        testId="equipment-product"
+        value={e.product ?? ''}
+        onCommit={(v) => dispatch(saveEquipment({ ...e, product: v }))}
+      />
+      <p className="hint">{t(e.product ? 'equipment.budgeted' : 'equipment.visualOnly')}</p>
+      <Links e={e} roomId={room} />
       <button onClick={() => requestFocus([e, { x: e.x + e.widthMm, y: e.y + e.heightMm }])}>
         {t('protect.show')}
       </button>
-      <button onClick={() => rotateItem(e)}>{t('equipment.rotate')}</button>
+      <button onClick={() => equipmentAction('rotate', [e.id])}>{t('equipment.rotate')}</button>
+      <button data-testid="equipment-mirror" onClick={() => equipmentAction('mirror', [e.id])}>
+        {t('equipment.mirror')}
+      </button>
       <RemoveButton of={{ kind: 'equipment', id: e.id }} />
       <NumberField label={t('equipment.gap')} value={gap} min={0} onCommit={setGap} />
       <label>
@@ -66,9 +142,109 @@ function Item({ e, active = false }: { e: Equipment; active?: boolean }) {
     </details>
   );
 }
+/** Přípojky v místnosti, které uživatel sám spojí s kusem. Nic se nezakládá. */
+function Links({ e, roomId }: { e: Equipment; roomId: Id | null }) {
+  const { t } = useTranslation();
+  const { dispatch, project: p } = useProjectStore();
+  const { byCode } = useCatalog();
+  const linked = new Set(e.linkedIds);
+  const { zones } = roomFloors(p, e.floorId);
+  const roomOf = (d: Device) => {
+    const at = resolveDevice(p, d)?.pose;
+    return (at && zones.find((z) => pointInPolygon(at, z.polygon))?.id) ?? null;
+  };
+  const rows = [
+    ...Object.values(p.devices).flatMap((d) => {
+      const item = byCode.get(d.catalogCode);
+      return d.floorId === e.floorId &&
+        (linked.has(d.id) || (roomOf(d) === roomId && item?.category !== 'luminaire'))
+        ? [{ id: d.id, name: d.label || item?.name || d.catalogCode }]
+        : [];
+    }),
+    ...Object.values(p.units).flatMap((u) =>
+      u.floorId === e.floorId ? [{ id: u.id, name: u.name }] : [],
+    ),
+  ];
+  if (!rows.length) return null;
+  return (
+    <details data-testid="equipment-links">
+      <summary>{t('equipment.links', { n: linked.size })}</summary>
+      <p>{t('equipment.linksHint')}</p>
+      {rows.map((r) => (
+        <label key={r.id}>
+          <input
+            type="checkbox"
+            checked={linked.has(r.id)}
+            onChange={(ev) =>
+              dispatch(
+                linkEquipment({
+                  id: e.id,
+                  linkedIds: ev.target.checked
+                    ? [...linked, r.id]
+                    : [...linked].filter((x) => x !== r.id),
+                }),
+              )
+            }
+          />{' '}
+          {r.name}
+        </label>
+      ))}
+    </details>
+  );
+}
+/** Průniky, křídla dveří, servisní zóny a zakryté zásuvky na podlaží. */
+function Issues() {
+  const { t } = useTranslation();
+  const { project: p, floorId, requestFocus } = useProjectStore();
+  const { byCode } = useCatalog();
+  const rows = equipmentIssues(p, floorId, (d) => byCode.get(d.catalogCode)?.category === 'socket');
+  const label = (id: Id) => {
+    const e = p.equipment[id];
+    return e ? (e.name ?? t('equipment.' + e.kind)) : '';
+  };
+  if (!Object.values(p.equipment).some((e) => e.floorId === floorId)) return null;
+  return (
+    <section data-testid="equipment-issues" aria-live="polite">
+      <strong>
+        {rows.length ? t('equipment.issues', { count: rows.length }) : t('equipment.noIssues')}
+      </strong>
+      <ul>
+        {rows.map((i) => {
+          const e = p.equipment[i.equipmentId]!;
+          return (
+            <li key={i.kind + i.equipmentId + i.otherId}>
+              <button
+                onClick={() => {
+                  useProjectStore.setState({ equipmentIds: [e.id], placingEquipment: false });
+                  requestFocus([e, { x: e.x + e.widthMm, y: e.y + e.heightMm }]);
+                }}
+              >
+                {t('equipment.issue.' + i.kind, {
+                  name: label(e.id),
+                  other:
+                    i.kind === 'overlap'
+                      ? label(i.otherId)
+                      : (p.protectionZones[i.otherId]?.name ??
+                        p.openings[i.otherId]?.code ??
+                        p.devices[i.otherId]?.label ??
+                        ''),
+                })}
+              </button>{' '}
+              <small>
+                {t('equipment.shape.' + i.shape)}
+                {i.heightUnknown && ` · ${t('equipment.heightUnknown')}`}
+              </small>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 export function EquipmentPanel() {
   const { t } = useTranslation();
-  const { project, floorId, equipmentKind, equipmentIds, equipmentClipboard } = useProjectStore();
+  const { project, floorId, equipmentKind, equipmentIds, equipmentClipboard, dispatch } =
+    useProjectStore();
   const selectedEquipment = equipmentIds[0];
   useEffect(() => {
     function handle(ev: KeyboardEvent) {
@@ -149,6 +325,26 @@ export function EquipmentPanel() {
           {equipmentIds.length < 3 && <small>{t('equipment.spaceHint')}</small>}
         </fieldset>
         {actions}
+        <div className="equipment-actions">
+          <button onClick={() => equipmentAction('rotate')}>{t('equipment.rotate')}</button>
+          <button onClick={() => equipmentAction('mirror')}>{t('equipment.mirror')}</button>
+          {equipmentIds.every((id) => project.equipment[id]!.groupId) ? (
+            <button
+              data-testid="equipment-ungroup"
+              onClick={() => dispatch(groupEquipment({ ids: equipmentIds, group: false }))}
+            >
+              {t('equipment.ungroup')}
+            </button>
+          ) : (
+            <button
+              data-testid="equipment-group"
+              onClick={() => dispatch(groupEquipment({ ids: equipmentIds, group: true }))}
+            >
+              {t('equipment.group')}
+            </button>
+          )}
+        </div>
+        <Issues />
         <ul>
           {equipmentIds.map((id) => (
             <li key={id}>
@@ -177,6 +373,7 @@ export function EquipmentPanel() {
         </button>
         {actions}
         <Thumbnail kind={selected.kind} />
+        <Issues />
         <p>{t('equipment.handles')}</p>
         <Item key={selected.id} e={selected} active />
       </section>
@@ -189,6 +386,8 @@ export function EquipmentPanel() {
       </strong>
       <p>{t('equipment.hint')}</p>
       {actions}
+      <Issues />
+      <ModelLibrary />
       {Object.values(project.equipment)
         .filter((e) => e.floorId === floorId)
         .reverse()
@@ -205,9 +404,10 @@ export function EquipmentCatalog() {
   const [category, setCategory] = useState('all');
   const categories = {
     all: EQUIPMENT_TYPES,
-    bathroom: ['bath', 'basin', 'shower'],
-    living: ['bed', 'sofa', 'cabinet'],
-    dining: ['kitchen', 'table'],
+    bathroom: ['bath', 'basin', 'shower', 'toilet'],
+    living: ['bed', 'sofa', 'cabinet', 'desk', 'chair'],
+    dining: ['kitchen', 'wallCabinet', 'table', 'chair'],
+    appliances: ['fridge', 'cooker', 'dishwasher', 'washer'],
   };
   return (
     <section className="furnish">

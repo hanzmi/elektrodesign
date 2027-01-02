@@ -191,7 +191,8 @@ function storedAssets({ project, assets }: DocumentData) {
   return Object.fromEntries(
     Object.entries(assets).filter(
       ([key]) =>
-        !/^(ifc|textures|invoices|diary|defects|offers|contracts)\//.test(key) || used.has(key),
+        !/^(ifc|textures|models|invoices|diary|defects|offers|contracts)\//.test(key) ||
+        used.has(key),
     ),
   );
 }

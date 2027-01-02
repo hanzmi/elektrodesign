@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import { type Id, isId } from './ids';
 import type { FinishSlot, Project } from './model';
+import { modelAssetIds, visualModelSchema } from './models';
 
 /**
  * Vzhled stavby. Materiál je jen obraz povrchu (barva, vzorek, lesk), výrobek je název ve výkazu.
@@ -51,6 +52,7 @@ export const SURFACE_TYPES = [
   'stair',
   'foundation',
   'ground',
+  'paving',
 ] as const;
 export type SurfaceType = (typeof SURFACE_TYPES)[number];
 export const ROOM_SURFACES = ['floor', 'wall', 'tile', 'ceiling'] as const;
@@ -132,6 +134,7 @@ export const visualSchema = z.strictObject({
     .refine((rows) => new Set(rows.map((r) => surfaceKey(r.target))).size === rows.length),
   views: z.array(visualViewSchema).max(200).refine(unique).optional(),
   sunPairs: z.array(sunPairSchema).max(100).refine(unique).optional(),
+  models: z.array(visualModelSchema).max(1000).refine(unique).optional(),
 });
 export type VisualSettings = z.infer<typeof visualSchema>;
 
@@ -142,7 +145,8 @@ function tidy(d: Project) {
   if (!v) return;
   if (!v.views?.length) delete v.views;
   if (!v.sunPairs?.length) delete v.sunPairs;
-  if (!v.materials.length && !v.surfaces.length && !v.views && !v.sunPairs) delete d.visual;
+  if (!v.models?.length) delete v.models;
+  if (Object.values(v).every((x) => !x?.length)) delete d.visual;
 }
 function put<T extends { id: string }>(rows: T[], row: T) {
   const i = rows.findIndex((r) => r.id === row.id);
@@ -291,10 +295,12 @@ export function validTimeZone(timeZone: string) {
 }
 
 /** Přílohy, na které vzhled odkazuje. */
-export const visualAssetIds = (p: Pick<Project, 'visual'>) =>
-  (p.visual?.materials ?? []).flatMap((m) =>
+export const visualAssetIds = (p: Pick<Project, 'visual'>) => [
+  ...(p.visual?.materials ?? []).flatMap((m) =>
     [m.texture?.assetId, m.normal?.assetId].flatMap((a) => (a ? [a] : [])),
-  );
+  ),
+  ...modelAssetIds(p),
+];
 
 export interface SurfaceLook {
   material: VisualMaterial | null;

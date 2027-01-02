@@ -1,6 +1,7 @@
+import { fillModels } from './modelStore';
 import { StartProject } from './StartProject';
 import { EquipmentCatalog } from './editor/EquipmentPanel';
-import { type Point, renameProject } from '@ed/core';
+import { type Point, renameProject, restrictedModels } from '@ed/core';
 import { EdcError, loadEdc, saveEdc, usedAssets } from '@ed/io';
 import { Logo } from './ui/Logo';
 import { theme } from './ui/theme';
@@ -87,6 +88,7 @@ import {
   KnxView,
   PanelView,
   RackView,
+  PlotView,
   RingView,
   FoundationView,
   Topology,
@@ -189,17 +191,25 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
   const mcpDialog = useRef<HTMLDialogElement>(null);
   const save = () =>
-    run(() =>
-      downloadBytes(
-        saveEdc(project, { assets: usedAssets(project, assets) }),
-        projectFileName(project.name),
-      ),
-    );
+    run(() => {
+      const used = usedAssets(project, assets);
+      // model bez práva na předání zůstává jen v osobní knihovně prohlížeče
+      const kept = restrictedModels(project);
+      for (const m of kept) delete used[m.assetId];
+      downloadBytes(saveEdc(project, { assets: used }), projectFileName(project.name));
+      if (kept.length)
+        setMessage({
+          kind: 'info',
+          text: t('models.notPacked', { list: kept.map((m) => m.name).join(', ') }),
+        });
+    });
   useEffect(() => {
     appActions.save = save;
     appActions.openFile = () => fileInput.current?.click();
     appActions.wizard = () => launch();
   });
+  const models = project.visual?.models;
+  useEffect(() => void fillModels(), [session, models]);
   const lastDone = store.history.past.at(-1);
   const lastUndone = store.history.future.at(-1);
   const undoName = lastDone && historyName(lastDone);
@@ -782,6 +792,7 @@ export function App() {
             {!home && (mainView === 'foundation' || mainView === 'earthing') && (
               <FoundationView key={`${session}-${mainView}`} view={mainView} />
             )}
+            {!home && mainView === 'plot' && <PlotView key={session} />}
             {!home && mainView === 'ring' && <RingView />}
             {!home && mainView === 'rack' && <RackView />}
             {!home && mainView === 'alarm' && <AlarmView />}

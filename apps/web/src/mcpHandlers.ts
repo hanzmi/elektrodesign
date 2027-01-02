@@ -107,6 +107,12 @@ import {
   placedBuildingModel,
   buildingScene,
   absoluteTime,
+  equipmentIssues,
+  equipmentModel,
+  equipmentOutline,
+  equipmentRoomId,
+  plotReport,
+  terrainAt,
   patchAreaM2,
   projectSun,
   sceneRevision,
@@ -172,7 +178,9 @@ import {
   type Invoice,
   type WallType,
   createUlidGenerator,
+  emptyPlot,
   isPrivateField,
+  modelUsers,
 } from '@ed/core';
 import {
   type StripPathOptions,
@@ -1349,6 +1357,13 @@ const handlers: Handlers = {
   visual_check(p, _item, { view, at, date, time, poleMm, offset, limit }) {
     const { materials = [], surfaces = [], views = [], sunPairs = [] } = p.visual ?? {};
     if (view === 'materials') return { materials, surfaces };
+    if (view === 'models')
+      return {
+        models: (p.visual?.models ?? []).map((m) => ({
+          ...m,
+          equipmentIds: modelUsers(p, m.id).map((e) => e.id),
+        })),
+      };
     if (view === 'views') return { views, sunPairs };
     if (view === 'sun') {
       const setup = sunSetup(p);
@@ -1395,6 +1410,47 @@ const handlers: Handlers = {
       })),
       { offset, limit },
     );
+  },
+  equipment_check(p, itemOf, { view, floorId, offset, limit }) {
+    const floor = (floorId as Id | undefined) ?? null;
+    if (floor && !p.floors[floor]) throw Error('Neznámé podlaží ' + floor);
+    if (view === 'issues')
+      return page(
+        equipmentIssues(p, floor, (d) => itemOf(d.catalogCode)?.category === 'socket'),
+        { offset, limit },
+      );
+    return page(
+      Object.values(p.equipment)
+        .filter((e) => !floor || e.floorId === floor)
+        .map((e) => ({
+          ...e,
+          roomId: equipmentRoomId(p, e),
+          outline: equipmentOutline(p, e),
+          shape: equipmentModel(p, e) ? 'model' : 'box',
+        })),
+      { offset, limit },
+    );
+  },
+  plot_check(p, _item, { view, state, at, offset, limit }) {
+    const report = plotReport(p);
+    if (view === 'inputs') return p.plot ?? emptyPlot();
+    if (!report) return { plot: null };
+    const { existing, designed, surface, ...rest } = report;
+    if (view === 'terrain') {
+      const mesh = { existing, designed, surface }[state];
+      return {
+        ...page(mesh, { offset, limit }),
+        at: at ? { ...at, zMm: terrainAt(mesh, at) } : null,
+      };
+    }
+    return {
+      ...rest,
+      triangles: {
+        existing: existing.length,
+        designed: designed.length,
+        surface: surface.length,
+      },
+    };
   },
   heat_check(p, _item, { view, offset, limit }) {
     const loss = heatLoss(p);

@@ -103,3 +103,6 @@ export function openingInfill(o: Opening, wallDepth: number, outward: number) {
     );
   return parts;
 }
+/** Šířka otočného křídla. */
+export const doorLeafMm = (o: Pick<Opening, 'doorSize' | 'widthMm'>) =>
+  Math.min(o.doorSize?.widthMm ?? o.widthMm, o.widthMm);
