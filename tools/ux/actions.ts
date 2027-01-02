@@ -1230,6 +1230,16 @@ export const actions: Action[] = [
     'Pozemek a terén',
   ),
 
+  a(
+    'drawings.set',
+    'Vytvořit, vydat a stáhnout sadu stavebních výkresů',
+    'Stavba → Výkresy',
+    '',
+    { 'Ribbon.tsx': ['drawingSet.title'], 'editor/DrawingSetPage.tsx': ['*'] },
+    'drawings',
+    'Sada stavebních výkresů',
+  ),
+
   // Vybavení a zóny
   a(
     'equipment.model',

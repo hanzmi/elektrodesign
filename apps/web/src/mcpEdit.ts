@@ -797,6 +797,7 @@ const projectFields = {
   ifcModel: true,
   visual: true,
   plot: true,
+  drawings: true,
   foundation: true,
   roofs: true,
   stairs: true,

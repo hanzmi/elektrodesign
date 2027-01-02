@@ -233,6 +233,15 @@ export const scenarios: Scenario[] = [
     commands: ['plot.'],
   },
   {
+    name: 'Sada stavebních výkresů',
+    files: ['editor/DrawingSetPage.tsx', 'editor/useDrawings.ts', 'export/drawing-set.ts'],
+    tools: ['drawing_set', 'export_document', 'preview_edit'],
+    commands: ['drawing.'],
+    outputs: {
+      'editor/DrawingSetPage.tsx': [{ what: 'sada výkresů PDF, DXF a SVG', way: DOCUMENT }],
+    },
+  },
+  {
     name: 'Hromosvod a ochranná pásma',
     files: ['editor/ProtectionPanel.tsx'],
     tools: ['read_project_section'],

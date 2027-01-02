@@ -53,6 +53,8 @@ export interface DrawingLine {
   closed?: boolean;
   /** Výplň barvou čáry. */
   fill?: boolean;
+  /** Ovál značky otvoru; DXF ho zapíše jako blok. */
+  mark?: { x: number; y: number; rx: number; ry: number };
   /** Vrstva výkresu podlaží (DXF, M8d). */
   layer?: FloorLayer;
 }
@@ -84,8 +86,8 @@ export interface DrawingText {
   text: string;
   /** Výška písma, mm. */
   size: number;
-  /** 0 = vodorovně, −90 = svisle (čte se zdola nahoru). */
-  angle: 0 | -90;
+  /** Stupně po směru hodin: 0 = vodorovně, −90 = svisle (čte se zdola nahoru). */
+  angle: number;
   anchor: 'start' | 'middle' | 'end';
   bold?: boolean;
   /** Vrstva výkresu podlaží (DXF, M8d). */

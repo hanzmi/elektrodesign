@@ -8,6 +8,7 @@ import type { Earthwork } from './earthwork';
 import type { Pipework } from './pipework';
 import type { IfcModel } from './ifc-model';
 import type { VisualSettings } from './visual';
+import type { DrawingSet } from './drawing-set';
 import type { Plot } from './plot';
 import type { Radon } from './radon';
 import type { Foundation } from './foundation';
@@ -30,7 +31,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 87;
+export const SCHEMA_VERSION = 88;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1677,6 +1678,8 @@ export interface Project {
   visual?: VisualSettings;
   /** Pozemek a okolí domu. */
   plot?: Plot;
+  /** Volby, řezy, poznámky a revize stavebních výkresů; listy se odvozují z návrhu. */
+  drawings?: DrawingSet;
   foundation?: Foundation;
   /** Části střechy. */
   roofs?: Roof[];

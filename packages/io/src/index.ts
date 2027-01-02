@@ -8,6 +8,7 @@ export * from './vector-style';
 export * from './xlsx';
 export * from './xlsx-read';
 export * from './dxf';
+export * from './dxf-layouts';
 export * from './knxproj';
 export * from './knxprod';
 export * from './photometric-file';

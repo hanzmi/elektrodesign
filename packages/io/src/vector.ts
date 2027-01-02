@@ -35,7 +35,8 @@ export type VectorItem =
       y: number;
       text: string;
       size: number;
-      angle: 0 | -90;
+      /** Stupně po směru hodin, −90 = zdola nahoru. */
+      angle: number;
       anchor: 'start' | 'middle' | 'end';
       bold?: boolean;
     };
@@ -48,9 +49,14 @@ export interface VectorSheet {
 
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/** Barva čáry; v černobílém tisku zůstanou šedé jen výplně a podklady. */
+const inkOf = (s: VectorStroke, mono: boolean) => {
+  const { color } = VECTOR_STROKES[s];
+  return mono && !['mask', 'shade', 'shadeDark'].includes(s) ? '#000000' : color;
+};
 const n = (v: number) => String(Math.round(v * 1000) / 1000);
 
-function svgItem(i: VectorItem): string {
+function svgItem(i: VectorItem, mono: boolean): string {
   if (i.kind === 'text') {
     const anchor = i.anchor === 'start' ? '' : ` text-anchor="${i.anchor}"`;
     const rot = i.angle ? ` transform="rotate(${i.angle} ${n(i.x)} ${n(i.y)})"` : '';
@@ -58,10 +64,11 @@ function svgItem(i: VectorItem): string {
     return `<text x="${n(i.x)}" y="${n(i.y)}" font-size="${n(i.size)}"${anchor}${bold}${rot}>${esc(i.text)}</text>`;
   }
   const s = VECTOR_STROKES[i.stroke];
+  const ink = inkOf(i.stroke, mono);
   const style =
-    `stroke="${s.color}" stroke-width="${n(s.width)}"` +
+    `stroke="${ink}" stroke-width="${n(s.width)}"` +
     (s.dash ? ` stroke-dasharray="${s.dash.join(' ')}"` : '');
-  const fill = i.fill ? s.color : 'none';
+  const fill = i.fill ? ink : 'none';
   if (i.kind === 'line')
     return `<${i.closed ? 'polygon' : 'polyline'} points="${i.pts.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="${fill}" stroke-linejoin="round" stroke-linecap="round" ${style}/>`;
   if (i.kind === 'circle')
@@ -70,7 +77,7 @@ function svgItem(i: VectorItem): string {
 }
 
 /** Listy pod sebou v jednom SVG (rozměry v mm). */
-export function sheetsToSvg(sheets: readonly VectorSheet[], title: string): string {
+export function sheetsToSvg(sheets: readonly VectorSheet[], title: string, mono = false): string {
   const gap = 10;
   const w = Math.max(...sheets.map((s) => s.width));
   const h = sheets.reduce((a, s) => a + s.height, 0) + gap * (sheets.length - 1);
@@ -79,7 +86,7 @@ export function sheetsToSvg(sheets: readonly VectorSheet[], title: string): stri
     .map((s) => {
       const g =
         `<g transform="translate(0 ${n(y)})"><rect width="${n(s.width)}" height="${n(s.height)}" fill="#fff"/>` +
-        s.items.map(svgItem).join('') +
+        s.items.map((i) => svgItem(i, mono)).join('') +
         '</g>';
       y += s.height + gap;
       return g;
@@ -105,7 +112,13 @@ const color = (hex: string) =>
     parseInt(hex.slice(5, 7), 16) / 255,
   );
 
-function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b: PDFFont }) {
+function pdfItem(
+  page: PDFPage,
+  h: number,
+  i: VectorItem,
+  fonts: { r: PDFFont; b: PDFFont },
+  mono: boolean,
+) {
   const X = (x: number) => x * PT;
   const Y = (y: number) => (h - y) * PT;
   if (i.kind === 'text') {
@@ -115,21 +128,23 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
     const text = i.text.replaceAll('→', '–');
     const w = font.widthOfTextAtSize(text, size);
     const shift = i.anchor === 'start' ? 0 : i.anchor === 'middle' ? w / 2 : w;
-    // svislý text (−90° v SVG) čte se zdola nahoru: v PDF otočení o +90°
-    const [dx, dy] = i.angle ? [0, -shift] : [-shift, 0];
+    // v PDF jde osa y nahoru, kladný úhel se proto obrací
+    const turn = (-i.angle * Math.PI) / 180;
+    const [dx, dy] = [-shift * Math.cos(turn), -shift * Math.sin(turn)];
     page.drawText(text, {
       x: X(i.x) + dx,
       y: Y(i.y) + dy,
       size,
       font,
       color: color('#101828'),
-      ...(i.angle ? { rotate: degrees(90) } : {}),
+      ...(i.angle ? { rotate: degrees(-i.angle) } : {}),
     });
     return;
   }
   const s = VECTOR_STROKES[i.stroke];
+  const ink = color(inkOf(i.stroke, mono));
   const stroke = {
-    borderColor: color(s.color),
+    borderColor: ink,
     borderWidth: s.width * PT,
     ...(s.dash ? { borderDashArray: s.dash.map((d) => d * PT) } : {}),
   };
@@ -142,7 +157,7 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
       x: 0,
       y: h * PT,
       ...stroke,
-      ...(i.fill ? { color: color(s.color) } : {}),
+      ...(i.fill ? { color: ink } : {}),
     });
   } else if (i.kind === 'line') {
     for (let k = 1; k < i.pts.length; k++) {
@@ -152,7 +167,7 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
         start: { x: X(x1), y: Y(y1) },
         end: { x: X(x2), y: Y(y2) },
         thickness: s.width * PT,
-        color: color(s.color),
+        color: ink,
         lineCap: LineCapStyle.Round,
         ...(s.dash ? { dashArray: s.dash.map((d) => d * PT) } : {}),
       });
@@ -163,7 +178,7 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
       y: Y(i.y),
       size: i.r * PT,
       ...stroke,
-      ...(i.fill ? { color: color(s.color) } : {}),
+      ...(i.fill ? { color: ink } : {}),
     });
   } else {
     page.drawRectangle({
@@ -172,7 +187,7 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
       width: i.w * PT,
       height: i.h * PT,
       ...stroke,
-      ...(i.fill ? { color: color(s.color) } : {}),
+      ...(i.fill ? { color: ink } : {}),
     });
   }
 }
@@ -181,7 +196,7 @@ function pdfItem(page: PDFPage, h: number, i: VectorItem, fonts: { r: PDFFont; b
 export async function sheetsToPdf(
   sheets: readonly VectorSheet[],
   fonts: PdfFonts,
-  info: { title: string; date?: Date },
+  info: { title: string; date?: Date; mono?: boolean; onSheet?: (done: number) => void },
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
@@ -195,9 +210,10 @@ export async function sheetsToPdf(
     doc.setCreationDate(info.date);
     doc.setModificationDate(info.date);
   }
-  for (const s of sheets) {
+  for (const [k, s] of sheets.entries()) {
     const page = doc.addPage([s.width * PT, s.height * PT]);
-    for (const i of s.items) pdfItem(page, s.height, i, { r, b });
+    for (const i of s.items) pdfItem(page, s.height, i, { r, b }, !!info.mono);
+    info.onSheet?.(k + 1);
   }
   return doc.save();
 }

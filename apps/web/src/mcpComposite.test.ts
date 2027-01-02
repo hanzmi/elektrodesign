@@ -850,6 +850,16 @@ describe('export dokumentace', () => {
     expect(resource!.text).toContain(reference.floors[floorId]!.name);
     const dxf = await content('export_document', { document: 'floor', format: 'dxf', floorId });
     expect(dxf.resource!.text).toMatch(/SECTION[^]*EOF/);
+    const set = await content('export_document', {
+      ...{ document: 'drawings', format: 'svg', mono: true, anonymous: true },
+      ...{ sheets: ['A101'], trades: ['electrical', 'gas' as never].slice(0, 1) },
+    });
+    expect(set.data.sheets).toEqual(expect.arrayContaining(['A101', 'E101']));
+    expect(set.data.omitted.join()).toContain('Nevybraný list A401');
+    expect(set.resource!.text).not.toContain(reference.name);
+    await expect(call('export_document', { document: 'drawings', sheets: ['Z9'] })).rejects.toThrow(
+      'Z9',
+    );
     const docs = await content('export_document', {
       document: 'panelDocs',
       format: 'svg',
@@ -1147,6 +1157,39 @@ describe('export dokumentace', () => {
     expect((await call('visual_check', { view: 'scene' })).revision).not.toBe(scene.revision);
     store().undo();
     expect(project().visual).toBeUndefined();
+  });
+
+  it('sada výkresů: čtení, řez přes okno, vydání a jeden krok zpět', async () => {
+    const bytes = readFileSync(new URL('../../../fixtures/twin/house.edc', import.meta.url));
+    store().replace(loadEdc(bytes).project);
+    reopen(['construction']);
+    const before = project();
+    const { items, warnings } = await call('drawing_set', {});
+    const numbers = ['A101', 'A102', 'A103', 'A201', 'A301', 'A401'];
+    expect(items.map((s: { number: string }) => s.number)).toEqual(numbers);
+    expect(warnings.join()).toContain('Sever není zadaný');
+    const schedule = await call('drawing_set', { view: 'schedule' });
+    const { id: through } = schedule.items[0].rows[0];
+    const hits = await call('drawing_set', { view: 'hits', sheet: 'A401' });
+    expect(hits.items.map((h: { id: string }) => h.id)).toContain(through);
+    const cut = await call('drawing_set', { view: 'section', through });
+    await expect(call('drawing_set', { view: 'hits', sheet: 'X1' })).rejects.toThrow('X1');
+    const { command: issue } = await call('drawing_set', { view: 'issue', note: 'První' });
+    expect(project()).toBe(before);
+    await edit([
+      command('drawing.saveSection', { id: 's', name: 'B', ...cut }),
+      command(issue.type, issue.payload),
+    ]);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    expect(project().drawings!.issues[0]).toMatchObject({ rev: 1, note: 'První' });
+    const after = await call('drawing_set', {});
+    // řez přibyl ve stejném návrhu až po přečtení otisků
+    const states = after.items.map((s: { state: string }) => s.state);
+    expect(states).toContain('issued');
+    expect(states).toContain('changed');
+    store().undo();
+    expect(project()).toEqual(before);
   });
 
   it('pozemek a vybavení: návrh, čtení bez změny projektu a jeden krok zpět', async () => {

@@ -229,43 +229,7 @@ export function floorDrawing(
 
   // ---- stěny v řezu s vyříznutými otvory
   const walls = floorWalls(p, floorId);
-  const outlines = wallOutlines(walls);
-  const openingsOf = new Map<Id, Opening[]>();
-  for (const op of Object.values(p.openings)) {
-    const list = openingsOf.get(op.wallId) ?? [];
-    list.push(op);
-    openingsOf.set(op.wallId, list);
-  }
-  for (const w of walls) {
-    const ol = outlines.get(w.id);
-    if (!ol) continue;
-    const len = distance(w.a, w.b);
-    if (len === 0) continue;
-    const u = normalize(sub(w.b, w.a));
-    const nl = vscale(perpLeft(u), w.thicknessMm / 2);
-    const at = (s: number) => add(w.a, vscale(u, s));
-    const cuts = (openingsOf.get(w.id) ?? [])
-      .map((op) => openingEdges({ wallLengthMm: len, offsetMm: op.offsetMm, widthMm: op.widthMm }))
-      .map((e) => ({ s0: Math.max(0, e.startMm), s1: Math.min(len, e.endMm) }))
-      .filter((e) => e.s1 > e.s0)
-      .sort((a, b) => a.s0 - b.s0);
-    const solid: { s0: number; s1: number }[] = [];
-    let s = 0;
-    for (const c of cuts) {
-      if (c.s0 > s) solid.push({ s0: s, s1: c.s0 });
-      s = Math.max(s, c.s1);
-    }
-    if (s < len) solid.push({ s0: s, s1: len });
-    for (const seg of solid) {
-      const sl = seg.s0 === 0 ? ol[0] : add(at(seg.s0), nl);
-      const sr = seg.s0 === 0 ? ol[3] : sub(at(seg.s0), nl);
-      const el = seg.s1 === len ? ol[1] : add(at(seg.s1), nl);
-      const er = seg.s1 === len ? ol[2] : sub(at(seg.s1), nl);
-      line('wall', [P(sl), P(el), P(er), P(sr)], { closed: true, fill: true });
-    }
-  }
-  for (const j of wallJoints(walls, outlines))
-    if (j.length >= 3) line('wall', j.map(P), { closed: true, fill: true });
+  for (const x of wallPieces(p, floorId)) line('wall', x.map(P), { closed: true, fill: true });
 
   // ---- schodiště: stupně a výstupní čára se šipkou, ve vyšším podlaží nic
   for (const s of p.stairs ?? []) {
@@ -659,6 +623,49 @@ function placeShapes(
   }
 }
 
+/** Zdivo podlaží v řezu s vyříznutými otvory, v souřadnicích podlaží. */
+export function wallPieces(p: Project, floorId: Id): Vec2[][] {
+  const out: Vec2[][] = [];
+  const walls = floorWalls(p, floorId);
+  const outlines = wallOutlines(walls);
+  const openingsOf = new Map<Id, Opening[]>();
+  for (const op of Object.values(p.openings)) {
+    const list = openingsOf.get(op.wallId) ?? [];
+    list.push(op);
+    openingsOf.set(op.wallId, list);
+  }
+  for (const w of walls) {
+    const ol = outlines.get(w.id);
+    if (!ol) continue;
+    const len = distance(w.a, w.b);
+    if (len === 0) continue;
+    const u = normalize(sub(w.b, w.a));
+    const nl = vscale(perpLeft(u), w.thicknessMm / 2);
+    const at = (s: number) => add(w.a, vscale(u, s));
+    const cuts = (openingsOf.get(w.id) ?? [])
+      .map((op) => openingEdges({ wallLengthMm: len, offsetMm: op.offsetMm, widthMm: op.widthMm }))
+      .map((e) => ({ s0: Math.max(0, e.startMm), s1: Math.min(len, e.endMm) }))
+      .filter((e) => e.s1 > e.s0)
+      .sort((a, b) => a.s0 - b.s0);
+    const solid: { s0: number; s1: number }[] = [];
+    let s = 0;
+    for (const c of cuts) {
+      if (c.s0 > s) solid.push({ s0: s, s1: c.s0 });
+      s = Math.max(s, c.s1);
+    }
+    if (s < len) solid.push({ s0: s, s1: len });
+    for (const seg of solid) {
+      const sl = seg.s0 === 0 ? ol[0] : add(at(seg.s0), nl);
+      const sr = seg.s0 === 0 ? ol[3] : sub(at(seg.s0), nl);
+      const el = seg.s1 === len ? ol[1] : add(at(seg.s1), nl);
+      const er = seg.s1 === len ? ol[2] : sub(at(seg.s1), nl);
+      out.push([sl, el, er, sr]);
+    }
+  }
+  for (const j of wallJoints(walls, outlines)) if (j.length >= 3) out.push(j);
+  return out;
+}
+
 /** Body oblouku se středem c od bodu from k bodu to (kratší cestou). */
 function arcBetween(c: Vec2, from: Vec2, to: Vec2, n = 16): Vec2[] {
   const r = distance(c, from);
@@ -674,7 +681,7 @@ function arcBetween(c: Vec2, from: Vec2, to: Vec2, n = 16): Vec2[] {
   return out;
 }
 
-function drawOpening(
+export function drawOpening(
   op: Opening,
   w: { a: Vec2; b: Vec2; thicknessMm: number },
   line: (stroke: DrawingStroke, pts: [number, number][], extra?: object) => void,
