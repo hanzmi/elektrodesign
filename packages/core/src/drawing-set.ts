@@ -83,7 +83,7 @@ export function openingMarks(
       if (fixed[o.id]) return [o.id, fixed[o.id]!];
       const prefix = PREFIX[o.kind];
       let n = next.get(prefix) ?? 1;
-      let mark = '';
+      let mark: string;
       do mark = prefix + String(n++).padStart(2, '0');
       while (used.has(mark));
       next.set(prefix, n);
