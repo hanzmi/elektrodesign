@@ -1,6 +1,7 @@
 import type { CableKind, Id } from '@ed/core';
 import {
   cableOf,
+  currentPath,
   isExtraLowVoltage,
   panelFeeder,
   setCableBends,
@@ -14,7 +15,8 @@ import { useCatalog } from '../catalog';
 import { useProjectStore } from '../store';
 import { TextField } from './fields';
 import { CableFacts } from './CableFacts';
-import { cableKey, metres, useLiveCableTable, useLiveCables } from './routing';
+import { cableKey, metres, useLiveCableTable, useLiveCables, useRoutingOptions } from './routing';
+import { Action } from '../ui/controls';
 import { CableEntrySelect } from './CableEntry';
 import { Section, SelectionCard, useDevicePlace } from './SelectionCard';
 
@@ -41,6 +43,11 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
   const locked = entity?.locked ?? false;
   const feeder = props.kind === 'power' && panelFeeder(p, props.deviceId) !== null;
   const { byCode } = useCatalog();
+  const opts = useRoutingOptions();
+  /** Nová cesta zamčeného kabelu, jehož konec se posunul. */
+  const now = c.findings.includes('frozenMoved')
+    ? currentPath(p, opts, props.deviceId, props.kind)
+    : null;
   const led =
     props.kind === 'power' &&
     isExtraLowVoltage(byCode.get(p.devices[props.deviceId]?.catalogCode ?? '') ?? null);
@@ -94,6 +101,18 @@ export function CableBox(props: { deviceId: Id; kind: CableKind }) {
             {t(`cable.finding.${f}`)}
           </p>
         ))}
+      {c.findings.includes('frozenMoved') && (
+        <Action
+          small
+          data-testid="cable-refreeze"
+          reason={now ? undefined : t('cable.finding.noRoute')}
+          onClick={() => now && dispatch(setCableLocked({ ...ref, locked: true, frozen: now }))}
+        >
+          {now
+            ? t('cable.refreeze', { m: metres(now.lengthMm + c.reserveMm) })
+            : t('cable.refreezeNone')}
+        </Action>
+      )}
       <label className="check">
         <input
           type="checkbox"

@@ -4,7 +4,7 @@ import type { Finding, FindingSeverity } from '@ed/rules';
 import { circuitTable } from './panel/circuits';
 import { isPowered, terminalLabel, traceToPanel } from './connections';
 import { collectFindings, type FindingsOptions } from './findings';
-import { type CableRow, type RoutingOptions, routingHeight } from './routing';
+import { type CableRow, type RoutingOptions, routingHeight, staleRoutes } from './routing';
 
 /** Nálezy kabelu; zadržený překlad vysvětluje, proč trasa chybí, proto ji nahradí. */
 export function cableIssues(c: CableRow): { code: string; severity: FindingSeverity }[] {
@@ -39,6 +39,21 @@ export function projectFindings(
         entity: { kind: 'device', id: c.deviceId },
         severity,
       });
+  for (const s of staleRoutes(p, rows)) {
+    const edge = p.routeEdges[s.edgeId]!;
+    all.push({
+      ruleId: 'ROUTE',
+      code: s.code,
+      params: {
+        route: p.routes[s.routeId]?.label ?? '',
+        ...(s.code === 'routeUnused'
+          ? { m: (s.lengthMm / 1000).toFixed(1).replace('.', ',') }
+          : {}),
+      },
+      entity: { kind: 'routeEdge', id: edge.id, floorId: p.routeNodes[edge.a]!.floorId },
+      severity: s.code === 'routeUnused' ? 'info' : 'warning',
+    });
+  }
   const connected = new Set<Id>();
   for (const panel of Object.values(p.panels))
     for (const r of circuitTable(p, panel.id, {

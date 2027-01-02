@@ -9,3 +9,4 @@ export * from './auto-route';
 export * from './circuit-routes';
 export * from './cable-detail';
 export * from './reset';
+export * from './stale';

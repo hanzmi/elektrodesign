@@ -73,6 +73,7 @@ import {
   routeAllows,
   routePlanes,
   separationEdges,
+  MAX_SPUR_MM,
 } from './route';
 import { cableSpecs, endpointKey, cablesByEndpoint, rackKey } from './specs';
 
@@ -263,8 +264,6 @@ const ROUNDS = 4;
 const PRUNE_SWEEPS = 4;
 /** Násobek délky už nakreslených tras: při shodě má přednost trasa uživatele před novou. */
 const DRAWN = 0.95;
-/** Kolmá odbočka k prvku delší než odstup od stěny o víc než tolik mm je už koridor. */
-const SPUR_EXTRA_MM = 1000;
 /** Cena jednoho koridoru navíc, mm: méně delších koridorů je přehlednější než mnoho kousků. */
 const CORRIDOR_MM = 800;
 
@@ -597,7 +596,7 @@ function buildNet(
         if (n.floorId !== a.floorId) continue;
         const pr = projectOnSegment(n, a, b);
         if (pr.t <= 0 || pr.t >= 1 || pr.distance < 1) continue;
-        if (pr.distance > set.wallOffsetMm + SPUR_EXTRA_MM) continue;
+        if (pr.distance > set.wallOffsetMm + MAX_SPUR_MM) continue;
         if (counters.get(a.floorId)!(n, pr.point)) continue;
         const node = nodes.length;
         nodes.push({ floorId: a.floorId, x: pr.point.x, y: pr.point.y, existing: null });
@@ -964,7 +963,7 @@ function pathLength(net: Net, path: readonly number[]) {
  */
 function prune(net: Net, jobs: readonly Job[], set: AutoRouteSettings, usage: Usage): void {
   const w = net.weights;
-  const max = set.wallOffsetMm + SPUR_EXTRA_MM;
+  const max = set.wallOffsetMm + MAX_SPUR_MM;
   /** Koridory jako skupiny úseků bez ohybu a rozvětvení. */
   const runs = (): number[][] => {
     const used = withoutSpurs(net, new Set(jobs.flatMap((j) => j.path)), max);
@@ -1616,7 +1615,7 @@ function planNetwork(source: Project, opts: AutoRouteOptions): AutoRoutePlan {
       used: withoutSpurs(
         net,
         new Set(list.flatMap((j) => j.path)),
-        set.wallOffsetMm + SPUR_EXTRA_MM,
+        set.wallOffsetMm + MAX_SPUR_MM,
         true,
       ),
       circuits: (i: number) =>

@@ -97,6 +97,9 @@ export function FindingsPanel() {
   return open ? <FindingsList /> : null;
 }
 
+/** Nálezy, které vyřeší nový návrh tras. */
+const REROUTE = new Set(['farFromRoute', 'routeUnused']);
+
 /** Seznam nálezů s místem, vysvětlením a přechodem k nápravě. */
 function FindingsList() {
   const { t } = useTranslation();
@@ -245,6 +248,21 @@ function FindingsList() {
         <p className="hint" role="status">
           {t('findings.pending')}
         </p>
+      )}
+      {rows.some((r) => REROUTE.has(r.f.code)) && (
+        <Notice kind="info">
+          {t('findings.stale')}{' '}
+          <Action
+            small
+            data-testid="findings-reroute"
+            onClick={() => {
+              setOpen(false);
+              useProjectStore.getState().setAutoRouteOpen(true);
+            }}
+          >
+            {t('findings.reroute')}
+          </Action>
+        </Notice>
       )}
       {gone && <Notice kind="info">{t('findings.gone')}</Notice>}
       {flat.length === 0 && !pending && (
