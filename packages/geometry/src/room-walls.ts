@@ -6,6 +6,8 @@ import type { Vec2 } from './vec2';
 export type RoomOutline = { id: Id; polygon: Vec2[] };
 export interface RoomWallPiece {
   wallId: Id;
+  /** Líc, který místnost vidí; `right` je vpravo ve směru stěny na výkresu. */
+  side: 'left' | 'right';
   /** Úsek podél osy stěny od počátečního uzlu, mm. */
   from: number;
   to: number;
@@ -42,6 +44,7 @@ export function roomWallPieces(
       const [from, to] = [Math.max(0, s0), Math.min(len, s1)];
       if (to - from < 1) continue;
       covered.push([from, to]);
+      const side = n.x * d.y - n.y * d.x > 0 ? 'right' : 'left';
       const beyond = gap + w.thicknessMm / 2 + 30;
       const at = (s: number) => ({
         x: a.x + u.x * s + n.x * beyond,
@@ -64,12 +67,13 @@ export function roomWallPieces(
         const toRoomId = other?.id ?? null;
         if (
           last?.wallId === w.id &&
+          last.side === side &&
           last.toRoomId === toRoomId &&
           (Math.abs(last.to - onWall[0]) < 1 || Math.abs(last.from - onWall[1]) < 1)
         ) {
           last.from = Math.min(last.from, onWall[0]);
           last.to = Math.max(last.to, onWall[1]);
-        } else pieces.push({ wallId: w.id, from: onWall[0], to: onWall[1], toRoomId });
+        } else pieces.push({ wallId: w.id, side, from: onWall[0], to: onWall[1], toRoomId });
       });
     }
     let end = 0;

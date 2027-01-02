@@ -7,6 +7,7 @@ import type { EnergySettings } from './energy';
 import type { Earthwork } from './earthwork';
 import type { Pipework } from './pipework';
 import type { IfcModel } from './ifc-model';
+import type { VisualSettings } from './visual';
 import type { Radon } from './radon';
 import type { Foundation } from './foundation';
 import type { Roof } from './roof';
@@ -28,7 +29,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 84;
+export const SCHEMA_VERSION = 85;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1642,6 +1643,8 @@ export interface Project {
   radon?: Radon;
   /** Model z cizího IFC jako podklad ve 3D. */
   ifcModel?: IfcModel;
+  /** Materiály ploch, uložené pohledy a porovnání slunce. */
+  visual?: VisualSettings;
   foundation?: Foundation;
   /** Části střechy. */
   roofs?: Roof[];

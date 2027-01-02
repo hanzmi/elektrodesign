@@ -77,9 +77,10 @@ export type BomTrade =
 export type LedPart = 'profile' | 'diffuser' | 'cap' | 'joint' | 'connector';
 
 /** Druh dokončovacího materiálu. Omítka i malba se pro stěny a strop kupuje společně. */
-export const FINISH_KINDS = ['floor', 'skirting', 'base', 'tile', 'paint'] as const;
+export const FINISH_KINDS = ['floor', 'skirting', 'base', 'tile', 'paint', 'facade'] as const;
 export type FinishKind = (typeof FINISH_KINDS)[number];
-export const FINISH_KIND_OF: Record<FinishSlot, FinishKind> = {
+export const FINISH_KIND_OF: Record<FinishSlot | 'facade', FinishKind> = {
+  facade: 'facade',
   floor: 'floor',
   skirting: 'skirting',
   wallBase: 'base',
@@ -164,7 +165,7 @@ export type BomSpec =
         | RoofJob
         | StairPart;
       category?: CatalogCategory;
-      slot?: FinishSlot;
+      slot?: FinishSlot | 'facade';
     };
 
 /** Materiál a práce základů v pořadí, v jakém se staví. */
@@ -1174,10 +1175,12 @@ export function roofLines(p: Project): BomLine[] {
 export function finishLines(p: Project): BomLine[] {
   const { quantities, drywall } = finishQuantities(p);
   const { lines, add } = constructionLines();
-  for (const { slot, name, roomId, qty } of quantities) {
+  for (const { slot, name, roomId, wallId, qty } of quantities) {
     const kind = FINISH_KIND_OF[slot];
     const unit = slot === 'skirting' ? 'm' : 'm²';
-    const source = { id: roomId, at: { kind: 'room', id: roomId }, roomId, qty } as const;
+    const source: Omit<BomLineSource, 'missing'> = wallId
+      ? { id: wallId, at: { kind: 'wall', id: wallId }, wallId, roomId, qty }
+      : { id: roomId!, at: { kind: 'room', id: roomId! }, roomId, qty };
     add('finish:' + JSON.stringify([kind, name]), { group: 'finish', kind, name }, unit, source);
     add('work:finish:' + slot, { group: 'work', job: 'finish', slot }, unit, source);
   }
@@ -1207,7 +1210,7 @@ export function finishLines(p: Project): BomLine[] {
     l.spec.group === 'finish'
       ? FINISH_KINDS.indexOf(l.spec.kind)
       : l.spec.group === 'work'
-        ? 100 + (l.spec.slot ? FINISH_SLOTS.indexOf(l.spec.slot) : 50)
+        ? 100 + (l.spec.slot && l.spec.slot !== 'facade' ? FINISH_SLOTS.indexOf(l.spec.slot) : 50)
         : 50;
   return [...lines.values()]
     .map((row) => withSources(row, row.sources))

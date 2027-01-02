@@ -51,6 +51,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Tepelné ztráty a vytápění                   | `heat_check`, `bill_of_materials`                                                                                                                                                                                   | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                                                           |
 | Fotovoltaika, baterie a řízení spotřeby     | `energy_check`                                                                                                                                                                                                      | příkazy (1)                                                                                                                                                            | –                                                                                                                                                                                                                                                                           |
 | Uzemnění, hromosvod a pospojování           | `earthing_check`, `space_check`, `bill_of_materials`                                                                                                                                                                | příkazy (16)                                                                                                                                                           | –                                                                                                                                                                                                                                                                           |
+| Vizualizace, materiály a slunce             | `visual_check`                                                                                                                                                                                                      | `preview_edit`, příkazy (8)                                                                                                                                            | snímek PNG: chybí                                                                                                                                                                                                                                                           |
 | Výměna stavby přes IFC                      | `ifc_check`, `export_document`                                                                                                                                                                                      | příkazy (4)                                                                                                                                                            | stavba IFC4: `export_document`                                                                                                                                                                                                                                              |
 | Zabezpečení (EZS)                           | `alarm_system`, `alarm_check`                                                                                                                                                                                       | `preview_alarm`, příkazy (8)                                                                                                                                           | –                                                                                                                                                                                                                                                                           |
 | Kontroly a normy                            | `validate_project`, `validate_network`                                                                                                                                                                              | –                                                                                                                                                                      | –                                                                                                                                                                                                                                                                           |
@@ -66,7 +67,7 @@ Příkazy se navrhují přes `preview_edit` s entitou `command`. Jejich seznam j
 
 Data jsou dostupná, chybí jen uvedený krok nebo soubor.
 
-Nic.
+- Vizualizace, materiály a slunce · snímek PNG: Obraz kreslí grafická karta v prohlížeči. Klient dostane kameru, slunce, materiály a revizi z visual_check.
 
 ## Záměrné výjimky
 
@@ -103,6 +104,7 @@ Podle scénáře:
 - Porovnání s projektem ETS · .knxproj: Soubor z počítače vybírá uživatel, klient k němu nemá přístup.
 - Ověření výrobku KNX z databáze ETS · .knxprod: Soubor z počítače vybírá uživatel, klient k němu nemá přístup.
 - Osvětlení a LED pásky · .ies,.ldt: Soubor z počítače vybírá uživatel, klient k němu nemá přístup.
+- Vizualizace, materiály a slunce · obrázek vzorku: Soubor z počítače vybírá uživatel, klient k němu nemá přístup.
 - Materiál a rozpočet · ceník XLSX nebo CSV: Soubor z počítače vybírá uživatel, klient k němu nemá přístup.
 - Stavební deník a faktury · štítky s QR kódem PDF: Tiskne je uživatel, adresa štítku je z jeho prohlížeče.
 - Stavební deník a faktury · deník PDF: Obsahuje osobní údaje a fotografie. Stahuje ho uživatel.
@@ -979,7 +981,21 @@ Odkaz: čtení.
 Dokončovací práce po místnostech. view: rooms = zadané povrchy (finish) a výměry místnosti v m² a metrech bez otvorů, materials = materiál a sádrokartonové příčky s prořezem, balením a množstvím k nákupu, scope = text s výměrami do poptávky (kind omezí druh prací). issues: noOutline = místnost bez obrysu, openEdge = část obrysu bez stěny, plasterLayer = omítka i ve vrstvách stěny. Povrchy nastaví příkaz finish.set {ids, finish} více místnostem najednou, null pole smaže; tileHeightMm chybí = celá stěna, tileLengthMm chybí = kolem dokola, revealMm je hloubka ostění. Názvy materiálů zadává uživatel. Prořez a balení mění cost.setGroupWaste (finish) a cost.updateItem.
 
 - `view`: rooms / materials / scope
-- `kind`: all / floor / skirting / base / tile / paint / drywall
+- `kind`: all / floor / skirting / base / tile / paint / facade / drywall
+- `offset`: integer
+- `limit`: integer
+
+### visual_check
+
+Odkaz: čtení.
+
+Vizualizace stavby bez ovládání obrazovky. view: surfaces = plochy scény s materiálem, odkud ho mají (from: face = líc stěny, roof = jedna střecha, room = místnost, type = typ plochy, null = výchozí barva), target pro příkaz visual.assign a areaM2 obrazu; faces = líce stěn s čistou plochou bez otvorů a ostění (roomId null = fasáda) a výrobkem; materials = materiály, přiřazení a jejich textury; views = uložené kamery a porovnání stínů; scene = revize, rozměry a počet trojúhelníků; sun = poloha Slunce pro at (ISO s pásmem) nebo date a time v místním čase stavby. Sun vrací i vstupy setup, sample = údaje nahrazené ukázkou, note gap a twice u změny času, direction je směr ke Slunci v osách x doprava, y nahoru, z dolů po výkresu a shadowMm délka stínu tyče poleMm na rovině; nejde o posouzení oslunění. Materiál je jen vzhled a výkaz nemění, výkaz mění product ve visual.assign. Dopad na cenu před uložením vrací preview_edit v impact.purchase. Poloha a sever: visual.setPlace.
+
+- `view`: surfaces / faces / materials / views / scene / sun
+- `at`: string
+- `date`: string
+- `time`: string
+- `poleMm`: number
 - `offset`: integer
 - `limit`: integer
 
@@ -1187,6 +1203,7 @@ Schémata vrací `list_editor_commands`.
 - Tepelné ztráty a vytápění: `heat.setRoom`, `project.setHeat`
 - Fotovoltaika, baterie a řízení spotřeby: `project.setEnergy`
 - Uzemnění, hromosvod a pospojování: `earthing.addLead`, `earthing.applyCut`, `earthing.checkJoint`, `earthing.moveJoint`, `earthing.removeDetail`, `earthing.removeLead`, `earthing.removeRule`, `earthing.saveDetail`, `earthing.saveLead`, `earthing.saveRule`, `earthing.saveStock`, `earthing.setClamps`, `earthing.setDefault`, `earthing.setJoint`, `earthing.setNoJoint`, `project.setEarthing`
+- Vizualizace, materiály a slunce: `visual.assign`, `visual.removeMaterial`, `visual.removeSunPair`, `visual.removeView`, `visual.saveMaterial`, `visual.saveSunPair`, `visual.saveView`, `visual.setPlace`
 - Výměna stavby přes IFC: `building.merge`, `ifcModel.place`, `ifcModel.remove`, `ifcModel.set`
 - Zabezpečení (EZS): `alarmLink.remove`, `alarmLink.set`, `alarmPartition.remove`, `alarmPartition.set`, `alarmUnit.remove`, `alarmUnit.set`, `alarmZone.remove`, `alarmZone.set`
 - Materiál a rozpočet: `cost.removeStatus`, `cost.saveStatus`, `cost.setGroupWaste`, `cost.updateItem`, `cost.updateSettings`, `offer.remove`, `offer.save`, `offer.setLocked`, `offer.use`, `price.move`, `price.set`, `procurement.set`, `project.materialPrice`

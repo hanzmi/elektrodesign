@@ -1,9 +1,9 @@
 import type { Project } from '@ed/core';
 import { lineCost } from './cost';
 import { foundationRows } from './foundation-report';
-import type { BomLine } from './project-bom';
+import { type BomLine, finishLines, roofLines } from './project-bom';
 
-/** Změna jednoho řádku výkazu základů, uzemnění a potrubí; null = řádek v tom stavu není. */
+/** Změna jednoho řádku výkazu základů, uzemnění, potrubí, povrchů a střechy; null = řádek v tom stavu není. */
 export interface PurchaseChange {
   key: string;
   line: BomLine;
@@ -19,31 +19,46 @@ export interface PurchaseFigures {
   costCents: number | null;
 }
 
-const PARTS = [
-  ...['foundation', 'earthwork', 'pipework', 'routes', 'routeEdges', 'routeNodes', 'units'],
-  ...['walls', 'wallNodes', 'floors', 'materialPricesCzk', 'costItems', 'costSettings'],
-] as const;
+const MONEY = ['materialPricesCzk', 'costItems', 'costSettings', 'priceInfo'] as const;
+/** Skupiny výkazu s údaji, na kterých závisí; beze změny údajů se skupina nepočítá. */
+const GROUPS: { parts: readonly (keyof Project)[]; lines: (p: Project) => BomLine[] }[] = [
+  {
+    parts: [
+      ...(['foundation', 'earthwork', 'pipework', 'routes', 'routeEdges'] as const),
+      ...(['routeNodes', 'units', 'walls', 'wallNodes', 'floors', ...MONEY] as const),
+    ],
+    lines: foundationRows,
+  },
+  {
+    parts: ['rooms', 'walls', 'wallNodes', 'openings', 'floors', 'visual', ...MONEY],
+    lines: finishLines,
+  },
+  { parts: ['roofs', 'walls', 'wallNodes', 'floors', ...MONEY], lines: roofLines },
+];
 
 type Rows = Map<string, { line: BomLine; figures: PurchaseFigures }>;
 /** Projekt se po změně nepřepisuje, proto jde výkaz jednoho stavu použít znovu. */
-const known = new WeakMap<Project, Rows>();
-function read(p: Project): Rows {
-  const old = known.get(p);
+const known = GROUPS.map(() => new WeakMap<Project, Rows>());
+function read(p: Project, group: number): Rows {
+  const old = known[group]!.get(p);
   if (old) return old;
   const rows: Rows = new Map(
-    foundationRows(p).map((line) => {
+    GROUPS[group]!.lines(p).map((line) => {
       const { qty, buyQty, costCents } = lineCost(p, line);
       return [line.key, { line, figures: { qty, buyQty, costCents } }];
     }),
   );
-  known.set(p, rows);
+  known[group]!.set(p, rows);
   return rows;
 }
 
 /** Co se změní na nákupu mezi dvěma stavy projektu; počítá stejný výkaz jako obrazovka. */
 export function purchaseDiff(a: Project, b: Project): PurchaseChange[] {
-  if (PARTS.every((k) => a[k as keyof Project] === b[k as keyof Project])) return [];
-  const [from, to] = [read(a), read(b)];
+  return GROUPS.flatMap(({ parts }, i) =>
+    parts.every((k) => a[k] === b[k]) ? [] : changes(read(a, i), read(b, i)),
+  );
+}
+function changes(from: Rows, to: Rows): PurchaseChange[] {
   return [...new Set([...from.keys(), ...to.keys()])].sort().flatMap((key) => {
     const before = from.get(key)?.figures ?? null;
     const after = to.get(key)?.figures ?? null;

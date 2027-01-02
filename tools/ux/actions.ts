@@ -1165,6 +1165,21 @@ export const actions: Action[] = [
     'Výměna stavby přes IFC',
   ),
 
+  a(
+    'visual.view',
+    'Prohlédnout vizualizaci, změnit materiály, slunce a uložit snímek',
+    'Stavba → 3D → Vizualizace',
+    '',
+    {
+      'editor/Visual3D.tsx': ['*'],
+      'editor/VisualPanel.tsx': ['*'],
+      'editor/VisualViews.tsx': ['*'],
+      'editor/SunPanel.tsx': ['*'],
+    },
+    'visual3d',
+    'Vizualizace, materiály a slunce',
+  ),
+
   // Vybavení a zóny
   a(
     'equipment.add',
