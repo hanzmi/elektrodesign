@@ -121,6 +121,7 @@
     "direction": "Směr řezu",
     "alongX": "Řez zleva doprava",
     "alongY": "Řez shora dolů",
+    "zoom": "Přiblížení",
     "position": "Poloha",
     "pick": "Kliknutím na část řezu zobrazíte vrstvu, tloušťku a výšky nad ±0.",
     "kind": {
@@ -6687,6 +6688,7 @@
         "finishes": "omítka malba malování obklad dlažba podlaha sokl sádrokarton podhled strop povrchy výměry",
         "foundation": "základový pas deska beton výkop ztracené bednění síť štěrk základovka",
         "roof": "krov krokve krytina tašky hřeben okap štít sedlová valbová pultová plochá sklon úžlabí",
+        "constructions": "skladba konstrukce vrstvy materiál DEK zateplení izolace fasáda řez podlaha strop",
         "stairs": "schodiště stupně stupnice podstupnice podesta zábradlí rameno výstup",
         "plot": "terén hranice příjezd chodník terasa zahrada sousední stavba plot stromy sklon",
         "drawings": "výkresy sada listy půdorys řez pohled fasáda výpis oken dveří razítko revize měřítko tisk pdf dxf cad dokumentace"
@@ -7122,6 +7124,11 @@
         "set": "Model IFC ve 3D",
         "place": "Poloha modelu IFC",
         "remove": "Odebrání modelu IFC"
+      },
+      "construction": {
+        "save": "Uložit skladbu",
+        "remove": "Smazat skladbu",
+        "assign": "Přiřadit skladbu"
       },
       "roof": {
         "save": "Uložit část střechy",
@@ -9415,6 +9422,86 @@
         "blocks": "Tvárnice",
         "excavation": "Výkop celých základů"
       }
+    }
+  },
+  "construction": {
+    "title": "Skladby konstrukcí",
+    "hint": "Skladba je složení stěny, podlahy, stropu nebo střechy po vrstvách. Přiřazená se ukáže v řezu stavbou, ve 3D, ve výkazu a ve výpočtu prostupu tepla.",
+    "show": "Řez a 3D stavby",
+    "noFloor": "Projekt zatím nemá podlaží.",
+    "dek": "Jak přidat skladbu z knihovny DEK",
+    "dekHow": "Skladbu vyhledá a přepíše Claude: připojte mu konektor Stavební knihovna DEK a svůj projekt (Připojit Claude) a napište třeba:",
+    "dekPrompt": "Najdi v knihovně DEK skladbu kontaktního zateplení s EPS pro rodinný dům a vlož ji do Stavonautu na obvodové stěny.",
+    "outdated": "Stěny se starší podobou skladby: {{n}}. Změnila se jejich tloušťka nebo jsou zamčené, přiřaďte skladbu znovu.",
+    "add": "Nová skladba",
+    "kindLabel": "Konstrukce",
+    "kind": {
+      "wall": "Stěna",
+      "floor": "Podlaha",
+      "ceiling": "Strop",
+      "roof": "Střecha"
+    },
+    "firstLayer": "První vrstva",
+    "newLayer": "Nová vrstva",
+    "source": "Zdroj:",
+    "section": "Řez skladbou",
+    "view3d": "Odkryté vrstvy",
+    "inside": "interiér",
+    "outside": "exteriér",
+    "surface": "nášlapná vrstva",
+    "top": "shora",
+    "order": {
+      "wall": "Vrstvy jsou od interiéru ven. Tenké vrstvy jsou v obrázku zesílené, tloušťka 0 mm znamená nátěr nebo kotvení a nekreslí se.",
+      "floor": "Vrstvy jsou od nášlapné dolů. Tenké vrstvy jsou v obrázku zesílené, tloušťka 0 mm znamená nátěr nebo kotvení a nekreslí se.",
+      "ceiling": "Vrstvy jsou od podhledu nahoru. Tenké vrstvy jsou v obrázku zesílené, tloušťka 0 mm znamená nátěr nebo kotvení a nekreslí se.",
+      "roof": "Vrstvy jsou od podhledu ke krytině. Vrstva mezi krokvemi se do tloušťky střechy nepřičítá. Tloušťka 0 mm znamená nátěr nebo kotvení a nekreslí se."
+    },
+    "look": "Druh materiálu",
+    "looks": {
+      "masonry": "Zdivo",
+      "concrete": "Beton",
+      "insulation": "Tepelná izolace",
+      "wood": "Dřevo",
+      "board": "Deska",
+      "plaster": "Omítka a lepidlo",
+      "screed": "Potěr",
+      "tile": "Dlažba a obklad",
+      "membrane": "Hydroizolace a fólie",
+      "metal": "Kov",
+      "air": "Vzduchová mezera",
+      "gravel": "Štěrk a násyp",
+      "other": "Jiné"
+    },
+    "between": "Mezi krokvemi",
+    "up": "Posunout výš vrstvu",
+    "isFirst": "Vrstva je první.",
+    "lastLayer": "Skladba potřebuje aspoň jednu vrstvu.",
+    "remove": "Smazat skladbu",
+    "used": "Skladba je použitá. Nejdřív ji odeberte z konstrukcí.",
+    "u": "Součinitel prostupu tepla samotné skladby U = {{u}} W/m²K, bez kotev, krokví a dalších tepelných mostů.",
+    "noU": "Součinitel U se nespočítá, chybí vodivost: {{names}}.",
+    "assign": "Přiřadit na stavbu",
+    "selectedWall": "Stěna vybraná ve výkresu",
+    "wholeFloor": "Celé podlaží {{name}}",
+    "roleLabel": "Skladba tvoří",
+    "role": {
+      "whole": "celou stěnu",
+      "inside": "vrstvy přidané zevnitř",
+      "outside": "vrstvy přidané zvenku"
+    },
+    "assigned": "skladba přiřazená ({{n}} z {{all}})",
+    "differs": "na výkresu {{drawn}} mm, skladba {{mm}} mm",
+    "resizeWall": "Změnit tloušťku stěny na výkresu podle skladby (rozšíří se na obě strany od osy)",
+    "resizeFloor": "Změnit výšku skladby na výkresu podle součtu vrstev",
+    "apply": "Přiřadit vybraným",
+    "clear": "Odebrat z vybraných",
+    "pick": "Vyberte konstrukce v seznamu.",
+    "pickAssigned": "Vyberte konstrukci, která tuto skladbu má.",
+    "nothing": {
+      "wall": "Na výkresu zatím nejsou stěny.",
+      "floor": "Projekt zatím nemá podlaží.",
+      "ceiling": "Projekt zatím nemá podlaží.",
+      "roof": "Projekt zatím nemá střechu."
     }
   },
   "roof": {

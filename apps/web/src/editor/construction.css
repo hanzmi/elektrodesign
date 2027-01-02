@@ -1,0 +1,47 @@
+.construction-views {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin: 8px 0;
+}
+.construction-views figure {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-l);
+  /* kresba má vlastní tmavé čáry, podklad zůstává světlý i v tmavém motivu */
+  background: #fff;
+}
+.construction-views svg {
+  display: block;
+  width: 100%;
+  height: 260px;
+}
+.construction-views figcaption {
+  text-align: center;
+  font-size: var(--ui-text-s);
+  color: #4d636f;
+}
+.construction-no {
+  display: inline-block;
+  width: 24px;
+  text-align: right;
+  margin-right: 6px;
+}
+.construction-acts {
+  white-space: nowrap;
+}
+:is(dialog, section).services.constructions :is(.construction-targets, .construction-resize) label,
+:is(dialog, section).services.constructions label.construction-resize {
+  max-width: none;
+}
+.construction-targets {
+  max-height: 240px;
+  overflow: auto;
+}
+.constructions blockquote {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--ui-accent-strong);
+  background: var(--ui-surface-soft);
+}

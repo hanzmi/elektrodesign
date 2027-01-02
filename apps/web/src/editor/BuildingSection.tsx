@@ -1,4 +1,4 @@
-import type { Id, Project, Point } from '@ed/core';
+import { LAYER_LOOKS, type Id, type Project, type Point, layerLooks } from '@ed/core';
 import {
   type BuildingModel,
   type OpeningView,
@@ -6,16 +6,19 @@ import {
   type SolidKind,
   type SpaceIssue,
   buildingSection,
+  roofBands,
   roofSection,
+  type RoofFace,
   sceneRoof,
   scenePoint,
   distance,
   updateWall,
 } from '@ed/geometry';
 import type { RoutedCable, SpaceItem } from '@ed/electrical';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useProjectStore } from '../store';
+import { LOOK_COLORS, LookPatterns, lookFill } from './layer-looks';
 
 export const SOLID_COLORS: Record<SolidKind, string> = {
   wall: '#b4c6d4',
@@ -40,6 +43,23 @@ const metres = (mm: number) =>
     minimumFractionDigits: 3,
     maximumFractionDigits: 3,
   });
+
+/** Vrstvy střechy ve svislém směru; bez skladby jedno těleso. */
+export function faceBands(p: Project, face: RoofFace, roof: NonNullable<Project['roofs']>[number]) {
+  const bands = roofBands(roof);
+  const sum = bands.reduce((s, b) => s + b.mm, 0);
+  if (!roof.layers.length || !sum) return [{ name: '', mm: 0, low: 0, high: face.thickMm }];
+  const lookOf = layerLooks(p);
+  const k = face.thickMm / sum;
+  let at = 0;
+  return bands.map((b) => ({
+    name: b.name,
+    mm: b.mm,
+    ...(b.name && { look: lookOf(b.name) }),
+    low: at,
+    high: (at += b.mm * k),
+  }));
+}
 
 /** Poloha kabelů v rovině řezu. */
 function crossings(
@@ -99,6 +119,8 @@ export function BuildingSection(props: {
     if (focus) root.current?.scrollIntoView({ block: 'nearest' });
   }, [focus]);
   const [picked, pick] = useState<Solid | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const prefix = useId().replaceAll(':', '');
   const { pin } = props;
   // Střecha i elektroinstalace v původním 3D pohledu pracují v souřadnicích podlaží.
   const { faces, roofs } = pin ? { faces: [], roofs: [] } : sceneRoof(p, frame);
@@ -151,6 +173,15 @@ export function BuildingSection(props: {
     () => roofSection(faces, point(from), point(to)),
     [faces, axis, at, from, to],
   );
+  const roofParts = (face: RoofFace) => {
+    const roof = p.roofs?.find((r) => r.id === face.roofId);
+    return roof ? faceBands(p, face, roof) : [];
+  };
+  const looks = LAYER_LOOKS.filter(
+    (x) =>
+      rects.some((r) => r.solid.look === x) ||
+      slopes.some((r) => roofParts(r.face).some((b) => 'look' in b && b.look === x)),
+  );
   const dots = crossings(p, props.cables, axis, at, frame);
   const marks = props.items.flatMap((x) => {
     const f = p.floors[x.floorId];
@@ -165,11 +196,16 @@ export function BuildingSection(props: {
     Math.max(box.z[1], ...joints.map((x) => x.zMm)) + 300,
   ];
   const width = distance(point(from), point(to));
+  /** U vrstvy stěny je podstatná tloušťka, ne výška. */
+  const thick = (s: Solid) =>
+    (s.kind === 'wall' || s.kind === 'layer') && s.look
+      ? p.walls[s.sourceId]?.layers.find((l) => l.material === s.name)?.thicknessMm
+      : undefined;
   const label = (s: Solid) =>
     [
       t(`space.kind.${s.kind}`),
       s.name,
-      `${Math.round(s.z1 - s.z0)} mm`,
+      `${Math.round((thick(s) ?? s.z1 - s.z0) * 10) / 10} mm`,
       `${metres(s.z0)} až ${metres(s.z1)} m`,
     ]
       .filter(Boolean)
@@ -208,14 +244,31 @@ export function BuildingSection(props: {
             {((at - box[other][0]) / 1000).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} m
           </label>
         )}
+        {!pin && (
+          <label>
+            {t('space.zoom')}{' '}
+            <input
+              type="range"
+              min={1}
+              max={12}
+              step={0.5}
+              value={zoom}
+              data-testid="section-zoom"
+              onChange={(e) => setZoom(Number(e.target.value))}
+            />{' '}
+            {zoom.toLocaleString('cs-CZ')}×
+          </label>
+        )}
       </div>
-      <div className="section-view">
+      <div className={zoom > 1 ? 'section-view zoomed' : 'section-view'}>
         <svg
+          {...(zoom > 1 && { style: { width: `${zoom * 100}%` } })}
           viewBox={`0 0 ${width + 1400} ${z1 - z0}`}
           role="img"
           aria-label={t('space.section')}
           onClick={() => pick(null)}
         >
+          <LookPatterns prefix={prefix} size={Math.max(20, 120 / zoom)} />
           {rects.map(({ solid, from: a, to: b }) => (
             <rect
               key={solid.id + a}
@@ -223,9 +276,9 @@ export function BuildingSection(props: {
               y={z1 - solid.z1}
               width={b - a}
               height={solid.z1 - solid.z0}
-              fill={SOLID_COLORS[solid.kind]}
+              fill={solid.look ? lookFill(prefix, solid.look) : SOLID_COLORS[solid.kind]}
               stroke={picked === solid ? '#b1006c' : '#4b5f73'}
-              strokeWidth={picked === solid ? 24 : 6}
+              strokeWidth={picked === solid ? 24 : solid.look ? 1.5 : 6}
               data-testid={`section-${solid.kind}`}
               onClick={(e) => {
                 e.stopPropagation();
@@ -237,23 +290,39 @@ export function BuildingSection(props: {
             </rect>
           ))}
           {slopes.map((x) => {
-            const top = z1 - x.face.thickMm;
+            const shape = (low: number, high: number) =>
+              [
+                [x.from, z1 - x.z0 - low],
+                [x.to, z1 - x.z1 - low],
+                [x.to, z1 - x.z1 - high],
+                [x.from, z1 - x.z0 - high],
+              ].join(' ');
             return (
-              <polygon
-                key={x.face.id + x.from}
-                points={[
-                  [x.from, z1 - x.z0],
-                  [x.to, z1 - x.z1],
-                  [x.to, top - x.z1],
-                  [x.from, top - x.z0],
-                ].join(' ')}
-                fill={ROOF_COLOR}
-                stroke="#4b5f73"
-                strokeWidth={6}
-                data-testid="section-roof"
-              >
-                <title>{x.face.name}</title>
-              </polygon>
+              <g key={x.face.id + x.from}>
+                {roofParts(x.face).map((b, i) => (
+                  <polygon
+                    key={i}
+                    points={shape(b.low, b.high)}
+                    fill={b.look ? lookFill(prefix, b.look) : ROOF_COLOR}
+                    stroke="none"
+                    data-testid="section-roof-layer"
+                  >
+                    <title>
+                      {[x.face.name, b.name, b.mm > 0 && `${Math.round(b.mm * 10) / 10} mm`]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </title>
+                  </polygon>
+                ))}
+                <polygon
+                  points={shape(0, x.face.thickMm)}
+                  fill="none"
+                  stroke="#4b5f73"
+                  strokeWidth={6}
+                  pointerEvents="none"
+                  data-testid="section-roof"
+                />
+              </g>
             );
           })}
           {dots.map((d, i) => (
@@ -349,6 +418,16 @@ export function BuildingSection(props: {
           })}
         </svg>
       </div>
+      {looks.length > 0 && (
+        <ul className="section-legend" data-testid="section-legend">
+          {looks.map((look) => (
+            <li key={look}>
+              <i style={{ background: LOOK_COLORS[look] }} />
+              {t(`construction.looks.${look}`)}
+            </li>
+          ))}
+        </ul>
+      )}
       <p data-testid="section-picked">
         {picked && model.solids.includes(picked) ? label(picked) : t('space.pick')}
       </p>

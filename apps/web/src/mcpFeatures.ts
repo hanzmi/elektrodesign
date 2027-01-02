@@ -824,6 +824,12 @@ export const features = {
       'Střecha: části (inputs), výměry ploch, hran, krokví a výšek (roofs), půdorysy k zakrytí (sites) a řádky výkazu (materials). Výšky jsou v mm nad ±0, délky hran v m, štít (gable) v m². Část uloží roof.save: bez id nová s outline ze sites, s id mění jen poslaná pole. eaveSide je pořadí strany outline s okapem. edges pojmenuje materiál hrany pro výkaz. issues: noPitch = chybí sklon, notRect = tvar potřebuje obdélník, outline = půdorys neodpovídá stěnám, noFloor = podlaží chybí. Sklon, skladbu a průřezy zadává uživatel z projektu, nenavrhuj je. Prořez mění cost.setGroupWaste (roof).',
     schema: z.strictObject({}),
   },
+  construction_check: {
+    mode: 'read',
+    description:
+      'Skladby konstrukcí projektu (stěna, podlaha, strop, střecha): vrstvy, zdroj, celková tloušťka, kde jsou použité (use), součinitel U samotné skladby bez tepelných mostů a materiály bez vodivosti (missingLambda), stěny se starší podobou skladby (outdatedWalls), cíle k přiřazení (targets: stěny po podlaží, druhu a tloušťce s ID, podlaží, části střechy; místnosti čti v list_geometry). Skladbu uloží construction.save a přiřadí construction.assign, obojí přes preview_edit jako příkaz; construction.remove maže nepoužitou. Převzetí z knihovny DEK: položku najdi konektorem Stavební knihovna DEK a přepiš ji sem. id = dek- a číslo položky, source = název knihovny, adresa položky a den opsání. Pořadí vrstev je od interiéru ven: stěna zevnitř, podlaha od nášlapné dolů, strop a střecha od podhledu nahoru; DEK píše stěny a střechy od exteriéru, proto je otoč. Tloušťku danou rozsahem nebo minimem nech vybrat uživatele, sám ji nevymýšlej; vrstva bez tloušťky (nátěr, kotvy) má 0. lambda jen z návrhové hodnoty položky, chybějící vynech. look je druh materiálu pro barvu a šrafu. Kontaktní zateplení obsahuje jen přidané vrstvy: na stěny ho přiřaď s role outside. Bez resize projde jen skladba stejně tlustá jako stěna; resize změní tloušťku stěny na výkresu na obě strany od osy, řekni to uživateli předem.',
+    schema: z.strictObject({}),
+  },
   stair_check: {
     mode: 'read',
     description:

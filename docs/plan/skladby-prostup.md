@@ -20,7 +20,7 @@ Součinitel U se dosud jen opisoval ručně. Nově se spočítá ze skladby a te
 
 - λ aplikace nenabízí. Bez λ kterékoli vrstvy je U prázdné a okno řekne, u kterého materiálu chybí.
 - Skladba pro výpočet nemění stěny ve výkresu ani výkaz materiálu. Rozdíl součtu vrstev a tloušťky stěny se jen ukáže.
-- Knihovna DEK se nepoužila: λ v ní u většiny vrstev chybí a licence není ověřená.
+- Knihovna DEK se nepoužila: λ v ní u většiny vrstev chybí a licence není ověřená. Převzetí jednotlivých skladeb uživatelem řeší `skladby-dek.md`.
 
 ## Data
 

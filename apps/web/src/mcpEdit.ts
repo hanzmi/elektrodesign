@@ -802,6 +802,7 @@ const projectFields = {
   drawings: true,
   foundation: true,
   roofs: true,
+  constructions: true,
   stairs: true,
   cableReserves: false,
   autoRoute: true,

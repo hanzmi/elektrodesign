@@ -77,7 +77,11 @@ const section = (id: string) => () => {
 };
 /** Okno nad výkresem, které drží lišta. */
 const dialog =
-  (id: 'services' | 'finishes' | 'roof' | 'stairs' | 'heat' | 'energy' | 'drawing') => () => {
+  (
+    id:
+      'services' | 'finishes' | 'roof' | 'constructions' | 'stairs' | 'heat' | 'energy' | 'drawing',
+  ) =>
+  () => {
     view('plan')();
     useNavStore.setState({ dialog: id });
   };
@@ -155,6 +159,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('plan.plot', 'plot.title', view('plot'), BOTH),
   f('plan.drawings', 'drawingSet.title', view('drawings'), BOTH),
   f('plan.roof', 'roof.title', dialog('roof'), BOTH),
+  f('plan.constructions', 'construction.title', dialog('constructions'), BOTH),
   f('plan.stairs', 'stairs.title', dialog('stairs'), BOTH),
   f('plan.finishes', 'finish.title', dialog('finishes'), BOTH),
   f('plan.energy', 'energy.open', dialog('energy')),

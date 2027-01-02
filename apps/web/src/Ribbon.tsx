@@ -29,6 +29,7 @@ import {
   DrawShapeRegular,
   DropRegular,
   FlashRegular,
+  LayerRegular,
   EyeRegular,
   GridRegular,
   HomeRegular,
@@ -85,6 +86,9 @@ const EnergyDialog = lazy(() =>
 );
 const RoofDialog = lazy(() =>
   import('./editor/RoofDialog').then((m) => ({ default: m.RoofDialog })),
+);
+const ConstructionDialog = lazy(() =>
+  import('./editor/ConstructionDialog').then((m) => ({ default: m.ConstructionDialog })),
 );
 const StairsDialog = lazy(() =>
   import('./editor/StairsDialog').then((m) => ({ default: m.StairsDialog })),
@@ -616,6 +620,12 @@ export function Ribbon(props: {
           onClick={() => runFunction('plan.stairs')}
           testId="open-stairs"
         />
+        <Big
+          icon={<LayerRegular />}
+          label={t('construction.title')}
+          onClick={() => runFunction('plan.constructions')}
+          testId="open-constructions"
+        />
       </Group>
       <Divider vertical className="ribbon-sep" />
       <Group label={t('finish.group')}>
@@ -1006,6 +1016,11 @@ export function Ribbon(props: {
         {dialog === 'roof' && (
           <Suspense fallback={null}>
             <RoofDialog onClose={closeDialog} />
+          </Suspense>
+        )}
+        {dialog === 'constructions' && (
+          <Suspense fallback={null}>
+            <ConstructionDialog onClose={closeDialog} />
           </Suspense>
         )}
         {dialog === 'stairs' && (

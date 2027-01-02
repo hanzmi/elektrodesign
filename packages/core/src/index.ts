@@ -17,6 +17,7 @@ export * from './foundation-mesh';
 export * from './foundation-blocks';
 export * from './foundation-rebar';
 export * from './roof';
+export * from './construction';
 export * from './stairs';
 export * from './history';
 export * from './disciplines';

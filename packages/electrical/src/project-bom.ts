@@ -24,6 +24,7 @@ import {
   type RackDeviceKind,
   type RackLinkMedium,
   type PipeUse,
+  surfaceConstruction,
 } from '@ed/core';
 import {
   MASONRY_AUX_UNIT,
@@ -1185,8 +1186,25 @@ export function roofLines(p: Project): BomLine[] {
  * v celém výkazu, tady jdou spočítat bez kabelů.
  */
 export function finishLines(p: Project): BomLine[] {
-  const { quantities, drywall } = finishQuantities(p);
+  const { rooms, quantities, drywall } = finishQuantities(p);
   const { lines, add } = constructionLines();
+  for (const { roomId, floorM2: qty } of rooms) {
+    const room = p.rooms[roomId]!;
+    for (const surface of ['floor', 'ceiling'] as const) {
+      const layers = surfaceConstruction(p, room.floorId, surface, roomId)?.layers ?? [];
+      // povrch zadaný v místnosti nahrazuje první vrstvu skladby
+      const named = surface === 'floor' ? room.finish?.floor : room.finish?.ceilingBase;
+      layers.forEach(({ name, thicknessMm }, i) => {
+        if (!thicknessMm || !(qty > 0) || (named && !i)) return;
+        add(
+          'layer:' + JSON.stringify([name, thicknessMm]),
+          { group: 'layer', material: name, thickness: thicknessMm },
+          'm²',
+          { id: roomId, at: { kind: 'room', id: roomId }, roomId, qty },
+        );
+      });
+    }
+  }
   for (const { slot, name, roomId, wallId, qty } of quantities) {
     const kind = FINISH_KIND_OF[slot];
     const unit = slot === 'skirting' ? 'm' : 'm²';

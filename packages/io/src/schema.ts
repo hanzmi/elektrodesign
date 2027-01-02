@@ -37,6 +37,9 @@ import {
   radonSchema,
   foundationSchema,
   roofSchema,
+  constructionSchema,
+  surfaceBuildUpSchema,
+  wallBuildUpSchema,
   stairSchema,
   roomFinishSchema,
   IMPORT_STYLE_CLASSES,
@@ -111,6 +114,7 @@ const conduitLayer = z
   .strictObject({ thicknessMm: z.number().nonnegative(), depthMm: z.number().nonnegative() })
   .refine((l) => l.depthMm <= l.thicknessMm);
 export const floorSchema = z.strictObject({
+  constructions: surfaceBuildUpSchema.optional(),
   conduitLayers: z.strictObject({ floor: conduitLayer, ceiling: conduitLayer }).optional(),
   ...entity,
   name: z.string(),
@@ -173,6 +177,7 @@ export const wallSchema = z.strictObject({
   heightMm: z.number().positive(),
   type: z.enum(['exterior', 'loadBearing', 'partition', 'drywall']),
   layers: z.array(z.strictObject({ material: z.string(), thicknessMm: z.number().positive() })),
+  buildUp: wallBuildUpSchema.optional(),
 });
 
 export const openingSchema = z.strictObject({
@@ -422,6 +427,7 @@ export const earthingSettingsSchema = z.strictObject({
   measuredBy: sourceText.optional(),
 });
 export const roomSchema = z.strictObject({
+  constructions: surfaceBuildUpSchema.optional(),
   finish: roomFinishSchema.optional(),
   heat: roomHeatSchema.optional(),
   lighting: z
@@ -1121,6 +1127,7 @@ export const projectSchema = z
     drawings: drawingSetSchema.optional(),
     foundation: foundationSchema.optional(),
     roofs: z.array(roofSchema).optional(),
+    constructions: z.array(constructionSchema).max(1000).optional(),
     stairs: z.array(stairSchema).optional(),
     serviceSettings: serviceSettingsSchema.optional(),
     passages: z.record(z.string(), passageSchema),
