@@ -1,5 +1,12 @@
 import { type Id, placeIfcModel } from '@ed/core';
-import { BUILDING_TABLES, diffBuilding, mergeBuilding, pickBuilding, placeIfc } from '@ed/geometry';
+import {
+  BUILDING_TABLES,
+  diffBuilding,
+  mergeBuilding,
+  pickBuilding,
+  placeIfc,
+  withoutShape,
+} from '@ed/geometry';
 import { IfcError, type IfcImport, lostInIfc, readIfc } from '@ed/io';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,6 +71,12 @@ export function IfcDialog({ onClose }: { onClose: () => void }) {
           })}
         </p>
       )}
+      {p.plot && <p>{t('houseModel.omitted.plot')}</p>}
+      {withoutShape(p).map((x) => (
+        <p key={x.kind} data-testid="ifc-no-shape">
+          {t('houseModel.omitted.shape.' + x.kind, { n: x.n })}
+        </p>
+      ))}
       <IfcExport />
 
       <h4>{t('ifc.import')}</h4>

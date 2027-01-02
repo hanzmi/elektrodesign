@@ -2276,7 +2276,8 @@
       "norms": "Přehled norem",
       "compliance": "Soulad s normami",
       "keys": "Klávesové zkratky",
-      "moved": "Kde to je teď"
+      "moved": "Kde to je teď",
+      "twin": "Dům ve 3D"
     },
     "compliance": {
       "intro": "Matice ukazuje jen rozsah kontrol aplikace. Ani nepřítomnost nálezu nepotvrzuje shodu s ČSN. Veřejné údaje katalogu nejsou zněním normy; návrh musí ověřit projektant. Aplikace nenahrazuje revizi.",
@@ -2339,6 +2340,27 @@
       "rack": "Elektro → Síť → Rack",
       "bom": "Titulek → Celkový soupis",
       "diary": "Titulek → Stavební deník"
+    },
+    "twin": {
+      "steps": "Od výkresu k obrazu domu",
+      "step": {
+        "open": "Stavba → 3D → Vizualizace ukáže dům podle výkresu. Otáčíte ho tažením, přiblížíte kolečkem nebo dvěma prsty.",
+        "surface": "Klikněte na stěnu, podlahu nebo střechu. Vzhled mění jen obraz, výrobek jde i do výkazu a rozdíl ceny uvidíte předem.",
+        "sun": "Den a noc nastavíte v části Slunce a stíny, navržená svítidla v části Umělé světlo. Výkaz se tím nezmění.",
+        "walk": "Procházka ve výšce očí vede domem podle dveří a schodů, Skryté rozvody ukážou potrubí a kabely.",
+        "drawings": "Stavba → Výkresy složí půdorysy, řezy, pohledy a výpis oken. Po změně návrhu se překreslí samy.",
+        "image": "V části Pohledy a snímky uložíte PNG, kvalitní obrázek nebo video prezentace.",
+        "handover": "Domů → Exporty → Předat model domu připraví IFC, GLB nebo balíček pro Blender a vypíše, co v souboru chybí."
+      },
+      "limits": "Na co si dát pozor",
+      "limit": {
+        "look": "Obraz je ilustrativní. Plochy bez materiálu mají výchozí barvu a rámy oken doplňuje program.",
+        "sun": "Bez polohy a severu se Slunce počítá pro střed Čech. Stíny ani jas nenahrazují posudek oslunění a osvětlení.",
+        "roof": "Střecha bez sklonu a pas bez rozměrů se nekreslí a nejsou v IFC, GLB ani v obrázku. Seznam najdete u exportu.",
+        "ifc": "IFC nemá textury, vlastní 3D modely ani pozemek. Ty jsou v GLB.",
+        "speed": "Obrázky a video počítá vaše zařízení. Dlouhé video ve Full HD může bez grafické karty trvat i několik minut, zrušit ho jde kdykoli.",
+        "old": "Stavbu uloženou v nové verzi starší verze aplikace neotevře. Starší soubory .edc se otevřou v nové."
+      }
     }
   },
   "findings": {
@@ -11735,7 +11757,14 @@
       "devices": "Zásuvky, vypínače a svítidla se přidají s vybranými rozvody",
       "unplaced": "Prvky bez platné polohy: {{n}}",
       "ifcShapes": "Vlastní 3D modely vybavení, povrchy a textury: IFC má jen tvary a skladby, modely jsou v GLB",
-      "group": "{{name}}: {{n}}"
+      "group": "{{name}}: {{n}}",
+      "shape": {
+        "roof": "Střecha bez tvaru, chybí jí sklon nebo nesedí půdorys: {{n}}",
+        "stair": "Schodiště bez tvaru, chybí výška podlaží nad ním: {{n}}",
+        "strip": "Základové pasy bez tvaru, chybí jim rozměr nebo úsek: {{n}}",
+        "slab": "Základová deska bez tvaru, chybí jí rozměr nebo obrys"
+      },
+      "plot": "Pozemek a okolí: IFC je nemá, jsou v GLB"
     },
     "gap": {
       "missingTexture": "Chybí obrázek textury {{what}}, plocha má jen barvu",

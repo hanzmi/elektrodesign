@@ -5,6 +5,7 @@ import { buildingModel, placedBuildingModel, type Solid } from './building-model
 import { applyPlacement, planOrientation } from './calibration';
 import { betweenFloors } from './pipes';
 import { roofTakeoff, type RoofFace } from './roof';
+import { foundationTakeoff } from './foundation';
 import { roomFloors } from './resolve';
 import { distance, lerp, type Vec2 } from './vec2';
 
@@ -208,4 +209,29 @@ export function changedSceneKeys(
     prev.delete(n.key);
   }
   return [...changed, ...prev.keys()].sort();
+}
+
+/**
+ * Kolik zadaných prvků nemá tvar, protože jim chybí rozměr nebo nesedí půdorys. Předání modelu je
+ * vypíše, jinak by v souboru zmizely bez vysvětlení.
+ */
+export function withoutShape(
+  p: Project,
+): { kind: 'roof' | 'stair' | 'strip' | 'slab'; n: number }[] {
+  const shaped = new Set<Id>([
+    ...roofTakeoff(p).faces.map((f) => f.roofId),
+    ...buildingModel(p).solids.flatMap((s) => (s.kind === 'stair' ? [s.sourceId] : [])),
+  ]);
+  const base = foundationTakeoff(p);
+  for (const x of base.pieces) shaped.add(x.stripId);
+  const missing = (rows: readonly { id: Id }[] = []) =>
+    rows.filter((r) => !shaped.has(r.id)).length;
+  return (
+    [
+      { kind: 'roof', n: missing(p.roofs) },
+      { kind: 'stair', n: missing(p.stairs) },
+      { kind: 'strip', n: missing(p.foundation?.strips) },
+      { kind: 'slab', n: p.foundation?.slab && !base.slab ? 1 : 0 },
+    ] as const
+  ).filter((x) => x.n);
 }

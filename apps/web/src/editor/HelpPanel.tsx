@@ -28,6 +28,8 @@ export function HelpToggle() {
   );
 }
 
+const TWIN_STEPS = ['open', 'surface', 'sun', 'walk', 'drawings', 'image', 'handover'] as const;
+const TWIN_LIMITS = ['look', 'sun', 'roof', 'ifc', 'speed', 'old'] as const;
 /** Nápověda: přehled norem pro elektro rozvody s hledáním a vazbou na pravidla kontrol. */
 export function HelpPanel({ simple, disabled }: { simple: boolean; disabled: boolean }) {
   const search = useQuickSearch({ simple, disabled });
@@ -36,7 +38,7 @@ export function HelpPanel({ simple, disabled }: { simple: boolean; disabled: boo
   const setOpen = useProjectStore((s) => s.setHelpOpen);
   const { profile } = useRoutingOptions();
   const [q, setQ] = useState('');
-  const [tab, setTab] = useState<'keys' | 'norms' | 'compliance' | 'moved'>('norms');
+  const [tab, setTab] = useState<'keys' | 'norms' | 'compliance' | 'twin' | 'moved'>('norms');
   // nález bez objektu vede na své pravidlo
   const rule = useFindingNav((s) => s.rule);
   useEffect(() => {
@@ -49,7 +51,11 @@ export function HelpPanel({ simple, disabled }: { simple: boolean; disabled: boo
     <>
       {search.dialog}
       <SideSheet
-        title={t(tab === 'keys' || tab === 'moved' ? `help.tab.${tab}` : 'help.normsTitle')}
+        title={t(
+          tab === 'keys' || tab === 'twin' || tab === 'moved'
+            ? `help.tab.${tab}`
+            : 'help.normsTitle',
+        )}
         label={t('help.title')}
         closeLabel={t('help.close')}
         className="help-panel"
@@ -65,11 +71,27 @@ export function HelpPanel({ simple, disabled }: { simple: boolean; disabled: boo
           label={t('help.title')}
           testId="help-tab-"
           value={tab}
-          options={(['norms', 'compliance', 'keys', 'moved'] as const).map(
+          options={(['norms', 'compliance', 'twin', 'keys', 'moved'] as const).map(
             (k) => [k, t(`help.tab.${k}`)] as const,
           )}
           onChange={setTab}
         />
+        {tab === 'twin' && (
+          <div data-testid="help-twin">
+            <h4>{t('help.twin.steps')}</h4>
+            <ol>
+              {TWIN_STEPS.map((k) => (
+                <li key={k}>{t('help.twin.step.' + k)}</li>
+              ))}
+            </ol>
+            <h4>{t('help.twin.limits')}</h4>
+            <ul>
+              {TWIN_LIMITS.map((k) => (
+                <li key={k}>{t('help.twin.limit.' + k)}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         {tab === 'moved' && <Moved simple={simple} />}
         {tab === 'keys' && (
           <div className="help-body" data-testid="help-keys">

@@ -8,7 +8,7 @@ import {
   hiddenLines,
   kelvinTint,
 } from '@ed/electrical';
-import { type Xyz, applyPlacement, projectSun, resolveDevice } from '@ed/geometry';
+import { type Xyz, applyPlacement, projectSun, resolveDevice, withoutShape } from '@ed/geometry';
 import {
   type HouseLamp,
   type HouseModel,
@@ -176,6 +176,7 @@ export function houseHandover(
         ]
       : []),
     ...(o.furniture ? [] : [t('houseModel.omitted.furniture')]),
+    ...withoutShape(p).map((x) => t('houseModel.omitted.shape.' + x.kind, { n: x.n })),
   ];
   if (o.format === 'ifc') {
     const layers = new Set<string>(o.layers);
@@ -195,6 +196,7 @@ export function houseHandover(
         ...(layers.size ? [] : [t('houseModel.omitted.devices')]),
         ...(unplaced && layers.size ? [t('houseModel.omitted.unplaced', { n: unplaced })] : []),
         t('houseModel.omitted.ifcShapes'),
+        ...(p.plot ? [t('houseModel.omitted.plot')] : []),
         ...r.lost.map((l) =>
           t('houseModel.omitted.group', { name: t('ifc.group.' + l.group), n: l.count }),
         ),
