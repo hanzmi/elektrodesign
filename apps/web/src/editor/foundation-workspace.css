@@ -614,3 +614,13 @@
 .radon-summary li[data-ok='true'] {
   border-left-color: #00867a;
 }
+.base-fields button.base-gap {
+  display: inline;
+  min-height: 24px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--accent-strong, #00806f);
+  text-decoration: underline;
+  text-align: left;
+}

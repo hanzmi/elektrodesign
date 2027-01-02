@@ -914,6 +914,7 @@ export function FoundationWorkspace() {
           )}
           {!base.walls.length && !onlyEarth ? (
             <button
+              className="primary"
               onClick={() => {
                 drawing();
                 store.setTool('wall');
@@ -1242,6 +1243,7 @@ export function FoundationWorkspace() {
               part={part ?? ''}
               onClose={close}
               onShow={goTo}
+              onPanel={setPanel}
             />
           )}
         </div>
