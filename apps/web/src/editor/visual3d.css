@@ -81,9 +81,32 @@
   height: 100%;
   padding: 16px;
 }
+/* na telefonu je první dům, volby až pod ním */
 @media (max-width: 800px) {
+  .visual3d {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
   .visual-body {
-    grid-template-columns: minmax(0, 1fr);
+    display: contents;
+  }
+  /* vybraná plocha je hned pod obrazem, aby klepnutí mělo viditelný výsledek */
+  .visual-side {
+    display: contents;
+  }
+  .visual-side > [data-testid='visual-panel'] {
+    order: 1;
+  }
+  .visual3d .visual-tools {
+    order: 2;
+    margin: 0;
+  }
+  .visual-side > * {
+    order: 3;
+  }
+  .model3:not(.full) .model-content .visual3d .visual-body .model-viewport {
+    height: 30dvh;
   }
 }
 .visual3d .model-viewport {

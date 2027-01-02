@@ -20,6 +20,8 @@
 
 **Předání modelu domu.** Domů → Exporty → Předat model domu připraví IFC pro projektanta, GLB ve skutečné velikosti nebo balíček pro Blender s kamerami, světly a Sluncem. Umí přidat vybavení a rozvody, skrýt názvy a vypíše, co v souboru chybí.
 
+**Dům ve 3D: nápověda a přejímka.** Nápověda má novou kartu Dům ve 3D s postupem a omezeními. Export IFC, GLB i kvalitní obrázek nově řeknou, když střecha, schodiště, pas nebo deska nemají úplné rozměry a v souboru proto chybí. Na telefonu je ve Vizualizaci dům hned nahoře a vybraná plocha přímo pod ním.
+
 ## Prosinec 2026
 
 **ElektroDesign se mění na Stavonaut.** Aplikace má nový název, logo a barvy.

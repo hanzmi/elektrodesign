@@ -266,3 +266,7 @@ proto okno nabízí i balíček pro Blender. Vlastní výpočet nepotřebuje ins
 | referenční roh  | stojí na 9 desetinných míst                      | `presentation.test.ts`                         |
 | posun okna      | jiná kresba, fasáda i revize, v klipu jediná     | `presentation.test.ts`                         |
 | zrušení exportu | nový export jde hned spustit, projekt beze změny | `presentation.spec.ts`                         |
+
+## E3 · Celková přejímka (#362)
+
+Postup, výsledky, měření, nálezy a omezení: [prejimka-dvojcete.md](prejimka-dvojcete.md).

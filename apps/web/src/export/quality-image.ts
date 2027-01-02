@@ -20,6 +20,7 @@ import {
   projectSun,
   sceneRevision,
   tilesOf,
+  withoutShape,
 } from '@ed/geometry';
 import { type ModelImage, type ModelNode, writePng } from '@ed/io';
 import type { TFunction } from 'i18next';
@@ -86,9 +87,12 @@ export async function imageScene(
   );
   const sun = projectSun(p, utcMs);
   const { parts, images, nodes } = house.data;
-  const notes = house.gaps
-    .filter((g) => g.code !== 'noDiameter')
-    .map((g) => t('houseModel.gap.' + g.code, { what: g.what, n: g.n }));
+  const notes = [
+    ...withoutShape(p).map((m) => t('houseModel.omitted.shape.' + m.kind, { n: m.n })),
+    ...house.gaps
+      .filter((g) => g.code !== 'noDiameter')
+      .map((g) => t('houseModel.gap.' + g.code, { what: g.what, n: g.n })),
+  ];
 
   // ---- textury
   const textures: TraceTexture[] = [];

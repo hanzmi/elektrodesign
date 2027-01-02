@@ -12,3 +12,12 @@ Obnovení vzorku z kořene repozitáře
 ```sh
 pnpm exec tsx -e "import {buildTwin} from './fixtures/twin/house';import {saveEdc} from './packages/io/src/index';import {writeFileSync} from 'node:fs';writeFileSync('fixtures/twin/house.edc',saveEdc(buildTwin()))"
 ```
+
+# Přejímkové domy A a B
+
+`acceptance.ts` staví oba domy po jednotlivých příkazech, `acceptance-a.edc` a `acceptance-b.edc` jsou hotové soubory k otevření. Vše je smyšlené.
+
+- **A** je dům A1 s místnostmi, dvěma svítidly, tlačítkem a aktorem KNX, nábytkem, pozemkem, terasou, stromem a uloženým pohledem.
+- **B** stojí ve svahu, má šikmou stěnu, výklenek a patro otočené o 12°. Schválně mu chybí sklon střechy a sever.
+
+Po změně `acceptance.ts` soubory přepíše `UPDATE_FIXTURES=1 npx vitest run apps/web/src/acceptance.test.ts`.

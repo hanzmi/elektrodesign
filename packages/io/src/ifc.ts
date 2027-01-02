@@ -161,6 +161,8 @@ const CARRIED = new Set([
   // vzhled a výkresy mají vlastní předání, v IFC by nedávaly smysl
   'visual',
   'drawings',
+  // terén a okolí nejdou počítat na kusy, okno předání je hlásí vlastním řádkem
+  'plot',
   'foundation',
   'roofs',
   'stairs',

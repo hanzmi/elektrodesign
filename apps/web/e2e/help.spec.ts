@@ -34,6 +34,11 @@ test('nápověda: přehled norem, hledání, vazba na kontroly, střídání s p
   await expect(page.getByTestId('findings-panel')).toHaveCount(0);
   await expect(page.getByTestId('help-panel')).toBeVisible();
 
+  // dům ve 3D: postup a omezení
+  await page.getByTestId('help-tab-twin').click();
+  await expect(page.getByTestId('help-twin').getByRole('listitem')).toHaveCount(13);
+  await expect(page.getByTestId('help-twin')).toContainText('Střecha bez sklonu');
+
   // soulad s normami: matice norma → kontroly → stav projektu, veřejné údaje se zdroji
   await page.getByTestId('help-tab-compliance').click();
   await expect(page.getByTestId('compliance-summary')).toContainText('Soulad neověřen');
