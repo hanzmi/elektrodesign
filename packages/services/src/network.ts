@@ -80,6 +80,8 @@ export interface PortResult {
   stubMm: number;
   /** Průtok sítě za kořenem nebo průtok koncového prvku. */
   flow: number | null;
+  /** Tentýž průtok po zohlednění souběhu odběru. */
+  design: number | null;
 }
 export type FittingKind = 'elbow' | 'tee' | 'cross' | 'reducer' | 'cap';
 export interface Fitting {
@@ -92,15 +94,28 @@ export interface Fitting {
   nodeId: Id;
   edgeId: Id;
 }
+/** Uzel potrubí se směry ramen; zařízení má rameno, jen když k němu vede přípojka. */
+export interface Joint {
+  nodeId: Id;
+  medium: PipeMedium;
+  arms: { edgeId: Id | null; unitId: Id | null; dir: V3 }[];
+}
 export interface ServiceReport {
   edges: EdgeResult[];
   ports: PortResult[];
   fittings: Fitting[];
+  joints: Joint[];
   issues: ServiceIssue[];
 }
 
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const size = (a: V3) => Math.hypot(a[0], a[1], a[2]);
+/** O kolik stupňů se potrubí mezi dvěma rameny uzlu stočí; 0 = rovně. */
+export function turnBetween(a: V3, b: V3): number {
+  const dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cos = Math.max(-1, Math.min(1, dot / (size(a) * size(b) || 1)));
+  return 180 - (Math.acos(cos) * 180) / Math.PI;
+}
 /** Odběr sítě: součet, součet čtverců odběrů se souběhem a trvalé odběry bez něj. */
 interface Draw {
   q: number;
@@ -118,7 +133,7 @@ const sum = (list: (Draw | null)[]) =>
 
 export function serviceReport(p: Project): ServiceReport {
   const nodes = effectiveRouteNodes(p);
-  const out: ServiceReport = { edges: [], ports: [], fittings: [], issues: [] };
+  const out: ServiceReport = { edges: [], ports: [], fittings: [], joints: [], issues: [] };
   const units = unitsOf(p);
   const pos = (id: Id): V3 => {
     const n = nodes[id]!;
@@ -335,13 +350,15 @@ export function serviceReport(p: Project): ServiceReport {
         if (x.nodeId && x.spec.role === 'leaf' && x.port.zMm !== null && x.dz < 0)
           out.issues.push({ code: 'portBelow', medium, ...at(x.unit), value: -x.dz });
     for (const x of own) {
-      const q = flows.get(x)?.q ?? null;
+      const draw = flows.get(x) ?? null;
+      const q = draw && draw.q;
       out.ports.push({
         unitId: x.unit.id,
         medium,
         nodeId: x.nodeId,
         stubMm: x.stubMm,
         flow: q,
+        design: draw && designOf(draw),
       });
       if (x.spec.role === 'root' && isAir(medium) && q && x.port.flow && q > x.port.flow + 1e-9)
         out.issues.push({
@@ -356,7 +373,9 @@ export function serviceReport(p: Project): ServiceReport {
 
   function fittingAt(n: Id, medium: PipeMedium, edges: RouteEdge[], joined: Port[]) {
     const here = pos(n);
-    const arms = edges.map((e) => ({
+    const arms: (Joint['arms'][number] & { size: number | null })[] = edges.map((e) => ({
+      edgeId: e.id,
+      unitId: null,
       dir: sub(pos(e.a === n ? e.b : e.a), here),
       size: p.routes[e.routeId]!.diameterMm ?? null,
     }));
@@ -369,8 +388,13 @@ export function serviceReport(p: Project): ServiceReport {
           Math.abs(z - here[2]) > 1
             ? [0, 0, z - here[2]]
             : [x.unit.x - here[0], x.unit.y - here[1], 0];
-        arms.push({ dir, size: arms[0]!.size });
+        arms.push({ edgeId: null, unitId: x.unit.id, dir, size: arms[0]!.size });
       }
+    out.joints.push({
+      nodeId: n,
+      medium,
+      arms: arms.map(({ edgeId, unitId, dir }) => ({ edgeId, unitId, dir })),
+    });
     const sizes = arms.map((x) => x.size).sort((a, b) => (b ?? 0) - (a ?? 0));
     const add = (kind: FittingKind, angle: number | null = null, s = sizes) =>
       out.fittings.push({ kind, medium, sizes: s, angle, nodeId: n, edgeId: edges[0]!.id });
@@ -382,9 +406,7 @@ export function serviceReport(p: Project): ServiceReport {
       out.issues.push({ code: 'deadEnd', medium, ...place(n), edgeId: edges[0]!.id });
     } else if (arms.length === 2) {
       const [a, b] = [arms[0]!, arms[1]!];
-      const dot = a.dir[0] * b.dir[0] + a.dir[1] * b.dir[1] + a.dir[2] * b.dir[2];
-      const cos = Math.max(-1, Math.min(1, dot / (size(a.dir) * size(b.dir) || 1)));
-      const turn = 180 - (Math.acos(cos) * 180) / Math.PI;
+      const turn = turnBetween(a.dir, b.dir);
       if (turn > 1) add('elbow', Math.round(turn), [sizes[0]!]);
       if (a.size !== b.size) add('reducer');
     } else if (arms.length === 3) add('tee');
