@@ -127,6 +127,38 @@ export const setPrices = defineCommand<z.infer<typeof pricesInput>>(
   pricesInput,
 );
 
+const moveInput = z.strictObject({ from: key, to: key });
+/**
+ * Převede ruční cenu na nový klíč řádku, když se změnil výrobek nebo jeho provedení. S cenou jde i její
+ * původ a vlastní prořez, balení a prodejní cena. Cílová ruční cena se nepřepíše.
+ */
+export const movePrice = defineCommand<z.infer<typeof moveInput>>(
+  'price.move',
+  (draft, { from, to }) => {
+    const value = draft.materialPricesCzk?.[from];
+    if (value === undefined) throw new CommandError('Převáděná cena neexistuje.');
+    if (from === to) throw new CommandError('Vyberte jinou položku.');
+    if (draft.materialPricesCzk![to] !== undefined)
+      throw new CommandError('Cílová položka už vlastní cenu má.');
+    draft.materialPricesCzk![to] = value;
+    delete draft.materialPricesCzk![from];
+    const info = draft.priceInfo?.[from];
+    if (info) {
+      draft.priceInfo![to] = info;
+      delete draft.priceInfo![from];
+    }
+    const item = draft.costItems?.[from];
+    if (item && !draft.costItems![to]) {
+      // nabídka patří k původnímu výrobku
+      const rest = { ...item };
+      delete rest.offerId;
+      draft.costItems![to] = rest;
+      delete draft.costItems![from];
+    }
+  },
+  moveInput,
+);
+
 const offerFields = {
   supplier: z.string().trim().min(1).max(150),
   number: z.string().trim().min(1).max(80),

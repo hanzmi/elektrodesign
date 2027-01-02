@@ -7,6 +7,7 @@ import {
   earthingNetwork,
   lapBearer,
   protectedMm,
+  protectionNames,
 } from '@ed/services';
 import type { SetEarthClamps } from '@ed/services';
 import { type EarthLeadInfo, earthLeads } from './earthing-leads';
@@ -207,7 +208,7 @@ export function clampDrawing(p: Project, nodeId: Id): ClampDrawing | null {
     const known = protectedMm(j.detail);
     const more = known === null ? Math.max(12, tail * 0.3) : protection.overMm!;
     const [px0, px1] = along ? [-more, lap + more] : [-60, 60];
-    const about = { text: protection.name, ...(known !== null && { mm: known }) };
+    const about = { text: protectionNames(j.detail), ...(known !== null && { mm: known }) };
     box('front', 'protect', 'protect', [px0, -top - JAW - 4, px1, JAW + 4], about);
     box('top', 'protect', 'protect', [px0, -depth / 2 - JAW - 4, px1, depth / 2 + JAW + 4], about);
   }

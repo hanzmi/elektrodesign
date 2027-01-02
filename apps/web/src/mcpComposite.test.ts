@@ -1111,7 +1111,8 @@ describe('export dokumentace', () => {
     // po uložení a otevření totéž
     const { project: again } = loadEdc(saveEdc(project(), { assets: {} }));
     expect(list(again)).toEqual(list(direct));
-  });
+    // každý krok schvaluje úplný návrh s nálezy i rozdílem nákupu
+  }, 20_000);
 
   it('EDC 66 s LPS: oddělené profese čtou společný výkaz a mění jen svou část', async () => {
     const bytes = readFileSync(
@@ -1145,6 +1146,17 @@ describe('export dokumentace', () => {
     }
     const change = await edit([strip]);
     expect(project()).toEqual(original);
+    // rozdíl nákupu je v návrhu ještě před schválením
+    const { purchase } = change.impact as unknown as {
+      purchase: { unit: string; before: { qty: number }; after: { qty: number } }[];
+    };
+    const concrete = purchase.find((x) => x.unit === 'm³')!;
+    expect(concrete.before.qty).toBeCloseTo(14.4, 6);
+    expect(concrete.after.qty).toBeCloseTo(17.28, 6);
+    const list = await call('foundation_check', { section: 'materials', limit: 1, offset: 1 });
+    expect(list).toMatchObject({ section: 'materials', offset: 1 });
+    expect(list.items).toEqual([initial.foundation.materials[1]]);
+    await expect(call('foundation_check', { section: 'slab' })).rejects.toThrow('není seznam');
     session.approve(pending!);
     expect((await call('foundation_check', {})).strips[0].concreteM3).toBeCloseTo(17.28, 6);
     expect(project().earthing).toEqual(original.earthing);

@@ -27,7 +27,7 @@ import {
   supplyOf,
 } from '@ed/geometry';
 import { type XlsxSheet, writeXlsx } from '@ed/io';
-import { earthRuleGaps, earthingNetwork } from '@ed/services';
+import { earthRuleGaps, earthingNetwork, protectionNames } from '@ed/services';
 import type { TFunction } from 'i18next';
 import { bomRow } from '../bomView';
 import { factText, partName, reportKind } from '../foundationText';
@@ -543,7 +543,7 @@ export function foundationSheets(
           clamp ? [clamp.name, clamp.code].filter(Boolean).join(' ') : null,
           clamp ? j.clamps.fitted : null,
           protection?.kind === 'product'
-            ? protection.name
+            ? protectionNames(j.detail)
             : t(`earthwork.protection.${protection?.kind ?? 'unset'}`),
           j.issues.map((c) => t(`earthwork.issue.${c}`)).join(' '),
         ];

@@ -17,7 +17,8 @@ import {
   type EarthRun,
   earthRuns,
   earthingNetwork,
-  protectionQty,
+  protectionLayers,
+  protectionUse,
 } from '@ed/services';
 import { earthJointKey } from './earthing-purchase';
 
@@ -697,12 +698,11 @@ function jointPrice(
     if (price === undefined) return null;
     sum += price * clamps;
   }
-  if (detail.protection.kind === 'product') {
-    const { name, unit } = detail.protection;
-    const qty = protectionQty(detail);
-    const price = p.materialPricesCzk?.[earthJointKey('protection', name, '', unit)];
-    if (price === undefined || qty === null) return null;
-    sum += (price * qty) / (unit === 'g' ? 1000 : 1);
+  for (const x of protectionLayers(detail)) {
+    const use = protectionUse(detail, x);
+    const price = p.materialPricesCzk?.[earthJointKey('protection', x.name, '', x.unit)];
+    if (price === undefined || !use) return null;
+    sum += (price * use.qty) / (x.unit === 'g' ? 1000 : 1);
   }
   return sum;
 }

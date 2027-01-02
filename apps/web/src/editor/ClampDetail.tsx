@@ -17,7 +17,8 @@ import {
   earthingNetwork,
   lapBearer,
   protectedMm,
-  protectionQty,
+  protectionLayers,
+  protectionUse,
   setEarthClamps,
 } from '@ed/services';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
@@ -130,7 +131,6 @@ export function ClampDetail({
     ['tee', t('earthwork.clamps.lead')],
   ] as const;
   const protection = detail?.protection;
-  const guardQty = protectionQty(detail);
   const guardMm = protectedMm(detail);
   const shapes = [...d.shapes].sort((a, b) => ORDER.indexOf(a.role) - ORDER.indexOf(b.role));
   const caption = (s: ClampShape) =>
@@ -392,16 +392,24 @@ export function ClampDetail({
           </li>
         ))}
         {protection?.kind === 'product' && (
-          <li>
-            {[
-              t('earthwork.clamps.guardName', { name: protection.name }),
-              guardMm !== null && t('earthwork.clamps.guardLength', { mm: fmt(guardMm) }),
-              guardQty !== null &&
-                t('earthwork.clamps.guardQty', { v: fmt(guardQty, 3), unit: protection.unit }),
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </li>
+          <>
+            {protectionLayers(detail).map((x, i) => {
+              const use = protectionUse(detail!, x);
+              return (
+                <li key={i}>
+                  {[
+                    t('earthwork.clamps.guardName', { name: x.name }),
+                    guardMm !== null && t('earthwork.clamps.guardLength', { mm: fmt(guardMm) }),
+                    use &&
+                      t('earthwork.clamps.guardQty', { v: fmt(use.qty, 3), unit: x.unit }) +
+                        ` (${t(`earthwork.clamps.guardFrom.${use.from}`)})`,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </li>
+              );
+            })}
+          </>
         )}
       </ul>
       <ul className="clamp-facts" data-testid="clamp-rules">

@@ -1,13 +1,17 @@
 import { z } from 'zod';
 import { isId, type Id, type Project, type Point } from '@ed/core';
 import type { Catalog } from '@ed/catalog';
+import type { LevelShape } from '@ed/geometry';
 import {
   resolveDevice,
   resolveFloorRooms,
   lintelObstacles,
   distance,
   openingWallSpan,
+  foundationPlan,
+  levelShapes,
 } from '@ed/geometry';
+import { worldToLocal } from './editor/view';
 const id = z.custom<Id>(isId, 'Neplatné ID');
 const page = {
   offset: z.int().nonnegative().default(0),
@@ -92,9 +96,21 @@ export function listGeometry(p: Project, args: unknown) {
   };
 }
 export async function renderPlan(p: Project, args: unknown) {
-  const { floorId, roomId } = z
-    .strictObject({ floorId: id.optional(), roomId: id.optional() })
+  const { floorId, roomId, level, reference } = z
+    .strictObject({
+      floorId: id.optional(),
+      roomId: id.optional(),
+      level: z.string().max(80).optional(),
+      reference: z.string().max(80).optional(),
+    })
     .parse(args);
+  const plan = level || reference ? foundationPlan(p) : null;
+  for (const key of [level, reference])
+    if (key && !plan!.levels.some((l) => l.id === key)) throw Error('Neznámá úroveň ' + key);
+  if (level) {
+    if (floorId || roomId) throw Error('Zadej buď level, nebo floorId a roomId.');
+    return renderLevel(levelShapes(plan!, level), reference ? levelShapes(plan!, reference) : []);
+  }
   const room = roomId ? p.rooms[roomId] : undefined;
   if (roomId && !room) throw Error('Neznámá místnost ' + roomId);
   if ((!room && !floorId) || (room && floorId && room.floorId !== floorId))
@@ -136,6 +152,14 @@ export async function renderPlan(p: Project, args: unknown) {
     mask.closePath();
     c.clip(mask);
   }
+  if (reference) {
+    const { placement } = p.floors[room?.floorId ?? floorId!]!;
+    const under = levelShapes(plan!, reference).map((x) => ({
+      ...x,
+      points: x.points.map((v) => worldToLocal(v, placement)),
+    }));
+    drawShapes(c, under, scale, true);
+  }
   for (const w of g.walls) {
     c.save();
     c.translate(w.start.x, w.start.y);
@@ -171,6 +195,72 @@ export async function renderPlan(p: Project, args: unknown) {
       c.fill();
       c.fillText(d.label || d.catalogCode, d.pose.x + 8 / scale, d.pose.y - 6 / scale);
     }
+  return png(canvas);
+}
+const COLORS: Record<LevelShape['kind'], string> = {
+  wall: '#384861',
+  strip: '#8a8f98',
+  blocks: '#b08d57',
+  slab: '#c9d3df',
+  opening: '#ffffff',
+  layer: '#e3d6b8',
+  route: '#a0522d',
+  earthing: '#2e8b57',
+};
+/** Referenční vrstva je jen tenký obrys, aby se nepletla s aktivní. */
+function drawShapes(
+  c: OffscreenCanvasRenderingContext2D,
+  shapes: readonly LevelShape[],
+  scale: number,
+  faint: boolean,
+) {
+  c.save();
+  if (faint) {
+    c.globalAlpha = 0.45;
+    c.setLineDash([8 / scale, 6 / scale]);
+  }
+  for (const x of shapes) {
+    const line = x.kind === 'route' || x.kind === 'earthing';
+    c.beginPath();
+    x.points.forEach((v) => c.lineTo(v.x, v.y));
+    if (!line) c.closePath();
+    if (!line && !faint) {
+      c.fillStyle = COLORS[x.kind];
+      c.fill();
+    }
+    c.strokeStyle = line ? COLORS[x.kind] : '#384861';
+    c.lineWidth = (line ? 3 : 1.5) / scale;
+    c.stroke();
+    if (!faint && x.label) {
+      c.fillStyle = '#1c2633';
+      c.font = 14 / scale + 'px sans-serif';
+      const at = line ? x.points[0]! : x.points.reduce((a, v) => (v.y < a.y ? v : a));
+      c.fillText(x.label, at.x + 6 / scale, at.y - 6 / scale);
+    }
+  }
+  c.restore();
+}
+/** Jedna úroveň řezu domem v souřadnicích projektu, volitelně s jinou úrovní pod ní. */
+function renderLevel(active: LevelShape[], under: LevelShape[]) {
+  const pts = [...active, ...under].flatMap((x) => x.points);
+  if (!pts.length) throw Error('Na úrovni nic není.');
+  const [xs, ys] = [pts.map((v) => v.x), pts.map((v) => v.y)];
+  const [left, top] = [Math.min(...xs) - 400, Math.min(...ys) - 400];
+  const scale = Math.min(
+    1280 / (Math.max(...xs) + 400 - left),
+    900 / (Math.max(...ys) + 400 - top),
+  );
+  const canvas = new OffscreenCanvas(1280, 900);
+  const c = canvas.getContext('2d')!;
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, 1280, 900);
+  c.scale(scale, scale);
+  c.translate(-left, -top);
+  drawShapes(c, active, scale, false);
+  drawShapes(c, under, scale, true);
+  return png(canvas);
+}
+async function png(canvas: OffscreenCanvas) {
   const bytes = new Uint8Array(
     await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer(),
   );

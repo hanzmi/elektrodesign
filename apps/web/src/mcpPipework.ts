@@ -1,5 +1,5 @@
 import type { Id, Project } from '@ed/core';
-import { pipePrices, radonBasisRows, radonValues } from '@ed/electrical';
+import { foundationRevision, pipePrices, radonBasisRows, radonValues } from '@ed/electrical';
 import {
   type PipePartInput,
   type PlacedPipe,
@@ -222,6 +222,8 @@ export function pipeProposal(p: Project, q: Query) {
       pipePrices(p),
     );
     return {
+      algorithm: 'pipe-fill-1',
+      input: foundationRevision(p),
       ...found,
       plans: found.plans.map(({ parts, ...x }) => ({ ...x, command: add(parts) })),
     };

@@ -54,7 +54,7 @@ export type EarthingIssueCode =
   | 'clampStale';
 const CLAMP_ISSUES: readonly [EarthingIssueCode, readonly EarthJointIssue[]][] = [
   ['clampCount', ['clampMissing', 'ruleUnder']],
-  ['clampFit', ['clampOut', 'clampOverlap', 'clampWide']],
+  ['clampFit', ['clampOut', 'clampOverlap', 'clampWide', 'clampProfile']],
   ['clampConflict', ['ruleConflict']],
   ['clampUnknown', ['ruleUnknown']],
   ['clampStale', ['stale']],
@@ -136,10 +136,9 @@ export function earthingReport(p: Project, itemOf: ItemOf): EarthingReport {
   // ---------------------------------------------------------------- vedení
   const byMedium = new Map<PipeMedium, RouteEdge[]>();
   const of = (m: PipeMedium) => byMedium.get(m) ?? EMPTY;
-  const lengthM = (e: RouteEdge) => {
-    const [a, b] = [nodes[e.a]!, nodes[e.b]!];
-    return Math.hypot(a.x - b.x, a.y - b.y, height(e.a) - height(e.b)) / 1000;
-  };
+  // stejná délka jako ve výkazu, i s doloženým zakulacením ohybů
+  const lengths = new Map(earthingNetwork(p).edges.map((e) => [e.id, e.lengthM]));
+  const lengthM = (e: RouteEdge) => lengths.get(e.id) ?? 0;
   const lengthsM: EarthingReport['lengthsM'] = {};
   const told = new Set<Id>();
   for (const e of Object.values(p.routeEdges).sort((a, b) => (a.id < b.id ? -1 : 1))) {

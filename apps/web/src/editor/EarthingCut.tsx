@@ -223,6 +223,21 @@ function Stock({ material }: { material: string }) {
             onCommit={(maxBendDeg) => save({ maxBendDeg })}
           />
           <OptionalNumberField
+            label={t('earthwork.cut.bendRadius')}
+            min={1}
+            value={stock?.bendRadiusMm ?? null}
+            placeholder={t('foundation.unset')}
+            testId="earth-bend-radius"
+            onCommit={(bendRadiusMm) => save({ bendRadiusMm })}
+          />
+          {!!stock?.bendRadiusMm && (
+            <TextField
+              label={t('earthwork.cut.bendSource')}
+              value={stock.bendSource ?? ''}
+              onCommit={(bendSource) => save({ bendSource })}
+            />
+          )}
+          <OptionalNumberField
             label={t('earthwork.cut.kgPerM')}
             min={0.001}
             value={stock?.kgPerM ?? null}

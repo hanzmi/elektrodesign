@@ -98,7 +98,9 @@ Limity: sklon svahu, pažení ani nakypření aplikace nenavrhuje.
 - Tečka v řezu domem ukáže úrovně, kde je pod značkou prvek nebo kudy vede sledovaná trasa.
 - Sledování je jen stav pohledu, do projektu ani do kroků zpět nic nezapíše.
 
-Limity: výška je vždy osa, dno trubky se neuvádí. Zarovnání podlaží se bere tak, jak je nastavené.
+Limity: výška je vždy osa, dno trubky se neuvádí. Zarovnání podlaží se bere tak, jak je nastavené;
+kde podlaží nikdo neumístil a mají vlastní podklady nebo se obrysy míjejí, ukáže se upozornění.
+Úroveň i s referenční vrstvou vykreslí MCP `render_plan` (`level`, `reference`).
 Otvory ve stropech nad přízemím model nemá, hlídá se jen základová deska.
 
 ## Část 4a: obrys desky, otvory a zesílení
@@ -202,6 +204,11 @@ Verze 71 nic nepřevádí, provedení spojů je nové nepovinné pole.
 Verze 72 přidává k uzemnění prázdné délky a zakázané úseky. Zbývá: spotřeba skladového zbytku se neodečítá
 ze skladu v Řízení, výkaz materiálu má dál metry a ne role, spoj nejde táhnout myší.
 
+Verze 84 přidává k vodiči poloměr ohybu a jeho zdroj, ke svorce rozsah profilů a k ochraně další vrstvy a
+ovinutí. Poloměr zkrátí vodič v ohybu o rozdíl tečen a oblouku všude stejně (výkaz, nářez, vývody, kontrola
+svodů). Nevejde-li se oblouk mezi sousední body, platí délka lomené čáry a ohyb to hlásí. Spotřeba z ovinutí
+jde po šroubovici z obvodu, šířky, překrytí a vrstev, které zadá uživatel.
+
 ## Část 6c: vývody (#285)
 
 - Vývod je popis nad skutečnou trasou: drží jen koncový uzel, účel, cíl, přídavky a díly. Cesta
@@ -304,8 +311,9 @@ Pro každý pár na stejném podlaží se porovná společný výškový interva
   úroveň a vybere ji.
 - Součet je jen z oceněných řádků, vedle něj je počet položek bez ceny a neúplných položek.
 
-Beze změny schématu. Zbývá: převod ceny při změně názvu výrobku, cena rolí z nářezu pásoviny se do ceny za
-metr nepřepočítává.
+Ruční cena, jejíž řádek po změně výrobku zmizel, se ve výkazu nabídne k převodu na řádek stejného druhu a
+jednotky (`price.move`). Cena rolí a tyčí z nářezu pásoviny platí pro celý nákup přesně, ruční cena za metr
+má přednost. Pruty bez hmotnosti na metr mají vlastní klíč, aby cena za kg neplatila za metr.
 
 ## Část 8b: nákupní sešit a montážní listy (#297)
 

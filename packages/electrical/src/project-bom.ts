@@ -231,6 +231,8 @@ export interface BomPurchase {
   qty: number;
   /** plan = prořez vyšel z plánu, order = objednávka už obsahuje vlastní rezervu. */
   basis: 'plan' | 'order';
+  /** Cena celého nákupu z ceny rolí a tyčí; bez hodnoty se násobí cena za jednotku. */
+  czk?: number;
 }
 
 export interface ProjectBom {
@@ -720,18 +722,38 @@ export function earthingLines(p: Project): BomLine[] {
     // zemnič a vývody ze stejných rolí: nákup se dělí podle délky, poslední řádek dorovná součet
     const sum = own.reduce((n, l) => n + l.qty, 0);
     let left = totals.boughtMm;
+    let leftCzk = totals.priceCzk;
     own.forEach((l, i) => {
       const mm =
         i === own.length - 1 ? left : Math.round(sum ? (totals.boughtMm * l.qty) / sum : 0);
       left -= mm;
-      addPurchase(l, l.qty, mm / 1000, 'plan');
+      const czk =
+        leftCzk === null
+          ? undefined
+          : i === own.length - 1
+            ? Math.round(leftCzk * 100) / 100
+            : Math.round((totals.priceCzk! * 100 * l.qty) / (sum || 1)) / 100;
+      if (leftCzk !== null) leftCzk -= czk!;
+      addPurchase(l, l.qty, mm / 1000, 'plan', czk);
     });
   }
   return rows;
 }
 
-function addPurchase(row: BomLine, net: number, qty: number, basis: BomPurchase['basis']) {
-  row.buy = { net: (row.buy?.net ?? 0) + net, qty: (row.buy?.qty ?? 0) + qty, basis };
+function addPurchase(
+  row: BomLine,
+  net: number,
+  qty: number,
+  basis: BomPurchase['basis'],
+  czk?: number,
+) {
+  const sum = row.buy ? (row.buy.czk ?? NaN) + (czk ?? NaN) : (czk ?? NaN);
+  row.buy = {
+    net: (row.buy?.net ?? 0) + net,
+    qty: (row.buy?.qty ?? 0) + qty,
+    basis,
+    ...(Number.isFinite(sum) && { czk: sum }),
+  };
 }
 
 export const pipePartKey = (productId: Id) => `pipePart:${productId}`;
@@ -813,7 +835,13 @@ export function foundationLines(p: Project): BomLine[] {
   ) =>
     source.qty > 0 &&
     add(
-      'foundation:' + JSON.stringify([kind, name, ...(thickness ? [thickness] : [])]),
+      'foundation:' +
+        JSON.stringify([
+          kind,
+          name,
+          ...(thickness ? [thickness] : []),
+          ...(kind === 'rebar' && unit === 'm' ? ['m'] : []),
+        ]),
       { group: 'foundation', kind, name, ...(thickness ? { thickness } : {}) },
       unit,
       source,
@@ -927,6 +955,7 @@ export function foundationLines(p: Project): BomLine[] {
   // pruty podle položek; bez hmotnosti na metr zůstanou metry
   for (const { group, type, floorId, metres, kg } of rebar.items)
     if (floorId)
+      // cena za kg nesmí platit za metr, proto má řádek v metrech vlastní klíč
       material('rebar', barName(type), kg === null ? 'm' : 'kg', {
         id: group.id,
         at: { kind: 'floor', id: floorId },
@@ -1205,7 +1234,12 @@ export function filterBom(lines: readonly BomLine[], keep: (s: BomLineSource) =>
     if (!sources.length) return [];
     const part = withSources(row, sources);
     // nákup platí pro celý řádek, na část ho rozdělit nejde
-    if (sources.length < row.sources.length) delete part.buy;
+    if (sources.length < row.sources.length) {
+      // podíl na ceně rolí podle množství, aby součet částí dal cenu celku
+      if (row.buy?.czk !== undefined && row.qty)
+        part.priceCzk = Math.round((row.buy.czk / row.qty) * 100) / 100;
+      delete part.buy;
+    }
     return [part];
   });
 }
@@ -1241,8 +1275,8 @@ export interface LinePrice {
   price: number | null;
   /** Ručně zadaná cena. */
   own: boolean;
-  /** `rate` = pracnost krát hodinová sazba. */
-  source: 'own' | 'offer' | 'rate' | 'catalog' | null;
+  /** `rate` = pracnost krát hodinová sazba, `plan` = cena rolí a tyčí z nářezu. */
+  source: 'own' | 'offer' | 'rate' | 'plan' | 'catalog' | null;
   /** Datum a původ ceny; null = neznáme. */
   info: PriceInfo | null;
   /** Balení vybrané nabídky, i když cenu určuje ruční hodnota. */
@@ -1263,7 +1297,13 @@ export function linePrice(p: Prices, row: BomLine): LinePrice {
     row.spec.group === 'work' && minutes !== undefined && hourly !== undefined
       ? Math.round((minutes / 60) * hourly * 100) / 100
       : undefined;
-  const price = custom ?? offer?.priceCzk ?? rate ?? row.priceCzk;
+  const plan =
+    row.buy?.czk === undefined
+      ? undefined
+      : row.buy.qty
+        ? Math.round((row.buy.czk / row.buy.qty) * 100) / 100
+        : 0;
+  const price = custom ?? offer?.priceCzk ?? rate ?? plan ?? row.priceCzk;
   return {
     price,
     own: custom !== undefined,
@@ -1274,9 +1314,11 @@ export function linePrice(p: Prices, row: BomLine): LinePrice {
           ? 'offer'
           : rate !== undefined
             ? 'rate'
-            : row.priceCzk !== null
-              ? 'catalog'
-              : null,
+            : plan !== undefined
+              ? 'plan'
+              : row.priceCzk !== null
+                ? 'catalog'
+                : null,
     info:
       custom !== undefined
         ? (p.priceInfo?.[row.key] ?? null)

@@ -10,6 +10,7 @@ import {
   isBomKey,
   removeEarthDetail,
   saveEarthDetail,
+  saveEarthStock,
   saveFoundationSegment,
   saveFoundationStrip,
   setEarthJoint,
@@ -25,6 +26,7 @@ import {
 import { loadBuiltinProfile } from '@ed/rules';
 import { earthingNetwork, earthingQuantities, saveUnit } from '@ed/services';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { earthingReport } from './earthing';
 import { earthingPurchase } from './earthing-purchase';
 import { projectBom } from './project-bom';
 import { cableTable } from './routing';
@@ -255,5 +257,79 @@ describe('svorky a ochrana', () => {
     unit('earthRod', 0);
     expect(net().joints.map((x) => x.kind)).toEqual(['rod']);
     expect(net().openEnds).toEqual([]);
+  });
+});
+
+describe('zakulacení, rozsah svorky a vrstvy ochrany', () => {
+  const ring = [at(0, 0), at(10000, 0), at(10000, 8000), at(0, 8000)];
+  it('bez poloměru platí lomená čára, s poloměrem ubude v každém rohu rozdíl tečen a oblouku', () => {
+    wire(ring, { closed: true });
+    expect(lengthM()).toBeCloseTo(36, 6);
+    expect(net().bends[0]!.arc).toBeNull();
+    run(saveEarthStock({ material: FEZN, bendRadiusMm: 200, bendSource: 'list výrobce' }));
+    // 2·200 − 200·π/2 = 85,84 mm na roh
+    expect(net().bends[0]!.arc).toMatchObject({ radiusMm: 200, fits: true });
+    expect(net().bends[0]!.arc!.savedMm).toBeCloseTo(85.8407, 3);
+    expect(lengthM()).toBeCloseTo(36 - 0.343363, 5);
+    expect(earthingReport(p, () => null).lengthsM.electrode).toBeCloseTo(lengthM(), 9);
+    run(saveEarthStock({ material: FEZN, bendRadiusMm: null }));
+    expect(lengthM()).toBeCloseTo(36, 6);
+  });
+  it('oblouk, který se nevejde, délku nemění a ohlásí se', () => {
+    wire([at(0, 0), at(4000, 0), at(4000, 300), at(9000, 300)]);
+    run(saveEarthStock({ material: FEZN, bendRadiusMm: 200 }));
+    expect(net().bends.map((x) => x.arc?.fits)).toEqual([false, false]);
+    expect(lengthM()).toBeCloseTo(9.3, 6);
+  });
+  const clamp = { name: 'SR 02', code: '', count: 2, packSize: null };
+  const split = () => {
+    wire([at(0, 0), at(5000, 0), at(5000, 5000)]);
+    run(setEarthJoint({ nodeId: node(5000, 0), split: true }));
+  };
+  const save = (c: Partial<Parameters<typeof saveEarthDetail>[0]>) =>
+    run(saveEarthDetail({ name: 'Spoj', kinds: ['splice'], asDefault: true, clamp, ...c }));
+  it('vodič mimo rozsah profilů svorky neprojde s konkrétním důvodem', () => {
+    split();
+    save({ clamp: { ...clamp, profile: { stripMinMm: 20, stripMaxMm: 25, thickMaxMm: 5 } } });
+    const j = net().joints[0]!;
+    expect(j.issues).toContain('clampProfile');
+    expect(j.clamps.outside).toEqual([
+      { material: FEZN, what: 'strip', haveMm: 30, want: { min: 20, max: 25 } },
+    ]);
+    run(
+      saveEarthDetail({
+        id: j.detail!.id,
+        clamp: { ...clamp, profile: { stripMinMm: 20, stripMaxMm: 40, thickMaxMm: 5 } },
+      }),
+    );
+    expect(net().joints[0]!.clamps.outside).toEqual([]);
+    run(saveEarthDetail({ id: j.detail!.id, clamp: { ...clamp, profile: { wireMaxMm: 10 } } }));
+    expect(net().joints[0]!.clamps.outside).toMatchObject([{ what: 'strip', want: null }]);
+  });
+  it('kombinace vrstev se nakoupí po výrobcích a chybějící spotřeba nákup neuzavře', () => {
+    split();
+    save({
+      lapMm: 200,
+      protection: {
+        ...{ kind: 'product', name: 'Tmel', unit: 'g', perJoint: 50, packSize: 400, overMm: 50 },
+        layers: [
+          {
+            ...{ name: 'Páska', unit: 'm', perJoint: null, packSize: 10 },
+            wrap: { girthMm: 120, widthMm: 50, overlapMm: 25, layers: 1 },
+          },
+          { name: 'Kryt', unit: 'ks', perJoint: null, packSize: null },
+        ],
+      },
+    });
+    expect(net().joints[0]!.issues).toContain('amount');
+    const rows = earthingPurchase(p).lines.filter((x) => x.kind === 'protection');
+    expect(rows.map((x) => [x.name, x.joints])).toEqual([
+      ['Tmel', 1],
+      ['Páska', 1],
+      ['Kryt', 1],
+    ]);
+    // chráněno 300 mm, závit po 25 mm: 12 × √(120² + 25²)
+    expect(rows[1]!.qty).toBeCloseTo((12 * Math.hypot(120, 25)) / 1000, 5);
+    expect(rows[2]!.qty).toBeNull();
   });
 });
