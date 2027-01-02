@@ -133,7 +133,6 @@ export function KnxSimulation({
                         checked={!mute.includes(e.deviceId)}
                         onChange={(x) => {
                           set({
-                            knx: null,
                             mute: x.target.checked
                               ? mute.filter((id) => id !== e.deviceId)
                               : [...mute, e.deviceId],

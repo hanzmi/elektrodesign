@@ -111,6 +111,8 @@ function Scene({ id, poly, initial }: { id: Id; poly: Vec2[]; initial: Id | null
   const [plane, setPlane] = useState(Math.min(800, room.clearHeightMm - 1));
   // stejný jas ukazuje i 3D; do projektu se neukládá
   const { levels, mix, set: setSim } = useSimState();
+  // zkoušení jasu končí se zavřením okna
+  useEffect(() => () => setSim({ levels: {}, mix: {} }), [setSim]);
   const setLevels = (v: Record<string, number>) => setSim({ levels: v });
   const setMix = (v: Record<string, number[]>) => setSim({ mix: v });
   const [adding, setAdding] = useState(false);
