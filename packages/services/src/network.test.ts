@@ -22,8 +22,10 @@ import {
 } from '@ed/geometry';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { airBalance, irrigationZones, serviceQuantities, serviceReport } from './network';
-import { frictionFactor, lossPerMetre, pipeSizing } from './sizing';
+import { bendZeta, changeZeta, teeZeta } from './pipe-fittings';
+import { frictionFactor, lossPerMetre, pipeSizing, velocityIn } from './sizing';
 import { emptyPorts, removeUnit, saveUnit, setServiceSettings } from './units';
+import { waterDensity } from './water';
 
 let p: Project;
 let ids: ReturnType<typeof createSeededIdGenerator>;
@@ -661,6 +663,150 @@ describe('dimenzování', () => {
     expect(fans[0]).toMatchObject({ unitId: ahu, side: 'supply', noOutside: false });
     expect(fans[0]!.lossPa).toBeCloseTo(loss, 9);
     expect(fans[0]!.sparePa).toBeCloseTo(100 - loss, 9);
+  });
+
+  describe('místní odpory z tvarovek', () => {
+    const fittings = {
+      ...water,
+      local: 'fittings',
+      bendRatio: 1,
+      supply: 300,
+      outlet: 100,
+    } as const;
+    const dyn = (q: number, bore: number) =>
+      (waterDensity(10) * velocityIn('cold', q, bore) ** 2) / 2;
+    /** Součinitel tření zpět ze ztráty na metr. */
+    const f = (q: number, bore: number) =>
+      (lossPerMetre('cold', q, bore, 0.01) * bore) / 1000 / dyn(q, bore);
+    function sized() {
+      const t = taps();
+      for (const [id, boreMm] of [
+        [t.main, 20],
+        [t.a, 16],
+        [t.b, 12],
+      ] as const)
+        run(setRouteDiscipline({ id, boreMm }));
+      return t;
+    }
+    const at = (id: Id) => pipeSizing(p).paths.find((x) => x.unitId === id)!;
+
+    it('přímý směr, zúžení a koleno k baterii; násobek se nepoužije', () => {
+      const { far } = sized();
+      run(setServiceSettings({ sizing: { water: fittings } }));
+      const own = {
+        run: Math.max(0, teeZeta('split', 'run', 9 / 21, 12 / 20, 90)) * dyn(21, 20),
+        reducer: changeZeta(20, 16) * dyn(12, 16),
+        elbow: bendZeta(90, 1, f(12, 16)) * dyn(12, 16),
+      };
+      const friction = lossPerMetre('cold', 21, 20, 0.01) + 5 * lossPerMetre('cold', 12, 16, 0.01);
+      const path = at(far);
+      expect(path.missing).toEqual([]);
+      expect(path.local.map((x) => [x.kind, x.count]).sort()).toEqual([
+        ['elbow', 1],
+        ['reducer', 1],
+        ['run', 1],
+      ]);
+      for (const x of path.local) expect(x.pa).toBeCloseTo(own[x.kind as keyof typeof own], 6);
+      const local = own.run + own.reducer + own.elbow;
+      expect(path.localPa).toBeCloseTo(local, 6);
+      expect(path.pipePa).toBeCloseTo(friction + local, 6);
+      expect(path.sparePa).toBeCloseTo(200_000 - path.heightPa - friction - local, 6);
+    });
+
+    it('odbočka se počítá k rychlosti před rozdělením', () => {
+      const { far } = sized();
+      run(setServiceSettings({ sizing: { water: fittings } }));
+      const near = Object.values(p.units).find((u) => u.kind === 'tap' && u.id !== far)!.id;
+      const { local } = at(near);
+      expect(local).toHaveLength(1);
+      expect(local[0]).toMatchObject({ kind: 'branch', count: 1 });
+      expect(local[0]!.pa).toBeCloseTo(
+        teeZeta('split', 'branch', 9 / 21, 12 / 20, 90) * dyn(21, 20),
+        6,
+      );
+    });
+
+    it('bez poloměru kolena ztrátu neukáže a řekne to, násobek rozepíše souhrnně', () => {
+      const { far } = sized();
+      run(setServiceSettings({ sizing: { water: { ...fittings, bendRatio: undefined } } }));
+      expect(at(far)).toMatchObject({ pipePa: null, localPa: null, local: [], sparePa: null });
+      expect(at(far).missing).toEqual(['bendRatio']);
+      run(setServiceSettings({ sizing: { water } }));
+      expect(at(far).localPa).toBeCloseTo(at(far).pipePa! / 3, 6);
+      expect(at(far).local).toEqual([]);
+    });
+
+    it('odtah proudy spojuje, přívod rozděluje', () => {
+      const layout = (medium: PipeMedium, x: number, y: number) => {
+        pipe(
+          'ventilation',
+          medium,
+          125,
+          2400,
+          [
+            [x, y],
+            [x + 1000, y],
+            [x + 5000, y],
+          ],
+          125,
+        );
+        pipe(
+          'ventilation',
+          medium,
+          100,
+          2400,
+          [
+            [x + 1000, y],
+            [x + 1000, y + 2000],
+          ],
+          100,
+        );
+      };
+      layout('extractAir', 0, 0);
+      layout('supplyAir', 0, 9000);
+      unit('ahu', [0, 0], { extractAir: [150, 2400] });
+      unit('ahu', [0, 9000], { supplyAir: [150, 2400] });
+      unit('extractVent', [5000, 0], { extractAir: [60, 2400] });
+      const out = unit('extractVent', [1000, 2000], { extractAir: [30, 2400] });
+      unit('supplyVent', [5000, 9000], { supplyAir: [60, 2400] });
+      const into = unit('supplyVent', [1000, 11000], { supplyAir: [30, 2400] });
+      run(
+        setServiceSettings({
+          sizing: { air: { roughnessMm: 0.1, local: 'fittings', bendRatio: 1, outlet: 0 } },
+        }),
+      );
+      const pa = (1.2 * velocityIn('supplyAir', 90, 125) ** 2) / 2;
+      for (const [id, way] of [
+        [out, 'merge'],
+        [into, 'split'],
+      ] as const) {
+        const { local } = at(id);
+        expect(local.map((x) => x.kind)).toEqual(['branch']);
+        expect(local[0]!.pa).toBeCloseTo(
+          Math.max(0, teeZeta(way, 'branch', 1 / 3, 0.8, 90)) * pa,
+          6,
+        );
+      }
+    });
+
+    it('úhel kolena a souběh odběrů vstoupí do výpočtu', () => {
+      pipe(
+        'water',
+        'cold',
+        20,
+        0,
+        [
+          [0, 0],
+          [1000, 0],
+          [2000, 1000],
+        ],
+        16,
+      );
+      unit('waterInlet', [0, 0]);
+      const end = unit('tap', [2000, 1000], { cold: [12, 0] });
+      run(setServiceSettings({ waterDemand: 'root', sizing: { water: fittings } }));
+      expect(at(end).local[0]!.pa).toBeCloseTo(bendZeta(45, 1, f(12, 16)) * dyn(12, 16), 6);
+    });
   });
 
   it('nastavení mění jen poslané položky a odmítne nesmysl', () => {

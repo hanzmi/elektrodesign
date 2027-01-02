@@ -7,6 +7,7 @@ import {
 } from '@ed/core';
 import { setRouteDiscipline } from '@ed/geometry';
 import {
+  type PathLoss,
   type RouteSizing,
   type ServiceReport,
   isAir,
@@ -23,8 +24,9 @@ import { OptionalNumberField, SelectField, TextField } from './fields';
 
 const fmt = (n: number | null, digits = 1) =>
   n === null ? '—' : n.toLocaleString('cs-CZ', { maximumFractionDigits: digits });
+type NumberInput = Exclude<keyof PipeSizing, 'sizes' | 'source' | 'local'>;
 /** Číselné podklady skupiny; závlaha bere tlak přípojky z vody. */
-const FIELDS: Record<SizingGroup, readonly Exclude<keyof PipeSizing, 'sizes' | 'source'>[]> = {
+const FIELDS: Record<SizingGroup, readonly NumberInput[]> = {
   water: ['maxMs', 'roughnessMm', 'localFactor', 'supply', 'outlet', 'device'],
   irrigation: ['maxMs', 'roughnessMm', 'localFactor', 'outlet', 'device'],
   air: ['maxMs', 'roughnessMm', 'localFactor', 'supply', 'outlet'],
@@ -63,6 +65,11 @@ export function PipeSizingPanel(props: {
     store.dispatch(setServiceSettings({ sizing: { [group]: next } }));
   };
 
+  /** Místní odpory z tvarovek potřebují poloměr kolena místo násobku. */
+  const fields = (group: SizingGroup) =>
+    FIELDS[group].map((key) =>
+      key === 'localFactor' && sizing[group]?.local === 'fittings' ? 'bendRatio' : key,
+    );
   const usable = (r: RouteSizing) => !!r.proposed && !r.locked && r.state !== 'ok';
   const chosen = routes.filter(
     (r) => usable(r) && (picked.get(r.routeId) ?? r.state === 'missing'),
@@ -91,6 +98,22 @@ export function PipeSizingPanel(props: {
     list.length > 0 && (
       <span className="hint">
         {t('pipeSizing.missing', { list: list.map((x) => t(`pipeSizing.input.${x}`)).join(', ') })}
+      </span>
+    );
+
+  const breakdown = (x: PathLoss, unit: 'kPa' | 'Pa') =>
+    x.local.length > 0 && (
+      <span className="hint" data-testid="sizing-local">
+        {x.local
+          .map((y) =>
+            t('pipeSizing.localRow', {
+              name: t(`pipeSizing.localPart.${y.kind}`),
+              n: y.count,
+              loss: fmt(unit === 'kPa' ? y.pa / 1000 : y.pa, unit === 'kPa' ? 2 : 1),
+              unit,
+            }),
+          )
+          .join(' · ')}
       </span>
     );
 
@@ -127,7 +150,17 @@ export function PipeSizingPanel(props: {
                 if (sizes) save(group, 'sizes', sizes.length ? sizes : null);
               }}
             />
-            {FIELDS[group].map((key) => (
+            <SelectField
+              label={t('pipeSizing.local')}
+              testId={`sizing-${group}-local`}
+              value={sizing[group]?.local ?? 'factor'}
+              options={(['factor', 'fittings'] as const).map((x) => [
+                x,
+                t(`pipeSizing.localKind.${x}`),
+              ])}
+              onChange={(v) => save(group, 'local', v === 'fittings' ? v : null)}
+            />
+            {fields(group).map((key) => (
               <OptionalNumberField
                 key={key}
                 label={t(`pipeSizing.field.${fieldText(group, key)}`)}
@@ -210,6 +243,7 @@ export function PipeSizingPanel(props: {
                 <th>{t('services.mediumTitle')}</th>
                 <th>{t('services.length')}</th>
                 <th>{t('pipeSizing.pipeLoss')} (kPa)</th>
+                <th>{t('pipeSizing.localLoss')} (kPa)</th>
                 <th>{t('pipeSizing.height')} (kPa)</th>
                 <th>{t('pipeSizing.spare')} (kPa)</th>
               </tr>
@@ -223,11 +257,12 @@ export function PipeSizingPanel(props: {
                     className={(x.sparePa ?? 0) < 0 ? 'over' : ''}
                   >
                     <td>
-                      {props.unitName(x.unitId)} {missing(x.missing)}
+                      {props.unitName(x.unitId)} {missing(x.missing)} {breakdown(x, 'kPa')}
                     </td>
                     <td>{t(`services.medium.${x.medium}`)}</td>
                     <td>{fmt(x.lengthMm / 1000)}</td>
                     <td>{fmt(x.pipePa === null ? null : x.pipePa / 1000)}</td>
+                    <td>{fmt(x.localPa === null ? null : x.localPa / 1000)}</td>
                     <td>{fmt(x.heightPa / 1000)}</td>
                     <td>
                       {fmt(x.sparePa === null ? null : x.sparePa / 1000)}
@@ -250,6 +285,7 @@ export function PipeSizingPanel(props: {
                 <th>{t('services.mediumTitle')}</th>
                 <th>{t('services.length')}</th>
                 <th>{t('pipeSizing.pipeLoss')} (Pa)</th>
+                <th>{t('pipeSizing.localLoss')} (Pa)</th>
                 <th>{t('pipeSizing.throttle')} (Pa)</th>
               </tr>
             </thead>
@@ -257,11 +293,12 @@ export function PipeSizingPanel(props: {
               {air.map((x) => (
                 <tr key={`${x.unitId}:${x.medium}`}>
                   <td>
-                    {props.unitName(x.unitId)} {missing(x.missing)}
+                    {props.unitName(x.unitId)} {missing(x.missing)} {breakdown(x, 'Pa')}
                   </td>
                   <td>{t(`services.medium.${x.medium}`)}</td>
                   <td>{fmt(x.lengthMm / 1000)}</td>
                   <td>{fmt(x.pipePa)}</td>
+                  <td>{fmt(x.localPa)}</td>
                   <td>{fmt(x.throttlePa)}</td>
                 </tr>
               ))}

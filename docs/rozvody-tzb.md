@@ -26,7 +26,7 @@ Cirkulaci, závlahu a topné potrubí návrh neřeší. Nosné konstrukce, tvaro
 **Kontrola rozvodů → Dimenzování.** Pro vodu, závlahu a vzduch zadejte podklady ze zdroje, který uvedete:
 
 - řadu trubek jako vnější/vnitřní průměr (`16/12; 20/15,4`), u vzduchu stačí jedno číslo,
-- nejvyšší rychlost, drsnost stěny a násobek na místní odpory (kolena, tvarovky, armatury),
+- nejvyšší rychlost, drsnost stěny a místní odpory: násobek, nebo „Z kolen a odboček ve výkresu“ s poloměrem kolena (ostré koleno 0,5),
 - přetlak v přípojce, před výtokem a ztrátu ohřívače nebo ventilu v kPa; u vzduchu externí tlak jednotky a ztrátu vyústky v Pa.
 
 Aplikace žádnou z hodnot nedoplňuje. Bez řady a rychlosti nenavrhne průměr, bez drsnosti, násobku a vnitřního průměru trasy nespočítá ztrátu a u řádku napíše, co chybí.
@@ -43,7 +43,7 @@ Aplikace žádnou z hodnot nedoplňuje. Bez řady a rychlosti nenavrhne průměr
 | Ohřívač, ventil  | potřebu studené vody převezme z teplé vody nebo ze závlahové větve                                                  |
 | Rychlost         | výpočtový průtok děleno průřez podle vnitřního průměru; bez něj se nepočítá                                         |
 | Výpočtový průtok | u vody podle volby součet, nebo √Σq² pro obytné budovy (ČSN 75 5455); závlaha a vzduch vždy součet                  |
-| Tlaková ztráta   | Darcy–Weisbach a Colebrook, krát zadaný násobek na místní odpory; voda 10 a 55 °C, vzduch 20 °C                     |
+| Tlaková ztráta   | Darcy–Weisbach a Colebrook, místní odpory násobkem nebo z tvarovek (Rennels, Crane); voda 10 a 55 °C, vzduch 20 °C  |
 | Spád kanalizace  | ve směru k napojení; protispád se hlásí vždy, malý spád jen proti hodnotě zadané projektantem                       |
 | Bilance vzduchu  | přívod a odvod po místnostech a celkem                                                                              |
 | Závlahová zóna   | větev za ventilem proti dostupnému průtoku přípojky; ventil jde přiřadit k ovládajícímu prvku                       |
@@ -63,7 +63,7 @@ Prostupy a kolize potrubí se stavbou a kabely hlídá [společný model stavby]
 ## Co se nepočítá
 
 - Hluk, hygiena vody, tepelné ztráty potrubí a dimenze kanalizace. Limity rychlosti a spádu aplikace nenavrhuje, určí je projektant.
-- Součinitele jednotlivých tvarovek a křivka ventilátoru; místní odpory zahrnuje jen zadaný násobek.
+- Ventily a ostatní armatury v místních odporech z tvarovek, křivka ventilátoru.
 - Souběh pro jiné než obytné budovy.
 - Smyčka: rozdělení průtoku z geometrie neplyne, proto se jen ohlásí.
 - Průtok cirkulace teplé vody.

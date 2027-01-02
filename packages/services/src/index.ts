@@ -14,6 +14,7 @@ export * from './earth-rule-matrix';
 export * from './earth-clamp-commands';
 export * from './u-value';
 export * from './sizing';
+export * from './pipe-fittings';
 export * from './water';
 export * from './radiators';
 export * from './heat-source';

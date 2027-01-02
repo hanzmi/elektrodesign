@@ -6,7 +6,8 @@ import {
   type SizingGroup,
   effectiveRouteNodes,
 } from '@ed/core';
-import { type EdgeResult, type ServiceReport, serviceReport } from './network';
+import { type EdgeResult, type ServiceReport, serviceReport, turnBetween } from './network';
+import { bendZeta, changeZeta, teeZeta } from './pipe-fittings';
 import { flowM3s, isAir, portSpec, sizingGroup, unitsOf } from './units';
 import { waterDensity, waterViscosity } from './water';
 
@@ -32,6 +33,16 @@ export function frictionFactor(re: number, relativeRoughness: number): number {
   return re < 4000 ? Math.max(64 / re, turbulent) : turbulent;
 }
 
+/** Součinitel tření a dynamický tlak ρv²/2 v trubce. */
+function flowState(medium: PipeMedium, flow: number, boreMm: number, roughnessMm: number) {
+  const t = medium === 'hot' ? HOT_C : COLD_C;
+  const { density, viscosity } = isAir(medium)
+    ? AIR
+    : { density: waterDensity(t), viscosity: waterViscosity(t) };
+  const v = velocityIn(medium, flow, boreMm);
+  const re = (density * v * (boreMm / 1000)) / viscosity;
+  return { friction: frictionFactor(re, roughnessMm / boreMm), pa: (density * v * v) / 2 };
+}
 /** Ztráta třením na metr, Pa/m. Průtok v jednotkách média. */
 export function lossPerMetre(
   medium: PipeMedium,
@@ -40,14 +51,8 @@ export function lossPerMetre(
   roughnessMm: number,
 ): number {
   if (flow <= 0) return 0;
-  const t = medium === 'hot' ? HOT_C : COLD_C;
-  const { density, viscosity } = isAir(medium)
-    ? AIR
-    : { density: waterDensity(t), viscosity: waterViscosity(t) };
-  const d = boreMm / 1000;
-  const v = flowM3s(medium, flow) / ((Math.PI / 4) * d * d);
-  const re = (density * v * d) / viscosity;
-  return ((frictionFactor(re, roughnessMm / boreMm) / d) * density * v * v) / 2;
+  const { friction, pa } = flowState(medium, flow, boreMm, roughnessMm);
+  return (friction / (boreMm / 1000)) * pa;
 }
 export const velocityIn = (medium: PipeMedium, flow: number, boreMm: number) =>
   flowM3s(medium, flow) / ((Math.PI / 4) * (boreMm / 1000) ** 2);
@@ -80,7 +85,15 @@ export interface RouteSizing {
   /** Trasa má zamčený úsek, návrh ji nemění. */
   locked: boolean;
 }
-export type SizingInput = Exclude<keyof PipeSizing, 'sizes' | 'maxMs' | 'source'> | 'bore';
+export type SizingInput =
+  Exclude<keyof PipeSizing, 'sizes' | 'maxMs' | 'source' | 'local'> | 'bore';
+/** Odpor na cestě: koleno, odbočka, průchod kolem odbočky a změna průměru. */
+export type LocalKind = 'elbow' | 'branch' | 'run' | 'reducer';
+export interface LocalLoss {
+  kind: LocalKind;
+  count: number;
+  pa: number;
+}
 export interface PathLoss {
   /** Koncový prvek a začátek jeho sítě. */
   unitId: Id;
@@ -90,6 +103,10 @@ export interface PathLoss {
   lengthMm: number;
   /** Ztráta potrubí s místními odpory, Pa; null = chybí podklad. */
   pipePa: number | null;
+  /** Z toho místní odpory, Pa. */
+  localPa: number | null;
+  /** Rozpis místních odporů podle druhu; prázdný při výpočtu násobkem. */
+  local: LocalLoss[];
   /** Tlak na zvednutí vody k výtoku, Pa; u vzduchu 0. */
   heightPa: number;
   /** Přebytek nad potřebným tlakem u vody, Pa; null = chybí podklad. */
@@ -176,6 +193,8 @@ function routeSizes(p: Project, report: ServiceReport): RouteSizing[] {
 interface Leg {
   mm: number;
   pa: number | null;
+  localPa: number;
+  local: LocalLoss[];
   missing: Set<SizingInput>;
 }
 
@@ -204,30 +223,105 @@ function losses(
     return n ? (p.floors[n.floorId]?.elevationMm ?? 0) + n.zMm : 0;
   };
 
-  const legOf = (parts: { e: EdgeResult; mm: number }[]): Leg => {
-    const leg: Leg = { mm: 0, pa: 0, missing: new Set() };
+  const joints = new Map(report.joints.map((x) => [`${x.medium}|${x.nodeId}`, x]));
+  /** Rameno uzlu na cestě: úsek nebo přípojka zařízení, průtok a vnitřní průměr. */
+  interface Arm {
+    id: Id;
+    flow: number;
+    bore: number;
+  }
+  /** Odpory v uzlu mezi ramenem blíž kořeni a ramenem blíž konci cesty. */
+  const atNode = (
+    medium: PipeMedium,
+    node: Id,
+    up: Arm,
+    down: Arm,
+    own: { roughnessMm: number; bendRatio: number },
+  ): LocalLoss[] => {
+    const all = joints.get(`${medium}|${node}`)?.arms ?? [];
+    const find = (arm: Arm) => all.find((x) => (x.edgeId ?? x.unitId) === arm.id);
+    const [from, to] = [find(up), find(down)];
+    if (!from || !to || up.flow <= 0 || down.flow <= 0) return [];
+    const found: LocalLoss[] = [];
+    // záporný součinitel znamená strhávání proudu; zisk tlaku se do cesty nepočítá
+    const add = (kind: LocalKind, zeta: number, flow: number, bore: number) => {
+      const { pa } = flowState(medium, flow, bore, own.roughnessMm);
+      found.push({ kind, count: 1, pa: Math.max(0, zeta) * pa });
+    };
+    const turn = turnBetween(from.dir, to.dir);
+    const bend = () => {
+      if (turn <= 1) return;
+      const { friction } = flowState(medium, down.flow, down.bore, own.roughnessMm);
+      add('elbow', bendZeta(turn, own.bendRatio, friction), down.flow, down.bore);
+    };
+    // odtah teče od konců ke kořeni, proudy se v uzlu spojují
+    const merge = medium === 'extractAir' || medium === 'outdoorAir';
+    const change = () => {
+      if (up.bore === down.bore) return;
+      const zeta = merge ? changeZeta(down.bore, up.bore) : changeZeta(up.bore, down.bore);
+      add('reducer', zeta, down.flow, Math.min(up.bore, down.bore));
+    };
+    const rest = all.filter((x) => x !== from && x !== to);
+    if (!rest.length) {
+      bend();
+      change();
+      return found;
+    }
+    // přímý směr je rameno, které se stáčí nejméně; rozdvojka do stran ho nemá
+    const run = turn <= 45 && rest.every((x) => turnBetween(from.dir, x.dir) > turn + 1);
+    const way = merge ? 'merge' : 'split';
+    const share = Math.min(1, down.flow / up.flow);
+    if (!run) {
+      const angle = Math.min(90, Math.max(30, turn));
+      add('branch', teeZeta(way, 'branch', share, down.bore / up.bore, angle), up.flow, up.bore);
+      return found;
+    }
+    const side = rest.map((x) => ({
+      bore: (x.edgeId && p.routes[byId.get(x.edgeId)!.routeId]!.boreMm) || up.bore,
+      angle: turnBetween(from.dir, x.dir),
+    }));
+    const widest = side.reduce((a, b) => (b.bore > a.bore ? b : a));
+    const angle = Math.min(90, Math.max(30, widest.angle));
+    add('run', teeZeta(way, 'run', 1 - share, widest.bore / up.bore, angle), up.flow, up.bore);
+    bend();
+    change();
+    return found;
+  };
+
+  const legOf = (parts: { e: EdgeResult; mm: number }[], local: LocalLoss[]): Leg => {
+    const leg: Leg = { mm: 0, pa: 0, localPa: 0, local, missing: new Set() };
     for (const { e, mm } of parts) {
       leg.mm += mm;
-      const { roughnessMm, localFactor } = set[sizingGroup(e.medium)!] ?? {};
+      const {
+        roughnessMm,
+        localFactor,
+        local: mode,
+        bendRatio,
+      } = set[sizingGroup(e.medium)!] ?? {};
+      const factor = mode === 'fittings' ? 1 : localFactor;
       const bore = p.routes[e.routeId]!.boreMm;
       if (roughnessMm === undefined) leg.missing.add('roughnessMm');
-      if (localFactor === undefined) leg.missing.add('localFactor');
+      if (factor === undefined) leg.missing.add('localFactor');
+      if (mode === 'fittings' && bendRatio === undefined) leg.missing.add('bendRatio');
       if (!bore) leg.missing.add('bore');
-      leg.pa =
-        leg.pa === null ||
-        roughnessMm === undefined ||
-        localFactor === undefined ||
-        !bore ||
-        e.design === null
-          ? null
-          : leg.pa +
-            (lossPerMetre(e.medium, e.design, bore, roughnessMm) * localFactor * mm) / 1000;
+      if (roughnessMm === undefined || factor === undefined || !bore || e.design === null) {
+        leg.pa = null;
+        continue;
+      }
+      const friction = (lossPerMetre(e.medium, e.design, bore, roughnessMm) * mm) / 1000;
+      leg.localPa += friction * (factor - 1);
+      if (leg.pa !== null) leg.pa += friction * factor;
     }
+    const own = leg.local.reduce((s, x) => s + x.pa, 0);
+    leg.localPa += own;
+    if (leg.pa !== null) leg.pa = leg.missing.size ? null : leg.pa + own;
     return leg;
   };
   const join = (a: Leg, b: Leg): Leg => ({
     mm: a.mm + b.mm,
     pa: a.pa === null || b.pa === null ? null : a.pa + b.pa,
+    localPa: a.localPa + b.localPa,
+    local: [...a.local, ...b.local],
     missing: new Set([...a.missing, ...b.missing]),
   });
 
@@ -250,13 +344,39 @@ function losses(
         portSpec(p.units[x.unitId]!.kind, medium)?.role === 'root',
     );
     if (!root) return null;
+    const { local: mode, roughnessMm, bendRatio } = set[sizingGroup(medium)!] ?? {};
+    const local: LocalLoss[] = [];
+    if (mode === 'fittings' && roughnessMm !== undefined && bendRatio !== undefined) {
+      const arms: (Arm | null)[] = parts.map(({ e }) => {
+        const bore = p.routes[e.routeId]!.boreMm;
+        return bore && e.design !== null ? { id: e.edgeId, flow: e.design, bore } : null;
+      });
+      const port = (x: typeof leaf, next: Arm | null | undefined): Arm | null =>
+        next && x.design !== null ? { id: x.unitId, flow: x.design, bore: next.bore } : null;
+      const chain = [port(leaf, arms[0]), ...arms, port(root, arms.at(-1))];
+      const at = [leaf.nodeId, ...parts.map(({ e }) => e.upNode!)];
+      at.forEach((n, i) => {
+        const [down, up] = [chain[i], chain[i + 1]];
+        if (down && up) local.push(...atNode(medium, n, up, down, { roughnessMm, bendRatio }));
+      });
+    }
     // přípojky mají rozměr sousedního úseku
     if (parts.length) {
       parts.push({ e: parts[0]!.e, mm: leaf.stubMm }, { e: parts.at(-1)!.e, mm: root.stubMm });
     }
-    return { rootId: root.unitId, leg: legOf(parts) };
+    return { rootId: root.unitId, leg: legOf(parts, local) };
   };
 
+  /** Rozpis cesty: stejné odpory dohromady, největší první. */
+  const localOf = (leg: Leg): Pick<PathLoss, 'localPa' | 'local'> => {
+    if (leg.pa === null) return { localPa: null, local: [] };
+    const sums = new Map<LocalKind, LocalLoss>();
+    for (const { kind, pa } of leg.local) {
+      const row = sums.get(kind) ?? { kind, count: 0, pa: 0 };
+      sums.set(kind, { kind, count: row.count + 1, pa: row.pa + pa });
+    }
+    return { localPa: leg.localPa, local: [...sums.values()].sort((a, b) => b.pa - a.pa) };
+  };
   const paths: PathLoss[] = [];
   for (const u of unitsOf(p))
     for (const { medium } of u.ports) {
@@ -273,6 +393,7 @@ function losses(
           medium,
           lengthMm: leg.mm,
           pipePa: leg.pa,
+          ...localOf(leg),
           heightPa: 0,
           sparePa: null,
           throttlePa: null,
@@ -306,6 +427,7 @@ function losses(
         medium,
         lengthMm: leg.mm,
         pipePa: leg.pa,
+        ...localOf(leg),
         heightPa,
         sparePa:
           leg.pa === null || missing.size
