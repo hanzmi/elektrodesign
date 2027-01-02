@@ -4,7 +4,7 @@ import { PortalHeight } from './PortalHeight';
 import { effectiveRouteNodes } from '@ed/core';
 import { ConduitLayers } from './ConduitLayers';
 import { CableEntry, CableEntrySelect } from './CableEntry';
-import { useRef, useLayoutEffect, useMemo, useState } from 'react';
+import { type RefObject, Suspense, lazy, useRef, useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { panelScene, categoryHeightMm } from '@ed/electrical';
@@ -23,7 +23,7 @@ import {
   Vector3,
   Spherical,
 } from 'three';
-import type { Id, PathPoint, Opening } from '@ed/core';
+import type { Floor as FloorModel, Id, PathPoint, Opening } from '@ed/core';
 import {
   type BuildingModel,
   openingViews,
@@ -31,6 +31,8 @@ import {
   foundationRebar,
   type VerticalBar,
   sceneModel,
+  applyPlacement,
+  fromPlacement,
   localIfc,
   scenePoint,
   wallTopMm,
@@ -56,6 +58,9 @@ import { BuildingSection, ROOF_COLOR, SOLID_COLORS, SpaceIssues } from './Buildi
 import { SpaceCheck, useSpaceCheck } from './SpaceCheck';
 import './building3d.css';
 import { FormNumber } from '../ui/number-field';
+import type { Pose } from './visual-three';
+
+const Visual3D = lazy(() => import('./Visual3D'));
 
 type XYZ = [number, number, number];
 const xyz = (p: PathPoint): XYZ => [p.x, p.zMm, p.y];
@@ -127,13 +132,19 @@ function Fit({
   center,
   el,
   side,
+  pose,
+  floor,
 }: {
   radius: number;
   opening: OpeningView | null;
   center: XYZ;
   el: number;
   side: number;
+  /** Kamera společná s vizualizací, v souřadnicích projektu. */
+  pose: RefObject<Pose | null>;
+  floor: FloorModel;
 }) {
+  const controls = useRef<{ target: Vector3; update: () => void } | null>(null);
   const x = opening ? opening.center.x + center[0] : 0,
     y = opening ? (opening.z0 + opening.z1) / 2 - el + center[1] : 0,
     z = opening ? opening.center.y + center[2] : 0;
@@ -180,12 +191,36 @@ function Fit({
     } else if (entered.current) transition.current = null;
     if (width > 0 && height > 0) entered.current = true;
     camera.lookAt(x, y, z);
+    if (pose.current && !opening) {
+      const local = ([px, py, pz]: XYZ) => {
+        const q = fromPlacement({ x: px, y: pz }, floor.placement);
+        return new Vector3(q.x + center[0], py - el + center[1], q.y + center[2]);
+      };
+      transition.current = null;
+      camera.position.copy(local(pose.current.position));
+      const at = local(pose.current.target);
+      controls.current?.target.copy(at);
+      camera.lookAt(at);
+    }
     invalidate();
+    // poloha z vizualizace se bere jen při otevření pohledu
   }, [camera, invalidate, radius, width, height, opening, x, y, z, side]);
   return (
     <OrbitControls
+      ref={controls as never}
       onStart={() => {
         transition.current = null;
+      }}
+      onEnd={() => {
+        const world = (v: Vector3): XYZ => {
+          const q = applyPlacement({ x: v.x - center[0], y: v.z - center[2] }, floor.placement);
+          return [q.x, v.y - center[1] + el, q.y];
+        };
+        if (controls.current)
+          pose.current = {
+            position: world(camera.position),
+            target: world(controls.current.target),
+          };
       }}
       target={[x, y, z]}
       makeDefault
@@ -303,15 +338,19 @@ export default function Model({
   }, [p, id, target]);
   const building = useMemo(() => sceneModel(p, id), [p, id]);
   const report = useSpaceCheck(p, list);
-  const [view, setView] = useState<'3d' | 'section'>('3d');
+  const [view, setView] = useState<'3d' | 'visual' | 'section'>('3d');
   const [focus, setFocus] = useState<SpaceItem | null>(null);
+  const pose = useRef<Pose | null>(null);
   return (
     <>
       <div className="model-floor">
         <select
           aria-label={t('model3.floor')}
           value={id}
-          onChange={(e) => choose(e.target.value as Id)}
+          onChange={(e) => {
+            pose.current = null;
+            choose(e.target.value as Id);
+          }}
         >
           {p.floorOrder.map((i) => (
             <option key={i} value={i}>
@@ -319,7 +358,7 @@ export default function Model({
             </option>
           ))}
         </select>
-        {(['3d', 'section'] as const).map((v) => (
+        {(['3d', 'visual', 'section'] as const).map((v) => (
           <button
             key={v}
             aria-pressed={view === v}
@@ -352,8 +391,13 @@ export default function Model({
         ) : (
           <p>{t('model3.empty')}</p>
         )
+      ) : ok && view === 'visual' ? (
+        <Suspense fallback={<p>{t('model3.loading')}</p>}>
+          <Visual3D pose={pose} floorId={id} onLeave={onLeave} />
+        </Suspense>
       ) : ok ? (
         <Floor
+          pose={pose}
           key={id}
           id={id}
           building={building}
@@ -363,7 +407,7 @@ export default function Model({
           onLeave={onLeave}
         />
       ) : (
-        <p role="alert">{t('model3.error')}</p>
+        <p role="alert">{t(view === 'visual' ? 'visual.noGpu' : 'model3.error')}</p>
       )}
       <SpaceCheck
         project={p}
@@ -379,6 +423,7 @@ export default function Model({
   );
 }
 function Floor({
+  pose,
   opening,
   id,
   building,
@@ -392,6 +437,7 @@ function Floor({
   report: SpaceReport;
   target: Id | null;
   onLeave: () => void;
+  pose: RefObject<Pose | null>;
 }) {
   const { t } = useTranslation();
   const p = useProjectStore((s) => s.project);
@@ -730,6 +776,7 @@ function Floor({
         <button
           onClick={() => {
             reveal(null);
+            pose.current = null;
             setReset(reset + 1);
             setSide(0);
             hide([]);
@@ -827,6 +874,8 @@ function Floor({
             side={side}
             center={model.center}
             el={p.floors[id]!.elevationMm}
+            pose={pose}
+            floor={p.floors[id]!}
           />
           <hemisphereLight args={['#ffffff', '#c2ceda', 1.8]} />
           <directionalLight position={[4, 9, 5]} intensity={1.9} />

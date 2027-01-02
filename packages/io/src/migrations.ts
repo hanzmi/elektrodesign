@@ -668,6 +668,8 @@ export const migrations: Readonly<Record<number, Migration>> = {
   82: (raw) => ({ ...raw, schemaVersion: 83 }),
   // v84: poloměr ohybu, rozsah profilů svorky a vrstvy ochrany jsou nepovinné
   83: (raw) => ({ ...raw, schemaVersion: 84 }),
+  // v85: vzhled stavby, zeměpisná délka a časové pásmo jsou nepovinné
+  84: (raw) => ({ ...raw, schemaVersion: 85 }),
 };
 
 export function schemaVersionOf(raw: Raw): number {

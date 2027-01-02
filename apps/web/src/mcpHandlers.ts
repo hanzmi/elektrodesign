@@ -106,6 +106,13 @@ import {
   buildingSection,
   placedBuildingModel,
   buildingScene,
+  absoluteTime,
+  patchAreaM2,
+  projectSun,
+  sceneRevision,
+  shadowLengthMm,
+  sunSetup,
+  visualScene,
   masonryPlan,
   finishQuantities,
   foundationGaps,
@@ -156,6 +163,7 @@ import {
 } from '@ed/electrical';
 import type { z } from 'zod';
 import {
+  surfaceKey,
   costStatuses,
   editorCommands,
   isCompany,
@@ -1337,6 +1345,56 @@ const handlers: Handlers = {
       ),
       issues,
     };
+  },
+  visual_check(p, _item, { view, at, date, time, poleMm, offset, limit }) {
+    const { materials = [], surfaces = [], views = [], sunPairs = [] } = p.visual ?? {};
+    if (view === 'materials') return { materials, surfaces };
+    if (view === 'views') return { views, sunPairs };
+    if (view === 'sun') {
+      const setup = sunSetup(p);
+      const local = date && time ? absoluteTime({ date, time }, setup.timeZone) : null;
+      const utcMs = at ? Date.parse(at) : local?.utcMs;
+      if (utcMs === undefined) throw Error('Zadejte at, nebo date a time.');
+      const sun = projectSun(p, utcMs);
+      return {
+        ...sun,
+        utc: new Date(utcMs).toISOString(),
+        note: at ? null : local!.note,
+        poleMm,
+        shadowMm: shadowLengthMm(poleMm, sun.elevationDeg),
+      };
+    }
+    if (view === 'faces') {
+      const products = new Map(surfaces.map((s) => [surfaceKey(s.target), s.product]));
+      return page(
+        finishQuantities(p).faces.map((f) => ({
+          ...{ wallId: f.wallId, side: f.side, floorId: f.floorId, roomId: f.roomId },
+          ...{ lengthMm: f.lengthMm, netM2: f.netM2, tileM2: f.tileM2 },
+          product:
+            products.get(surfaceKey({ kind: 'face', wallId: f.wallId, side: f.side })) ??
+            (f.roomId
+              ? (p.rooms[f.roomId]!.finish?.wallPaint ?? null)
+              : (products.get('type:facade') ?? null)),
+        })),
+        { offset, limit },
+      );
+    }
+    const { patches, ...scene } = visualScene(p);
+    if (view === 'scene')
+      return {
+        ...scene,
+        revision: sceneRevision(p),
+        patches: patches.length,
+        triangles: patches.reduce((s, x) => s + x.positions.length / 9, 0),
+      };
+    return page(
+      patches.map((x) => ({
+        ...{ key: x.key, type: x.type, sourceId: x.sourceId, floorId: x.floorId },
+        ...{ target: x.target, from: x.look.from, materialId: x.look.material?.id ?? null },
+        ...{ schematic: !!x.schematic, areaM2: patchAreaM2(x) },
+      })),
+      { offset, limit },
+    );
   },
   heat_check(p, _item, { view, offset, limit }) {
     const loss = heatLoss(p);

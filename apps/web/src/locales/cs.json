@@ -114,7 +114,8 @@
   "space": {
     "view": {
       "3d": "3D",
-      "section": "Řez"
+      "section": "Řez",
+      "visual": "Vizualizace"
     },
     "section": "Svislý řez stavbou",
     "direction": "Směr řezu",
@@ -7075,6 +7076,16 @@
         "removeDivider": "Odebraný předěl",
         "saveRecord": "Doklad odvětrání",
         "removeRecord": "Odebraný doklad odvětrání"
+      },
+      "visual": {
+        "saveMaterial": "Materiál pro vizualizaci",
+        "removeMaterial": "Odebrání materiálu",
+        "assign": "Povrch plochy",
+        "saveView": "Uložení pohledu",
+        "removeView": "Odebrání pohledu",
+        "saveSunPair": "Porovnání stínů",
+        "removeSunPair": "Odebrání porovnání stínů",
+        "setPlace": "Poloha stavby a sever"
       }
     }
   },
@@ -7819,6 +7830,7 @@
       "base": "Omítka a podhled",
       "tile": "Obklad",
       "paint": "Malba",
+      "facade": "Fasáda",
       "drywall": "Sádrokartonová příčka"
     },
     "work": {
@@ -7829,6 +7841,7 @@
       "wallPaint": "Malování stěn",
       "ceilingBase": "Omítka nebo podhled stropu",
       "ceilingPaint": "Malování stropu",
+      "facade": "Provedení fasády",
       "drywall": "Montáž sádrokartonové příčky"
     },
     "scope": {
@@ -10925,6 +10938,130 @@
       "valid": "platí pro dnešní provedení",
       "changed": "k prověření, provedení se změnilo",
       "gone": "k prověření, díl už v sestavě není"
+    }
+  },
+  "visual": {
+    "empty": "Projekt zatím nemá stěny ani střechu. Nakreslete půdorys a vzhled se ukáže tady.",
+    "label": "Vizualizace stavby {{name}}",
+    "openFloor": "Odkrýt zvolené podlaží",
+    "roof": "Střecha",
+    "background": "Obloha v pozadí",
+    "lowPower": "Úsporný režim",
+    "backend": "Grafika",
+    "webgpu": "WebGPU (zkušební)",
+    "exposure": "Expozice",
+    "fallback": "WebGPU teď nejde použít: {{why}} Pohled běží přes WebGL.",
+    "missingTextures": "V projektu chybí obrázek vzorku, plocha má jen základní barvu: {{list}}. Nahrajte ho znovu v materiálu.",
+    "again": "Zkusit znovu",
+    "toPlan": "Zpět do půdorysu",
+    "lost": "Grafická karta přestala odpovídat. Projekt se neztratil a půdorys i řez fungují dál.",
+    "noGpu": "Zařízení nenabízí WebGL 2, obraz ani snímek proto nevznikne. Půdorys, řez a výkazy fungují dál. Zkuste v prohlížeči zapnout hardwarovou akceleraci.",
+    "note": "Obraz je ilustrativní. Barvy bez přiřazeného materiálu, rámy oken, terén a zdivo štítu doplnil program. Nejde o podklad schválený projektantem.",
+    "stats": "Výkon",
+    "statsText": "První obraz {{first}} ms, snímek při pohybu {{frame}} ms, {{tri}} trojúhelníků, {{geo}} sítí a {{tex}} textur v paměti.",
+    "surface": "Plocha",
+    "pickHint": "Klikněte na stěnu, podlahu nebo střechu a změňte její materiál.",
+    "fixed": "Této části se materiál nepřiřazuje.",
+    "default": "výchozí barva",
+    "net": "bez otvorů a ostění",
+    "where": "Změnit",
+    "material": "Vzhled",
+    "inherit": "Převzít od nadřazené",
+    "product": "Výrobek ve výkazu",
+    "noPrice": "cena není zadaná",
+    "noImpact": "Množství ani cena se nezmění.",
+    "total": "Celkem {{sum}}",
+    "totalUnknown": "Celkový rozdíl nejde spočítat, chybí cena.",
+    "apply": "Použít",
+    "cancel": "Zrušit",
+    "remove": "Odebrat {{name}}",
+    "materials": "Materiály projektu ({{n}})",
+    "newMaterial": "Nový materiál",
+    "level": {
+      "face": "Jen tento líc stěny",
+      "roof": "Tuto střechu",
+      "room": "{{type}} v místnosti {{room}}",
+      "type": "Všude: {{type}}"
+    },
+    "from": {
+      "face": "zadáno pro líc",
+      "room": "podle místnosti",
+      "type": "podle typu",
+      "roof": "zadáno pro střechu"
+    },
+    "type": {
+      "floor": "Podlaha",
+      "wall": "Stěna",
+      "tile": "Obklad",
+      "ceiling": "Strop",
+      "facade": "Fasáda",
+      "roof": "Krytina",
+      "frame": "Rám",
+      "leaf": "Dveřní křídlo",
+      "gate": "Vrata",
+      "sill": "Parapet",
+      "stair": "Schody",
+      "foundation": "Základy",
+      "ground": "Terén",
+      "glass": "Sklo",
+      "hardware": "Kování",
+      "pv": "Fotovoltaický panel"
+    },
+    "form": {
+      "name": "Název",
+      "color": "Základní barva",
+      "roughness": "Drsnost",
+      "metalness": "Kovovost",
+      "texture": "Vzorek (obrázek)",
+      "normal": "Normálová mapa",
+      "source": "Zdroj",
+      "licence": "Licence",
+      "widthMm": "Šířka vzorku (mm)",
+      "heightMm": "Výška vzorku (mm)",
+      "rotationDeg": "Natočení (°)",
+      "save": "Uložit materiál",
+      "noName": "Zadejte název materiálu.",
+      "badTexture": "Obrázek nejde použít. Nahrajte PNG, JPG nebo WebP do 16 MB."
+    },
+    "views": {
+      "title": "Pohledy a snímky",
+      "name": "Název pohledu",
+      "save": "Uložit pohled",
+      "default": "Pohled {{n}}"
+    },
+    "shot": {
+      "size": "Velikost",
+      "stamp": "Popisek s revizí",
+      "save": "Uložit PNG",
+      "note": "{{name}} · revize {{revision}} · ilustrativní obraz",
+      "failed": "Snímek se neuložil. {{why}}"
+    },
+    "sun": {
+      "title": "Slunce a stíny",
+      "date": "Datum",
+      "time": "Čas",
+      "slider": "Denní doba",
+      "up": "Azimut {{az}}, výška {{el}}. Tyč 2 m má na rovině stín {{shadow}} m.",
+      "night": "Slunce je pod obzorem ({{el}}), přímé světlo není.",
+      "zone": "Pásmo {{zone}}, UTC{{offset}}.",
+      "gap": "Tahle hodina při změně na letní čas neexistuje, použila se následující.",
+      "twice": "Tahle hodina je při změně času dvakrát, použila se první.",
+      "sample": "Ukázka: v projektu chybí {{list}}.",
+      "missing": {
+        "place": "poloha stavby (použit střed Čech)",
+        "timeZone": "časové pásmo (použito Europe/Prague)",
+        "north": "sever (horní okraj výkresu bere jako sever)"
+      },
+      "place": "Poloha a sever",
+      "latitude": "Zeměpisná šířka (°)",
+      "longitude": "Zeměpisná délka (°)",
+      "topAzimuthDeg": "Horní okraj výkresu míří (° od severu)",
+      "timeZone": "Časové pásmo",
+      "local": "Poloha zůstává v projektu, nikam se neposílá. Šířku a natočení používá i výpočet fotovoltaiky.",
+      "mark": "Označit první čas",
+      "marked": "První čas {{time}}. Nastavte druhý a porovnání uložte.",
+      "savePair": "Uložit porovnání",
+      "note": "Stíny jsou obrazové. Posouzení oslunění a denního osvětlení nenahrazují."
     }
   }
 }

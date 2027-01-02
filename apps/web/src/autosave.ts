@@ -190,7 +190,8 @@ function storedAssets({ project, assets }: DocumentData) {
   const used = new Set(projectAssetIds(project));
   return Object.fromEntries(
     Object.entries(assets).filter(
-      ([key]) => !/^(ifc|invoices|diary|defects|offers|contracts)\//.test(key) || used.has(key),
+      ([key]) =>
+        !/^(ifc|textures|invoices|diary|defects|offers|contracts)\//.test(key) || used.has(key),
     ),
   );
 }

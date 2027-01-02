@@ -1571,7 +1571,7 @@
   "routingWeights": {},
   "rulesOverrides": {},
   "rulesProfile": "CZ-2026-12",
-  "schemaVersion": 84,
+  "schemaVersion": 85,
   "units": {},
   "vlans": {},
   "voltageV": 230,

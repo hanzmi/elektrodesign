@@ -57,6 +57,9 @@ const mount = z.strictObject({
 });
 export const energySettingsSchema = z.strictObject({
   latitude: z.number().min(-66).max(66).optional(),
+  /** Zeměpisná délka a časové pásmo IANA pro polohu Slunce; kladná na východ. */
+  longitude: z.number().min(-180).max(180).optional(),
+  timeZone: z.string().max(60).optional(),
   source: z.string().optional(),
   /** Kam míří horní okraj výkresu: 0 = sever, 90 = východ. */
   topAzimuthDeg: z.number().min(0).max(360).optional(),

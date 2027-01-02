@@ -85,6 +85,7 @@ export const PART_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Sha
   pipework: 'plan',
   radon: 'plan',
   ifcModel: 'plan',
+  visual: 'plan',
   foundation: 'plan',
   roofs: 'plan',
   stairs: 'plan',

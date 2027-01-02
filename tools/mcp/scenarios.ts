@@ -778,6 +778,32 @@ export const scenarios: Scenario[] = [
     ribbon: ['earthing.open'],
   },
   {
+    name: 'Vizualizace, materiály a slunce',
+    files: [
+      'editor/Visual3D.tsx',
+      'editor/VisualPanel.tsx',
+      'editor/VisualViews.tsx',
+      'editor/SunPanel.tsx',
+      'editor/visual-three.ts',
+      'editor/visual-state.ts',
+    ],
+    tools: ['visual_check', 'preview_edit'],
+    commands: ['visual.'],
+    outputs: {
+      'editor/VisualViews.tsx': [
+        {
+          what: 'snímek PNG',
+          way: {
+            gap: 'Obraz kreslí grafická karta v prohlížeči. Klient dostane kameru, slunce, materiály a revizi z visual_check.',
+          },
+        },
+      ],
+    },
+    inputs: {
+      'editor/VisualPanel.tsx': [{ what: 'obrázek vzorku', way: { except: LOCAL_FILE } }],
+    },
+  },
+  {
     name: 'Výměna stavby přes IFC',
     files: [
       'editor/IfcDialog.tsx',

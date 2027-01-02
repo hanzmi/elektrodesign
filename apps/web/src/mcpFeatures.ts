@@ -820,7 +820,26 @@ export const features = {
       'Dokončovací práce po místnostech. view: rooms = zadané povrchy (finish) a výměry místnosti v m² a metrech bez otvorů, materials = materiál a sádrokartonové příčky s prořezem, balením a množstvím k nákupu, scope = text s výměrami do poptávky (kind omezí druh prací). issues: noOutline = místnost bez obrysu, openEdge = část obrysu bez stěny, plasterLayer = omítka i ve vrstvách stěny. Povrchy nastaví příkaz finish.set {ids, finish} více místnostem najednou, null pole smaže; tileHeightMm chybí = celá stěna, tileLengthMm chybí = kolem dokola, revealMm je hloubka ostění. Názvy materiálů zadává uživatel. Prořez a balení mění cost.setGroupWaste (finish) a cost.updateItem.',
     schema: z.strictObject({
       view: z.enum(['rooms', 'materials', 'scope']).default('rooms'),
-      kind: z.enum(['all', 'floor', 'skirting', 'base', 'tile', 'paint', 'drywall']).default('all'),
+      kind: z
+        .enum(['all', 'floor', 'skirting', 'base', 'tile', 'paint', 'facade', 'drywall'])
+        .default('all'),
+      offset: z.int().nonnegative().default(0),
+      limit: z.int().min(1).max(200).default(50),
+    }),
+  },
+  visual_check: {
+    mode: 'read',
+    description:
+      'Vizualizace stavby bez ovládání obrazovky. view: surfaces = plochy scény s materiálem, odkud ho mají (from: face = líc stěny, roof = jedna střecha, room = místnost, type = typ plochy, null = výchozí barva), target pro příkaz visual.assign a areaM2 obrazu; faces = líce stěn s čistou plochou bez otvorů a ostění (roomId null = fasáda) a výrobkem; materials = materiály, přiřazení a jejich textury; views = uložené kamery a porovnání stínů; scene = revize, rozměry a počet trojúhelníků; sun = poloha Slunce pro at (ISO s pásmem) nebo date a time v místním čase stavby. Sun vrací i vstupy setup, sample = údaje nahrazené ukázkou, note gap a twice u změny času, direction je směr ke Slunci v osách x doprava, y nahoru, z dolů po výkresu a shadowMm délka stínu tyče poleMm na rovině; nejde o posouzení oslunění. Materiál je jen vzhled a výkaz nemění, výkaz mění product ve visual.assign. Dopad na cenu před uložením vrací preview_edit v impact.purchase. Poloha a sever: visual.setPlace.',
+    schema: z.strictObject({
+      view: z.enum(['surfaces', 'faces', 'materials', 'views', 'scene', 'sun']).default('surfaces'),
+      at: z.iso.datetime({ offset: true }).optional(),
+      date: z.iso.date().optional(),
+      time: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .optional(),
+      poleMm: z.number().positive().max(1_000_000).default(2000),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
     }),

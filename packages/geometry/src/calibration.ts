@@ -46,6 +46,15 @@ export function applyPlacement(
   return { x: r.x + placement.offsetMm.x, y: r.y + placement.offsetMm.y };
 }
 
+/** Opačný převod: souřadnice projektu → podlaží. */
+export function fromPlacement(
+  p: Vec2,
+  placement: Pick<Placement, 'offsetMm' | 'rotationDeg'>,
+): Vec2 {
+  const moved = { x: p.x - placement.offsetMm.x, y: p.y - placement.offsetMm.y };
+  return rotate(moved, (-placement.rotationDeg * Math.PI) / 180);
+}
+
 /**
  * Bod zdroje podkladu (pt u PDF, px u obrázku) → souřadnice podlaží, mm. Stejně jako vykreslení
  * podkladu: výřez od svého levého horního rohu, měřítko, otočení kolem rohu a posun. Null, když

@@ -1114,6 +1114,41 @@ describe('export dokumentace', () => {
     // každý krok schvaluje úplný návrh s nálezy i rozdílem nákupu
   }, 20_000);
 
+  it('vizualizace: slunce a plochy bez změny projektu, výrobek líce s dopadem na cenu', async () => {
+    const bytes = readFileSync(new URL('../../../fixtures/twin/house.edc', import.meta.url));
+    store().replace(loadEdc(bytes).project);
+    reopen(['construction']);
+    const before = project();
+    const sun = await call('visual_check', { view: 'sun', date: '2027-06-21', time: '12:00' });
+    expect(sun).toMatchObject({
+      utc: '2027-06-21T10:00:00.000Z',
+      utcOffsetMin: 120,
+      note: null,
+      setup: { sample: ['place', 'timeZone', 'north'] },
+    });
+    expect(sun.shadowMm).toBeCloseTo(2000 / Math.tan((sun.elevationDeg * Math.PI) / 180), 6);
+    await expect(call('visual_check', { view: 'sun' })).rejects.toThrow('date a time');
+    const { items } = await call('visual_check', { view: 'faces', limit: 200 });
+    const face = items.find((f: { roomId: Id | null }) => !f.roomId);
+    const scene = await call('visual_check', { view: 'scene' });
+    expect(scene.triangles).toBeGreaterThan(100);
+    expect((await call('visual_check', {})).items[0]).toHaveProperty('areaM2');
+    expect(project()).toBe(before);
+    const target = { kind: 'face', wallId: face.wallId, side: face.side };
+    const change = await edit([command('visual.assign', { target, product: 'Omítka A' })]);
+    const { purchase } = change.impact as unknown as {
+      purchase: { name: string; after: { qty: number }; costDeltaCents: number | null }[];
+    };
+    expect(purchase[0]).toMatchObject({ name: 'Fasáda · Omítka A', costDeltaCents: null });
+    expect(purchase[0]!.after.qty).toBeCloseTo(face.netM2, 9);
+    expect(project()).toBe(before);
+    session.approve(pending!);
+    expect(project().visual!.surfaces).toEqual([{ target, product: 'Omítka A' }]);
+    expect((await call('visual_check', { view: 'scene' })).revision).not.toBe(scene.revision);
+    store().undo();
+    expect(project().visual).toBeUndefined();
+  });
+
   it('EDC 66 s LPS: oddělené profese čtou společný výkaz a mění jen svou část', async () => {
     const bytes = readFileSync(
       new URL('../../../fixtures/foundation/house-lps-v66.edc', import.meta.url),

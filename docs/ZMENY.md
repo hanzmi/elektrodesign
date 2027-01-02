@@ -1,5 +1,9 @@
 # Poznámky k vydání
 
+## Leden 2027
+
+**Vizualizace domu.** Stavba → 3D → Vizualizace ukáže dům s materiály, oblohou a stíny. Kliknutím na stěnu, podlahu nebo střechu změníte vzhled nebo výrobek a rozdíl v ceně uvidíte dřív, než změnu použijete. Vzorek má skutečný rozměr a ukládá se do souboru stavby. Posuvníkem nastavíte datum a hodinu a porovnáte stíny ve dvou časech. Pohled jde uložit a stáhnout jako PNG. Obraz je ilustrativní a neposuzuje oslunění. Projekt uložený touto verzí starší verze aplikace neotevře.
+
 ## Prosinec 2026
 
 **ElektroDesign se mění na Stavonaut.** Aplikace má nový název, logo a barvy.

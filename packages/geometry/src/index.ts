@@ -73,3 +73,6 @@ export * from './radon';
 export * from './radon-commands';
 export * from './ifc-placement';
 export * from './twin';
+export * from './triangulate';
+export * from './visual-scene';
+export * from './sun';
