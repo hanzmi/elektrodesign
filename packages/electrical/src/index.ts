@@ -46,6 +46,8 @@ export * from './panel/drawing';
 export * from './plan/label';
 export * from './plan/symbols';
 export * from './plan/floor-drawing';
+export * from './plan/building-set';
+export * from './plan/building-set-dxf';
 export * from './plan/floor-trades';
 export { PIPE_ORDER, floorHasTrade } from './plan/pipes';
 export * from './panel/scene3d';

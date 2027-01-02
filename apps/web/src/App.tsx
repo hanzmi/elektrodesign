@@ -89,6 +89,7 @@ import {
   PanelView,
   RackView,
   PlotView,
+  DrawingsView,
   RingView,
   FoundationView,
   Topology,
@@ -793,6 +794,7 @@ export function App() {
               <FoundationView key={`${session}-${mainView}`} view={mainView} />
             )}
             {!home && mainView === 'plot' && <PlotView key={session} />}
+            {!home && mainView === 'drawings' && <DrawingsView key={session} />}
             {!home && mainView === 'ring' && <RingView />}
             {!home && mainView === 'rack' && <RackView />}
             {!home && mainView === 'alarm' && <AlarmView />}

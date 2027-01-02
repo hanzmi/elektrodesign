@@ -81,3 +81,5 @@ export * from './triangulate';
 export * from './visual-scene';
 export * from './walk';
 export * from './sun';
+export * from './ortho-view';
+export * from './opening-schedule';

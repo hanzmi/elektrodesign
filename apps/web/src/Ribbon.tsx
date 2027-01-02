@@ -387,7 +387,7 @@ function ViewActions(props: { view: MainView }) {
 
 const setProfession = (active: Profession) => useModules.setState({ active });
 /** Pohledy, které patří pod Stavbu. */
-const GROUND_VIEWS: MainView[] = ['ring', 'foundation', 'plot'];
+const GROUND_VIEWS: MainView[] = ['ring', 'foundation', 'plot', 'drawings'];
 const ROUTING_VIEWS: MainView[] = ['topology', 'knx'];
 const ELECTRO_VIEWS: MainView[] = [
   'topology',
@@ -811,6 +811,17 @@ export function Ribbon(props: {
                     onClick={() => runFunction('plan.plot')}
                   >
                     {t('plot.title')}
+                  </button>
+                )}
+                {building && (
+                  <button
+                    type="button"
+                    data-testid="open-drawings"
+                    disabled={props.disabled}
+                    aria-pressed={mainView === 'drawings'}
+                    onClick={() => runFunction('plan.drawings')}
+                  >
+                    {t('drawingSet.title')}
                   </button>
                 )}
                 {building && (

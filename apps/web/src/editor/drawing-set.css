@@ -1,0 +1,141 @@
+.drawing-set {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) clamp(290px, 25vw, 380px);
+  flex: 1;
+  min-height: 0;
+  font-size: 13px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+}
+.drawing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  overflow: auto;
+  border-right: 1px solid var(--line, #dce5eb);
+}
+.drawing-list button {
+  text-align: left;
+  font-weight: 400;
+}
+.drawing-list button[aria-current] {
+  outline: 2px solid #087fc2;
+}
+.drawing-list small {
+  display: block;
+  opacity: 0.75;
+}
+.drawing-list small[data-state='changed'] {
+  color: #b35900;
+  opacity: 1;
+}
+.drawing-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.drawing-main > p {
+  margin: 8px 12px;
+}
+.drawing-view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--ui-surface-soft);
+}
+.drawing-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 12px;
+}
+.drawing-scroll svg {
+  display: block;
+  font-family: 'Noto Sans', Arial, sans-serif;
+  box-shadow: 0 1px 6px #0003;
+}
+.drawing-scroll svg[data-stale] {
+  opacity: 0.55;
+}
+.drawing-scroll svg.pick {
+  cursor: crosshair;
+}
+.drawing-hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.drawing-hit:is(:hover, :focus-visible, [aria-pressed='true']) {
+  fill: #087fc233;
+  stroke: #087fc2;
+  stroke-width: 0.4;
+  outline: none;
+}
+.drawing-side {
+  overflow: auto;
+  padding: 12px 15px;
+  border-left: 1px solid var(--line, #dce5eb);
+}
+.drawing-side > :is(details, section) {
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--line, #dce5eb);
+}
+.drawing-side summary {
+  padding: 4px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.drawing-side ul {
+  margin: 0;
+  padding-left: 16px;
+}
+.drawing-side form {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.drawing-side form input {
+  width: 100%;
+}
+.drawing-check {
+  display: block;
+  padding: 4px 0;
+}
+.drawing-row {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line, #dce5eb);
+}
+.drawing-coords {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+@media (max-width: 900px) {
+  .drawing-set {
+    display: block;
+    overflow: auto;
+  }
+  .drawing-list {
+    flex-direction: row;
+    border-right: 0;
+  }
+  .drawing-list button {
+    flex: none;
+  }
+  .drawing-view {
+    height: 52vh;
+  }
+  .drawing-side {
+    border-left: 0;
+    border-top: 1px solid var(--line, #dce5eb);
+  }
+}
+.drawing-zoom {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  display: flex;
+  gap: 4px;
+}

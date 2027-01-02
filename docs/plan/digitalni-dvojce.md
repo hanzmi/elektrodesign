@@ -131,3 +131,33 @@
 | dva stisky KNX, vedlejší místnost            | svítí a nesvítí, vedle beze změny | `twinLight.test.ts`, `twin.spec.ts`    |
 | zavřené a otevřené dveře, schody oběma směry | stop na ID dveří, průchod         | `walk.test.ts`, `mcpComposite.test.ts` |
 | KG a radon, stejné X a Y, kolize prutů       | dvě větve, správná ID             | `hidden-lines.test.ts`                 |
+
+## D1 · Sada výkresů (#356)
+
+- Všechny listy kreslí `buildingSet` z jednoho projektu, ukládá se jen to, co z návrhu odvodit nejde:
+  formát, razítko, čáry řezů, poznámky a vydané revize (`project.drawings`).
+- Čísla listů, značky otvorů (O, D, V, P) a pořadí měřítek 1:50, 1:100, 1:200 jsou volby programu, ne
+  norma. Bez zadaného řezu vede řez schodištěm, jinak středem domu.
+- Vydáním se značky otvorů zafixují a uloží se otisk každého listu. Pozdější změna označí jen dotčené listy.
+- Posun okna podél stěny na řezu vedeném příčně tímto oknem není vidět, dokud čára okno neopustí.
+- Chybějící sever, terén nebo sklon se vypíšou, aplikace je neodhaduje.
+- Výkresy nejsou projektová dokumentace podle vyhlášky: chybí skladby, požární řešení a detaily.
+
+## D2 · PDF a DXF (#357)
+
+- DXF je verze 2000 (AC1015) v ASCII. Návrh je v modelu 1:1 v mm, každý pohled jednou, pohledy vedle sebe.
+  Listy jsou rozvržení se zamčenými výřezy v měřítku. Kóty jsou čáry a texty, ne objekty kót.
+- České texty se píší jako `\U+XXXX`, což CAD převede. Názvy rozvržení jsou proto bez diakritiky.
+- Zkoušeno: `ezdxf` 1.4 (audit bez chyb a oprav, vykreslení rozvržení, naměřeno 10 000 mm) a vlastní
+  import DXF. AutoCAD ani jiný grafický CAD se nezkoušel.
+- Soubor vzniká ve vlákně na pozadí. Zrušení nebo změna návrhu vlákno ukončí, neúplný soubor se nestáhne.
+- Půdorysy profesí se přidávají jako listy E, S, Z, T, V, U a K se stejnou kresbou jako dosud.
+
+| Přejímka                             | Výsledek                             | Kde se hlídá               |
+| ------------------------------------ | ------------------------------------ | -------------------------- |
+| referenční dům a malý přízemní dům   | 6 listů, bez prázdného patra         | `building-set.test.ts`     |
+| dvě stejná okna, změna jednoho       | 2 ks, potom dvě skupiny              | `building-set.test.ts`     |
+| posun okna, zmizelý prvek poznámky   | dotčené listy, poznámka v kontrole   | `building-set.test.ts`     |
+| jeden DXF, úsečka 10 m, zpětné čtení | 6 rozvržení, 10 000 mm               | `building-set-dxf.test.ts` |
+| PDF 1:100                            | úsečka 100,000 mm, text vyhledatelný | měřeno v PyMuPDF           |
+| zrušený export, revize, zdroj prvku  | nic se nestáhne                      | `drawings.spec.ts`         |

@@ -33,19 +33,24 @@ const MIME = {
 } as const;
 type Format = keyof typeof MIME;
 
-interface Stored {
+interface Stored extends Listed {
   documentId: string;
   projectId: Id;
   fileName: string;
   format: Format;
   bytes: Uint8Array;
 }
+interface Listed {
+  /** Jen sada výkresů: čísla listů v souboru a co v něm chybí. */
+  sheetNumbers?: string[];
+  omitted?: string[];
+}
 /** Část dokumentu v jedné odpovědi. S kódováním base64 se vejde pod limit zprávy. */
 export const PART_BYTES = 690_000;
 /** Poslední dokumenty, aby další části patřily ke stejné verzi výkresu. */
 let recent: Stored[] = [];
 
-interface Content {
+interface Content extends Listed {
   title: string;
   sheets?: readonly VectorSheet[];
   bytes?: Uint8Array;
@@ -69,6 +74,10 @@ const RULES: Record<
   rackDocs: { formats: ['pdf', 'svg'], allows: ['rackId'] },
   walls: { formats: ['pdf', 'svg'], allows: ['roomId', 'wallId', 'side'] },
   complete: { formats: ['pdf', 'svg'], allows: ['scale', 'paper'] },
+  drawings: {
+    formats: ['pdf', 'svg', 'dxf'],
+    allows: ['sheets', 'trades', 'mono', 'anonymous'],
+  },
   foundationOrder: { formats: ['xlsx'], allows: ['stage', 'prices'] },
   foundationSheets: {
     formats: ['pdf', 'svg'],
@@ -188,6 +197,19 @@ async function content(
         sheets: buildingDossier(p, opts, catalog, preferred, t),
       };
     }
+    case 'drawings': {
+      const { exportDrawingSet } = await import('./export/drawing-set');
+      const { portLabels } = await import('./export/floor-drawing');
+      const { sheets: only, trades, mono, anonymous } = input;
+      const ports = trades?.some((x) => x === 'lowVoltage' || x === 'all')
+        ? portLabels(tableFor(p, opts).rows)
+        : new Map<Id, string>();
+      const wanted = { format: format as 'pdf', sheets: only, trades, mono, anonymous };
+      const { title, bytes, sheets, omitted } = await exportDrawingSet(
+        ...([p, wanted, opts.itemOf, ports, t] as const),
+      );
+      return { title, bytes, sheetNumbers: sheets, omitted };
+    }
     case 'foundationOrder': {
       const { foundationFileName, foundationWorkbook } = await import('./export/foundation-xlsx');
       const { stage = null, prices = false } = input;
@@ -234,13 +256,23 @@ async function create(
         'prices',
         'landscape',
         'foundationPart',
+        'sheets',
+        'trades',
+        'mono',
+        'anonymous',
       ] as const
     )
       .filter((k) => input[k] !== undefined)
       .find((k) => !rule.allows.includes(k));
     if (extra) throw Error('Parametr ' + extra + ' k dokumentu ' + input.document + ' nepatří.');
   }
-  const { title, sheets, bytes: ready } = await content(p, { ...input, format }, opts, catalog);
+  const {
+    title,
+    sheets,
+    bytes: ready,
+    sheetNumbers,
+    omitted,
+  } = await content(p, { ...input, format }, opts, catalog);
   let bytes = ready;
   if (!bytes) {
     if (!sheets?.length) throw Error('Dokument nemá žádný list.');
@@ -256,6 +288,8 @@ async function create(
     fileName: safe(title) + '.' + format,
     format,
     bytes,
+    ...(sheetNumbers && { sheetNumbers }),
+    ...(omitted && { omitted }),
   };
   recent = [stored, ...recent].slice(0, 3);
   return stored;
@@ -304,6 +338,7 @@ export async function exportDocument(
         bytes: doc.bytes.length,
         part,
         parts,
+        ...(doc.sheetNumbers && { sheets: doc.sheetNumbers, omitted: doc.omitted }),
       }),
     },
     {

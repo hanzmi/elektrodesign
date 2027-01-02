@@ -23,6 +23,7 @@ Soubor generuje `pnpm mcp:docs` z definic nástrojů a z mapy `tools/mcp/scenari
 | Náhled stavby ve 3D                         | `space_check`, `list_geometry`, `gui_screenshot`                                                                                                                                                                    | příkazy (3)                                                                                                                                                            | –                                                                                                                                                                                                                                                                           |
 | Vybavení a nábytek                          | `read_project_section`, `equipment_check`, `visual_check`                                                                                                                                                           | `preview_edit`, příkazy (8)                                                                                                                                            | –                                                                                                                                                                                                                                                                           |
 | Pozemek a terén                             | `plot_check`                                                                                                                                                                                                        | `preview_edit`, příkazy (3)                                                                                                                                            | –                                                                                                                                                                                                                                                                           |
+| Sada stavebních výkresů                     | `drawing_set`, `export_document`                                                                                                                                                                                    | `preview_edit`, příkazy (5)                                                                                                                                            | sada výkresů PDF, DXF a SVG: `export_document`                                                                                                                                                                                                                              |
 | Hromosvod a ochranná pásma                  | `read_project_section`                                                                                                                                                                                              | příkazy (2)                                                                                                                                                            | –                                                                                                                                                                                                                                                                           |
 | Prvky a rámečky                             | `list_devices`, `list_geometry`                                                                                                                                                                                     | `preview_add_devices`, `preview_bulk_edit`, `preview_changes`, příkazy (13)                                                                                            | –                                                                                                                                                                                                                                                                           |
 | Katalog výrobků                             | `list_products`, `list_catalog`, `list_product_catalogs`                                                                                                                                                            | `preview_products`, `preview_catalog_items`, příkazy (1)                                                                                                               | –                                                                                                                                                                                                                                                                           |
@@ -343,9 +344,9 @@ Historie návrhů projektu v tomto prohlížeči od nejnovějšího: nástroj, �
 
 Odkaz: čtení.
 
-Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationSheets (pdf, svg; montážní listy základů pro stavbu: plány a řezy pasů, výztuž, tvárnice po řadách s čísly a dořezy, vrstvy, deska, síť, zemnič s kontrolou před zakrytím; stage vybere etapu, foundationPart část, paper A4 (výchozí) nebo A3, landscape na šířku; neplatná pokládka sítě se nekreslí), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno). scale, paper (A3, A2) a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.
+Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationSheets (pdf, svg; montážní listy základů pro stavbu: plány a řezy pasů, výztuž, tvárnice po řadách s čísly a dořezy, vrstvy, deska, síť, zemnič s kontrolou před zakrytím; stage vybere etapu, foundationPart část, paper A4 (výchozí) nebo A3, landscape na šířku; neplatná pokládka sítě se nekreslí), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno), drawings (pdf, svg, dxf; sada stavebních výkresů, dxf je jeden soubor AC1015 s modelem 1:1 v mm a rozvržením pro každý list; sheets vybere listy podle čísla z drawing_set, trades přidá půdorysy profesí, mono = černobíle, anonymous skryje údaje v razítku; odpověď má omitted = co v souboru chybí). scale, paper (A3, A2) a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.
 
-- `document`: floor / building / panelSchema / panelDocs / panelModel / rackDocs / walls / complete / foundationOrder / foundationSheets
+- `document`: floor / building / panelSchema / panelDocs / panelModel / rackDocs / walls / complete / foundationOrder / foundationSheets / drawings
 - `format`: pdf / svg / dxf / glb / ifc / xlsx
 - `floorId`: string
 - `panelId`: string
@@ -360,6 +361,10 @@ Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floor
 - `prices`: boolean
 - `foundationPart`: strips / bars / blocks / layers / slab / mesh / earthing / pipes
 - `landscape`: boolean
+- `sheets`: pole: string
+- `trades`: pole: electrical / lowVoltage / water / heating / ventilation / earthing / all
+- `mono`: boolean
+- `anonymous`: boolean
 - `documentId`: string
 - `part`: integer
 
@@ -1039,6 +1044,19 @@ Vybavení a nábytek. view: issues = nálezy, nic neposouvají: overlap = překr
 - `offset`: integer
 - `limit`: integer
 
+### drawing_set
+
+Odkaz: čtení.
+
+Sada stavebních výkresů odvozená z návrhu (A101 půdorysy, střecha, A201 řezy, A301 pohledy, A401 výpis oken a dveří). view: sheets = listy s měřítkem, stavem proti poslední revizi a otiskem, warnings = co chybí nebo se nevejde, orphans = poznámky bez prvku; schedule = skupiny stejných otvorů s počtem a značkami; hits = kde na listu (sheet, mm papíru) je který prvek projektu; inputs = formát, měřítko (null = automaticky), razítko, řezy, poznámky, revize; issue = příkaz drawing.issue připravený pro preview_edit, project-only změna bez odeslání souboru. Řez přes otvor: through = ID otvoru vrátí body a, b pro drawing.saveSection. Soubor vytvoří export_document s document drawings.
+
+- `view`: sheets / schedule / hits / inputs / issue / section
+- `sheet`: string
+- `through`: string
+- `note`: string
+- `offset`: integer
+- `limit`: integer
+
 ### plot_check
 
 Odkaz: čtení.
@@ -1231,6 +1249,7 @@ Schémata vrací `list_editor_commands`.
 - Náhled stavby ve 3D: `passage.approve`, `passage.remove`, `passage.save`
 - Vybavení a nábytek: `equipment.group`, `equipment.link`, `equipment.mirror`, `equipment.move`, `equipment.paste`, `equipment.remove`, `equipment.save`, `equipment.turn`
 - Pozemek a terén: `plot.remove`, `plot.save`, `plot.setBoundary`
+- Sada stavebních výkresů: `drawing.issue`, `drawing.remove`, `drawing.saveNote`, `drawing.saveSection`, `drawing.setOptions`
 - Hromosvod a ochranná pásma: `protection.remove`, `protection.save`
 - Prvky a rámečky: `assembly.create`, `assembly.join`, `assembly.move`, `assembly.split`, `assembly.update`, `device.move`, `device.place`, `device.proposeBlinds`, `device.remove`, `device.setFlags`, `device.setInstallMode`, `device.update`, `project.updatePlacementDefaults`
 - Katalog výrobků: `catalog.saveItems`

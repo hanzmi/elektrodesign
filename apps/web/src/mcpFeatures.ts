@@ -154,7 +154,7 @@ export const features = {
   export_document: {
     mode: 'read',
     description:
-      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationSheets (pdf, svg; montážní listy základů pro stavbu: plány a řezy pasů, výztuž, tvárnice po řadách s čísly a dořezy, vrstvy, deska, síť, zemnič s kontrolou před zakrytím; stage vybere etapu, foundationPart část, paper A4 (výchozí) nebo A3, landscape na šířku; neplatná pokládka sítě se nekreslí), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno). scale, paper (A3, A2) a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
+      'Výkresová dokumentace stejná jako z aplikace. floor (pdf, svg, dxf; bez floorId všechna podlaží), building (ifc; celá stavba IFC4), panelSchema a panelDocs (pdf, svg; bez panelId všechny rozvaděče), panelModel (glb, panelId), rackDocs (pdf, svg; patch list a štítky, bez rackId všechny racky), walls (pdf, svg; roomId, nebo wallId a side), complete (pdf, svg; dokumentace pro elektrikáře v jednom souboru: titulní strana, podlaží, rozvaděče, racky, kabelová tabulka a soupis materiálu bez cen), foundationSheets (pdf, svg; montážní listy základů pro stavbu: plány a řezy pasů, výztuž, tvárnice po řadách s čísly a dořezy, vrstvy, deska, síť, zemnič s kontrolou před zakrytím; stage vybere etapu, foundationPart část, paper A4 (výchozí) nebo A3, landscape na šířku; neplatná pokládka sítě se nekreslí), foundationOrder (xlsx; nákup základů a uzemnění: souhrn, zdroje množství, betonáže, řezy, spoje a výrobky; stage vybere etapu, none = části bez etapy, prices přidá list s cenami; neúplný sešit má v názvu i v přehledu Rozpracováno), drawings (pdf, svg, dxf; sada stavebních výkresů, dxf je jeden soubor AC1015 s modelem 1:1 v mm a rozvržením pro každý list; sheets vybere listy podle čísla z drawing_set, trades přidá půdorysy profesí, mono = černobíle, anonymous skryje údaje v razítku; odpověď má omitted = co v souboru chybí). scale, paper (A3, A2) a trade platí pro podlaží, trade volí obsah podlaží: electrical (výchozí), lowVoltage, water (i kanalizace), heating, ventilation, earthing (i hromosvod), all (koordinační výkres). Větší soubor má víc částí: pošli documentId a part od 2, obsah blob dekóduj a spoj v pořadí.',
     schema: z.strictObject({
       document: z
         .enum([
@@ -168,6 +168,7 @@ export const features = {
           'complete',
           'foundationOrder',
           'foundationSheets',
+          'drawings',
         ])
         .optional(),
       format: z.enum(['pdf', 'svg', 'dxf', 'glb', 'ifc', 'xlsx']).optional(),
@@ -184,6 +185,10 @@ export const features = {
       prices: z.boolean().optional(),
       foundationPart: z.enum(ASSEMBLY_GROUPS).optional(),
       landscape: z.boolean().optional(),
+      sheets: z.array(z.string().max(12)).max(200).optional(),
+      trades: z.array(z.enum(FLOOR_TRADES)).max(FLOOR_TRADES.length).optional(),
+      mono: z.boolean().optional(),
+      anonymous: z.boolean().optional(),
       documentId: id.optional(),
       part: z.int().positive().optional(),
     }),
@@ -883,6 +888,18 @@ export const features = {
       floorId: z.string().max(40).optional(),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
+    }),
+  },
+  drawing_set: {
+    mode: 'read',
+    description:
+      'Sada stavebních výkresů odvozená z návrhu (A101 půdorysy, střecha, A201 řezy, A301 pohledy, A401 výpis oken a dveří). view: sheets = listy s měřítkem, stavem proti poslední revizi a otiskem, warnings = co chybí nebo se nevejde, orphans = poznámky bez prvku; schedule = skupiny stejných otvorů s počtem a značkami; hits = kde na listu (sheet, mm papíru) je který prvek projektu; inputs = formát, měřítko (null = automaticky), razítko, řezy, poznámky, revize; issue = příkaz drawing.issue připravený pro preview_edit, project-only změna bez odeslání souboru. Řez přes otvor: through = ID otvoru vrátí body a, b pro drawing.saveSection. Soubor vytvoří export_document s document drawings.',
+    schema: z.strictObject({
+      view: z.enum(['sheets', 'schedule', 'hits', 'inputs', 'issue', 'section']).default('sheets'),
+      sheet: z.string().max(12).optional(),
+      through: id.optional(),
+      note: z.string().trim().max(200).default(''),
+      ...paging,
     }),
   },
   plot_check: {

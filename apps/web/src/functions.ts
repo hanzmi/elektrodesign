@@ -153,6 +153,7 @@ export const FUNCTIONS: readonly AppFunction[] = [
   f('plan.heat', 'heat.title', dialog('heat'), BOTH),
   f('plan.foundation', 'foundation.title', view('foundation'), BOTH),
   f('plan.plot', 'plot.title', view('plot'), BOTH),
+  f('plan.drawings', 'drawingSet.title', view('drawings'), BOTH),
   f('plan.roof', 'roof.title', dialog('roof'), BOTH),
   f('plan.stairs', 'stairs.title', dialog('stairs'), BOTH),
   f('plan.finishes', 'finish.title', dialog('finishes'), BOTH),

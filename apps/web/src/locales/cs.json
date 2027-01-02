@@ -6641,7 +6641,8 @@
         "foundation": "základový pas deska beton výkop ztracené bednění síť štěrk základovka",
         "roof": "krov krokve krytina tašky hřeben okap štít sedlová valbová pultová plochá sklon úžlabí",
         "stairs": "schodiště stupně stupnice podstupnice podesta zábradlí rameno výstup",
-        "plot": "terén hranice příjezd chodník terasa zahrada sousední stavba plot stromy sklon"
+        "plot": "terén hranice příjezd chodník terasa zahrada sousední stavba plot stromy sklon",
+        "drawings": "výkresy sada listy půdorys řez pohled fasáda výpis oken dveří razítko revize měřítko tisk pdf dxf cad dokumentace"
       },
       "wiring": {
         "topology": "schéma strom napájení",
@@ -7150,6 +7151,13 @@
         "setBoundary": "Změnit hranici pozemku",
         "save": "Upravit pozemek",
         "remove": "Odebrat prvek pozemku"
+      },
+      "drawing": {
+        "setOptions": "Upravit nastavení výkresů",
+        "saveSection": "Upravit řez ve výkresech",
+        "saveNote": "Upravit poznámku ve výkresu",
+        "remove": "Odebrat řez nebo poznámku z výkresů",
+        "issue": "Vydat revizi výkresů"
       }
     }
   },
@@ -11412,5 +11420,177 @@
       "above": "{{name}}, bod {{n}}: trasa je {{mm}} mm nad terénem.",
       "below": "{{name}}, bod {{n}}: trasa je {{mm}} mm pod terénem."
     }
+  },
+  "drawingSet": {
+    "title": "Výkresy",
+    "noScale": "bez měřítka",
+    "datum": "Výšky vůči ±0,000 = podlaha 1. NP, rozměry v mm",
+    "floorLevel": "Úroveň podlaží {{v}}",
+    "rooms": "Místnosti",
+    "room": "Místnost",
+    "more": "a další {{n}}",
+    "reference": "kontrolní úsečka {{m}} m, 1:{{scale}}",
+    "pieces": "{{n}} ks",
+    "total": "Součet",
+    "flat": "bez spádu",
+    "roofTop": "Hřeben {{v}}",
+    "roofBase": "Spodek střechy {{v}}",
+    "roofArea": "Plocha {{v}} m²",
+    "north": "S",
+    "noNorth": "Sever není zadaný",
+    "into": "do: {{room}}",
+    "hand": {
+      "left": "levé",
+      "right": "pravé"
+    },
+    "stamp": {
+      "anonymous": "Stavba (údaje skryté)",
+      "client": "Investor: {{v}}",
+      "author": "Vypracoval: {{v}}",
+      "checker": "Kontroloval: {{v}}"
+    },
+    "revision": {
+      "draft": "Rozpracováno, nevydáno",
+      "changed": "Změněno po revizi {{rev}}, nevydáno",
+      "issued": "Revize {{rev}} · {{date}}"
+    },
+    "side": {
+      "bottom": "Pohled od spodního okraje výkresu",
+      "top": "Pohled od horního okraje výkresu",
+      "left": "Pohled zleva",
+      "right": "Pohled zprava"
+    },
+    "compass": {
+      "0": "Severní pohled",
+      "1": "Severovýchodní pohled",
+      "2": "Východní pohled",
+      "3": "Jihovýchodní pohled",
+      "4": "Jižní pohled",
+      "5": "Jihozápadní pohled",
+      "6": "Západní pohled",
+      "7": "Severozápadní pohled"
+    },
+    "legend": {
+      "wall": "konstrukce v řezu",
+      "concrete": "beton a nosné díly v řezu",
+      "layer": "vrstvy v řezu",
+      "thin": "viditelná hrana",
+      "hidden": "osa, vybavení a skrytý obrys",
+      "axis": "osa stěny",
+      "mark": "značka otvoru",
+      "ground": "terén",
+      "slope": "směr spádu"
+    },
+    "column": {
+      "mark": "Značka",
+      "type": "Typ",
+      "kind": "Druh",
+      "width": "Šířka",
+      "height": "Výška",
+      "sill": "Parapet",
+      "hand": "Otevírání",
+      "floor": "Podlaží",
+      "rooms": "Místnosti",
+      "code": "Kód"
+    },
+    "sheet": {
+      "floor": "Půdorys {{floor}}",
+      "roof": "Střecha",
+      "section": "Řez {{name}}",
+      "facades": "Pohledy",
+      "schedule": "Výpis oken a dveří"
+    },
+    "fileName": "Výkresy {{name}}",
+    "sheets": "Listy sady",
+    "state": {
+      "draft": "nevydáno",
+      "changed": "změněno od vydání",
+      "issued": "vydáno"
+    },
+    "drawing": "Kreslím výkresy…",
+    "empty": "Návrh zatím nemá co vykreslit. Nakreslete v Půdorysu aspoň jednu stěnu.",
+    "failed": "Výkresy se nepodařilo vytvořit: {{message}}",
+    "hint": "Kliknutím na značku nebo konstrukci ve výkrese ukážete prvek v návrhu nebo k němu přidáte poznámku. Výkresy se překreslí samy po každé změně návrhu.",
+    "warnings": "Ke kontrole",
+    "orphan": "Poznámka „{{text}}“ už nemá svůj prvek. Smažte ji v Poznámkách.",
+    "overflow": "List {{sheet}} se do měřítka a formátu nevejde. Zvolte větší formát nebo menší měřítko.",
+    "gap": {
+      "north": "Sever není zadaný, pohledy se proto jmenují podle stran výkresu. Zadáte ho ve 3D v části Vizualizace, Poloha a sever.",
+      "terrain": "Terén není zadaný, řezy a pohledy ho kreslí v úrovni ±0,000. Zadáte ho v Pozemku.",
+      "roofPitch": "Střecha má chybějící nebo sporné údaje ({{n}}). Doplňte je v okně Střecha.",
+      "openings": "{{n}} otvorů nemá platnou stěnu a na výkresech chybí.",
+      "noOpenings": "Návrh nemá okna ani dveře, výpis otvorů proto chybí."
+    },
+    "sections": "Řezy ({{n}})",
+    "defaultSection": "Bez zadaného řezu vede svislý řez schodištěm, jinak středem domu.",
+    "drawSection": "Nakreslit čáru řezu",
+    "lineStart": "Klikněte do půdorysu na začátek čáry řezu.",
+    "lineEnd": "Klikněte na konec čáry. Pohled povede vpravo od směru kreslení.",
+    "sectionName": "Název řezu",
+    "coord": {
+      "a": {
+        "x": "Začátek X (mm)",
+        "y": "Začátek Y (mm)"
+      },
+      "b": {
+        "x": "Konec X (mm)",
+        "y": "Konec Y (mm)"
+      }
+    },
+    "flip": "Otočit pohled",
+    "through": "Řez přes okno nebo dveře",
+    "choose": "vyberte značku",
+    "notes": "Poznámky ({{n}})",
+    "newNote": "Poznámka k prvku",
+    "addNote": "Přidat poznámku",
+    "dxMm": "Posun textu vpravo (mm)",
+    "dyMm": "Posun textu dolů (mm)",
+    "showSource": "Ukázat v návrhu",
+    "hit": {
+      "opening": "Otvor",
+      "wall": "Stěna",
+      "room": "Místnost",
+      "stair": "Schodiště",
+      "roof": "Střecha"
+    },
+    "setup": "Formát, měřítko a razítko",
+    "format": "Formát (na šířku)",
+    "scale": "Měřítko",
+    "autoScale": "první, do kterého se dům vejde",
+    "field": {
+      "author": "Vypracoval",
+      "checker": "Kontroloval",
+      "client": "Investor",
+      "address": "Adresa stavby"
+    },
+    "issues": "Revize ({{n}})",
+    "toIssue": "K vydání: {{sheets}}",
+    "nothingNew": "Od poslední revize se žádný list nezměnil.",
+    "issueHint": "Vydání zapíše datum do razítek a zafixuje značky otvorů. Pozdější změna návrhu označí dotčené listy.",
+    "issueNote": "Popis změny",
+    "issue": "Vydat revizi {{rev}}",
+    "export": "Stáhnout sadu",
+    "fileFormat": "Soubor",
+    "file": {
+      "pdf": "PDF k tisku",
+      "dxf": "DXF pro CAD (jeden soubor, listy jako rozvržení)",
+      "svg": "SVG"
+    },
+    "content": "Listy: {{n}} z {{all}}",
+    "trades": "Přidat půdorysy profesí",
+    "mono": "Černobíle",
+    "anonymous": "Skrýt název, adresu a jména v razítku",
+    "download": "Stáhnout",
+    "cancel": "Zrušit",
+    "cancelled": "Export je zrušený, žádný soubor se nestáhl.",
+    "outdated": "Návrh se během exportu změnil, soubor se proto nestáhl. Spusťte export znovu.",
+    "saved": "Staženo, listů: {{n}}.",
+    "printHint": "Tiskněte ve skutečné velikosti (100 %). Měřítko ověříte pravítkem na kontrolní úsečce.",
+    "dxfHint": "Návrh je v modelu 1:1 v milimetrech, každý list má své rozvržení s výřezy.",
+    "unknownSheet": "Sada nemá listy: {{sheets}}.",
+    "omittedSheet": "Nevybraný list {{sheet}}",
+    "omittedTrade": "{{trade}}: v návrhu nic není",
+    "nothing": "Není vybraný žádný list.",
+    "omitted": "V souboru není nebo není úplné:"
   }
 }

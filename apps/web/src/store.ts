@@ -243,6 +243,7 @@ export type MainView =
   | 'foundation'
   | 'earthing'
   | 'plot'
+  | 'drawings'
   | 'topology'
   | 'circuits'
   | 'knx'

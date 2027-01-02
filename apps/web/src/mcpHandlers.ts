@@ -69,6 +69,9 @@ import { finishMaterials, finishScopeText, packsOf } from './finishText';
 import { bomFor, bomRow, roomComparison, statusName } from './bomView';
 import { routedFor, tableFor } from './editor/routing';
 import i18n from './i18n';
+import { emptyDrawingSet } from '@ed/core';
+import { sectionThrough } from '@ed/electrical';
+import { drawSet, setWarnings } from './export/drawing-set';
 import {
   circuitTable,
   panelCheck,
@@ -156,6 +159,7 @@ import {
   ringTotals,
   masonryView,
   rowBalance,
+  openingSchedule,
 } from '@ed/geometry';
 import {
   earthLeads,
@@ -1441,6 +1445,43 @@ const handlers: Handlers = {
         })),
       { offset, limit },
     );
+  },
+  drawing_set(p, _item, { view, sheet, through, note, offset, limit }) {
+    if (view === 'section') {
+      const cut = through ? sectionThrough(p, through as Id) : null;
+      if (!cut) throw Error('K view section patří through = ID otvoru ve stěně.');
+      return cut;
+    }
+    if (view === 'inputs') return p.drawings ?? emptyDrawingSet();
+    if (view === 'schedule') return page(openingSchedule(p), { offset, limit });
+    const set = drawSet(p, i18n.t);
+    const listed = set.sheets.filter((s) => !sheet || s.number === sheet);
+    if (sheet && !listed.length) throw Error(i18n.t('drawingSet.unknownSheet', { sheets: sheet }));
+    if (view === 'hits')
+      return page(
+        listed.flatMap((s) => s.hits.map((h) => ({ sheet: s.number, ...h }))),
+        { offset, limit },
+      );
+    if (view === 'issue')
+      return {
+        command: {
+          type: 'drawing.issue',
+          payload: {
+            ...{ id: crypto.randomUUID(), date: new Date().toISOString().slice(0, 10), note },
+            sheets: Object.fromEntries(set.sheets.map((s) => [s.number, s.fingerprint])),
+          },
+        },
+      };
+    return {
+      ...page(
+        listed.map(({ number, title, kind, width, height, views, state, fits, fingerprint }) => ({
+          ...{ number, title, kind, widthMm: width, heightMm: height, state, fits, fingerprint },
+          views: views.map((v) => ({ title: v.title, scale: v.scale })),
+        })),
+        { offset, limit },
+      ),
+      ...{ warnings: setWarnings(set, i18n.t), orphans: set.orphans, dropped: set.dropped },
+    };
   },
   plot_check(p, _item, { view, state, at, offset, limit }) {
     const report = plotReport(p);
