@@ -849,6 +849,12 @@ export const scenarios: Scenario[] = [
     tools: ['hidden_lines'],
   },
   {
+    name: 'Stavba v čase',
+    files: ['editor/BuildPanel.tsx', 'editor/BuildPlanDialog.tsx'],
+    tools: ['build_timeline', 'preview_edit'],
+    commands: ['build.'],
+  },
+  {
     name: 'Výměna stavby přes IFC',
     files: [
       'editor/IfcDialog.tsx',

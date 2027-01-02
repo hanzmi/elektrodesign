@@ -18,6 +18,7 @@ import type { Tender } from './tenders';
 import type { DiaryEntry, Site } from './site';
 import type { SiteCosts } from './site-costs';
 import type { SiteStage } from './site-stages';
+import type { BuildPlan } from './build-plan';
 import { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES } from './product-kinds';
 export { PANEL_DEVICE_KINDS, ACTUATOR_CHANNEL_TYPES };
 import type { CableSizingOverrides } from './cable-sizing';
@@ -31,7 +32,7 @@ import type { ProtectionDefaults } from './protection-defaults';
 import type { SocketLoadType } from './socket-load';
 
 /** Aktuální verze schématu projektu. Každá změna = nová verze + migrace v @ed/io. */
-export const SCHEMA_VERSION = 89;
+export const SCHEMA_VERSION = 90;
 
 /** Typ sítě; další hodnoty přidá profil pravidel podle země. */
 export type NetworkType = 'TN-C-S' | 'TN-S' | 'TN-C' | 'TT' | 'IT';
@@ -1642,6 +1643,8 @@ export interface Project {
   inspections?: Inspection[];
   siteCosts?: SiteCosts;
   siteStages?: SiteStage[];
+  /** Postup stavby pro pohled v čase; bez něj platí výchozí kroky. */
+  buildPlan?: BuildPlan;
   /** Vady a nedodělky mimo kontroly před zakrytím. */
   defects?: Defect[];
   /** Údržba hotového domu. */

@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { readFileSync } from 'node:fs';
+import { saveStages } from '@ed/core';
 import { DEFAULT_CATALOG_CZ } from '@ed/catalog';
 import { type Id, type Project, addFloor, createProject, isBomKey, renameProject } from '@ed/core';
 import { type BomTrade, cableTable, projectBom, projectCatalogItems } from '@ed/electrical';
@@ -1322,6 +1323,59 @@ describe('export dokumentace', () => {
     await expect(call('hidden_lines', { branchOf: 'x' })).rejects.toThrow('Neznámý díl');
     expect(project()).toBe(before);
     expect(pending).toBeNull();
+  });
+
+  it('stavba v čase: kroky, kontrola před zakrytím, soukromé termíny a návrh postupu', async () => {
+    const bytes = readFileSync(
+      new URL('../../../fixtures/foundation/house-a.edc', import.meta.url),
+    );
+    store().replace(loadEdc(bytes).project);
+    const dates = { from: '2027-04-01', to: '2027-04-10' };
+    store().dispatch(
+      saveStages({
+        stages: [
+          {
+            ...{ id: 'zaklady', name: 'Tajná etapa', state: 'todo', ...dates },
+            ...{ budgetCents: null, note: '', tasks: [], docs: [] },
+          },
+        ],
+      }),
+    );
+    session.dispose();
+    open(null, true);
+    const before = project();
+    const plain = await call('build_timeline', {});
+    expect(plain.schedule).toBe(false);
+    expect(JSON.stringify(plain)).not.toMatch(/Tajná|2027-04/);
+    const names = plain.steps.map((s: { id: string }) => s.id);
+    const at = { kind: 'step', index: names.indexOf('rebar') };
+    const step = await call('build_timeline', { at });
+    expect(step.built).toContain('earthing');
+    expect(step.built).not.toContain('slab');
+    expect(step.check).toContain('rebar');
+    expect(step.total).toEqual(plain.total);
+    const day = { at: { kind: 'day', day: '2027-04-10' } };
+    await expect(call('build_timeline', day)).rejects.toThrow('Povol přístup k deníku');
+    expect(project()).toBe(before);
+
+    const steps = (await call('build_timeline', {})).steps.map((s: Record<string, unknown>) => ({
+      ...{ id: s['id'], name: s['name'], parts: s['parts'], after: s['after'], hold: s['hold'] },
+      stageId: s['id'] === 'slab' ? 'zaklady' : null,
+    }));
+    const loop = steps.map((s: { id: string }) =>
+      s.id === 'terrain' ? { ...s, after: ['slab'] } : s,
+    );
+    await expect(
+      edit([command('build.savePlan', { plan: { steps: loop, moves: [] } })]),
+    ).rejects.toThrow('do kruhu');
+    await edit([command('build.savePlan', { plan: { steps, moves: [] } })]);
+    session.approve(pending!);
+    session.allowRecords(true);
+    const dated = await call('build_timeline', day, true);
+    expect(dated).toMatchObject({ schedule: true, built: ['slab'] });
+    expect(dated.undated).toHaveLength(14);
+    store().undo();
+    expect(project().buildPlan).toBeUndefined();
   });
 
   it('EDC 66 s LPS: oddělené profese čtou společný výkaz a mění jen svou část', async () => {

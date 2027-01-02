@@ -1239,6 +1239,16 @@ export const actions: Action[] = [
   ),
 
   a(
+    'visual.build',
+    'Přehrát stavbu po krocích',
+    'Stavba → 3D → Vizualizace → Stavba v čase',
+    '',
+    { 'editor/BuildPanel.tsx': ['*'], 'editor/BuildPlanDialog.tsx': ['*'] },
+    'build-timeline',
+    'Stavba v čase',
+  ),
+
+  a(
     'plot.edit',
     'Zadat pozemek, terén, zpevněné plochy a okolí domu',
     'Stavba → Pozemek',

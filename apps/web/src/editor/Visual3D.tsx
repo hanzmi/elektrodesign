@@ -1,5 +1,15 @@
 import { type Id, type Project, assignSurface, execute } from '@ed/core';
-import { hiddenBranch, hiddenLines, sectionRange } from '@ed/electrical';
+import {
+  LAYER_PART,
+  buildTimeline,
+  buildView,
+  builtAt,
+  hiddenBranch,
+  hiddenLines,
+  meshOutlines,
+  patchPart,
+  sectionRange,
+} from '@ed/electrical';
 import {
   type ModelInstance,
   type VisualPatch,
@@ -25,6 +35,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { useProjectStore } from '../store';
+import { BuildPanel } from './BuildPanel';
 import { HiddenPanel, shownParts } from './HiddenPanel';
 import { useSpaceCheck } from './SpaceCheck';
 import { SunPanel } from './SunPanel';
@@ -111,10 +122,28 @@ export default function Visual3D({
   const opened = useSimState((s) => s.open);
   const { finishes } = view.hidden;
   const furniture = view.furniture && view.hidden.furniture;
+  const { list: cables } = useCables();
+  const building = view.build !== null;
+  const timeline = useMemo(
+    () => (building ? buildTimeline(p, cables) : null),
+    [building, p, cables],
+  );
+  const moment = useMemo(
+    () => (timeline && view.build ? buildView(timeline, view.build.at) : null),
+    [timeline, view.build],
+  );
+  const stands = useMemo(
+    () =>
+      timeline && moment ? builtAt(timeline, moment, new Set(view.build?.lifted ?? [])) : null,
+    [timeline, moment, view.build?.lifted],
+  );
+  // dokud desku nic nezakrývá, výkop je otevřený a terén průhledný
+  const dug = !!stands && !scene.patches.some((x) => x.solid === 'baseSlab' && seen(x, stands));
   const patches = useMemo(() => {
     const top = p.floors[floorId];
     const open = new Set<string>(walking ? opened : []);
     return scene.patches.filter((x) => {
+      if (stands && !seen(x, stands)) return false;
       // otevřené křídlo se při procházce nekreslí
       if (open.has(x.sourceId) && LEAVES.includes(x.type)) return false;
       if (!finishes && FINISHES.includes(x.type)) return false;
@@ -130,17 +159,25 @@ export default function Visual3D({
     });
   }, [
     ...[scene, p.floors, floorId, view.open, view.roof, view.ceilings, view.around],
-    ...[furniture, finishes, walking, opened],
+    ...[furniture, finishes, walking, opened, stands],
   ]);
   const instances = useMemo(() => {
     const top = p.floors[floorId];
     return scene.instances.filter(
       (x) =>
         furniture &&
+        (!stands || stands('furniture', x.equipmentId)) &&
         (!view.open || p.floors[x.floorId]!.elevationMm <= (top?.elevationMm ?? Infinity)),
     );
-  }, [scene, p.floors, floorId, view.open, furniture]);
-  const list = useMemo(() => batches(patches, origin), [patches, origin]);
+  }, [scene, p.floors, floorId, view.open, furniture, stands]);
+  const list = useMemo(
+    () =>
+      [
+        patches.filter((x) => x.type !== 'ground'),
+        patches.filter((x) => x.type === 'ground'),
+      ].flatMap((x) => batches(x, origin)),
+    [patches, origin],
+  );
   useEffect(() => () => list.forEach((b) => b.geometry.dispose()), [list]);
   const textures = useTextures(next, assets);
   const missing = useMemo(() => missingTextures(next, (id) => !!assets[id]), [next, assets]);
@@ -154,14 +191,20 @@ export default function Visual3D({
   const bakes = useLightBakes(next, litIds, lamps);
   const blinds = useBlinds(p, run);
   const markerFloors = useMemo(() => [floorId], [floorId]);
-  const { list: cables } = useCables();
   const space = useSpaceCheck(p, cables);
-  const layered = view.hidden.layers.length > 0;
+  const layered = view.hidden.layers.length > 0 || building;
   const lines = useMemo(
     () => (layered ? hiddenLines(p, cables, space.items) : null),
     [layered, p, cables, space],
   );
-  const parts = useMemo(() => (lines ? shownParts(lines, view.hidden) : []), [lines, view.hidden]);
+  const meshes = useMemo(() => (building ? meshOutlines(p) : []), [building, p]);
+  const parts = useMemo(() => {
+    if (!lines) return [];
+    if (!stands) return shownParts(lines, view.hidden);
+    // bez zvolených vrstev jsou vidět všechny, které už stojí
+    const all = view.hidden.layers.length ? shownParts(lines, view.hidden) : lines.parts;
+    return [...all, ...meshes].filter((x) => stands(LAYER_PART[x.layer], x.sourceId));
+  }, [lines, meshes, view.hidden, stands]);
   const branch = useMemo(
     () =>
       lines && view.hidden.picked
@@ -374,7 +417,11 @@ export default function Visual3D({
                   key={b.key}
                   batch={b}
                   textures={textures}
-                  ghost={view.hidden.opacity}
+                  ghost={
+                    dug && b.type === 'ground'
+                      ? Math.min(DUG, view.hidden.opacity)
+                      : view.hidden.opacity
+                  }
                   onPick={(key) => {
                     const at = scene.patches.find((x) => x.key === key);
                     if (walking && at && LEAVES.includes(at.type)) toggleDoor(at.sourceId);
@@ -389,7 +436,11 @@ export default function Visual3D({
                   map={view.light === 'lux'}
                 />
               )}
-              <Blinds project={p} list={blinds} origin={origin} />
+              <Blinds
+                project={p}
+                list={stands ? blinds.filter((x) => stands('windows', x.openingId)) : blinds}
+                origin={origin}
+              />
               {view.control && (
                 <Markers {...{ project: p, rooms: lit, run, origin }} floorIds={markerFloors} />
               )}
@@ -398,7 +449,7 @@ export default function Visual3D({
               <Ground
                 z={(scene.groundMm - origin[1]) / METRE}
                 radius={radius}
-                ghost={view.hidden.opacity}
+                ghost={dug ? Math.min(DUG, view.hidden.opacity) : view.hidden.opacity}
               />
             </Canvas>
           )}
@@ -422,6 +473,7 @@ export default function Visual3D({
           <VisualLights rooms={lit} busy={bakes.busy} error={bakes.error} byKnx={run.running} />
           <VisualControl project={p} run={run} />
           <HiddenPanel project={p} lines={lines} range={range} onLeave={onLeave} />
+          <BuildPanel project={p} timeline={timeline} view={moment} patch={selected} />
           <SunPanel sun={sun} />
           <VisualViews
             stage={stage}
@@ -438,6 +490,10 @@ export default function Visual3D({
 }
 
 const LEAVES: readonly string[] = ['leaf', 'gate', 'glass', 'hardware'];
+/** Krytí terénu nad otevřeným výkopem. */
+const DUG = 0.25;
+const seen = (x: VisualPatch, stands: ReturnType<typeof builtAt>) =>
+  stands(patchPart(x), x.sourceId);
 /** Co v hrubé stavbě ještě není. */
 const FINISHES: readonly string[] = [
   ...['floor', 'ceiling', 'tile', 'sill', 'frame', 'furniture', 'pv'],

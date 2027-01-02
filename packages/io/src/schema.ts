@@ -29,6 +29,7 @@ import {
   earthworkSchema,
   pipeworkSchema,
   ifcModelSchema,
+  buildPlanSchema,
   visualSchema,
   drawingSetSchema,
   plotSchema,
@@ -1179,6 +1180,7 @@ export const projectSchema = z
     inspections: z.array(inspectionSchema).optional(),
     siteCosts: siteCostsSchema.optional(),
     siteStages: z.array(stageSchema).optional(),
+    buildPlan: buildPlanSchema.optional(),
     tenders: z
       .array(tenderSchema)
       .refine((rows) => new Set(rows.map((r) => r.id)).size === rows.length)

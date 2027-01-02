@@ -222,3 +222,23 @@ proto okno nabízí i balíček pro Blender. Vlastní výpočet nepotřebuje ins
 | únik z uzavřené místnosti                            | 0 ze 4 000 paprsků                   | `quality-image.test.ts` |
 | odšumění                                             | jas do 5 %, zrno na třetinu          | `path-tracer.test.ts`   |
 | zrušení, změna domu, předčasné ukončení              | bez smíchaného obrazu                | `quality-image.spec.ts` |
+
+## E1 · Stavba v čase (#360)
+
+- 3D → Vizualizace → Stavba v čase. Přes MCP `build_timeline`, změna postupu příkazem `build.savePlan`.
+- Postup jsou kroky s částmi domu, návaznostmi a odkazem na etapu harmonogramu. Termín a stav krok nemá
+  vlastní, bere je z etapy. Bez uloženého postupu platí 15 výchozích kroků; jsou to návrhy Claudea.
+- Čas jde posouvat podle pořadí kroků, podle termínů, nebo ukázat jen kroky označené za hotové. Krok bez
+  termínu se podle dne nikdy nebere za hotový.
+- Stav „hotovo, má zápis v deníku" vyžaduje hotovou etapu a aspoň jeden uložený zápis k ní.
+- Dokud nestojí deska, kreslí se terén průhledně. Sítě jsou v obraze obdélník s úhlopříčkou jako na
+  kladečském plánu.
+- Posun v čase a odkrytí částí je stav pohledu. Jeden prvek jde přeřadit kliknutím na něj ve 3D.
+- Klient MCP dostane termíny, názvy etap a zápisy jen se souhlasem k deníku.
+
+| Přejímka                        | Výsledek                                        | Kde se hlídá                                       |
+| ------------------------------- | ----------------------------------------------- | -------------------------------------------------- |
+| před betonáží a po ní           | zemnič a sítě vidět, deska jde skrýt a vrátit   | `build-timeline.test.ts`, `build-timeline.spec.ts` |
+| přetáčení tam a zpět            | projekt beze změny, součet kroků = celý dům     | `build-timeline.test.ts`                           |
+| změna termínu, krok bez termínu | posune jen svou etapu, bez termínu nikdy hotový | `build-timeline.test.ts`                           |
+| kruh v návaznostech             | nejde uložit ani přes MCP                       | `build-plan.test.ts`, `mcpComposite.test.ts`       |

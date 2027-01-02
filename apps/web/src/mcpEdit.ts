@@ -796,6 +796,7 @@ const projectFields = {
   radon: true,
   ifcModel: true,
   visual: true,
+  buildPlan: true,
   plot: true,
   drawings: true,
   foundation: true,

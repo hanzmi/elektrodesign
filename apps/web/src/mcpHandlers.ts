@@ -178,6 +178,8 @@ import {
   isCollision,
   spaceCheck,
   HIDDEN_LAYERS,
+  buildTimeline,
+  buildView,
   hiddenBranch,
   hiddenLines,
   stripReport,
@@ -194,6 +196,7 @@ import {
   type WallType,
   createUlidGenerator,
   emptyPlot,
+  buildPlanOf,
   isPrivateField,
   modelUsers,
 } from '@ed/core';
@@ -1588,6 +1591,34 @@ const handlers: Handlers = {
       ...(result ?? { reached: false, safe: safeSpot(world, start, start.feetMm, doors) }),
       ...(result && { floorId: floorUnder(p, result.end.feetMm) }),
       limits: WALK,
+    };
+  },
+  build_timeline(p, _item, { at }, opts) {
+    const schedule = !!p.siteStages;
+    if (at && at.kind !== 'step' && !schedule)
+      throw Error(
+        'Termíny a stav etap nejsou k dispozici. Povol přístup k deníku, nebo použij pořadí kroků (step).',
+      );
+    const t = buildTimeline(p, routedFor(p, options(opts)).list);
+    const now = at && buildView(t, at);
+    const lost = new Map<string, { part: string; ids: string[] }>();
+    for (const x of t.unassigned) {
+      const row = lost.get(x.part) ?? { part: x.part, ids: [] };
+      if (row.ids.length < 50) row.ids.push(x.sourceId);
+      lost.set(x.part, row);
+    }
+    return {
+      schedule,
+      steps: t.rows.map((r) => ({
+        ...r.step,
+        ...(schedule && {
+          ...{ state: r.state, from: r.from, to: r.to, stage: r.stage, diaryIds: r.diaryIds },
+        }),
+        ...{ amount: r.amount, byPart: r.parts },
+      })),
+      ...(now && { at, ...now, built: [...now.built] }),
+      ...{ total: t.total, unassigned: [...lost.values()], conflicts: t.conflicts },
+      moves: buildPlanOf(p).moves,
     };
   },
   hidden_lines(p, _item, { view, layer, branchOf, conflicts, offset, limit }, opts) {

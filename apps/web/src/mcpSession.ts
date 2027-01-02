@@ -31,6 +31,10 @@ import { type baseTools, editorTools } from './mcpTools';
 import { MCP_STEP, historyName } from './historyText';
 import { useProjectStore } from './store';
 
+const withoutSchedule = (p: Project): Project => {
+  const { siteStages, diary, ...rest } = p;
+  return siteStages || diary ? rest : p;
+};
 /** Co relace potřebuje od aplikace. Testy dodají náhradu bez DOM. */
 export interface McpHost {
   routing(): RoutingOptions;
@@ -363,7 +367,8 @@ export function createMcpSession(host: McpHost) {
     if (isFeature(name) && features[name].mode === 'read')
       data = await runFeature(
         name,
-        input.p,
+        // termíny etap a deník jen se souhlasem
+        name === 'build_timeline' && !input.records ? withoutSchedule(input.p) : input.p,
         host.routing().itemOf,
         input.args,
         host.routing(),

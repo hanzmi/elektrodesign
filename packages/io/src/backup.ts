@@ -123,6 +123,7 @@ export const GROUP_OF: Record<Exclude<keyof Project, 'id' | 'schemaVersion'>, Di
   radon: 'building',
   ifcModel: 'building',
   visual: 'building',
+  buildPlan: 'building',
   plot: 'building',
   drawings: 'building',
   foundation: 'building',
