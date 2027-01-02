@@ -1378,6 +1378,34 @@ describe('export dokumentace', () => {
     expect(project().buildPlan).toBeUndefined();
   });
 
+  it('prezentace: 1 080 snímků, kamera, kresba bez jmen a uložení přes návrh', async () => {
+    const bytes = readFileSync(new URL('../../../fixtures/twin/house.edc', import.meta.url));
+    store().replace({ ...loadEdc(bytes).project, name: 'Tajný <dům>' });
+    reopen(['construction']);
+    const before = project();
+    const clip = await call('presentation', {});
+    expect(clip).toMatchObject({ total: 1080, fps: 30, width: 1920, height: 1080 });
+    expect(clip.revision).toBe((await call('visual_check', { view: 'scene' })).revision);
+    const flat = await call('presentation', { view: 'frame', index: 400, svg: true });
+    expect(flat).toMatchObject({ kind: 'sheets', camera: { fovDeg: 0 }, house: 0 });
+    expect(flat.svg).toMatch(/^<svg .*<path .*<\/svg>$/s);
+    expect(flat.svg).not.toContain('Tajný');
+    const last = await call('presentation', { view: 'frame', index: 1079 });
+    expect(last).toMatchObject({ kind: 'dusk', lamps: 1, grow: 1 });
+    await expect(call('presentation', { view: 'frame', index: 1080 })).rejects.toThrow('0 až 1079');
+    const setting = { ...clip.presentation, fps: 24, format: '9:16', anonymous: false };
+    const other = await call('presentation', { setting });
+    expect(other).toMatchObject({ total: 864, width: 1080, height: 1920 });
+    const named = await call('presentation', { setting, view: 'frame', index: 300, svg: true });
+    expect(named.svg).toContain('Tajný &lt;dům&gt;');
+    expect(project()).toBe(before);
+    await edit([command('visual.savePresentation', { presentation: setting })]);
+    session.approve(pending!);
+    expect((await call('presentation', {})).total).toBe(864);
+    store().undo();
+    expect(project().visual?.presentation).toBeUndefined();
+  });
+
   it('EDC 66 s LPS: oddělené profese čtou společný výkaz a mění jen svou část', async () => {
     const bytes = readFileSync(
       new URL('../../../fixtures/foundation/house-lps-v66.edc', import.meta.url),

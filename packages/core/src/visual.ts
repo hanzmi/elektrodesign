@@ -2,8 +2,9 @@ import { z } from 'zod';
 import { CommandError, defineCommand } from './command';
 import { type Id, isId } from './ids';
 import type { FinishSlot, Project } from './model';
+import { type Presentation, presentationSchema } from './presentation';
 import { viewImageSchema } from './view-image';
-import { modelAssetIds, visualModelSchema } from './models';
+import { modelAssetIds, tidyVisual, visualModelSchema } from './models';
 
 /**
  * Vzhled stavby. Materiál je jen obraz povrchu (barva, vzorek, lesk), výrobek je název ve výkazu.
@@ -137,19 +138,11 @@ export const visualSchema = z.strictObject({
   views: z.array(visualViewSchema).max(200).refine(unique).optional(),
   sunPairs: z.array(sunPairSchema).max(100).refine(unique).optional(),
   models: z.array(visualModelSchema).max(1000).refine(unique).optional(),
+  presentation: presentationSchema.optional(),
 });
 export type VisualSettings = z.infer<typeof visualSchema>;
 
 const settings = (d: Project) => (d.visual ??= { materials: [], surfaces: [] });
-/** Prázdné nastavení se v souboru nedrží. */
-function tidy(d: Project) {
-  const v = d.visual;
-  if (!v) return;
-  if (!v.views?.length) delete v.views;
-  if (!v.sunPairs?.length) delete v.sunPairs;
-  if (!v.models?.length) delete v.models;
-  if (Object.values(v).every((x) => !x?.length)) delete d.visual;
-}
 function put<T extends { id: string }>(rows: T[], row: T) {
   const i = rows.findIndex((r) => r.id === row.id);
   if (i < 0) rows.push(row);
@@ -174,7 +167,7 @@ export const removeVisualMaterial = defineCommand<{ id: string }>(
       delete rest.materialId;
       return rest.product ? [rest] : [];
     });
-    tidy(d);
+    tidyVisual(d);
   },
   z.strictObject({ id: key }),
 );
@@ -231,7 +224,7 @@ export const assignSurface = defineCommand<z.infer<typeof assign>>(
     }
     const rest = visual.surfaces.filter((s) => s !== old);
     visual.surfaces = next.materialId || next.product ? [...rest, next] : rest;
-    tidy(d);
+    tidyVisual(d);
   },
   assign,
 );
@@ -246,9 +239,21 @@ export const removeVisualView = defineCommand<{ id: string }>(
   (d, { id }) => {
     if (!d.visual?.views?.some((v) => v.id === id)) throw new CommandError('Pohled už neexistuje.');
     d.visual.views = d.visual.views.filter((v) => v.id !== id);
-    tidy(d);
+    tidyVisual(d);
   },
   z.strictObject({ id: key }),
+);
+/** Uloží nastavení prezentace; null vrátí výchozí šablonu. */
+export const savePresentation = defineCommand<{ presentation: Presentation | null }>(
+  'visual.savePresentation',
+  (d, { presentation }) => {
+    const bad = presentation && presentationSchema.safeParse(presentation).error;
+    if (bad) throw new CommandError(bad.issues[0]?.message ?? 'Neplatná prezentace');
+    if (presentation) settings(d).presentation = presentation;
+    else if (d.visual) delete d.visual.presentation;
+    tidyVisual(d);
+  },
+  z.strictObject({ presentation: presentationSchema.nullable() }),
 );
 export const saveSunPair = defineCommand<SunPair>(
   'visual.saveSunPair',
@@ -261,7 +266,7 @@ export const removeSunPair = defineCommand<{ id: string }>(
     if (!d.visual?.sunPairs?.some((v) => v.id === id))
       throw new CommandError('Porovnání už neexistuje.');
     d.visual.sunPairs = d.visual.sunPairs.filter((v) => v.id !== id);
-    tidy(d);
+    tidyVisual(d);
   },
   z.strictObject({ id: key }),
 );

@@ -197,3 +197,35 @@
   grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
   gap: 4px 12px;
 }
+
+.presentation :is(canvas, video) {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 0.5rem auto;
+  background: #f6f5f1;
+}
+.presentation input[type='range'] {
+  width: 100%;
+}
+.clip-bar {
+  display: flex;
+  gap: 2px;
+}
+.clip-bar button {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clip-bar button[aria-pressed='true'] {
+  background: var(--ui-accent-soft);
+  color: var(--ui-accent-strong);
+}
+.clip-scenes ol {
+  padding-left: 1.4rem;
+}
+.clip-scenes li {
+  margin: 0 0 0.75rem;
+}

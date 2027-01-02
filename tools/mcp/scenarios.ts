@@ -910,6 +910,27 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'Prezentace domu',
+    files: [
+      'editor/PresentationDialog.tsx',
+      'export/clip.ts',
+      'export/clip-stage.ts',
+      'compute/clip-job.ts',
+      'compute/presentation.worker.ts',
+    ],
+    tools: ['presentation', 'preview_edit'],
+    outputs: {
+      'editor/PresentationDialog.tsx': [
+        {
+          what: 'Video MP4 a snímky v ZIP',
+          way: {
+            gap: 'Video kreslí grafická karta a kodér prohlížeče a do zprávy MCP se nevejde. Klient dostane každý snímek jako kameru, čas, světla a kresbu SVG z nástroje presentation.',
+          },
+        },
+      ],
+    },
+  },
+  {
     name: 'Zabezpečení (EZS)',
     files: ['editor/AlarmView.tsx', 'editor/AlarmCheck.tsx'],
     tools: ['alarm_system', 'alarm_check', 'preview_alarm'],

@@ -1174,6 +1174,15 @@ export const actions: Action[] = [
     'Kvalitní obrázek domu',
   ),
   a(
+    'visual.presentation',
+    'Vytvořit video domu od půdorysu po večer',
+    'Stavba → 3D → Vizualizace → Uložené pohledy → Prezentace',
+    '',
+    { 'editor/PresentationDialog.tsx': ['*'] },
+    'presentation',
+    'Prezentace domu',
+  ),
+  a(
     'houseModel.export',
     'Předat model domu projektantovi nebo do Blenderu',
     'Domů → Exporty → Předat model domu',

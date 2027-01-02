@@ -71,6 +71,7 @@ import { routedFor, tableFor } from './editor/routing';
 import i18n from './i18n';
 import { emptyDrawingSet } from '@ed/core';
 import { sectionThrough } from '@ed/electrical';
+import { clipOf, frameCamera, frameSvg } from './export/clip';
 import { drawSet, setWarnings } from './export/drawing-set';
 import {
   circuitTable,
@@ -196,6 +197,7 @@ import {
   type WallType,
   createUlidGenerator,
   emptyPlot,
+  DEFAULT_PRESENTATION,
   buildPlanOf,
   isPrivateField,
   modelUsers,
@@ -1591,6 +1593,22 @@ const handlers: Handlers = {
       ...(result ?? { reached: false, safe: safeSpot(world, start, start.feetMm, doors) }),
       ...(result && { floorId: floorUnder(p, result.end.feetMm) }),
       limits: WALK,
+    };
+  },
+  presentation(p, _item, { view, index, svg, setting }) {
+    const presentation = setting ?? p.visual?.presentation ?? DEFAULT_PRESENTATION;
+    const clip = clipOf(p, presentation);
+    if (!clip) throw Error(i18n.t('presentation.empty'));
+    const { revision, width, height, fps, total, durationS, scenes } = clip;
+    if (view === 'scenes')
+      return { revision, width, height, fps, total, durationS, scenes, presentation };
+    if (index >= total) throw Error(`Klip má snímky 0 až ${total - 1}.`);
+    const f = clip.frame(index);
+    return {
+      ...{ revision, index, timeS: f.timeS, sceneId: f.sceneId, kind: f.kind },
+      ...{ camera: frameCamera(f), utc: new Date(f.utcMs).toISOString(), lamps: f.lamps },
+      ...{ grow: f.grow, house: f.house, built: f.built, title: f.title?.text ?? null },
+      ...(svg && { svg: frameSvg(clip, f) }),
     };
   },
   build_timeline(p, _item, { at }, opts) {

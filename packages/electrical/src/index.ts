@@ -89,6 +89,7 @@ export * from './light-surface';
 export * from './hidden-layers';
 export * from './hidden-lines';
 export * from './build-timeline';
+export * from './presentation';
 export { grid, photometry, visible } from './lighting-model';
 export * from './routing/space-check';
 export * from './device-swap';

@@ -88,6 +88,16 @@ export function anchorInBox(
   if (turns === 3) return { x: y, y: m.widthMm - x };
   return { x, y };
 }
+/** Prázdné nastavení se v souboru nedrží. */
+export function tidyVisual(d: Project) {
+  const v = d.visual;
+  if (!v) return;
+  if (!v.views?.length) delete v.views;
+  if (!v.sunPairs?.length) delete v.sunPairs;
+  if (!v.models?.length) delete v.models;
+  if (!v.presentation && Object.values(v).every((x) => !(x as unknown[] | undefined)?.length))
+    delete d.visual;
+}
 export const removeVisualModel = defineCommand<{ id: string }>(
   'visual.removeModel',
   (d, { id }) => {
@@ -100,8 +110,7 @@ export const removeVisualModel = defineCommand<{ id: string }>(
     }
     const v = d.visual!;
     v.models = list.filter((m) => m.id !== id);
-    if (!v.models.length) delete v.models;
-    if (Object.values(v).every((x) => !x?.length)) delete d.visual;
+    tidyVisual(d);
   },
   z.strictObject({ id: key }),
 );

@@ -51,3 +51,4 @@ export * from './plot';
 export * from './equipment';
 export * from './view-image';
 export * from './build-plan';
+export * from './presentation';

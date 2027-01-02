@@ -9,6 +9,9 @@ import { openSet } from './WalkPanel';
 import { useVisualState } from './visual-state';
 import type { Pose } from './visual-three';
 
+const PresentationDialog = lazy(() =>
+  import('./PresentationDialog').then((m) => ({ default: m.PresentationDialog })),
+);
 const QualityImageDialog = lazy(() =>
   import('./QualityImage').then((m) => ({ default: m.QualityImageDialog })),
 );
@@ -32,6 +35,7 @@ export function VisualViews({
   const [size, setSize] = useState<(typeof SIZES)[number]>('1920x1080');
   const [stamp, setStamp] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [clip, setClip] = useState(false);
   const [quality, setQuality] = useState<ComponentProps<typeof QualityImageDialog>['current']>();
   const views = p.visual?.views ?? [];
   const walking = view.camera !== 'orbit';
@@ -190,7 +194,15 @@ export function VisualViews({
         >
           {t('qualityImage.open')}
         </button>
+        <button data-testid="clip-open" onClick={() => setClip(true)}>
+          {t('presentation.open')}
+        </button>
       </div>
+      {clip && (
+        <Suspense>
+          <PresentationDialog onClose={() => setClip(false)} />
+        </Suspense>
+      )}
       {quality !== undefined && (
         <Suspense>
           <QualityImageDialog current={quality} onClose={() => setQuality(undefined)} />

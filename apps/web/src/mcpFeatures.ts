@@ -1,3 +1,4 @@
+import { presentationSchema } from '../../../packages/core/src/presentation';
 import { viewImageSchema } from '../../../packages/core/src/view-image';
 import { WIFI_BAND_NAMES, newProduct, rackKind } from '../../../packages/catalog/src/schema';
 import { z } from 'zod';
@@ -886,6 +887,17 @@ export const features = {
       conflicts: z.boolean().default(false),
       offset: z.int().nonnegative().default(0),
       limit: z.int().min(1).max(200).default(50),
+    }),
+  },
+  presentation: {
+    mode: 'read',
+    description:
+      'Prezentace domu po snímcích, od kreslení půdorysu po rozsvícený dům. Nic neukládá a projekt nemění. view: scenes = nastavení, rozměr, počet snímků, revize a začátky scén. frame = jeden snímek index (0 až total − 1): scéna, kamera v mm projektu (fovDeg 0 = rovnoběžné promítání), okamžik Slunce utc, svítidla lamps 0 až 1, grow = podíl výšky domu, built = poslední hotový krok stavby, titulek; svg true přidá kresbu snímku jako SVG, dům v ní není. setting zkusí jiné nastavení bez uložení. Uloží ho příkaz visual.savePresentation { presentation | null } přes preview_edit: scenes { id, kind plan/sheets/rise/build/orbit/walk/dusk, seconds, title }, format 16:9 nebo 9:16, size 720 nebo 1080, fps 24/25/30, anonymous = bez názvu, adresy a jmen místností, at = UTC okamžik denních scén nebo null. walk jde po uložených pohledech z procházky, jinak po největších místnostech. Soubor MP4 vytváří okno Prezentace. Snímek domu dá export_document image s uloženým pohledem ve stejné kameře.',
+    schema: z.strictObject({
+      view: z.enum(['scenes', 'frame']).default('scenes'),
+      index: z.int().nonnegative().default(0),
+      svg: z.boolean().default(false),
+      setting: presentationSchema.optional(),
     }),
   },
   build_timeline: {

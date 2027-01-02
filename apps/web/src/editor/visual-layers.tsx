@@ -12,9 +12,7 @@ import {
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
-  BufferGeometry,
   Color,
-  Float32BufferAttribute,
   type InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -30,6 +28,7 @@ import { type RoomBake, litColours } from '../twinLight';
 import { LAYER_COLORS } from './layer-colors';
 import type { Stage } from './Visual3D';
 import { placed, toggleDoor, nearestDoor, openSet } from './WalkPanel';
+import { litColor, litGeometry } from './lit-three';
 import { luxRgb } from './lux-scale';
 import type { KnxRun, LitRoom } from './useTwinLight';
 import { type Walker, useVisualState } from './visual-state';
@@ -41,8 +40,6 @@ const local = (v: Xyz, origin: Xyz) =>
 
 // ---- umělé světlo
 
-/** Jas bílé plochy s touto svítivostí (cd/m²) je v obrazu 1. Pevné, aby šly obrazy porovnat. */
-export const REFERENCE_CD = 100;
 export function LitSurfaces({
   rooms,
   bakes,
@@ -98,23 +95,7 @@ function LitPart({
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const geometry = useMemo(() => {
-    const { positions, uvs } = bake.surface;
-    const g = new BufferGeometry();
-    const cut = (list: readonly number[], k: number) =>
-      ranges.flatMap(([s, n]) => list.slice(s * k, (s + n) * k));
-    g.setAttribute(
-      'position',
-      new Float32BufferAttribute(
-        cut(positions, 3).map((v, i) => (v - origin[i % 3]!) / METRE),
-        3,
-      ),
-    );
-    g.setAttribute('uv', new Float32BufferAttribute(cut(uvs, 2), 2));
-    g.setAttribute(
-      'color',
-      new Float32BufferAttribute(new Float32Array(g.attributes.position!.count * 3), 3),
-    );
-    return g;
+    return litGeometry(bake, ranges, origin);
   }, [bake, origin]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const look = JSON.stringify(patch.look.material);
@@ -151,7 +132,7 @@ function LitPart({
         if (map) {
           const [x, y, z] = luxRgb(0.2126 * r + 0.7152 * g + 0.0722 * b);
           c.setRGB(x / 255, y / 255, z / 255, SRGBColorSpace);
-        } else c.setRGB(r, g, b).multiplyScalar(1 / (Math.PI * REFERENCE_CD));
+        } else litColor(c, r, g, b);
         target.setXYZ(at, c.r, c.g, c.b);
       }
     target.needsUpdate = true;
