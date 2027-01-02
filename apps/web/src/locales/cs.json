@@ -11660,5 +11660,48 @@
       "omitted": "Chybí nebo je zjednodušené"
     },
     "readme": "Model domu pro Blender\n\n1. V Blenderu zvolte File > Import > glTF 2.0 a vyberte dum.glb. Nic dalšího k importu není potřeba, textury jsou uvnitř.\n2. Jednotky jsou metry. Blender otočí osu nahoru sám, dům není zrcadlený.\n3. Kamery a světla se načtou s modelem. Kameru vyberte a stiskněte Ctrl + Num 0. Poměr stran nastavte v Output.\n4. Slunce je v modelu jako směrové světlo. Oblohu doplňte sami: World > Color > Sky Texture, výšku a azimut najdete v scena.json.\n5. Každý objekt má v Custom Properties údaj id, který odpovídá prvku ve Stavonautu. Po nové verzi domu podle něj najdete stejný prvek.\n6. Pro sklo nastavte podle potřeby vlastní materiál, model má jen průhlednou barvu.\n\nCo v modelu chybí, je v souboru protokol.txt. Balíček neobsahuje žádné skripty ani odkazy na soubory ve vašem počítači."
+  },
+  "qualityImage": {
+    "open": "Kvalitní obrázek…",
+    "title": "Kvalitní obrázek",
+    "hint": "Obraz se počítá po paprscích přímo na tomto zařízení, nic se neodesílá. Luxy z něj nečtěte, ty počítá okno Osvětlení.",
+    "view": "Pohled",
+    "current": "Aktuální pohled",
+    "samples": "Kvalita",
+    "sample": "{{n}} paprsků na bod",
+    "bounces": "Počet odrazů světla",
+    "ev": "Expozice EV (prázdné = sama)",
+    "denoise": "Odstranit šum",
+    "lights": "Rozsvítit navržená svítidla",
+    "large": "Velikost potřebuje asi {{mb}} MB paměti. Na slabším zařízení zvolte menší, nebo předejte dům do Blenderu.",
+    "run": "Spočítat obrázek",
+    "running": "Hotovo {{done}} z {{total}} průchodů.",
+    "left": "Zbývá asi {{time}}.",
+    "seconds": "{{n}} s",
+    "minutes": "{{n}} min",
+    "finish": "Ukončit a použít",
+    "cancelled": "Výpočet je zrušený, obrázek nevznikl.",
+    "outdated": "Dům se během výpočtu změnil. Rozpracovaný obrázek se zahodil, spusťte ho znovu.",
+    "slow": "Výpočet potrvá dlouho. Zvolte menší velikost nebo méně paprsků, nebo předejte dům do Blenderu.",
+    "memory": "Na tuhle velikost nestačí paměť. Zvolte menší.",
+    "failed": "Obrázek se nepodařilo spočítat: {{message}}",
+    "about": "Údaje o obrázku",
+    "differences": "Čím se obraz liší od skutečnosti",
+    "meta": {
+      "revision": "Revize domu {{v}}",
+      "time": "{{v}}, Slunce {{sun}}° nad obzorem",
+      "quality": "{{w}} × {{h}}, {{n}} paprsků na bod, {{b}} odrazů",
+      "ev": "Expozice EV {{v}}",
+      "lumens": "Navržená svítidla {{v}} lm"
+    },
+    "note": {
+      "texture": "Textury, které nejde přečíst, mají jen barvu: {{n}}",
+      "glass": "Sklo je tenká tabule bez lomu, odráží podle úhlu pohledu",
+      "lamp": "Svítidlo je svítící ploška v místě prvku, jeho těleso se nekreslí",
+      "color": "Svítidla bez zadané barvy světla svítí {{k}} K: {{n}}",
+      "sample": "V projektu chybí {{list}}",
+      "plane": "Terén není nakreslený, dům stojí na rovině 150 mm pod podlahou přízemí",
+      "sky": "Obloha je jasná bez mraků, obraz nenahrazuje výpočet osvětlení"
+    }
   }
 }

@@ -83,3 +83,5 @@ export * from './walk';
 export * from './sun';
 export * from './ortho-view';
 export * from './opening-schedule';
+export * from './path-tracer';
+export * from './film';

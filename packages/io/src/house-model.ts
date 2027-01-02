@@ -55,6 +55,8 @@ export interface HouseLamp {
   beamDeg: number | null;
   /** Svítí nahoru. */
   up?: boolean;
+  /** Barvu neuvádí výrobek ani návrh. */
+  assumedColor?: boolean;
 }
 export interface HouseModelOptions {
   /** Příloha projektu podle názvu, null = chybí. */
@@ -63,6 +65,8 @@ export interface HouseModelOptions {
   /** Terén, sousední stavby, ploty a stromy. */
   surroundings?: boolean;
   furniture?: boolean;
+  /** Obraz pro vlastní potřebu smí ukázat i model, jehož soubor se předat nesmí. */
+  ownUse?: boolean;
   tubes?: readonly HouseTube[];
   cameras?: readonly HouseCamera[];
   lamps?: readonly HouseLamp[];
@@ -189,7 +193,7 @@ export function houseModel(p: Project, o: HouseModelOptions): HouseModel {
     if (known !== undefined) return known;
     const m = p.visual!.models!.find((x) => x.id === i.modelId)!;
     const read = (): number[] | null => {
-      if (!m.shareable) return (gap('excludedModel', m.name), null);
+      if (!m.shareable && !o.ownUse) return (gap('excludedModel', m.name), null);
       const bytes = o.asset(m.assetId);
       if (!bytes) return (gap('missingModel', m.name), null);
       try {

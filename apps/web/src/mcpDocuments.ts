@@ -1,5 +1,5 @@
 import { type Catalog, DEFAULT_CATALOG_CZ } from '@ed/catalog';
-import type { Id, Project } from '@ed/core';
+import { type Id, type Project, type ViewImage, type VisualView, viewImageSchema } from '@ed/core';
 import {
   type FloorDrawing,
   type RoutingOptions,
@@ -26,6 +26,7 @@ type Input = z.infer<(typeof features)['export_document']['schema']>;
 const { t } = i18n;
 const MIME = {
   pdf: 'application/pdf',
+  png: 'image/png',
   svg: 'image/svg+xml',
   dxf: 'application/dxf',
   ifc: 'application/x-step',
@@ -46,6 +47,8 @@ interface Listed {
   /** Jen sada výkresů: čísla listů v souboru a co v něm chybí. */
   sheetNumbers?: string[];
   omitted?: string[];
+  /** Jen kvalitní obrázek: kamera, čas, expozice, jakost a revize. */
+  image?: Record<string, unknown>;
 }
 /** Část dokumentu v jedné odpovědi. S kódováním base64 se vejde pod limit zprávy. */
 export const PART_BYTES = 690_000;
@@ -73,6 +76,7 @@ const RULES: Record<
     formats: ['ifc', 'glb', 'zip'],
     allows: ['layers', 'furniture', 'surroundings', 'lights', 'utc', 'anonymous'],
   },
+  image: { formats: ['png'], allows: ['viewId', 'image', 'utc', 'lights'] },
   panelSchema: { formats: ['pdf', 'svg'], allows: ['panelId'] },
   panelDocs: { formats: ['pdf', 'svg'], allows: ['panelId'] },
   panelModel: { formats: ['glb'], allows: ['panelId'] },
@@ -89,6 +93,29 @@ const RULES: Record<
     allows: ['stage', 'paper', 'landscape', 'foundationPart'],
   },
 };
+
+/** V prohlížeči počítají vlákna na pozadí, bez nich jen malý obrázek v jednom kroku. */
+async function makeImage(
+  p: Project,
+  view: VisualView,
+  image: ViewImage,
+  opts: RoutingOptions,
+  catalog: Catalog,
+  assets: Record<string, Uint8Array>,
+) {
+  if (typeof Worker !== 'undefined') {
+    const { startImage } = await import('./compute/image-job');
+    const { name } = view;
+    const done = await startImage({ project: p, name, view, image, items: catalog.items, assets })
+      .result;
+    return done!;
+  }
+  if (image.width * image.height * image.samples > 5_000_000)
+    throw Error('Bez vláken na pozadí jde spočítat nejvýš 5 milionů paprsků. Zmenšete obrázek.');
+  const { renderImage } = await import('./export/quality-image');
+  const input = { asset: (id: string) => assets[id] ?? null, itemOf: opts.itemOf, cables: [] };
+  return renderImage(p, view.name, view, image, input, t, async () => null);
+}
 
 async function content(
   p: Project,
@@ -166,6 +193,24 @@ async function content(
         t,
       );
       return { title, bytes, omitted };
+    }
+    case 'image': {
+      const view = p.visual?.views?.find((v) => v.id === input.viewId);
+      if (!view) throw Error('Obrázek vyžaduje viewId uloženého pohledu (view_building views).');
+      const { imageSettings } = await import('./export/quality-image');
+      const at = input.utc ?? view.image?.at ?? new Date().toISOString();
+      const base = view.image ?? imageSettings('draft', at);
+      const { assets } = useProjectStore.getState();
+      const lights = input.lights ?? base.lights;
+      const image = viewImageSchema.parse({ ...base, ...input.image, at, lights });
+      const made = await makeImage(p, view, image, opts, catalog, assets);
+      const { odlisnosti, ...meta } = made.meta;
+      return {
+        title: `${p.name}-${view.name}`,
+        bytes: made.png,
+        omitted: [...odlisnosti],
+        image: meta,
+      };
     }
     case 'panelSchema': {
       requirePanels();
@@ -285,6 +330,8 @@ async function create(
         'surroundings',
         'lights',
         'utc',
+        'viewId',
+        'image',
       ] as const
     )
       .filter((k) => input[k] !== undefined)
@@ -297,6 +344,7 @@ async function create(
     bytes: ready,
     sheetNumbers,
     omitted,
+    image,
   } = await content(p, { ...input, format }, opts, catalog);
   let bytes = ready;
   if (!bytes) {
@@ -315,6 +363,7 @@ async function create(
     bytes,
     ...(sheetNumbers && { sheetNumbers }),
     ...(omitted && { omitted }),
+    ...(image && { image }),
   };
   recent = [stored, ...recent].slice(0, 3);
   return stored;
@@ -365,6 +414,7 @@ export async function exportDocument(
         parts,
         ...(doc.sheetNumbers && { sheets: doc.sheetNumbers }),
         ...(doc.omitted && { omitted: doc.omitted }),
+        ...(doc.image && { image: doc.image }),
       }),
     },
     {

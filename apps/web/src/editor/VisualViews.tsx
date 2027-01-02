@@ -1,6 +1,6 @@
 import { type Id, removeVisualView, saveVisualView } from '@ed/core';
 import { cameraInside, floorUnder, safeSpot, walkWorld } from '@ed/geometry';
-import { type RefObject, useMemo, useState } from 'react';
+import { type ComponentProps, type RefObject, Suspense, lazy, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { downloadBytes } from '../file';
 import { useProjectStore } from '../store';
@@ -9,6 +9,9 @@ import { openSet } from './WalkPanel';
 import { useVisualState } from './visual-state';
 import type { Pose } from './visual-three';
 
+const QualityImageDialog = lazy(() =>
+  import('./QualityImage').then((m) => ({ default: m.QualityImageDialog })),
+);
 const SIZES = ['1920x1080', '1280x720', '3840x2160', '1080x1920'] as const;
 /** Uložené kamery a snímek stejné scény do PNG. */
 export function VisualViews({
@@ -29,6 +32,7 @@ export function VisualViews({
   const [size, setSize] = useState<(typeof SIZES)[number]>('1920x1080');
   const [stamp, setStamp] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [quality, setQuality] = useState<ComponentProps<typeof QualityImageDialog>['current']>();
   const views = p.visual?.views ?? [];
   const walking = view.camera !== 'orbit';
   const blocked = useMemo(
@@ -170,7 +174,28 @@ export function VisualViews({
         >
           {t('visual.shot.save')}
         </button>
+        <button
+          data-testid="image-open"
+          onClick={() => {
+            const pose = stage.current?.pose();
+            setQuality(
+              pose
+                ? {
+                    ...{ kind: walking ? 'walk' : 'orbit', fovDeg: walking ? view.fovDeg : 44 },
+                    ...{ position: axes(pose.position), target: axes(pose.target) },
+                  }
+                : null,
+            );
+          }}
+        >
+          {t('qualityImage.open')}
+        </button>
       </div>
+      {quality !== undefined && (
+        <Suspense>
+          <QualityImageDialog current={quality} onClose={() => setQuality(undefined)} />
+        </Suspense>
+      )}
     </details>
   );
 }

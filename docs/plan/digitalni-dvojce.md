@@ -184,3 +184,41 @@
 | IFC v IfcOpenShell, pravidla schématu      | 0 chyb, všechny tvary, dvě podlaží        | zkouška 2. 1. 2027                        |
 | posun okna o 300 mm                        | všechna GlobalId stejná                   | `house-model.test.ts`                     |
 | bez sítě, licence, chybějící textura, EXIF | soubor vznikne, protokol je uvádí         | `house-model.test.ts`, `handover.spec.ts` |
+
+## D4 · Kvalitní obrázek (#359)
+
+- 3D → Uložené pohledy → Kvalitní obrázek. Přes MCP `export_document` s dokumentem `image` a uloženým
+  pohledem `viewId`.
+- Obraz se počítá sledováním cest v `packages/geometry/src/path-tracer.ts`, bez knihovny a bez grafické
+  karty, ve vláknech na pozadí. Stejné zadání dá stejný obraz při jakémkoli počtu vláken.
+- Scéna je stejný model, jaký se předává do Blenderu (`houseScene`): plochy, textury, normálové mapy,
+  nábytek, svítidla s tokem z návrhu a Slunce. Modely, které se nesmí předat dál, v obraze jsou.
+- Sklo je tenká tabule s odrazem podle úhlu, stín přes něj projde zeslabený.
+- Šum ubírá à-trous filtr řízený rozptylem (`film.ts`), po pásech, aby 4K nepotřebovalo další kopie filmu.
+- Nastavení (čas, velikost, paprsky, odrazy, expozice, šum, svítidla) se uloží k pohledu při spuštění.
+- Změna domu výpočet zahodí. Ukončit dřív jde po prvním celém průchodu.
+- PNG má uvnitř údaje: revizi, kameru, čas, expozici, počet paprsků a odlišnosti od zadání.
+- Obloha je jasná (IES: 800 + 15 500 · √sin h lx), pod obzorem klesá k 3,4 lx na konci občanského
+  soumraku. Jsou to obrazové hodnoty a výpočet osvětlení je nepoužívá.
+
+### Srovnání s Blenderem
+
+Stejný dům, stejná kamera, 4 jádra bez grafické karty. Blender 5.3.1 Cycles s odšuměním OIDN.
+
+| Scéna                         | Vlastní výpočet | Cycles         |
+| ----------------------------- | --------------- | -------------- |
+| den, 1920 × 1080, 32 paprsků  | 111 s, 793 MB   | 18 s, 2 026 MB |
+| den, 3840 × 2160, 8 paprsků   | 217 s, 1 147 MB | 43 s, 4 521 MB |
+| večer, 1920 × 1080, 8 paprsků | 82 s, 728 MB    | 32 s, 2 021 MB |
+
+Vlastní výpočet měřený v Chromiu, kde stejný procesor kreslil i stránku, a s rovinou okolo domu, kterou
+Cycles ve scéně nemá. Tvar, perspektiva a stíny odpovídají. Cycles je rychlejší a při málo paprscích čistší,
+proto okno nabízí i balíček pro Blender. Vlastní výpočet nepotřebuje instalaci ani odeslání dat.
+
+| Přejímka                                             | Výsledek                             | Kde se hlídá            |
+| ---------------------------------------------------- | ------------------------------------ | ----------------------- |
+| jas matné desky 0,5 pod oblohou, Sluncem a svítidlem | E · ρ / π s odchylkou do 7 %         | `path-tracer.test.ts`   |
+| zavřená krabice na Slunci                            | uvnitř 0, otočené trojúhelníky totéž | `path-tracer.test.ts`   |
+| únik z uzavřené místnosti                            | 0 ze 4 000 paprsků                   | `quality-image.test.ts` |
+| odšumění                                             | jas do 5 %, zrno na třetinu          | `path-tracer.test.ts`   |
+| zrušení, změna domu, předčasné ukončení              | bez smíchaného obrazu                | `quality-image.spec.ts` |

@@ -886,6 +886,24 @@ export const scenarios: Scenario[] = [
     },
   },
   {
+    name: 'Kvalitní obrázek domu',
+    files: [
+      'editor/QualityImage.tsx',
+      'export/quality-image.ts',
+      'compute/image-job.ts',
+      'compute/image.worker.ts',
+    ],
+    tools: ['export_document', 'visual_check'],
+    outputs: {
+      'editor/QualityImage.tsx': [
+        {
+          what: 'PNG spočítaný po paprscích',
+          way: { mcp: ['export_document'], note: 'Dokument image, kamera z uloženého pohledu.' },
+        },
+      ],
+    },
+  },
+  {
     name: 'Zabezpečení (EZS)',
     files: ['editor/AlarmView.tsx', 'editor/AlarmCheck.tsx'],
     tools: ['alarm_system', 'alarm_check', 'preview_alarm'],

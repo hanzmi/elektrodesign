@@ -107,6 +107,7 @@ export function houseLamps(p: Project, itemOf: HandoverInput['itemOf'], name: st
             ...{ a: at(source.a, source.z - 15), b: at(source.b, source.z - 15) },
             ...{ rgb: [r / top, g / top, b / top], beamDeg: source.beam },
             ...(source.up && { up: true }),
+            ...(light.colorK === undefined && { assumedColor: true }),
           };
         }),
     );
@@ -119,23 +120,25 @@ export const sunLux = (elevationDeg: number) =>
 /** Dům jako model v metrech; stejný používá GLB, balíček pro Blender i kvalitní obrázek. */
 export function houseScene(
   p: Project,
-  o: Omit<HandoverOptions, 'format'>,
+  o: Omit<HandoverOptions, 'format'> & { ownUse?: boolean },
   x: HandoverInput,
   t: TFunction,
-): HouseModel {
+): HouseModel & { lamps: HouseLamp[]; sun: { direction: Xyz; lux: number } | null } {
   const layers = new Set<string>(o.layers);
   const tubes: HouseTube[] = layers.size
     ? hiddenLines(p, x.cables).parts.flatMap((q) =>
         layers.has(q.layer) ? [{ ...q, color: LAYER_COLORS[q.layer] }] : [],
       )
     : [];
-  const sun = o.utcMs === undefined ? null : projectSun(p, o.utcMs);
+  const at = o.utcMs === undefined ? null : projectSun(p, o.utcMs);
+  const sun = at?.up ? { direction: at.direction, lux: sunLux(at.elevationDeg) } : null;
+  const lamps = o.lights ? houseLamps(p, x.itemOf, t('houseModel.object.lamp')) : [];
   const cameras = (p.visual?.views ?? []).map((v) => ({
     ...{ id: v.id, name: v.name, fovDeg: v.fovDeg },
     position: [v.position.x, v.position.y, v.position.z] as Xyz,
     target: [v.target.x, v.target.y, v.target.z] as Xyz,
   }));
-  return houseModel(p, {
+  const house = houseModel(p, {
     asset: (id) => {
       const bytes = x.asset(id);
       return bytes && o.anonymous ? stripJpeg(bytes) : bytes;
@@ -144,10 +147,10 @@ export function houseScene(
       type === 'pipe' || type === 'instance'
         ? t('houseModel.object.' + type)
         : t('visual.type.' + type),
-    ...{ surroundings: !!o.surroundings, furniture: !!o.furniture, tubes, cameras },
-    ...(o.lights && { lamps: houseLamps(p, x.itemOf, t('houseModel.object.lamp')) }),
-    ...(sun?.up && { sun: { direction: sun.direction, lux: sunLux(sun.elevationDeg) } }),
+    ...{ surroundings: !!o.surroundings, furniture: !!o.furniture, tubes, cameras, lamps },
+    ...{ ownUse: !!o.ownUse, ...(sun && { sun }) },
   });
+  return { ...house, lamps, sun };
 }
 
 export function houseHandover(

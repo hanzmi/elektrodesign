@@ -1165,6 +1165,15 @@ export const actions: Action[] = [
     'Výměna stavby přes IFC',
   ),
   a(
+    'quality.image',
+    'Spočítat kvalitní obrázek domu',
+    'Stavba → 3D → Realistický pohled → Uložené pohledy → Kvalitní obrázek',
+    '',
+    { 'editor/QualityImage.tsx': ['*'] },
+    'quality-image',
+    'Kvalitní obrázek domu',
+  ),
+  a(
     'houseModel.export',
     'Předat model domu projektantovi nebo do Blenderu',
     'Domů → Exporty → Předat model domu',
